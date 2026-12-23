@@ -45,6 +45,19 @@ The app listens on port 3000 (`PORT` in `.env`). Put it behind your HTTPS revers
 If the GitHub package is private, run `docker login ghcr.io` on the server first (or make the package public
 in the repository's Packages settings).
 
+### Publishing to Docker Hub as well
+
+Add two repository secrets under GitHub → Settings → Secrets and variables → Actions:
+
+| Secret | Value |
+| --- | --- |
+| `DOCKERHUB_USERNAME` | Your Docker Hub username |
+| `DOCKERHUB_TOKEN` | A Docker Hub personal access token with **Read, Write, Delete** scope (Delete is needed to update the description) |
+
+From then on every build also pushes `<username>/notes-vault` to Docker Hub with the same tags, and pushes to
+`main` update the Docker Hub page from [`docker/DOCKERHUB.md`](docker/DOCKERHUB.md). To use that image with
+compose, set `NOTES_VAULT_IMAGE=<username>/notes-vault:latest` in `.env`.
+
 Inside the container the API only listens on `127.0.0.1:5213`; the Next.js server on port 3000 serves the UI
 and proxies `/api` to it, so there is a single port to expose. Both run as the unprivileged `app` user.
 
