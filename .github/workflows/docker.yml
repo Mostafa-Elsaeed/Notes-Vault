@@ -60,7 +60,7 @@ jobs:
       - name: Smoke test with SQLite
         run: |
           docker run -d --name app-sqlite -p 3000:3000 notes-vault:test
-          bash docker/smoke-test.sh http://localhost:3000 || { docker logs app-sqlite; exit 1; }
+          bash docker/smoke-test.sh http://localhost:3000 || { docker logs app-sqlite 2>&1 | tail -n 60 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=app-sqlite log::/"; echo; exit 1; }
           docker rm -f app-sqlite
 
       - name: Smoke test with PostgreSQL
@@ -74,7 +74,7 @@ jobs:
             -e Database__Provider=Postgres \
             -e "ConnectionStrings__Notes=Host=postgres;Database=notesvault;Username=notesvault;Password=smoke-test" \
             notes-vault:test
-          bash docker/smoke-test.sh http://localhost:3001 || { docker logs app-pg; exit 1; }
+          bash docker/smoke-test.sh http://localhost:3001 || { docker logs app-pg 2>&1 | tail -n 60 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=app-pg log::/"; echo; exit 1; }
 
       - name: Image tags
         id: meta
