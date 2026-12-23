@@ -1,0 +1,480 @@
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using NotesVault.Data;
+
+namespace NotesVault.Api.Vaults;
+
+/// <summary>
+/// All vault and file operations. Every method takes the caller's user id and only ever touches
+/// vaults owned by that user: a vault of someone else is reported as "not found", never as "forbidden",
+/// so ids of other users' vaults cannot be probed.
+/// </summary>
+public class VaultService(NotesDbContext db, TimeProvider time)
+{
+	/// <summary>A new revision of a text file is kept at most this often while it is being edited.</summary>
+	public static readonly TimeSpan RevisionInterval = TimeSpan.FromMinutes(10);
+
+	public const int MaxRevisionsPerFile = 50;
+
+	private DateTime Now => time.GetUtcNow().UtcDateTime;
+
+	// ---------- vaults ----------
+
+	public async Task<List<VaultDto>> ListVaultsAsync(Guid userId, CancellationToken ct = default) =>
+		await db.Vaults.AsNoTracking()
+			.Where(v => v.OwnerId == userId)
+			.OrderBy(v => v.Name)
+			.Select(v => new VaultDto(v.Id, v.Name, v.CreatedAt))
+			.ToListAsync(ct);
+
+	public async Task<VaultDto> CreateVaultAsync(Guid userId, string? name, CancellationToken ct = default)
+	{
+		var clean = CleanVaultName(name);
+		if (await db.Vaults.AnyAsync(v => v.OwnerId == userId && v.Name == clean, ct))
+		{
+			throw new VaultException(VaultError.Conflict, $"You already have a vault named '{clean}'.");
+		}
+
+		var vault = new Vault { Id = Guid.NewGuid(), OwnerId = userId, Name = clean, CreatedAt = Now };
+		db.Vaults.Add(vault);
+		await SaveAsync(ct);
+		return new VaultDto(vault.Id, vault.Name, vault.CreatedAt);
+	}
+
+	public async Task<VaultDto> RenameVaultAsync(Guid userId, Guid vaultId, string? name, CancellationToken ct = default)
+	{
+		var vault = await GetVaultAsync(userId, vaultId, ct);
+		var clean = CleanVaultName(name);
+		if (await db.Vaults.AnyAsync(v => v.OwnerId == userId && v.Name == clean && v.Id != vaultId, ct))
+		{
+			throw new VaultException(VaultError.Conflict, $"You already have a vault named '{clean}'.");
+		}
+
+		vault.Name = clean;
+		await SaveAsync(ct);
+		return new VaultDto(vault.Id, vault.Name, vault.CreatedAt);
+	}
+
+	public async Task DeleteVaultAsync(Guid userId, Guid vaultId, CancellationToken ct = default)
+	{
+		var vault = await GetVaultAsync(userId, vaultId, ct);
+		db.Vaults.Remove(vault);
+		await SaveAsync(ct);
+	}
+
+	// ---------- entries ----------
+
+	public async Task<List<EntryStatDto>> ListEntriesAsync(Guid userId, Guid vaultId, CancellationToken ct = default)
+	{
+		await GetVaultAsync(userId, vaultId, ct);
+		var rows = await db.Entries.AsNoTracking()
+			.Where(e => e.VaultId == vaultId)
+			.OrderBy(e => e.PathKey)
+			.Select(e => new { e.Path, e.Kind, e.Size, e.CreatedAt, e.ModifiedAt, e.Version, Binary = e.BinaryContent != null })
+			.ToListAsync(ct);
+
+		return rows.Select(e => new EntryStatDto(e.Path, KindName(e.Kind), e.Size, Ms(e.CreatedAt), Ms(e.ModifiedAt),
+			e.Version, e.Binary)).ToList();
+	}
+
+	public async Task<FileContentDto> ReadTextAsync(Guid userId, Guid vaultId, string? rawPath, CancellationToken ct = default)
+	{
+		var entry = await GetFileAsync(userId, vaultId, rawPath, ct);
+		if (entry.BinaryContent is not null)
+		{
+			throw new VaultException(VaultError.BadRequest, $"'{entry.Path}' is a binary file; read it from /raw.");
+		}
+
+		return ToContentDto(entry);
+	}
+
+	public async Task<(byte[] Bytes, string Path)> ReadBinaryAsync(Guid userId, Guid vaultId, string? rawPath,
+		CancellationToken ct = default)
+	{
+		var entry = await GetFileAsync(userId, vaultId, rawPath, ct);
+		return (entry.BinaryContent ?? Encoding.UTF8.GetBytes(entry.Content ?? ""), entry.Path);
+	}
+
+	public async Task<FileContentDto> WriteTextAsync(Guid userId, Guid vaultId, string? rawPath, string? content,
+		int? expectedVersion, CancellationToken ct = default)
+	{
+		await GetVaultAsync(userId, vaultId, ct);
+		var path = VaultPath.Normalize(rawPath);
+		content ??= "";
+
+		var entry = await FindEntryAsync(vaultId, path, ct);
+		if (entry is null)
+		{
+			if (expectedVersion is > 0)
+			{
+				throw new VaultException(VaultError.Conflict, $"'{path}' was deleted by another client.");
+			}
+
+			await EnsureFoldersAsync(vaultId, path, ct);
+			entry = NewEntry(vaultId, path, EntryKind.File);
+			db.Entries.Add(entry);
+		}
+		else
+		{
+			EnsureIsFile(entry);
+			if (expectedVersion is not null && expectedVersion != entry.Version)
+			{
+				throw new VaultException(VaultError.Conflict,
+					$"'{entry.Path}' was changed by another client (version {entry.Version}, you had {expectedVersion}).");
+			}
+
+			if (entry.Content == content && entry.BinaryContent is null)
+			{
+				return ToContentDto(entry);
+			}
+
+			await MaybeKeepRevisionAsync(entry, ct);
+			entry.Version++;
+		}
+
+		entry.Content = content;
+		entry.BinaryContent = null;
+		entry.Size = Encoding.UTF8.GetByteCount(content);
+		entry.ModifiedAt = Now;
+		await SaveAsync(ct);
+		return ToContentDto(entry);
+	}
+
+	public async Task<EntryStatDto> WriteBinaryAsync(Guid userId, Guid vaultId, string? rawPath, byte[] bytes,
+		CancellationToken ct = default)
+	{
+		await GetVaultAsync(userId, vaultId, ct);
+		var path = VaultPath.Normalize(rawPath);
+
+		var entry = await FindEntryAsync(vaultId, path, ct);
+		if (entry is null)
+		{
+			await EnsureFoldersAsync(vaultId, path, ct);
+			entry = NewEntry(vaultId, path, EntryKind.File);
+			db.Entries.Add(entry);
+		}
+		else
+		{
+			EnsureIsFile(entry);
+			entry.Version++;
+		}
+
+		entry.Content = null;
+		entry.BinaryContent = bytes;
+		entry.Size = bytes.LongLength;
+		entry.ModifiedAt = Now;
+		await SaveAsync(ct);
+		return ToStatDto(entry);
+	}
+
+	public async Task<EntryStatDto> CreateFolderAsync(Guid userId, Guid vaultId, string? rawPath, CancellationToken ct = default)
+	{
+		await GetVaultAsync(userId, vaultId, ct);
+		var path = VaultPath.Normalize(rawPath);
+		if (await FindEntryAsync(vaultId, path, ct) is { } existing)
+		{
+			throw new VaultException(VaultError.Conflict,
+				existing.Kind == EntryKind.Folder ? "Folder already exists." : "A file with that name already exists.");
+		}
+
+		await EnsureFoldersAsync(vaultId, path, ct);
+		var folder = NewEntry(vaultId, path, EntryKind.Folder);
+		db.Entries.Add(folder);
+		await SaveAsync(ct);
+		return ToStatDto(folder);
+	}
+
+	/// <summary>Renames or moves a file, or a folder with everything inside it.</summary>
+	public async Task<EntryStatDto> RenameAsync(Guid userId, Guid vaultId, string? rawFrom, string? rawTo,
+		CancellationToken ct = default)
+	{
+		await GetVaultAsync(userId, vaultId, ct);
+		var from = VaultPath.Normalize(rawFrom);
+		var to = VaultPath.Normalize(rawTo);
+		var fromKey = VaultPath.Key(from);
+		var toKey = VaultPath.Key(to);
+
+		var entry = await FindEntryAsync(vaultId, from, ct)
+			?? throw new VaultException(VaultError.NotFound, $"'{from}' does not exist.");
+
+		if (from == to)
+		{
+			return ToStatDto(entry);
+		}
+
+		// A case-only rename ("note.md" -> "Note.md") targets the same key and is allowed.
+		if (toKey != fromKey)
+		{
+			if (entry.Kind == EntryKind.Folder && VaultPath.IsSameOrDescendant(toKey, fromKey))
+			{
+				throw new VaultException(VaultError.BadRequest, "A folder cannot be moved into itself.");
+			}
+
+			if (await db.Entries.AnyAsync(e => e.VaultId == vaultId && e.PathKey == toKey, ct))
+			{
+				throw new VaultException(VaultError.Conflict, $"'{to}' already exists.");
+			}
+
+			await EnsureFoldersAsync(vaultId, to, ct);
+		}
+
+		var now = Now;
+		if (entry.Kind == EntryKind.Folder)
+		{
+			var prefix = fromKey + "/";
+			var children = await db.Entries
+				.Where(e => e.VaultId == vaultId && e.PathKey.StartsWith(prefix))
+				.ToListAsync(ct);
+			foreach (var child in children)
+			{
+				child.Path = to + child.Path[from.Length..];
+				child.PathKey = VaultPath.Key(child.Path);
+			}
+		}
+
+		entry.Path = to;
+		entry.PathKey = toKey;
+		entry.ModifiedAt = now;
+		entry.Version++;
+		await SaveAsync(ct);
+		return ToStatDto(entry);
+	}
+
+	public async Task DeleteAsync(Guid userId, Guid vaultId, string? rawPath, CancellationToken ct = default)
+	{
+		await GetVaultAsync(userId, vaultId, ct);
+		var path = VaultPath.Normalize(rawPath);
+		var entry = await FindEntryAsync(vaultId, path, ct)
+			?? throw new VaultException(VaultError.NotFound, $"'{path}' does not exist.");
+
+		if (entry.Kind == EntryKind.Folder)
+		{
+			var prefix = entry.PathKey + "/";
+			var children = await db.Entries
+				.Where(e => e.VaultId == vaultId && e.PathKey.StartsWith(prefix))
+				.ToListAsync(ct);
+			db.Entries.RemoveRange(children);
+		}
+
+		db.Entries.Remove(entry);
+		await SaveAsync(ct);
+	}
+
+	// ---------- revisions ----------
+
+	public async Task<List<RevisionDto>> ListRevisionsAsync(Guid userId, Guid vaultId, string? rawPath,
+		CancellationToken ct = default)
+	{
+		var entry = await GetFileAsync(userId, vaultId, rawPath, ct);
+		var rows = await db.Revisions.AsNoTracking()
+			.Where(r => r.EntryId == entry.Id)
+			.OrderByDescending(r => r.CreatedAt)
+			.Select(r => new { r.Id, r.CreatedAt, r.Content.Length })
+			.ToListAsync(ct);
+		return rows.Select(r => new RevisionDto(r.Id, Ms(r.CreatedAt), r.Length)).ToList();
+	}
+
+	public async Task<RevisionContentDto> GetRevisionAsync(Guid userId, Guid vaultId, Guid revisionId,
+		CancellationToken ct = default)
+	{
+		await GetVaultAsync(userId, vaultId, ct);
+		var revision = await db.Revisions.AsNoTracking()
+			.Where(r => r.Id == revisionId && r.Entry!.VaultId == vaultId)
+			.FirstOrDefaultAsync(ct)
+			?? throw new VaultException(VaultError.NotFound, "Revision not found.");
+		return new RevisionContentDto(revision.Id, Ms(revision.CreatedAt), revision.Content);
+	}
+
+	// ---------- search ----------
+
+	public async Task<List<SearchHitDto>> SearchAsync(Guid userId, Guid vaultId, string? query, CancellationToken ct = default)
+	{
+		await GetVaultAsync(userId, vaultId, ct);
+		var q = query?.Trim();
+		if (string.IsNullOrEmpty(q))
+		{
+			return [];
+		}
+
+		// ToLower().Contains() translates to LOWER(...) LIKE on both SQLite and PostgreSQL,
+		// which keeps search case-insensitive and portable. Good enough until a full-text index is added.
+		var needle = q.ToLowerInvariant();
+		var hits = await db.Entries.AsNoTracking()
+			.Where(e => e.VaultId == vaultId && e.Kind == EntryKind.File && !e.PathKey.StartsWith(".obsidian/")
+				&& (e.PathKey.Contains(needle) || (e.Content != null && e.Content.ToLower().Contains(needle))))
+			.OrderBy(e => e.PathKey)
+			.Take(100)
+			.Select(e => new { e.Path, e.Content })
+			.ToListAsync(ct);
+
+		return hits.Select(h => new SearchHitDto(h.Path, Snippet(h.Content, needle))).ToList();
+	}
+
+	// ---------- helpers ----------
+
+	private async Task<Vault> GetVaultAsync(Guid userId, Guid vaultId, CancellationToken ct) =>
+		await db.Vaults.FirstOrDefaultAsync(v => v.Id == vaultId && v.OwnerId == userId, ct)
+		?? throw new VaultException(VaultError.NotFound, "Vault not found.");
+
+	private async Task<VaultEntry> GetFileAsync(Guid userId, Guid vaultId, string? rawPath, CancellationToken ct)
+	{
+		await GetVaultAsync(userId, vaultId, ct);
+		var path = VaultPath.Normalize(rawPath);
+		var entry = await FindEntryAsync(vaultId, path, ct)
+			?? throw new VaultException(VaultError.NotFound, $"'{path}' does not exist.");
+		EnsureIsFile(entry);
+		return entry;
+	}
+
+	private Task<VaultEntry?> FindEntryAsync(Guid vaultId, string path, CancellationToken ct)
+	{
+		var key = VaultPath.Key(path);
+		return db.Entries.FirstOrDefaultAsync(e => e.VaultId == vaultId && e.PathKey == key, ct);
+	}
+
+	/// <summary>Creates any missing parent folders of <paramref name="path"/>, like Obsidian does on create.</summary>
+	private async Task EnsureFoldersAsync(Guid vaultId, string path, CancellationToken ct)
+	{
+		var ancestors = VaultPath.Ancestors(path).ToList();
+		if (ancestors.Count == 0)
+		{
+			return;
+		}
+
+		var keys = ancestors.Select(VaultPath.Key).ToList();
+		var existing = await db.Entries
+			.Where(e => e.VaultId == vaultId && keys.Contains(e.PathKey))
+			.ToDictionaryAsync(e => e.PathKey, ct);
+
+		foreach (var folder in ancestors)
+		{
+			if (existing.TryGetValue(VaultPath.Key(folder), out var found))
+			{
+				if (found.Kind != EntryKind.Folder)
+				{
+					throw new VaultException(VaultError.Conflict, $"'{found.Path}' is a file, not a folder.");
+				}
+
+				continue;
+			}
+
+			// Entities added earlier in this unit of work are not visible to the query above.
+			var pending = db.ChangeTracker.Entries<VaultEntry>()
+				.Any(e => e.Entity.VaultId == vaultId && e.Entity.PathKey == VaultPath.Key(folder));
+			if (!pending)
+			{
+				db.Entries.Add(NewEntry(vaultId, folder, EntryKind.Folder));
+			}
+		}
+	}
+
+	private async Task MaybeKeepRevisionAsync(VaultEntry entry, CancellationToken ct)
+	{
+		if (string.IsNullOrEmpty(entry.Content) || entry.PathKey.StartsWith(".obsidian/", StringComparison.Ordinal))
+		{
+			return;
+		}
+
+		var since = Now - RevisionInterval;
+		if (await db.Revisions.AnyAsync(r => r.EntryId == entry.Id && r.CreatedAt > since, ct))
+		{
+			return;
+		}
+
+		db.Revisions.Add(new EntryRevision
+		{
+			Id = Guid.NewGuid(),
+			EntryId = entry.Id,
+			Content = entry.Content,
+			CreatedAt = Now,
+		});
+
+		var stale = await db.Revisions
+			.Where(r => r.EntryId == entry.Id)
+			.OrderByDescending(r => r.CreatedAt)
+			.Skip(MaxRevisionsPerFile - 1)
+			.ToListAsync(ct);
+		db.Revisions.RemoveRange(stale);
+	}
+
+	private VaultEntry NewEntry(Guid vaultId, string path, EntryKind kind)
+	{
+		var now = Now;
+		return new VaultEntry
+		{
+			Id = Guid.NewGuid(),
+			VaultId = vaultId,
+			Path = path,
+			PathKey = VaultPath.Key(path),
+			Kind = kind,
+			CreatedAt = now,
+			ModifiedAt = now,
+			Version = 1,
+		};
+	}
+
+	private async Task SaveAsync(CancellationToken ct)
+	{
+		try
+		{
+			await db.SaveChangesAsync(ct);
+		}
+		catch (DbUpdateConcurrencyException)
+		{
+			throw new VaultException(VaultError.Conflict, "The item was changed by another client. Reload and try again.");
+		}
+		catch (DbUpdateException)
+		{
+			// Most likely the unique (vault, path) index losing a race with another request.
+			throw new VaultException(VaultError.Conflict, "An item with that path already exists.");
+		}
+	}
+
+	private static void EnsureIsFile(VaultEntry entry)
+	{
+		if (entry.Kind != EntryKind.File)
+		{
+			throw new VaultException(VaultError.BadRequest, $"'{entry.Path}' is a folder.");
+		}
+	}
+
+	private static string CleanVaultName(string? name)
+	{
+		var clean = name?.Trim() ?? "";
+		if (clean.Length is 0 or > 200 || clean.Any(char.IsControl))
+		{
+			throw new VaultException(VaultError.BadRequest, "Vault name must be 1-200 printable characters.");
+		}
+
+		return clean;
+	}
+
+	private static string? Snippet(string? content, string needle)
+	{
+		if (content is null)
+		{
+			return null;
+		}
+
+		var index = content.IndexOf(needle, StringComparison.OrdinalIgnoreCase);
+		if (index < 0)
+		{
+			return null;
+		}
+
+		var start = Math.Max(0, index - 60);
+		var end = Math.Min(content.Length, index + needle.Length + 60);
+		return (start > 0 ? "…" : "") + content[start..end].ReplaceLineEndings(" ") + (end < content.Length ? "…" : "");
+	}
+
+	private static string KindName(EntryKind kind) => kind == EntryKind.Folder ? "folder" : "file";
+
+	private static long Ms(DateTime value) =>
+		new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+
+	private static FileContentDto ToContentDto(VaultEntry e) =>
+		new(e.Path, e.Content ?? "", e.Size, Ms(e.CreatedAt), Ms(e.ModifiedAt), e.Version);
+
+	private static EntryStatDto ToStatDto(VaultEntry e) =>
+		new(e.Path, KindName(e.Kind), e.Size, Ms(e.CreatedAt), Ms(e.ModifiedAt), e.Version, e.BinaryContent is not null);
+}

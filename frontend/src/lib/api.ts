@@ -1,0 +1,120 @@
+// Thin typed client for the ASP.NET Core API (proxied under /api by next.config.ts).
+
+export interface VaultInfo {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+export interface EntryStat {
+  path: string;
+  kind: "file" | "folder";
+  size: number;
+  ctime: number;
+  mtime: number;
+  version: number;
+  binary: boolean;
+}
+
+export interface FileContent {
+  path: string;
+  content: string;
+  size: number;
+  ctime: number;
+  mtime: number;
+  version: number;
+}
+
+export interface RevisionInfo {
+  id: string;
+  createdAt: number;
+  size: number;
+}
+
+export interface SearchHit {
+  path: string;
+  snippet: string | null;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, {
+    credentials: "same-origin",
+    ...init,
+    headers: init?.body && typeof init.body === "string" ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
+  });
+
+  if (!response.ok) {
+    let message = response.statusText || `Request failed (${response.status})`;
+    try {
+      const problem = await response.json();
+      message = problem.detail ?? problem.title ?? message;
+      if (problem.errors) {
+        message = Object.values(problem.errors as Record<string, string[]>).flat().join(" ");
+      }
+    } catch {
+      /* not json */
+    }
+    throw new ApiError(response.status, message);
+  }
+
+  if (response.status === 204 || response.headers.get("content-length") === "0") {
+    return undefined as T;
+  }
+  const type = response.headers.get("content-type") ?? "";
+  return (type.includes("json") ? response.json() : response.text()) as Promise<T>;
+}
+
+const json = (body: unknown) => JSON.stringify(body);
+const q = (path: string) => encodeURIComponent(path);
+
+export const api = {
+  auth: {
+    me: () => request<{ id: string; email: string }>("/api/auth/me"),
+    options: () => request<{ allowRegistration: boolean }>("/api/auth/options"),
+    login: (email: string, password: string) =>
+      request<void>("/api/auth/login?useCookies=true", { method: "POST", body: json({ email, password }) }),
+    register: (email: string, password: string) =>
+      request<void>("/api/auth/register", { method: "POST", body: json({ email, password }) }),
+    logout: () => request<void>("/api/auth/logout", { method: "POST" }),
+  },
+  vaults: {
+    list: () => request<VaultInfo[]>("/api/vaults"),
+    create: (name: string) => request<VaultInfo>("/api/vaults", { method: "POST", body: json({ name }) }),
+    rename: (id: string, name: string) =>
+      request<VaultInfo>(`/api/vaults/${id}`, { method: "PATCH", body: json({ name }) }),
+    remove: (id: string) => request<void>(`/api/vaults/${id}`, { method: "DELETE" }),
+  },
+  files: {
+    list: (vaultId: string) => request<EntryStat[]>(`/api/vaults/${vaultId}/entries`),
+    read: (vaultId: string, path: string) => request<FileContent>(`/api/vaults/${vaultId}/files?path=${q(path)}`),
+    write: (vaultId: string, path: string, content: string, expectedVersion?: number) =>
+      request<FileContent>(`/api/vaults/${vaultId}/files`, {
+        method: "PUT",
+        body: json({ path, content, expectedVersion }),
+      }),
+    rawUrl: (vaultId: string, path: string) => `/api/vaults/${vaultId}/raw?path=${q(path)}`,
+    writeRaw: (vaultId: string, path: string, data: Blob | ArrayBuffer) =>
+      request<EntryStat>(`/api/vaults/${vaultId}/raw?path=${q(path)}`, { method: "PUT", body: data }),
+    createFolder: (vaultId: string, path: string) =>
+      request<EntryStat>(`/api/vaults/${vaultId}/folders`, { method: "POST", body: json({ path }) }),
+    rename: (vaultId: string, from: string, to: string) =>
+      request<EntryStat>(`/api/vaults/${vaultId}/rename`, { method: "POST", body: json({ from, to }) }),
+    remove: (vaultId: string, path: string) =>
+      request<void>(`/api/vaults/${vaultId}/entries?path=${q(path)}`, { method: "DELETE" }),
+    revisions: (vaultId: string, path: string) =>
+      request<RevisionInfo[]>(`/api/vaults/${vaultId}/revisions?path=${q(path)}`),
+    revision: (vaultId: string, id: string) =>
+      request<{ id: string; createdAt: number; content: string }>(`/api/vaults/${vaultId}/revisions/${id}`),
+    search: (vaultId: string, query: string) =>
+      request<SearchHit[]>(`/api/vaults/${vaultId}/search?q=${q(query)}`),
+  },
+};

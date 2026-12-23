@@ -1,0 +1,41 @@
+using Microsoft.AspNetCore.DataProtection;
+using NotesVault.Api;
+using NotesVault.Api.Auth;
+using NotesVault.Api.Data;
+using NotesVault.Api.Vaults;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddNotesDatabase(builder.Configuration);
+builder.Services.AddNotesAuth();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<VaultService>();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<VaultExceptionHandler>();
+
+// Keep login cookies valid across restarts / containers by persisting the key ring.
+if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
+{
+	builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+}
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGet("/api/health", (IConfiguration config) => Results.Ok(new
+{
+	status = "ok",
+	database = DatabaseSetup.ParseProvider(config["Database:Provider"]).ToString(),
+}));
+
+app.MapNotesAuth();
+app.MapVaultEndpoints();
+
+await app.MigrateNotesDatabaseAsync();
+await app.RunAsync();
+
+public partial class Program;

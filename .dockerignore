@@ -1,0 +1,12 @@
+.git
+.github
+.claude
+**/bin
+**/obj
+**/node_modules
+**/.next
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/.env*
+.dev-account.txt

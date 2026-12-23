@@ -1,0 +1,152 @@
+import DOMPurify from "dompurify";
+import { Marked, type Tokens } from "marked";
+import { api } from "@/lib/api";
+import { parseLinktext, slugifyHeading } from "@/lib/vault/metadata";
+import { isImage, isMarkdown, stem } from "@/lib/vault/paths";
+import type { VaultStore } from "@/lib/vault/VaultStore";
+
+const escape = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+interface WikiToken extends Tokens.Generic {
+  embed: boolean;
+  target: string;
+}
+
+/**
+ * Renders a note for reading view, with Obsidian's markdown flavour:
+ * [[wikilinks]], ![[embeds]], #tags, ==highlights== and > [!callouts].
+ * Output is sanitised with DOMPurify: notes are user content and are rendered into the app's own origin.
+ */
+export function renderMarkdown(source: string, sourcePath: string, vault: VaultStore): string {
+  const marked = new Marked({ gfm: true, breaks: false });
+
+  marked.use({
+    extensions: [
+      {
+        name: "wikilink",
+        level: "inline",
+        start: (src: string) => src.match(/!?\[\[/)?.index,
+        tokenizer(src: string) {
+          const m = /^(!?)\[\[([^\]\n]+?)\]\]/.exec(src);
+          if (m) return { type: "wikilink", raw: m[0], embed: !!m[1], target: m[2] } as WikiToken;
+          return undefined;
+        },
+        renderer(token) {
+          const { embed, target } = token as WikiToken;
+          const { path, subpath, alias } = parseLinktext(target);
+          const dest = vault.getFirstLinkpathDest(path, sourcePath);
+          const label = escape(alias ?? (path ? path + subpath.replace("#", " > ") : subpath.slice(1)));
+
+          if (embed && dest && isImage(dest.path)) {
+            const width = alias && /^\d+(x\d+)?$/.test(alias) ? ` width="${alias.split("x")[0]}"` : "";
+            return `<span class="internal-embed image-embed"><img src="${escape(api.files.rawUrl(vault.id, dest.path))}" alt="${escape(stem(dest.path))}"${width}></span>`;
+          }
+          if (embed && dest && isMarkdown(dest.path)) {
+            const text = vault.cachedRead(dest.path) ?? "";
+            return `<div class="internal-embed markdown-embed"><div class="markdown-embed-title">${escape(stem(dest.path))}</div>${renderEmbedded(text, dest.path, vault)}</div>`;
+          }
+          const cls = dest ? "internal-link" : "internal-link is-unresolved";
+          return `<a class="${cls}" data-href="${escape(path + subpath)}" href="#">${label}</a>`;
+        },
+      },
+      {
+        name: "tag",
+        level: "inline",
+        start: (src: string) => src.match(/(^|\s)#[^\s#]/)?.index,
+        tokenizer(src: string) {
+          const m = /^#([\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*)/u.exec(src);
+          if (m) return { type: "tag", raw: m[0], text: m[1] };
+          return undefined;
+        },
+        renderer: (token) => `<a class="tag" data-tag="#${escape(token.text)}" href="#">#${escape(token.text)}</a>`,
+      },
+      {
+        name: "highlight",
+        level: "inline",
+        start: (src: string) => src.indexOf("=="),
+        tokenizer(src: string) {
+          const m = /^==(?!\s)([^=\n]+?)==/.exec(src);
+          if (m) return { type: "highlight", raw: m[0], text: m[1], tokens: this.lexer.inlineTokens(m[1]) };
+          return undefined;
+        },
+        renderer(token) {
+          return `<mark>${this.parser.parseInline(token.tokens ?? [])}</mark>`;
+        },
+      },
+    ],
+    renderer: {
+      heading({ tokens, depth, text }) {
+        return `<h${depth} data-heading="${escape(text)}" id="${escape(slugifyHeading(text))}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
+      },
+      blockquote({ tokens }) {
+        const first = tokens[0];
+        const callout =
+          first?.type === "paragraph" ? /^\[!([\w-]+)\]([+-]?)[ \t]*(.*)/.exec((first as Tokens.Paragraph).text) : null;
+        if (!callout) return `<blockquote>${this.parser.parse(tokens)}</blockquote>`;
+
+        const [line, type, , title] = callout;
+        const paragraph = first as Tokens.Paragraph;
+        const rest = paragraph.text.slice(line.length).replace(/^\n/, "");
+        const body = [
+          ...(rest ? [{ ...paragraph, text: rest, raw: rest, tokens: marked.Lexer.lexInline(rest) }] : []),
+          ...tokens.slice(1),
+        ];
+        const name = type.toLowerCase();
+        const heading = title || name.charAt(0).toUpperCase() + name.slice(1);
+        return `<div class="callout" data-callout="${escape(name)}"><div class="callout-title">${escape(heading)}</div><div class="callout-content">${this.parser.parse(body as Tokens.Generic[])}</div></div>`;
+      },
+      link({ href, title, tokens }) {
+        const text = this.parser.parseInline(tokens);
+        if (/^[a-z][a-z0-9+.-]*:/i.test(href)) {
+          return `<a class="external-link" href="${escape(href)}" target="_blank" rel="noopener noreferrer"${title ? ` title="${escape(title)}"` : ""}>${text}</a>`;
+        }
+        return `<a class="internal-link" data-href="${escape(decodeSafe(href))}" href="#">${text}</a>`;
+      },
+      image({ href, text }) {
+        if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return `<img src="${escape(href)}" alt="${escape(text)}">`;
+        const dest = vault.getFirstLinkpathDest(decodeSafe(href), sourcePath);
+        return dest ? `<img src="${escape(api.files.rawUrl(vault.id, dest.path))}" alt="${escape(text)}">` : "";
+      },
+      listitem(item) {
+        const body = this.parser.parse(item.tokens);
+        if (!item.task) return `<li>${body}</li>\n`;
+        return `<li class="task-list-item${item.checked ? " is-checked" : ""}" data-task="${item.checked ? "x" : " "}">${body}</li>\n`;
+      },
+      checkbox({ checked }) {
+        return `<input type="checkbox" class="task-list-item-checkbox"${checked ? " checked" : ""}> `;
+      },
+    },
+  });
+
+  const body = stripFrontmatter(source);
+  const html = marked.parse(body, { async: false }) as string;
+  return DOMPurify.sanitize(html, { ADD_ATTR: ["target", "data-href", "data-tag", "data-heading", "data-callout", "data-task"] });
+}
+
+let embedDepth = 0;
+function renderEmbedded(text: string, path: string, vault: VaultStore) {
+  if (embedDepth > 2) return "";
+  embedDepth++;
+  try {
+    return renderMarkdown(text, path, vault);
+  } finally {
+    embedDepth--;
+  }
+}
+
+function stripFrontmatter(source: string) {
+  if (!source.startsWith("---")) return source;
+  const end = source.indexOf("\n---", 3);
+  if (end < 0) return source;
+  const after = source.indexOf("\n", end + 4);
+  return after < 0 ? "" : source.slice(after + 1);
+}
+
+function decodeSafe(text: string) {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}

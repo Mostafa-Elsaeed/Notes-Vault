@@ -1,0 +1,72 @@
+using Microsoft.AspNetCore.Identity;
+
+namespace NotesVault.Data;
+
+public class AppUser : IdentityUser<Guid>
+{
+	public List<Vault> Vaults { get; set; } = [];
+}
+
+/// <summary>
+/// A vault is the unit Obsidian works with: a tree of files and folders.
+/// Here it is stored in the database instead of on disk, and every vault belongs to one user.
+/// </summary>
+public class Vault
+{
+	public Guid Id { get; set; }
+	public Guid OwnerId { get; set; }
+	public AppUser? Owner { get; set; }
+	public required string Name { get; set; }
+	public DateTime CreatedAt { get; set; }
+	public List<VaultEntry> Entries { get; set; } = [];
+}
+
+public enum EntryKind
+{
+	File = 0,
+	Folder = 1,
+}
+
+/// <summary>
+/// One file or folder in a vault, addressed by its vault-relative path (e.g. "Projects/Ideas.md"),
+/// the same way Obsidian's TAbstractFile is. Plugin data and settings live in the vault too, under ".obsidian/".
+/// </summary>
+public class VaultEntry
+{
+	public Guid Id { get; set; }
+	public Guid VaultId { get; set; }
+	public Vault? Vault { get; set; }
+
+	/// <summary>Normalised path as the user typed it ("Folder/Note.md").</summary>
+	public required string Path { get; set; }
+
+	/// <summary>Lower-case path, unique per vault. Keeps uniqueness rules identical on SQLite and PostgreSQL.</summary>
+	public required string PathKey { get; set; }
+
+	public EntryKind Kind { get; set; }
+
+	/// <summary>Text content for text files (markdown, json, css, js...).</summary>
+	public string? Content { get; set; }
+
+	/// <summary>Bytes for binary attachments (images, pdf...). Null for text files and folders.</summary>
+	public byte[]? BinaryContent { get; set; }
+
+	public long Size { get; set; }
+	public DateTime CreatedAt { get; set; }
+	public DateTime ModifiedAt { get; set; }
+
+	/// <summary>Incremented on every write; used for optimistic concurrency between tabs/devices.</summary>
+	public int Version { get; set; }
+
+	public List<EntryRevision> Revisions { get; set; } = [];
+}
+
+/// <summary>Snapshot of a text file's previous content (note history, as in Trilium).</summary>
+public class EntryRevision
+{
+	public Guid Id { get; set; }
+	public Guid EntryId { get; set; }
+	public VaultEntry? Entry { get; set; }
+	public required string Content { get; set; }
+	public DateTime CreatedAt { get; set; }
+}

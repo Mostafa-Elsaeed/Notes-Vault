@@ -1,0 +1,59 @@
+# syntax=docker/dockerfile:1
+#
+# One image with both parts of Notes Vault:
+#   - the ASP.NET Core API, listening only inside the container on 127.0.0.1:5213
+#   - the Next.js server on port 3000, which serves the UI and proxies /api to the API
+# Data (SQLite database, login cookie keys) lives in /data.
+
+# ---------- API ----------
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api-build
+WORKDIR /src
+COPY backend/ ./
+RUN dotnet publish src/NotesVault.Api -c Release -o /out /p:UseAppHost=false
+
+# ---------- web ----------
+FROM node:24-bookworm-slim AS web-build
+WORKDIR /src
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+# Rewrites are baked in at build time: point /api at the API inside the container.
+ENV BACKEND_URL=http://127.0.0.1:5213 \
+    NEXT_TELEMETRY_DISABLED=1
+RUN npm run build
+
+FROM node:24-bookworm-slim AS node-runtime
+
+# ---------- runtime ----------
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
+
+WORKDIR /app
+COPY --from=api-build /out ./api
+COPY --from=web-build /src/.next/standalone ./web
+COPY --from=web-build /src/.next/static ./web/.next/static
+COPY --from=web-build /src/public ./web/public
+COPY docker/entrypoint.sh /entrypoint.sh
+
+RUN chmod +x /entrypoint.sh \
+    && mkdir -p /data \
+    && chown -R app:app /data
+
+ENV ASPNETCORE_ENVIRONMENT=Production \
+    Database__Provider=Sqlite \
+    ConnectionStrings__Notes="Data Source=/data/notes.db" \
+    DataProtection__KeysPath=/data/keys \
+    Auth__AllowRegistration=true \
+    NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000
+
+# "app" is the unprivileged user that ships with the .NET images.
+USER app
+VOLUME ["/data"]
+EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+ENTRYPOINT ["/entrypoint.sh"]

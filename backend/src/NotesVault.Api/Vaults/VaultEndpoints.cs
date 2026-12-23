@@ -1,0 +1,107 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.StaticFiles;
+
+namespace NotesVault.Api.Vaults;
+
+public static class VaultEndpoints
+{
+	public const long MaxUploadBytes = 50 * 1024 * 1024;
+
+	private static readonly FileExtensionContentTypeProvider ContentTypes = new();
+
+	public static IEndpointRouteBuilder MapVaultEndpoints(this IEndpointRouteBuilder app)
+	{
+		var vaults = app.MapGroup("/api/vaults").RequireAuthorization().WithTags("Vaults");
+
+		vaults.MapGet("/", (ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
+			svc.ListVaultsAsync(UserId(user), ct));
+
+		vaults.MapPost("/", async (VaultNameRequest body, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
+		{
+			var vault = await svc.CreateVaultAsync(UserId(user), body.Name, ct);
+			return Results.Created($"/api/vaults/{vault.Id}", vault);
+		});
+
+		vaults.MapPatch("/{vaultId:guid}", (Guid vaultId, VaultNameRequest body, ClaimsPrincipal user, VaultService svc,
+			CancellationToken ct) => svc.RenameVaultAsync(UserId(user), vaultId, body.Name, ct));
+
+		vaults.MapDelete("/{vaultId:guid}", async (Guid vaultId, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
+		{
+			await svc.DeleteVaultAsync(UserId(user), vaultId, ct);
+			return Results.NoContent();
+		});
+
+		// ---- entries (Obsidian's Vault / DataAdapter operations) ----
+		var vault = vaults.MapGroup("/{vaultId:guid}");
+
+		vault.MapGet("/entries", (Guid vaultId, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
+			svc.ListEntriesAsync(UserId(user), vaultId, ct));
+
+		vault.MapGet("/files", (Guid vaultId, string? path, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
+			svc.ReadTextAsync(UserId(user), vaultId, path, ct));
+
+		vault.MapPut("/files", (Guid vaultId, WriteFileRequest body, ClaimsPrincipal user, VaultService svc,
+			CancellationToken ct) => svc.WriteTextAsync(UserId(user), vaultId, body.Path, body.Content, body.ExpectedVersion, ct));
+
+		vault.MapGet("/raw", async (Guid vaultId, string? path, HttpContext http, VaultService svc, CancellationToken ct) =>
+		{
+			var (bytes, filePath) = await svc.ReadBinaryAsync(UserId(http.User), vaultId, path, ct);
+			if (!ContentTypes.TryGetContentType(filePath, out var contentType))
+			{
+				contentType = "application/octet-stream";
+			}
+
+			// User-uploaded content is served from the app's origin: never let it run scripts (e.g. .html, .svg).
+			http.Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'";
+			http.Response.Headers.XContentTypeOptions = "nosniff";
+			return Results.Bytes(bytes, contentType);
+		});
+
+		vault.MapPut("/raw", async (Guid vaultId, string? path, HttpRequest request, VaultService svc, CancellationToken ct) =>
+		{
+			if (request.ContentLength > MaxUploadBytes)
+			{
+				return Results.Problem($"Files larger than {MaxUploadBytes / 1024 / 1024} MB are not accepted.",
+					statusCode: StatusCodes.Status413PayloadTooLarge);
+			}
+
+			using var buffer = new MemoryStream();
+			await request.Body.CopyToAsync(buffer, ct);
+			if (buffer.Length > MaxUploadBytes)
+			{
+				return Results.Problem($"Files larger than {MaxUploadBytes / 1024 / 1024} MB are not accepted.",
+					statusCode: StatusCodes.Status413PayloadTooLarge);
+			}
+
+			return Results.Ok(await svc.WriteBinaryAsync(UserId(request.HttpContext.User), vaultId, path, buffer.ToArray(), ct));
+		});
+
+		vault.MapPost("/folders", (Guid vaultId, FolderRequest body, ClaimsPrincipal user, VaultService svc,
+			CancellationToken ct) => svc.CreateFolderAsync(UserId(user), vaultId, body.Path, ct));
+
+		vault.MapPost("/rename", (Guid vaultId, RenameRequest body, ClaimsPrincipal user, VaultService svc,
+			CancellationToken ct) => svc.RenameAsync(UserId(user), vaultId, body.From, body.To, ct));
+
+		vault.MapDelete("/entries", async (Guid vaultId, string? path, ClaimsPrincipal user, VaultService svc,
+			CancellationToken ct) =>
+		{
+			await svc.DeleteAsync(UserId(user), vaultId, path, ct);
+			return Results.NoContent();
+		});
+
+		vault.MapGet("/revisions", (Guid vaultId, string? path, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
+			svc.ListRevisionsAsync(UserId(user), vaultId, path, ct));
+
+		vault.MapGet("/revisions/{revisionId:guid}", (Guid vaultId, Guid revisionId, ClaimsPrincipal user, VaultService svc,
+			CancellationToken ct) => svc.GetRevisionAsync(UserId(user), vaultId, revisionId, ct));
+
+		vault.MapGet("/search", (Guid vaultId, string? q, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
+			svc.SearchAsync(UserId(user), vaultId, q, ct));
+
+		return app;
+	}
+
+	private static Guid UserId(ClaimsPrincipal user) =>
+		Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)
+			?? throw new InvalidOperationException("Authenticated user has no id claim."));
+}

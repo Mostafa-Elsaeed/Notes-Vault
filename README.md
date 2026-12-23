@@ -1,0 +1,163 @@
+# Notes Vault
+
+A self-hosted, multi-user markdown knowledge base with an Obsidian-style interface.
+Notes live in a database (SQLite or PostgreSQL, chosen at deploy time) instead of a folder on disk.
+The server-side structure takes ideas from [Trilium](https://github.com/TriliumNext/trilium): notes in a
+database, revisions, one server for many devices.
+
+| Part | Stack |
+| --- | --- |
+| `backend/` | ASP.NET Core (.NET 10) minimal API, EF Core 10, ASP.NET Core Identity |
+| `frontend/` | Next.js 16 (App Router), React 19, CodeMirror 6, marked + DOMPurify, lucide icons |
+
+## What works (milestone 1)
+
+- Accounts: register, sign in (HttpOnly, SameSite=Strict cookie), sign out. Registration can be closed.
+- Several vaults per user. Every query is scoped to the signed-in owner, so another user's vault answers 404.
+- Obsidian-style workspace: ribbon, file explorer, tabs with back/forward history, left and right sidebars
+  you can resize, status bar, dark and light themes, accent colour.
+- Editor: CodeMirror 6 with **live preview** (syntax hidden except near the cursor), source mode,
+  `[[` link autocomplete, paste or drop images to upload, an editable inline title that renames the file.
+- Reading view: wikilinks, `![[embeds]]` (images and notes), `#tags`, `==highlights==`, `> [!callouts]`, tasks.
+- Clicking an unresolved link creates the note. Links resolve the way Obsidian does (shortest unambiguous path).
+- Backlinks (linked and unlinked mentions), outgoing links, outline, tag pane, full-text search (server side).
+- Quick switcher (Ctrl+O), command palette (Ctrl+P), hotkeys (Ctrl+N, Ctrl+E, Ctrl+W, Ctrl+T, F2, Alt+←/→).
+- Drag and drop in the file explorer, context menus, rename and move of folders with everything inside.
+- Version history: a copy of a note is kept at most every 10 minutes while it changes (last 50), and can be restored.
+- Optimistic concurrency: every write carries the version it was based on, and a stale write gets 409
+  instead of overwriting another device's change.
+
+## Deploying with Docker
+
+Every push to `main` runs the tests, builds one image containing the API and the web server, smoke-tests it
+against SQLite and PostgreSQL, and publishes it as `ghcr.io/mostafa-elsaeed/notes-vault:latest`
+(plus a `sha-…` tag, and a version tag for `v*` git tags). The image is built for `linux/amd64`.
+
+On your server, copy `docker-compose.yml` and `.env.example` (renamed to `.env`), then:
+
+```bash
+docker compose up -d                       # SQLite, data in the notes-data volume
+docker compose --profile postgres up -d    # PostgreSQL: first set DB_PROVIDER / DB_CONNECTION / POSTGRES_PASSWORD in .env
+```
+
+The app listens on port 3000 (`PORT` in `.env`). Put it behind your HTTPS reverse proxy and set
+`SECURE_COOKIE=true`; set `ALLOW_REGISTRATION=false` once your accounts exist.
+If the GitHub package is private, run `docker login ghcr.io` on the server first (or make the package public
+in the repository's Packages settings).
+
+Inside the container the API only listens on `127.0.0.1:5213`; the Next.js server on port 3000 serves the UI
+and proxies `/api` to it, so there is a single port to expose. Both run as the unprivileged `app` user.
+
+## Running it locally
+
+Requires the .NET 10 SDK and Node.js 20 or newer.
+
+```powershell
+cd backend
+dotnet run --project src/NotesVault.Api --launch-profile http     # API on http://localhost:5213
+```
+
+```powershell
+cd frontend
+npm install
+npm run dev                                                       # UI on http://localhost:3000
+```
+
+Open http://localhost:3000 and create an account. The first sign-in creates a "My Vault" with a welcome note.
+The frontend proxies `/api/*` to the backend (`BACKEND_URL`, default `http://localhost:5213`), so the browser
+only ever talks to one origin.
+
+## Choosing the database
+
+Configuration uses the normal ASP.NET Core sources (`appsettings.json`, environment variables, command line).
+
+| Setting | Environment variable | Values |
+| --- | --- | --- |
+| `Database:Provider` | `Database__Provider` | `Sqlite` (default) or `Postgres` |
+| `ConnectionStrings:Notes` | `ConnectionStrings__Notes` | e.g. `Data Source=/data/notes.db` or `Host=db;Database=notes;Username=notes;Password=...` |
+| `Database:MigrateOnStartup` | `Database__MigrateOnStartup` | `true` (default): apply migrations at startup |
+| `Auth:AllowRegistration` | `Auth__AllowRegistration` | `false` to close sign-ups once your accounts exist |
+| `Auth:SecureCookie` | `Auth__SecureCookie` | `true` behind HTTPS: always mark the login cookie Secure |
+| `DataProtection:KeysPath` | `DataProtection__KeysPath` | folder that keeps login cookies valid across restarts |
+
+Each provider has its own migrations project, because SQLite and PostgreSQL generate different SQL:
+`NotesVault.Migrations.Sqlite` and `NotesVault.Migrations.Postgres`. The model only uses features that behave
+the same on both (path uniqueness is case-insensitive through a lower-cased `PathKey` column, not a collation).
+
+After changing an entity, add a migration for **both** providers:
+
+```powershell
+cd backend
+dotnet ef migrations add <Name> --project src/NotesVault.Migrations.Sqlite --startup-project src/NotesVault.Api -- --Database:Provider=Sqlite
+```
+
+```powershell
+cd backend
+dotnet ef migrations add <Name> --project src/NotesVault.Migrations.Postgres --startup-project src/NotesVault.Api -- --Database:Provider=Postgres "--ConnectionStrings:Notes=Host=localhost;Database=x"
+```
+
+## Tests
+
+```powershell
+cd backend
+dotnet test
+```
+
+The API tests start the real app with real migrations on a throw-away SQLite file: auth, isolation between
+users, path traversal, nested folder creation, folder rename and move, delete, stale-write conflicts,
+revisions, search and sandboxed attachments.
+
+## Data model
+
+```
+AspNetUsers (Identity) 1─* vaults 1─* vault_entries 1─* entry_revisions
+```
+
+`vault_entries` holds both files and folders, addressed by vault-relative path ("Projects/Idea.md"), which is
+how Obsidian's `Vault` API addresses them too. Text files keep `Content`, attachments keep `BinaryContent`.
+Plugin settings and data will live in the same table under `.obsidian/`, exactly where Obsidian plugins expect them.
+
+## API
+
+All routes need the auth cookie except `/api/auth/*` and `/api/health`.
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| POST | `/api/auth/register`, `/api/auth/login?useCookies=true` | Identity endpoints |
+| GET | `/api/auth/me` · POST `/api/auth/logout` | Current user, sign out |
+| GET/POST | `/api/vaults` | List / create vaults |
+| PATCH/DELETE | `/api/vaults/{id}` | Rename / delete a vault |
+| GET | `/api/vaults/{id}/entries` | All files and folders (stat only) |
+| GET/PUT | `/api/vaults/{id}/files` | Read / write a text file (`expectedVersion` for concurrency) |
+| GET/PUT | `/api/vaults/{id}/raw?path=` | Read / upload an attachment (served with a sandbox CSP) |
+| POST | `/api/vaults/{id}/folders` · `/api/vaults/{id}/rename` | Create folder / rename or move |
+| DELETE | `/api/vaults/{id}/entries?path=` | Delete a file or folder |
+| GET | `/api/vaults/{id}/revisions?path=` · `/revisions/{revId}` | Version history |
+| GET | `/api/vaults/{id}/search?q=` | Search names and content |
+
+## Obsidian plugins: the plan for milestone 2
+
+Obsidian plugins are CommonJS bundles (`main.js`) that `require("obsidian")` and get an `App` object.
+The frontend is already shaped for that:
+
+- `VaultStore` mirrors `Vault` + `MetadataCache` (same event names: `create`, `modify`, `delete`, `rename`,
+  `changed`, `resolved`; same `getFirstLinkpathDest`, `resolvedLinks`, `getFileCache`).
+- `Events` has the same `on / off / offref / trigger` shape plugins use with `registerEvent`.
+- The DOM uses Obsidian's class names (`workspace-leaf`, `view-header`, `nav-file-title`, `markdown-preview-view`,
+  `cm-editor`...) and theme variables (`--background-primary`, `--text-normal`, `--interactive-accent`...),
+  so plugin and theme CSS has something to hook into. Icons are Lucide, the same set `setIcon` uses.
+
+Next steps: an `obsidian` module shim (`Plugin`, `PluginSettingTab`, `Setting`, `Modal`, `Notice`, `Menu`,
+`MarkdownView`, `TFile`/`TFolder`, `requestUrl`, `setIcon`, `normalizePath`...), a loader that evaluates
+`.obsidian/plugins/<id>/main.js` with a custom `require`, plugin install from the community list, and
+`registerEditorExtension` / `registerMarkdownPostProcessor` / `addCommand` / `addRibbonIcon` wired into the workspace.
+
+Limits to expect: this runs in a browser, so plugins marked `isDesktopOnly` or that use Node.js or Electron
+(`fs`, `child_process`, `electron`) cannot work. Plugins that also run on Obsidian mobile are the realistic
+target. Plugins can run arbitrary JavaScript in the page, so installing one must be an explicit, per-user choice.
+
+## Other next steps
+
+- Live preview widgets for callouts, tables and embeds; split panes; graph view; canvas.
+- Automatic link updates when a file is renamed.
+- Pushing changes made on another device to open sessions (SignalR) instead of reporting a conflict.

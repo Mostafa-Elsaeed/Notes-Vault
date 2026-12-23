@@ -1,0 +1,571 @@
+"use client";
+
+import {
+  Files,
+  FilePlus,
+  HelpCircle,
+  PanelLeft,
+  PanelRight,
+  Plus,
+  Search,
+  Settings,
+  Tags,
+  Terminal,
+  X,
+  ChevronsUpDown,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ApiError, type VaultInfo } from "@/lib/api";
+import { useSettings } from "@/lib/settings";
+import { isMarkdown, join, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
+import { parseLinktext } from "@/lib/vault/metadata";
+import { SaveQueue } from "@/lib/vault/SaveQueue";
+import { VaultStore } from "@/lib/vault/VaultStore";
+import { FileExplorer } from "./FileExplorer";
+import { useVaultSnapshot } from "./hooks";
+import { NoteView } from "./NoteView";
+import { Prompt } from "./Prompt";
+import { SettingsModal } from "./SettingsModal";
+import { RightSidebar, SearchView, TagsView } from "./Sidebars";
+import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeItem, Notices } from "./ui";
+import {
+  type Command,
+  type Layout,
+  type Leaf,
+  type LeftTab,
+  type Workspace as WorkspaceApi,
+  WorkspaceContext,
+  useWorkspace,
+} from "./WorkspaceContext";
+
+const newLeaf = (path: string | null = null, mode: Leaf["mode"] = "source"): Leaf => ({
+  id: Math.random().toString(36).slice(2),
+  path,
+  mode,
+  history: [path],
+  index: 0,
+});
+
+const layoutKey = (vaultId: string) => `notesvault.workspace.${vaultId}`;
+
+function loadLayout(vaultId: string): Layout {
+  const fallback = newLeaf();
+  const defaults: Layout = {
+    leaves: [fallback],
+    activeId: fallback.id,
+    leftOpen: true,
+    rightOpen: true,
+    leftTab: "files",
+    rightTab: "backlinks",
+    leftWidth: 280,
+    rightWidth: 300,
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(layoutKey(vaultId)) ?? "null") as Layout | null;
+    if (saved?.leaves?.length) return { ...defaults, ...saved };
+  } catch {
+    /* ignore corrupt layout */
+  }
+  return defaults;
+}
+
+export function Workspace({ vaultInfo, vaults, email }: { vaultInfo: VaultInfo; vaults: VaultInfo[]; email: string }) {
+  const vault = useMemo(() => new VaultStore(vaultInfo.id, vaultInfo.name), [vaultInfo.id, vaultInfo.name]);
+  useVaultSnapshot(vault);
+  const settings = useSettings();
+  const [layout, setLayoutState] = useState<Layout>(() => loadLayout(vaultInfo.id));
+  const [notices, setNotices] = useState<NoticeItem[]>([]);
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [dialog, setDialog] = useState<DialogRequest | null>(null);
+  const [prompt, setPrompt] = useState<"switcher" | "commands" | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState<false | "editor" | "vaults">(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const layoutRef = useRef(layout);
+
+  useEffect(() => {
+    layoutRef.current = layout;
+    localStorage.setItem(layoutKey(vaultInfo.id), JSON.stringify(layout));
+  }, [layout, vaultInfo.id]);
+
+  const notice = useCallback((message: string) => {
+    const id = Date.now() + Math.random();
+    setNotices((n) => [...n, { id, message }]);
+    setTimeout(() => setNotices((n) => n.filter((x) => x.id !== id)), 5000);
+  }, []);
+
+  const saves = useMemo(
+    () =>
+      new SaveQueue(
+        (path, content) => vault.modify(path, content),
+        (path, error) =>
+          notice(
+            error instanceof ApiError && error.status === 409
+              ? `"${stem(path)}" was changed somewhere else. Reload the page to get the latest version.`
+              : `Could not save "${stem(path)}": ${(error as Error).message}`,
+          ),
+      ),
+    [vault, notice],
+  );
+
+  useEffect(() => {
+    vault.load().catch((e) => setLoadError(e.message));
+  }, [vault]);
+
+  // Don't lose the last keystrokes when the tab is closed.
+  useEffect(() => {
+    const beforeUnload = (e: BeforeUnloadEvent) => {
+      if (saves.hasPending()) {
+        void saves.flush();
+        e.preventDefault();
+      }
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => window.removeEventListener("beforeunload", beforeUnload);
+  }, [saves]);
+
+  const setLayout = useCallback((update: (l: Layout) => Layout) => setLayoutState(update), []);
+  const activeLeaf = layout.leaves.find((l) => l.id === layout.activeId) ?? layout.leaves[0];
+
+  // ---------- actions ----------
+
+  const ws: WorkspaceApi = useMemo(() => {
+    const updateLeaf = (id: string, fn: (leaf: Leaf) => Leaf) =>
+      setLayout((l) => ({ ...l, leaves: l.leaves.map((leaf) => (leaf.id === id ? fn(leaf) : leaf)) }));
+
+    const openFile: WorkspaceApi["openFile"] = (path, options) => {
+      const current = layoutRef.current;
+      const active = current.leaves.find((l) => l.id === current.activeId) ?? current.leaves[0];
+      if (options?.newLeaf || !active) {
+        const leaf = newLeaf(path);
+        setLayout((l) => {
+          const at = l.leaves.findIndex((x) => x.id === l.activeId) + 1;
+          const leaves = [...l.leaves];
+          leaves.splice(at, 0, leaf);
+          return { ...l, leaves, activeId: leaf.id };
+        });
+        return;
+      }
+      if (active.path === path) return;
+      updateLeaf(active.id, (leaf) => {
+        const history = [...leaf.history.slice(0, leaf.index + 1), path];
+        return { ...leaf, path, history, index: history.length - 1 };
+      });
+    };
+
+    const askText = (title: string, value?: string, message?: string) =>
+      new Promise<string | null>((resolve) =>
+        setDialog({ kind: "text", title, value, message, resolve: (v) => resolve(typeof v === "string" ? v.trim() : null) }),
+      );
+
+    const askConfirm = (title: string, message: string, confirmText = "Delete") =>
+      new Promise<boolean>((resolve) =>
+        setDialog({ kind: "confirm", title, message, confirmText, danger: true, resolve: (v) => resolve(v === true) }),
+      );
+
+    const report = (error: unknown) => notice((error as Error).message);
+
+    const createNote = async (folder: string, name?: string, open: { newLeaf?: boolean } = {}) => {
+      const path = name ? join(folder, `${name}.md`) : vault.getAvailablePath(folder, "Untitled", "md");
+      try {
+        await vault.create(path, "");
+        openFile(path, open);
+        return path;
+      } catch (error) {
+        report(error);
+      }
+    };
+
+    const renameTo = async (from: string, to: string) => {
+      if (from === to) return true;
+      try {
+        await saves.flush(from);
+        await vault.rename(from, to);
+        const remap = (p: string | null) =>
+          p && (p.toLowerCase() === from.toLowerCase() || p.toLowerCase().startsWith(from.toLowerCase() + "/"))
+            ? to + p.slice(from.length)
+            : p;
+        setLayout((l) => ({
+          ...l,
+          leaves: l.leaves.map((leaf) => ({ ...leaf, path: remap(leaf.path), history: leaf.history.map(remap) })),
+        }));
+        return true;
+      } catch (error) {
+        report(error);
+        return false;
+      }
+    };
+
+    const commands: Command[] = [
+      { id: "file-explorer:new-file", name: "Create new note", hotkey: "Ctrl + N", run: () => void createNote(parentOf(activeLeaf.path ?? "")) },
+      { id: "workspace:new-tab", name: "New tab", hotkey: "Ctrl + T", run: () => api.newTab() },
+      { id: "switcher:open", name: "Quick switcher: Open quick switcher", hotkey: "Ctrl + O", run: () => setPrompt("switcher") },
+      { id: "global-search:open", name: "Search: Search in all files", hotkey: "Ctrl + Shift + F", run: () => api.showSearch("") },
+      { id: "markdown:toggle-preview", name: "Toggle reading view", hotkey: "Ctrl + E", run: () => toggleMode() },
+      { id: "workspace:close", name: "Close current tab", hotkey: "Ctrl + W", run: () => api.closeLeaf(layoutRef.current.activeId) },
+      { id: "app:toggle-left-sidebar", name: "Toggle left sidebar", run: () => setLayout((l) => ({ ...l, leftOpen: !l.leftOpen })) },
+      { id: "app:toggle-right-sidebar", name: "Toggle right sidebar", run: () => setLayout((l) => ({ ...l, rightOpen: !l.rightOpen })) },
+      { id: "app:open-settings", name: "Open settings", hotkey: "Ctrl + ,", run: () => setSettingsOpen("editor") },
+      { id: "workspace:edit-file-title", name: "Rename file", hotkey: "F2", run: () => activePath() && void api.renameEntry(activePath()!) },
+      { id: "app:delete-file", name: "Delete current file", run: () => activePath() && void api.deleteEntry(activePath()!) },
+      { id: "app:go-back", name: "Navigate back", hotkey: "Alt + ←", run: () => api.navigate(layoutRef.current.activeId, -1) },
+      { id: "app:go-forward", name: "Navigate forward", hotkey: "Alt + →", run: () => api.navigate(layoutRef.current.activeId, 1) },
+      { id: "theme:toggle", name: "Toggle light/dark mode", run: () => import("@/lib/settings").then((s) => s.updateSettings({ theme: s.getSettings().theme === "dark" ? "light" : "dark" })) },
+      { id: "outline:open", name: "Outline: Show outline", run: () => setLayout((l) => ({ ...l, rightOpen: true, rightTab: "outline" })) },
+      { id: "backlink:open", name: "Backlinks: Show backlinks", run: () => setLayout((l) => ({ ...l, rightOpen: true, rightTab: "backlinks" })) },
+      { id: "tag-pane:open", name: "Tags view: Show tags", run: () => setLayout((l) => ({ ...l, leftOpen: true, leftTab: "tags" })) },
+      { id: "file-explorer:open", name: "Files: Show file explorer", run: () => setLayout((l) => ({ ...l, leftOpen: true, leftTab: "files" })) },
+    ];
+
+    const activePath = () => {
+      const l = layoutRef.current;
+      return (l.leaves.find((x) => x.id === l.activeId) ?? l.leaves[0])?.path ?? null;
+    };
+
+    const toggleMode = () => {
+      const id = layoutRef.current.activeId;
+      updateLeaf(id, (leaf) => ({ ...leaf, mode: leaf.mode === "source" ? "preview" : "source" }));
+    };
+
+    const api: WorkspaceApi = {
+      vault,
+      vaults,
+      email,
+      layout,
+      setLayout,
+      activeLeaf,
+      saves,
+      commands,
+      openFile,
+      openLink: async (linktext, sourcePath, inNewLeaf) => {
+        const { path } = parseLinktext(linktext);
+        const dest = vault.getFirstLinkpathDest(path, sourcePath);
+        if (dest) return openFile(dest.path, { newLeaf: inNewLeaf });
+        if (!path) return;
+        // Clicking an unresolved link creates the note, like Obsidian.
+        const target = extension(path) ? path : `${path}.md`;
+        const problem = target.split("/").map(validateName).find(Boolean);
+        if (problem) return notice(problem);
+        try {
+          await vault.create(target, "");
+          openFile(target, { newLeaf: inNewLeaf });
+        } catch (error) {
+          report(error);
+        }
+      },
+      newNote: async (folder, options) => {
+        await createNote(folder ?? parentOf(activePath() ?? ""), undefined, options);
+      },
+      newFolder: async (folder = "") => {
+        const name = await askText("New folder name", "Untitled");
+        if (!name) return;
+        const problem = validateName(name);
+        if (problem) return notice(problem);
+        try {
+          await vault.createFolder(join(folder, name));
+        } catch (error) {
+          report(error);
+        }
+      },
+      renameEntry: async (path) => {
+        const entry = vault.getEntry(path);
+        if (!entry) return;
+        const md = entry.kind === "file" && isMarkdown(path);
+        const current = md ? stem(path) : basename(path);
+        const name = await askText(entry.kind === "folder" ? "Rename folder" : "Rename file", current);
+        if (!name || name === current) return;
+        const problem = validateName(name);
+        if (problem) return notice(problem);
+        await renameTo(path, join(parentOf(path), md ? `${name}.md` : name));
+      },
+      renameTo,
+      deleteEntry: async (path) => {
+        const entry = vault.getEntry(path);
+        if (!entry) return;
+        const what = entry.kind === "folder" ? `the folder "${basename(path)}" and everything in it` : `"${basename(path)}"`;
+        if (!(await askConfirm("Delete file", `Are you sure you want to delete ${what}? This cannot be undone.`))) return;
+        try {
+          await vault.delete(path);
+        } catch (error) {
+          report(error);
+        }
+      },
+      closeLeaf: (id) =>
+        setLayout((l) => {
+          const index = l.leaves.findIndex((x) => x.id === id);
+          let leaves = l.leaves.filter((x) => x.id !== id);
+          if (leaves.length === 0) leaves = [newLeaf()];
+          const activeId = l.activeId === id ? leaves[Math.min(index, leaves.length - 1)].id : l.activeId;
+          return { ...l, leaves, activeId };
+        }),
+      newTab: () => {
+        const leaf = newLeaf();
+        setLayout((l) => ({ ...l, leaves: [...l.leaves, leaf], activeId: leaf.id }));
+      },
+      setActiveLeaf: (id) => setLayout((l) => ({ ...l, activeId: id })),
+      setMode: (id, mode) => updateLeaf(id, (leaf) => ({ ...leaf, mode })),
+      navigate: (id, delta) =>
+        updateLeaf(id, (leaf) => {
+          const index = leaf.index + delta;
+          if (index < 0 || index >= leaf.history.length) return leaf;
+          return { ...leaf, index, path: leaf.history[index] };
+        }),
+      showSearch: (query) => {
+        setSearchQuery(query);
+        setLayout((l) => ({ ...l, leftOpen: true, leftTab: "search" }));
+      },
+      notice,
+      showMenu: (event, items) => setMenu({ x: event.clientX, y: event.clientY, items }),
+      askText,
+      askConfirm,
+      openPrompt: setPrompt,
+      openSettings: () => setSettingsOpen("editor"),
+      switchVault: (id) => {
+        void saves.flush().then(() => {
+          localStorage.setItem("notesvault.lastVault", id);
+          location.reload();
+        });
+      },
+      manageVaults: () => setSettingsOpen("vaults"),
+    };
+    return api;
+  }, [vault, vaults, email, layout, setLayout, activeLeaf, saves, notice]);
+
+  // ---------- hotkeys ----------
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      const run = (id: string) => {
+        e.preventDefault();
+        ws.commands.find((c) => c.id === id)?.run();
+      };
+      if (mod && !e.shiftKey && e.key.toLowerCase() === "p") return setPrompt("commands");
+      if (mod && !e.shiftKey && e.key.toLowerCase() === "o") return run("switcher:open");
+      if (mod && !e.shiftKey && e.key.toLowerCase() === "n") return run("file-explorer:new-file");
+      if (mod && !e.shiftKey && e.key.toLowerCase() === "e") return run("markdown:toggle-preview");
+      if (mod && !e.shiftKey && e.key.toLowerCase() === "w") return run("workspace:close");
+      if (mod && !e.shiftKey && e.key.toLowerCase() === "t") return run("workspace:new-tab");
+      if (mod && e.shiftKey && e.key.toLowerCase() === "f") return run("global-search:open");
+      if (mod && e.key === ",") return run("app:open-settings");
+      if (e.key === "F2") return run("workspace:edit-file-title");
+      if (e.altKey && e.key === "ArrowLeft") return run("app:go-back");
+      if (e.altKey && e.key === "ArrowRight") return run("app:go-forward");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ws]);
+
+  // ---------- theme ----------
+
+  useEffect(() => {
+    document.body.classList.toggle("theme-dark", settings.theme === "dark");
+    document.body.classList.toggle("theme-light", settings.theme === "light");
+    document.body.style.setProperty("--font-text-size", `${settings.fontSize}px`);
+    document.body.style.setProperty("--interactive-accent", settings.accentColor);
+    document.body.style.setProperty("--text-accent", settings.accentColor);
+  }, [settings]);
+
+  // ---------- sidebar resizing ----------
+
+  const startResize = (side: "left" | "right") => (e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const start = side === "left" ? layout.leftWidth : layout.rightWidth;
+    const move = (ev: MouseEvent) => {
+      const delta = side === "left" ? ev.clientX - startX : startX - ev.clientX;
+      const width = Math.max(180, Math.min(600, start + delta));
+      setLayout((l) => (side === "left" ? { ...l, leftWidth: width } : { ...l, rightWidth: width }));
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+      document.body.classList.remove("is-resizing");
+    };
+    document.body.classList.add("is-resizing");
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+  };
+
+  const leftTabs: { id: LeftTab; label: string; icon: React.ReactNode }[] = [
+    { id: "files", label: "Files", icon: <Files size={16} /> },
+    { id: "search", label: "Search", icon: <Search size={16} /> },
+    { id: "tags", label: "Tags", icon: <Tags size={16} /> },
+  ];
+
+  if (loadError) {
+    return (
+      <div className="app-loading">
+        <p>Could not open vault: {loadError}</p>
+        <button onClick={() => location.reload()}>Retry</button>
+      </div>
+    );
+  }
+
+  return (
+    <WorkspaceContext.Provider value={ws}>
+      <div className={`app-container${settings.readableLineLength ? " is-readable" : ""}`}>
+        <div className="horizontal-main-container">
+          <div className="workspace">
+            {/* Ribbon */}
+            <div className="workspace-ribbon side-dock-ribbon mod-left">
+              <button
+                className="clickable-icon sidebar-toggle-button"
+                aria-label={layout.leftOpen ? "Collapse" : "Expand"}
+                onClick={() => setLayout((l) => ({ ...l, leftOpen: !l.leftOpen }))}
+              >
+                <PanelLeft size={18} />
+              </button>
+              <div className="side-dock-actions">
+                <button className="clickable-icon side-dock-ribbon-action" aria-label="Open quick switcher" title="Open quick switcher" onClick={() => setPrompt("switcher")}>
+                  <ChevronsUpDown size={18} />
+                </button>
+                <button className="clickable-icon side-dock-ribbon-action" aria-label="Create new note" title="Create new note" onClick={() => ws.newNote()}>
+                  <FilePlus size={18} />
+                </button>
+                <button className="clickable-icon side-dock-ribbon-action" aria-label="Open command palette" title="Open command palette" onClick={() => setPrompt("commands")}>
+                  <Terminal size={18} />
+                </button>
+              </div>
+              <div className="side-dock-settings">
+                <button className="clickable-icon side-dock-ribbon-action" aria-label="Help" title="Keyboard shortcuts: Ctrl+P commands, Ctrl+O switch file, Ctrl+N new note, Ctrl+E reading view" onClick={() => setPrompt("commands")}>
+                  <HelpCircle size={18} />
+                </button>
+                <button className="clickable-icon side-dock-ribbon-action" aria-label="Settings" title="Settings" onClick={() => setSettingsOpen("editor")}>
+                  <Settings size={18} />
+                </button>
+              </div>
+            </div>
+
+            {/* Left sidebar */}
+            {layout.leftOpen && (
+              <div className="workspace-split mod-horizontal mod-sidedock mod-left-split" style={{ width: layout.leftWidth }}>
+                <div className="workspace-tab-header-container">
+                  {leftTabs.map((t) => (
+                    <div
+                      key={t.id}
+                      className={`workspace-tab-header clickable-icon${layout.leftTab === t.id ? " is-active" : ""}`}
+                      aria-label={t.label}
+                      title={t.label}
+                      onClick={() => setLayout((l) => ({ ...l, leftTab: t.id }))}
+                    >
+                      {t.icon}
+                    </div>
+                  ))}
+                </div>
+                <div className="workspace-leaf-content sidebar-content">
+                  {layout.leftTab === "files" && <FileExplorer />}
+                  {layout.leftTab === "search" && <SearchView query={searchQuery} setQuery={setSearchQuery} />}
+                  {layout.leftTab === "tags" && <TagsView />}
+                </div>
+                <div className="workspace-sidedock-vault-profile" onClick={() => setSettingsOpen("vaults")} title="Manage vaults">
+                  <ChevronsUpDown size={14} />
+                  <span className="workspace-drawer-vault-name">{vault.name}</span>
+                </div>
+                <div className="workspace-leaf-resize-handle" onMouseDown={startResize("left")} />
+              </div>
+            )}
+
+            {/* Root split: tabs + note */}
+            <div className="workspace-split mod-vertical mod-root">
+              <div className="workspace-tabs mod-top">
+                <div className="workspace-tab-header-container">
+                  <div className="workspace-tab-header-container-inner">
+                    {layout.leaves.map((leaf) => (
+                      <div
+                        key={leaf.id}
+                        className={`workspace-tab-header tappable${leaf.id === activeLeaf.id ? " is-active mod-active" : ""}`}
+                        onClick={() => ws.setActiveLeaf(leaf.id)}
+                        onAuxClick={(e) => e.button === 1 && ws.closeLeaf(leaf.id)}
+                        title={leaf.path ?? "New tab"}
+                      >
+                        <div className="workspace-tab-header-inner">
+                          <div className="workspace-tab-header-inner-title">
+                            {leaf.path ? (isMarkdown(leaf.path) ? stem(leaf.path) : basename(leaf.path)) : "New tab"}
+                          </div>
+                          <div
+                            className="workspace-tab-header-inner-close-button"
+                            aria-label="Close"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              ws.closeLeaf(leaf.id);
+                            }}
+                          >
+                            <X size={14} />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    <button className="clickable-icon workspace-tab-header-new-tab" aria-label="New tab" onClick={() => ws.newTab()}>
+                      <Plus size={16} />
+                    </button>
+                  </div>
+                  <div className="workspace-tab-header-spacer" />
+                  <button
+                    className="clickable-icon sidebar-toggle-button mod-right"
+                    aria-label={layout.rightOpen ? "Collapse" : "Expand"}
+                    onClick={() => setLayout((l) => ({ ...l, rightOpen: !l.rightOpen }))}
+                  >
+                    <PanelRight size={18} />
+                  </button>
+                </div>
+                <div className="workspace-tab-container">
+                  {layout.leaves.map((leaf) => (
+                    <div
+                      key={leaf.id}
+                      className={`workspace-leaf${leaf.id === activeLeaf.id ? " mod-active" : ""}`}
+                      style={{ display: leaf.id === activeLeaf.id ? undefined : "none" }}
+                    >
+                      {vault.loaded ? <NoteView leaf={leaf} /> : <div className="app-loading">Loading vault…</div>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Right sidebar */}
+            {layout.rightOpen && (
+              <div className="workspace-split mod-horizontal mod-sidedock mod-right-split" style={{ width: layout.rightWidth }}>
+                <div className="workspace-leaf-resize-handle" onMouseDown={startResize("right")} />
+                <RightSidebar />
+              </div>
+            )}
+          </div>
+        </div>
+        <StatusBar />
+      </div>
+
+      {prompt && <Prompt kind={prompt} onClose={() => setPrompt(null)} />}
+      {settingsOpen && <SettingsModal initial={settingsOpen} onClose={() => setSettingsOpen(false)} />}
+      {dialog && <Dialog request={dialog} onDone={() => setDialog(null)} />}
+      {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
+      <Notices notices={notices} dismiss={(id) => setNotices((n) => n.filter((x) => x.id !== id))} />
+    </WorkspaceContext.Provider>
+  );
+}
+
+function StatusBar() {
+  const { vault, activeLeaf, setLayout } = useWorkspace();
+  useVaultSnapshot(vault);
+  const path = activeLeaf.path;
+  const content = path ? vault.cachedRead(path) : undefined;
+  const words = content ? (content.match(/[\p{L}\p{N}']+/gu) ?? []).length : 0;
+  const backlinks = path ? vault.getBacklinks(path).length : 0;
+  return (
+    <div className="status-bar">
+      {path && content !== undefined && (
+        <>
+          <div
+            className="status-bar-item mod-clickable"
+            onClick={() => setLayout((l) => ({ ...l, rightOpen: true, rightTab: "backlinks" }))}
+          >
+            {backlinks} backlink{backlinks === 1 ? "" : "s"}
+          </div>
+          <div className="status-bar-item">{words.toLocaleString()} words</div>
+          <div className="status-bar-item">{content.length.toLocaleString()} characters</div>
+          <div className="status-bar-item">{activeLeaf.mode === "source" ? "Editing" : "Reading"}</div>
+        </>
+      )}
+    </div>
+  );
+}
