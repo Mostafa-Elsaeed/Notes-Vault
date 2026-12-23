@@ -7,7 +7,7 @@ database, revisions, one server for many devices.
 
 | Part | Stack |
 | --- | --- |
-| `backend/` | ASP.NET Core (.NET 10) minimal API, EF Core 10, ASP.NET Core Identity |
+| `backend/` | ASP.NET Core (.NET 11) minimal API, EF Core 11, ASP.NET Core Identity |
 | `frontend/` | Next.js 16 (App Router), React 19, CodeMirror 6, marked + DOMPurify, lucide icons |
 
 ## What works (milestone 1)
@@ -50,7 +50,7 @@ and proxies `/api` to it, so there is a single port to expose. Both run as the u
 
 ## Running it locally
 
-Requires the .NET 10 SDK and Node.js 20 or newer.
+Requires the .NET 11 SDK and Node.js 26 or newer.
 
 ```powershell
 cd backend

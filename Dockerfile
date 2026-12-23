@@ -6,13 +6,13 @@
 # Data (SQLite database, login cookie keys) lives in /data.
 
 # ---------- API ----------
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api-build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS api-build
 WORKDIR /src
 COPY backend/ ./
 RUN dotnet publish src/NotesVault.Api -c Release -o /out /p:UseAppHost=false
 
 # ---------- web ----------
-FROM node:24-bookworm-slim AS web-build
+FROM node:26-trixie-slim AS web-build
 WORKDIR /src
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
@@ -22,10 +22,10 @@ ENV BACKEND_URL=http://127.0.0.1:5213 \
     NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-FROM node:24-bookworm-slim AS node-runtime
+FROM node:26-trixie-slim AS node-runtime
 
 # ---------- runtime ----------
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 
 WORKDIR /app
