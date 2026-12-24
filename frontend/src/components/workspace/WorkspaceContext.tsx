@@ -5,6 +5,7 @@ import type { VaultInfo } from "@/lib/api";
 import type { PluginHost } from "@/lib/plugins/PluginHost";
 import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
+import type { Section } from "./SettingsModal";
 import type { MenuItem } from "./ui";
 
 export type ViewMode = "source" | "preview";
@@ -42,8 +43,8 @@ export interface Command {
   fromPlugin?: boolean;
 }
 
-/** Something opened on top of a note: its version slider or the share dialog. */
-export type NoteTool = { kind: "history" | "share"; path: string };
+/** Something opened on top of a note: its version slider, the share dialog or the AI dialog. */
+export type NoteTool = { kind: "history" | "share" | "ai"; path: string };
 
 export interface Workspace {
   vault: VaultStore;
@@ -79,7 +80,7 @@ export interface Workspace {
   askText: (title: string, value?: string, message?: string) => Promise<string | null>;
   askConfirm: (title: string, message: string, confirmText?: string) => Promise<boolean>;
   openPrompt: (kind: "switcher" | "commands") => void;
-  openSettings: () => void;
+  openSettings: (section?: Section) => void;
   switchVault: (id: string) => void;
   manageVaults: () => void;
 }

@@ -1,0 +1,56 @@
+namespace NotesVault.Api.Ai;
+
+/// <summary>Who provides the key. Set by the admin.</summary>
+public static class AiModes
+{
+	public const string Off = "off";
+	/// <summary>Everyone uses the connection the admin set up.</summary>
+	public const string Shared = "shared";
+	/// <summary>Each user sets up their own.</summary>
+	public const string Personal = "personal";
+
+	public static readonly string[] All = [Off, Shared, Personal];
+}
+
+public static class AiProviders
+{
+	public const string Anthropic = "anthropic";
+	public const string OpenAi = "openai";
+	public const string Gemini = "gemini";
+	/// <summary>Any server that speaks the OpenAI protocol: Ollama, LM Studio, OpenRouter...</summary>
+	public const string Custom = "custom";
+
+	/// <summary>The fixed address of each cloud provider; null for a custom server.</summary>
+	public static string? BaseUrl(string provider) => provider switch
+	{
+		Anthropic => "https://api.anthropic.com",
+		OpenAi => "https://api.openai.com/v1",
+		Gemini => "https://generativelanguage.googleapis.com/v1beta/openai",
+		_ => null,
+	};
+
+	public static bool IsKnown(string? provider) => provider is Anthropic or OpenAi or Gemini or Custom;
+}
+
+/// <summary>A connection as stored, without its key.</summary>
+public record AiConnectionDto(string Provider, string? BaseUrl, string Model, bool HasKey);
+
+/// <param name="ApiKey">Null keeps the stored key, as long as the provider and address stay the same.</param>
+public record AiConnectionRequest(string? Provider, string? BaseUrl, string? Model, string? ApiKey);
+
+public record AiStatusDto(string Mode, bool Available, string? Provider, string? Model, bool AllowCustomUrl, AiConnectionDto? Own);
+
+public record AiAdminDto(string Mode, bool AllowCustomUrl, AiConnectionDto? Shared);
+
+public record AiAdminRequest(string? Mode, bool AllowCustomUrl);
+
+public record AiRunRequest(string? Action, string? Text, string? Instruction = null, List<string>? KnownTags = null);
+
+/// <summary>One line of the answer stream.</summary>
+public record AiChunk(string? Text = null, string? Error = null, bool? Done = null);
+
+/// <summary>Everything needed to call a provider, with the key decrypted.</summary>
+public record AiTarget(string Provider, string BaseUrl, string Model, string? ApiKey);
+
+/// <summary>A provider failure, with a message meant for the user.</summary>
+public class AiException(string message) : Exception(message);

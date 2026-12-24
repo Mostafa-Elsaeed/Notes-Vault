@@ -32,6 +32,7 @@ import { GitHubRibbonButton, runGitHubSync } from "./GitHubSettings";
 import { SettingsModal, type Section } from "./SettingsModal";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { ShareDialog } from "./Sharing";
+import { getAiStatus, refreshAiStatus } from "@/lib/ai";
 import { useShareLoader } from "@/lib/shares";
 import { useScreen } from "@/lib/screen";
 import { PluginRibbon, PluginStatusBar } from "./plugins";
@@ -93,6 +94,7 @@ export function Workspace({
   const vault = useMemo(() => new VaultStore(vaultInfo.id, vaultInfo.name), [vaultInfo.id, vaultInfo.name]);
   useVaultSnapshot(vault);
   useShareLoader(vault);
+  useEffect(() => void refreshAiStatus().catch(() => {}), []);
   const settings = useSettings();
   const [layout, setLayoutState] = useState<Layout>(() => loadLayout(vaultInfo.id));
   const [notices, setNotices] = useState<NoticeItem[]>([]);
@@ -302,6 +304,7 @@ export function Workspace({
       { id: "app:delete-file", name: "Delete current file", run: () => activePath() && void api.deleteEntry(activePath()!) },
       { id: "file-recovery:open", name: "Show version history", run: () => openTool("history"), available: () => hasNote() },
       { id: "publish:share", name: "Share current note to web", run: () => openTool("share"), available: () => hasNote() },
+      { id: "ai:open", name: "AI: Summarize, rewrite, action items or tags", run: () => openTool("ai"), available: () => hasNote() && !aiOff() },
       { id: "app:go-back", name: "Navigate back", hotkey: "Alt + ←", run: () => api.navigate(layoutRef.current.activeId, -1) },
       { id: "app:go-forward", name: "Navigate forward", hotkey: "Alt + →", run: () => api.navigate(layoutRef.current.activeId, 1) },
       { id: "theme:toggle", name: "Toggle light/dark mode", run: () => import("@/lib/settings").then((s) => s.updateSettings({ theme: s.getSettings().theme === "dark" ? "light" : "dark" })) },
@@ -317,6 +320,7 @@ export function Workspace({
     };
 
     const hasNote = () => isMarkdown(activePath() ?? "");
+    const aiOff = () => getAiStatus()?.mode === "off";
     const openTool = (kind: NoteTool["kind"]) => {
       if (hasNote()) setNoteTool({ kind, path: activePath()! });
     };
@@ -431,7 +435,7 @@ export function Workspace({
       askText,
       askConfirm,
       openPrompt: setPrompt,
-      openSettings: () => setSettingsOpen("editor"),
+      openSettings: (section = "editor") => setSettingsOpen(section),
       switchVault: (id) => {
         void saves.flush().then(() => {
           localStorage.setItem("notesvault.lastVault", id);
