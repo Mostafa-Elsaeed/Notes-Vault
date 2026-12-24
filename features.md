@@ -117,3 +117,40 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
   - builds the image
   - smoke-tests the image on SQLite and on PostgreSQL
   - publishes to GHCR (and to Docker Hub once its secrets are added)
+
+## Planned features
+
+Not built yet. Each one will get its own milestone.
+
+1. **Flexible AI integration (local or cloud).** Use local models (Ollama, LM Studio) for full privacy, or a cloud
+   API (OpenAI, Anthropic, Gemini or any OpenAI-compatible endpoint). Summarize, rewrite, extract action items,
+   auto-tag, or chat with the vault. Every change is reviewed before it is saved.
+2. **Instant single-page public sharing.** Turn one note into a clean, read-only web page that needs no login, as an
+   open link or a password-protected link. The rest of the vault stays private.
+3. **Tablet-ready whiteboard with palm rejection.** An infinite canvas for a stylus (Apple Pencil, S-Pen). The pen
+   draws, finger touches only pan and zoom, and accidental palm marks are ignored.
+4. **Encrypted locked folders.** Folders protected by a passphrase. Their files are encrypted at rest and unlocked
+   for the current session only, and they are always left out of search, AI context and public sharing.
+5. **Smart web clipper and URL archiving.** Save a web page into the vault by pasting a URL or with a browser
+   extension.
+   - *Offline snapshot* (default): the page and its media are stored once, so the note survives if the page changes
+     or disappears.
+   - *Live link*: the page is refreshed when the note opens, and the last cached copy is shown if the site is down.
+6. **Built-in MCP server, one per user.** A Model Context Protocol endpoint limited to the user's own vault and
+   permissions. AI tools and coding agents (Claude Code, Cursor, local agents) can search, read and propose edits,
+   and every edit is reviewed before anything is overwritten.
+7. **Per-file and per-folder permissions.** Give other users on the server *Viewer* (read-only) or *Editor*
+   (read/write) access to single notes or folders, while personal folders stay private.
+8. **Voice-to-note and meeting transcription, 100% local.** Record from a phone or laptop. The audio is transcribed
+   on the server (Whisper / faster-whisper) with optional speaker labels, then summarized into takeaways and
+   `- [ ]` action items in today's note, with the original audio linked.
+9. **AI-aware infinite canvas ("read the whole board").** Select cards, PDFs, linked notes and drawings on the
+   whiteboard and ask the AI to analyse them together. It can spot connections, find gaps, or turn a brainstorm into
+   a structured Markdown document.
+10. **Time-travel slider for any note.** Every note keeps a server-side Git history, and a slider at the top of the
+    note scrubs through past versions in real time. No commit hashes or command line needed.
+11. **Dynamic "supertag" objects and automatic views.** Tags like `#book`, `#meeting` or `#project` add their own
+    frontmatter fields (author, rating, status, due date) and unlock Kanban, calendar and gallery views across the
+    vault. Everything stays plain Markdown.
+12. **Split-screen "research and cite" browser.** Open a clipped page or PDF next to a note. Highlighting a passage
+    drops it into the note as a blockquote that links back to the exact paragraph or page.
