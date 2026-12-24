@@ -5,6 +5,9 @@ import { useSyncExternalStore } from "react";
 /** Which sidebar the AI chat is in. */
 export type ChatPlace = "right" | "left" | "hidden";
 
+/** The readable text as a note, or the whole page with its design. */
+export type ClipAs = "article" | "saved" | "live";
+
 export interface AppSettings {
   theme: "dark" | "light";
   livePreview: boolean;
@@ -13,6 +16,10 @@ export interface AppSettings {
   showInlineTitle: boolean;
   accentColor: string;
   chatPlace: ChatPlace;
+  /** Where clipped web pages go. */
+  clipFolder: string;
+  clipImages: boolean;
+  clipAs: ClipAs;
 }
 
 const DEFAULTS: AppSettings = {
@@ -23,6 +30,9 @@ const DEFAULTS: AppSettings = {
   showInlineTitle: true,
   accentColor: "#8a5cf5",
   chatPlace: "right",
+  clipFolder: "Clippings",
+  clipImages: true,
+  clipAs: "article",
 };
 
 const STORAGE_KEY = "notesvault.settings";

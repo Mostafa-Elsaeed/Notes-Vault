@@ -12,6 +12,8 @@ database, revisions, one server for many devices.
 
 ## What works
 
+The full lists: [finished features](finished-features.md) and [future features](future-features.md).
+
 - Accounts: register, sign in (HttpOnly, SameSite=Strict cookie), sign out. Registration can be closed.
 - Several vaults per user. Every query is scoped to the signed-in owner, so another user's vault answers 404.
 - Obsidian-style workspace: ribbon, file explorer, tabs with back/forward history, left and right sidebars
@@ -27,6 +29,7 @@ database, revisions, one server for many devices.
 - Public sharing: one note as a read-only web page, as an open or a password-protected link.
 - AI on a note (summarize, rewrite, action items, tags) with Anthropic, OpenAI, Gemini or a local model (Ollama, LM Studio). Changes are reviewed before they are saved.
 - AI chat in the sidebar that answers questions from your notes and links to them.
+- Web clipper: save a web page as a readable note, or complete with its design: as a copy that works offline, or as a live view.
 - Connected AI apps: Claude, Claude Code, Cursor and other MCP apps can search and read a vault and suggest edits, with your own subscription there.
 - Optimistic concurrency: every write carries the version it was based on, and a stale write gets 409
   instead of overwriting another device's change.
@@ -136,6 +139,8 @@ The database tables are created and upgraded automatically when the container st
 | `GitHub__Enabled` | `true` | Default for the admin's "GitHub sync" switch |
 | `Plugins__Enabled` | `true` | Default for the admin's "Community plugins" switch (installing plugins) |
 | `Sharing__Enabled` | `true` | Default for the admin's "Public sharing" switch |
+| `Clipper__Enabled` | `true` | Default for the admin's "Web clipper" switch |
+| `Clipper__AllowPrivateAddresses` | `false` | Let users clip pages from the server's own network, such as a local wiki. Every user can then read web pages on that network |
 | `Mcp__Enabled` | `true` | Default for the admin's "Connected AI apps" switch |
 | `Ai__Mode` | `personal` | Default for who provides the AI key: `shared` (one key for all), `personal` (each user's own) or `off` |
 
@@ -352,6 +357,10 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | GET | `/api/ai` | Whether AI is available, and the user's own connection (without its key) |
 | PUT/DELETE | `/api/ai/connection` | The user's own provider, key and model |
 | POST | `/api/ai/models` · `/api/ai/run` | List a provider's models · run an action (streamed as JSON lines) |
+| POST | `/api/clip/page` | Download a web page for the clipper |
+| POST | `/api/vaults/{id}/clip/image` | Download an image into the vault |
+| POST | `/api/vaults/{id}/clip/saved-page` · `/update` | Save a whole page as one HTML file · replace it by the page as it is now |
+| POST | `/api/clip/live` | Whether a page can be shown from its site, or a fresh copy of it |
 | POST | `/api/mcp` | MCP server for connected AI apps; needs one of their keys instead of the cookie |
 | GET/POST/DELETE | `/api/mcp-keys` · `/{keyId}` | Keys of connected apps |
 | GET/DELETE | `/api/vaults/{id}/suggestions` · `/{suggestionId}` | Suggested changes: list / show / reject |

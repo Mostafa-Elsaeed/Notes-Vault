@@ -9,10 +9,11 @@ import { Component } from "@/lib/plugins/obsidian";
 import { useAiStatus } from "@/lib/ai";
 import { useShares } from "@/lib/shares";
 import { useSettings } from "@/lib/settings";
-import { basename, isImage, isMarkdown, join, key, parentOf, stem, validateName } from "@/lib/vault/paths";
+import { basename, extension, isImage, isMarkdown, join, key, parentOf, stem, validateName } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/api";
 import { AiDialog, type AiSource } from "./Ai";
 import { useVaultSnapshot } from "./hooks";
+import { PageView } from "./PageView";
 import { pluginMenuItems } from "./plugins";
 import { TimeTravel } from "./TimeTravel";
 import { type Leaf, useWorkspace } from "./WorkspaceContext";
@@ -45,6 +46,15 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
             </div>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (/^html?$/.test(extension(path))) {
+    return (
+      <div className="workspace-leaf-content" data-type="page">
+        <ViewHeader leaf={leaf} title={basename(path)} />
+        <PageView key={path} entry={entry} active={leaf.id === ws.activeLeaf.id} />
       </div>
     );
   }

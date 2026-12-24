@@ -102,7 +102,8 @@ public static class VaultEndpoints
 			contentType = "application/octet-stream";
 		}
 
-		http.Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'";
+		http.Response.Headers.ContentSecurityPolicy = "sandbox allow-popups allow-popups-to-escape-sandbox; "
+			+ "default-src 'none'; img-src 'self' data:; font-src data:; style-src 'unsafe-inline'";
 		http.Response.Headers.XContentTypeOptions = "nosniff";
 		return Results.Bytes(bytes, contentType);
 	}

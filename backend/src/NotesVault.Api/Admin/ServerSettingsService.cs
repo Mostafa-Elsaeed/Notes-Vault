@@ -5,7 +5,7 @@ namespace NotesVault.Api.Admin;
 
 /// <summary>Server-wide settings. Environment variables give the defaults; the admin panel can override them.</summary>
 public record ServerSettingsDto(bool AllowRegistration, bool GitHubSyncEnabled = true, bool PeerSyncEnabled = true, bool PluginsEnabled = true,
-	bool SharingEnabled = true, bool McpEnabled = true);
+	bool SharingEnabled = true, bool McpEnabled = true, bool ClipperEnabled = true);
 
 public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 {
@@ -15,6 +15,7 @@ public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 	private const string PluginsKey = "plugins.enabled";
 	private const string SharingKey = "sharing.enabled";
 	private const string McpKey = "mcp.enabled";
+	private const string ClipperKey = "clipper.enabled";
 
 	public async Task<ServerSettingsDto> GetAsync(CancellationToken ct = default)
 	{
@@ -25,7 +26,8 @@ public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 			PeerSyncEnabled: Bool(values, PeerSyncKey, config.GetValue("Peers:Enabled", true)),
 			PluginsEnabled: Bool(values, PluginsKey, config.GetValue("Plugins:Enabled", true)),
 			SharingEnabled: Bool(values, SharingKey, config.GetValue("Sharing:Enabled", true)),
-			McpEnabled: Bool(values, McpKey, config.GetValue("Mcp:Enabled", true)));
+			McpEnabled: Bool(values, McpKey, config.GetValue("Mcp:Enabled", true)),
+			ClipperEnabled: Bool(values, ClipperKey, config.GetValue("Clipper:Enabled", true)));
 	}
 
 	public async Task<ServerSettingsDto> UpdateAsync(ServerSettingsDto settings, CancellationToken ct = default)
@@ -36,6 +38,7 @@ public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 		await SetAsync(PluginsKey, settings.PluginsEnabled ? "true" : "false", ct);
 		await SetAsync(SharingKey, settings.SharingEnabled ? "true" : "false", ct);
 		await SetAsync(McpKey, settings.McpEnabled ? "true" : "false", ct);
+		await SetAsync(ClipperKey, settings.ClipperEnabled ? "true" : "false", ct);
 		await db.SaveChangesAsync(ct);
 		return await GetAsync(ct);
 	}

@@ -213,10 +213,15 @@ export class VaultStore extends Events {
 
   async upload(folder: string, file: File) {
     const path = this.getAvailablePath(folder, stem(file.name), extension(file.name));
-    const stat = await api.files.writeRaw(this.id, path, file);
+    return this.receiveFile(await api.files.writeRaw(this.id, path, file));
+  }
+
+  /** Takes over an attachment that is on the server already. */
+  receiveFile(stat: EntryStat) {
+    const isNew = !this.exists(stat.path);
     this.ensureFoldersLocally(stat.path);
     this.stats.set(key(stat.path), stat);
-    this.trigger("create", stat);
+    this.trigger(isNew ? "create" : "modify", stat);
     this.afterChange();
     return stat;
   }
