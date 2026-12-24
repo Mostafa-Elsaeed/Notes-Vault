@@ -122,6 +122,25 @@ public class PublicShare
 	public DateTime CreatedAt { get; set; }
 }
 
+/// <summary>How to reach an AI provider: one user's own connection, or the one the admin shares with everyone.</summary>
+public class AiConnection
+{
+	/// <summary>The user's id, or all zeros for the shared connection.</summary>
+	public Guid Id { get; set; }
+
+	/// <summary>Null for the shared connection.</summary>
+	public Guid? UserId { get; set; }
+
+	/// <summary>"anthropic", "openai", "gemini" or "custom".</summary>
+	public required string Provider { get; set; }
+
+	public required string BaseUrl { get; set; }
+	public required string Model { get; set; }
+
+	/// <summary>The API key, encrypted with the server's data-protection keys. Null when the server needs none.</summary>
+	public string? EncryptedKey { get; set; }
+}
+
 /// <summary>A vault's link to a GitHub repository for two-way sync (one link per vault).</summary>
 public class GitHubLink
 {

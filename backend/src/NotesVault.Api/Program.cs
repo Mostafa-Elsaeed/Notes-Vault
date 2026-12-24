@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using NotesVault.Api;
 using NotesVault.Api.Admin;
+using NotesVault.Api.Ai;
 using NotesVault.Api.Auth;
 using NotesVault.Api.Data;
 using NotesVault.Api.GitHub;
@@ -22,6 +23,7 @@ builder.Services.AddGitHubSync();
 builder.Services.AddPeerSync();
 builder.Services.AddPlugins();
 builder.Services.AddSharing();
+builder.Services.AddAi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<VaultExceptionHandler>();
 
@@ -53,6 +55,7 @@ app.MapPeerEndpoints();
 app.MapPluginEndpoints();
 app.MapVaultEndpoints();
 app.MapShareEndpoints();
+app.MapAiEndpoints();
 
 await app.MigrateNotesDatabaseAsync();
 await app.InitializeSetupAsync();

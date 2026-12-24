@@ -15,6 +15,7 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<VaultEntry> Entries => Set<VaultEntry>();
 	public DbSet<EntryRevision> Revisions => Set<EntryRevision>();
 	public DbSet<PublicShare> PublicShares => Set<PublicShare>();
+	public DbSet<AiConnection> AiConnections => Set<AiConnection>();
 	public DbSet<ServerSetting> ServerSettings => Set<ServerSetting>();
 	public DbSet<GitHubLink> GitHubLinks => Set<GitHubLink>();
 	public DbSet<GitHubSyncedFile> GitHubSyncedFiles => Set<GitHubSyncedFile>();
@@ -126,6 +127,16 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.HasIndex(x => x.Token).IsUnique();
 			e.HasIndex(x => x.EntryId).IsUnique();
 			e.HasOne(x => x.Entry).WithOne().HasForeignKey<PublicShare>(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<AiConnection>(e =>
+		{
+			e.ToTable("ai_connections");
+			e.Property(x => x.Id).ValueGeneratedNever();
+			e.Property(x => x.Provider).HasMaxLength(20);
+			e.Property(x => x.BaseUrl).HasMaxLength(500);
+			e.Property(x => x.Model).HasMaxLength(200);
+			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
 		});
 
 		builder.Entity<ServerSetting>(e =>

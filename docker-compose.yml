@@ -17,6 +17,9 @@ services:
       ConnectionStrings__Notes: ${DB_CONNECTION:-Data Source=/data/notes.db}
       Auth__AllowRegistration: ${ALLOW_REGISTRATION:-true}
       Auth__SecureCookie: ${SECURE_COOKIE:-false}
+    # Lets the AI feature reach Ollama or LM Studio on this machine as http://host.docker.internal:<port>/v1
+    extra_hosts:
+      - host.docker.internal:host-gateway
     volumes:
       - notes-data:/data
     depends_on:

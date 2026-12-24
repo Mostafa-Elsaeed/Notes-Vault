@@ -48,6 +48,48 @@ export interface PublicNote {
   images?: Record<string, string> | null;
 }
 
+export type AiProvider = "anthropic" | "openai" | "gemini" | "custom";
+export type AiMode = "off" | "shared" | "personal";
+export type AiAction = "summarize" | "rewrite" | "actions" | "tags";
+
+/** An AI connection as the server shows it: never with the key. */
+export interface AiConnection {
+  provider: AiProvider;
+  baseUrl: string | null;
+  model: string;
+  hasKey: boolean;
+}
+
+export interface AiConnectionInput {
+  provider: AiProvider;
+  baseUrl?: string;
+  model: string;
+  /** Left out: keep the stored key. */
+  apiKey?: string;
+}
+
+export interface AiStatus {
+  mode: AiMode;
+  available: boolean;
+  provider: AiProvider | null;
+  model: string | null;
+  allowCustomUrl: boolean;
+  own: AiConnection | null;
+}
+
+export interface AiAdmin {
+  mode: AiMode;
+  allowCustomUrl: boolean;
+  shared: AiConnection | null;
+}
+
+export interface AiRun {
+  action: AiAction;
+  text: string;
+  instruction?: string;
+  knownTags?: string[];
+}
+
 export interface SearchHit {
   path: string;
   snippet: string | null;
@@ -180,7 +222,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+async function send(url: string, init?: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -188,7 +230,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
       ...init,
       headers: init?.body && typeof init.body === "string" ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
     });
-  } catch {
+  } catch (e) {
+    if (init?.signal?.aborted) throw e;
     // The browser got no answer at all (offline, connection dropped, server restarting).
     throw new ApiError(0, "Could not reach the server. Check your connection and try again.");
   }
@@ -206,6 +249,11 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(response.status, message);
   }
+  return response;
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await send(url, init);
 
   if (response.status === 204 || response.headers.get("content-length") === "0") {
     return undefined as T;
@@ -242,6 +290,13 @@ export const api = {
     settings: () => request<ServerSettings>("/api/admin/settings"),
     saveSettings: (settings: ServerSettings) =>
       request<ServerSettings>("/api/admin/settings", { method: "PUT", body: json(settings) }),
+    ai: {
+      get: () => request<AiAdmin>("/api/admin/ai"),
+      update: (body: { mode: string; allowCustomUrl: boolean }) => request<AiAdmin>("/api/admin/ai", { method: "PUT", body: json(body) }),
+      save: (body: AiConnectionInput) => request<AiConnection>("/api/admin/ai/connection", { method: "PUT", body: json(body) }),
+      remove: () => request<void>("/api/admin/ai/connection", { method: "DELETE" }),
+      models: (body: AiConnectionInput) => request<string[]>("/api/admin/ai/models", { method: "POST", body: json(body) }),
+    },
     peers: () => request<PeerOverview>("/api/admin/peers"),
     renameServer: (name: string) => request<PeerOverview>("/api/admin/peers/name", { method: "PUT", body: json({ name }) }),
     createPeerKey: (name: string) =>
@@ -271,6 +326,14 @@ export const api = {
     directory: () => request<PluginDirectory>("/api/plugins/directory"),
     install: (vaultId: string, id: string) =>
       request<InstalledManifest>(`/api/vaults/${vaultId}/plugins`, { method: "POST", body: json({ id }) }),
+  },
+  ai: {
+    status: () => request<AiStatus>("/api/ai"),
+    save: (body: AiConnectionInput) => request<AiConnection>("/api/ai/connection", { method: "PUT", body: json(body) }),
+    remove: () => request<void>("/api/ai/connection", { method: "DELETE" }),
+    models: (body: AiConnectionInput) => request<string[]>("/api/ai/models", { method: "POST", body: json(body) }),
+    /** The answer is a stream; see runAi. */
+    run: (body: AiRun, signal: AbortSignal) => send("/api/ai/run", { method: "POST", body: json(body), signal }),
   },
   shares: {
     list: (vaultId: string) => request<NoteShare[]>(`/api/vaults/${vaultId}/shares`),

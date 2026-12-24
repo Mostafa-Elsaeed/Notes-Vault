@@ -1,15 +1,17 @@
 ﻿"use client";
 
-import { ArrowLeft, ArrowRight, BookOpen, Copy, FilePlus, Globe, History, MoreHorizontal, Pencil, PencilLine, Search, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Copy, FilePlus, Globe, History, MoreHorizontal, Pencil, PencilLine, Search, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { type EditorHandle, MarkdownEditor } from "@/components/editor/MarkdownEditor";
 import { api } from "@/lib/api";
 import { renderMarkdown } from "@/lib/markdown";
 import { Component } from "@/lib/plugins/obsidian";
+import { useAiStatus } from "@/lib/ai";
 import { useShares } from "@/lib/shares";
 import { useSettings } from "@/lib/settings";
 import { basename, isImage, isMarkdown, join, key, parentOf, stem, validateName } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/api";
+import { AiDialog, type AiSource } from "./Ai";
 import { useVaultSnapshot } from "./hooks";
 import { pluginMenuItems } from "./plugins";
 import { TimeTravel } from "./TimeTravel";
@@ -198,9 +200,28 @@ function MarkdownLeaf({
     await vault.modify(path, content, { keepRevision: true });
   };
 
+  const usingAi = loaded?.path === path && ws.noteTool?.kind === "ai" && key(ws.noteTool.path) === key(path) && ws.activeLeaf.id === leaf.id;
+
+  const readAiSource = (): AiSource => {
+    const view = leaf.mode === "source" ? editorHandle.current?.view : null;
+    if (!view) return { note: draft.current ?? "", selection: null };
+    const { from, to } = view.state.selection.main;
+    const note = view.state.doc.toString();
+    return { note, selection: note.slice(from, to).trim() ? { from, to } : null };
+  };
+
+  const applyAi = async (source: AiSource, content: string) => {
+    await saves.flush(path);
+    if (readAiSource().note !== source.note) {
+      throw new Error("The note has changed in the meantime, so nothing was saved. Reject this and run it again.");
+    }
+    await restoreVersion(content);
+  };
+
   return (
     <div className="workspace-leaf-content" data-type="markdown" data-mode={leaf.mode}>
       <ViewHeader leaf={leaf} title={title} folder={parentOf(path)} path={path} />
+      {usingAi && <AiDialog path={path} readSource={readAiSource} onApply={applyAi} onClose={() => ws.setNoteTool(null)} />}
       {travelling && (
         <div className={`view-content${readable ? " is-readable-line-width" : ""}`}>
           <TimeTravel
@@ -325,6 +346,7 @@ const withSeparator = <T extends object>(items: T[]) => (items.length ? [{ separ
 function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; folder?: string; path?: string }) {
   const ws = useWorkspace();
   const shared = useShares(ws.vault.id).some((s) => path && key(s.path) === key(path));
+  const aiOff = useAiStatus()?.mode === "off";
   const canBack = leaf.index > 0;
   const canForward = leaf.index < leaf.history.length - 1;
 
@@ -332,6 +354,7 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
     if (!path) return;
     ws.showMenu(e, [
       { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(path) },
+      ...(aiOff || !isMarkdown(path) ? [] : [{ title: "AI…", icon: <Sparkles size={16} />, onClick: () => ws.setNoteTool({ kind: "ai", path }) }]),
       { title: "Version history", icon: <History size={16} />, onClick: () => ws.setNoteTool({ kind: "history", path }) },
       { title: shared ? "Sharing options…" : "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path }) },
       { title: "Find in vault", icon: <Search size={16} />, onClick: () => ws.showSearch(stem(path)) },

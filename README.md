@@ -25,6 +25,7 @@ database, revisions, one server for many devices.
 - Drag and drop in the file explorer, context menus, rename and move of folders with everything inside.
 - Version history: a slider scrubs through a note's past versions, shows what changed and restores any of them.
 - Public sharing: one note as a read-only web page, as an open or a password-protected link.
+- AI on a note (summarize, rewrite, action items, tags) with Anthropic, OpenAI, Gemini or a local model (Ollama, LM Studio). Changes are reviewed before they are saved.
 - Optimistic concurrency: every write carries the version it was based on, and a stale write gets 409
   instead of overwriting another device's change.
 - First-run admin account (setup token in the log) and an admin panel: users, sign-ups, stats.
@@ -133,6 +134,7 @@ The database tables are created and upgraded automatically when the container st
 | `GitHub__Enabled` | `true` | Default for the admin's "GitHub sync" switch |
 | `Plugins__Enabled` | `true` | Default for the admin's "Community plugins" switch (installing plugins) |
 | `Sharing__Enabled` | `true` | Default for the admin's "Public sharing" switch |
+| `Ai__Mode` | `personal` | Default for who provides the AI key: `shared` (one key for all), `personal` (each user's own) or `off` |
 
 To update: `docker compose pull && docker compose up -d`.
 
@@ -276,12 +278,29 @@ revisions, search and sandboxed attachments. Plugin installs are tested against 
 The frontend tests (Vitest) load a test plugin through the real plugin host. They check commands, settings,
 views, editor suggestions, post-processors and that turning a plugin off removes everything it added.
 
+## AI
+
+An admin chooses under **Settings → AI** (in the *Server (admin)* group) whether one key serves all users or every user
+adds their own. Supported are Anthropic, OpenAI, Gemini and any server with an OpenAI-compatible API.
+
+For a local model, choose **Local or other server** and enter the address as the Notes Vault server sees it:
+
+| | Notes Vault without Docker | Notes Vault in Docker |
+| --- | --- | --- |
+| Ollama | `http://localhost:11434/v1` | `http://host.docker.internal:11434/v1` |
+| LM Studio | `http://localhost:1234/v1` | `http://host.docker.internal:1234/v1` |
+
+On Linux, `host.docker.internal` needs `extra_hosts: ["host.docker.internal:host-gateway"]` on the `notes-vault` service
+(the repository's compose file has it), and Ollama has to accept connections from Docker (`OLLAMA_HOST=0.0.0.0`; keep
+its port closed to the internet). Ollama's default context is short; for long notes, create a model with a larger `num_ctx`.
+
 ## Data model
 
 ```
 AspNetUsers (Identity) 1─* vaults 1─* vault_entries 1─* entry_revisions
                                       vault_entries 1─0..1 public_shares
                            vaults 1─0..1 github_links 1─* github_synced_files
+AspNetUsers 1─0..1 ai_connections (plus one row shared by all users)
 server_settings (key/value, set from the admin panel)
 peer_links 1─* peer_entry_bases · sync_tombstones · peer_user_aliases (server sync)
 ```
@@ -309,6 +328,11 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | GET/PUT/DELETE | `/api/vaults/{id}/shares` | Public links: list / share a note or change its password / stop |
 | GET | `/api/public/shares/{token}` · `/images/{imageId}` | A shared note and its images, for visitors |
 | POST | `/api/public/shares/{token}/unlock` | Open a password-protected note |
+| GET | `/api/ai` | Whether AI is available, and the user's own connection (without its key) |
+| PUT/DELETE | `/api/ai/connection` | The user's own provider, key and model |
+| POST | `/api/ai/models` · `/api/ai/run` | List a provider's models · run an action (streamed as JSON lines) |
+| GET/PUT | `/api/admin/ai` | Who provides the key |
+| PUT/DELETE/POST | `/api/admin/ai/connection` · `/models` | The connection shared by all users |
 | GET | `/api/vaults/{id}/search?q=` | Search names and content |
 | GET/PUT/DELETE | `/api/vaults/{id}/github` · POST `/github/sync` | GitHub link settings / sync now |
 | GET/POST | `/api/setup` | First-run status / create the admin with the setup token |

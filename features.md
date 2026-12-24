@@ -67,6 +67,19 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
 - Password guessing is limited to 10 attempts a minute per link. Changing the password locks out earlier visitors.
 - The admin can turn public sharing off for the whole server, which stops all links at once.
 
+## AI
+
+- **AI…** in a note's menu (or the command palette) works on the whole note or on the selected text: summarize, find
+  action items, suggest tags, fix spelling, make clearer or shorter, or rewrite with your own instruction.
+- **Every change is reviewed first**: the answer is shown as added and removed lines, and nothing is saved until you
+  accept it. The text it replaces is kept in the version history. Unfinished answers can never be accepted.
+- Providers: **Anthropic, OpenAI, Gemini**, or any server with an OpenAI-compatible API, which includes local models
+  with **Ollama** and **LM Studio**.
+- The admin chooses who provides the key: **one key for all users**, **every user adds their own**, or AI off.
+- Keys are stored encrypted, never returned by the API, and only sent to the provider they were entered for.
+- Users can only connect their own server addresses when the admin allows it, because the requests come from the
+  Notes Vault server. Each user can make 20 requests a minute.
+
 ## Community plugins
 
 - Browse Obsidian's official plugin directory (12,000+ plugins) and install with one click. The server downloads
@@ -136,15 +149,16 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
 
 ## Tests and CI
 
-- 75 backend tests that run the real API against throw-away SQLite databases. They cover:
+- 87 backend tests that run the real API against throw-away SQLite databases. They cover:
   - accounts, vaults, files, revisions and search
   - admin setup and the admin panel
   - GitHub sync, against an in-memory fake GitHub
   - server sync, with two real servers in one test
   - installing plugins, against a fake GitHub
   - public sharing and the version history
-- 29 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
-  what a public page shows and how versions are compared.
+  - AI settings and requests, against a fake provider
+- 38 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
+  what a public page shows, how versions are compared and how AI answers are put into a note.
 - GitHub Actions:
   - runs the backend and frontend tests, type-check and lint
   - builds the image
@@ -155,9 +169,8 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
 
 Not built yet. Each one will get its own milestone.
 
-1. **Flexible AI integration (local or cloud).** Use local models (Ollama, LM Studio) for full privacy, or a cloud
-   API (OpenAI, Anthropic, Gemini or any OpenAI-compatible endpoint). Summarize, rewrite, extract action items,
-   auto-tag, or chat with the vault. Every change is reviewed before it is saved.
+1. **Chat with the vault.** Ask questions across all notes and get answers that link to the notes they come from. Uses
+   the AI connection that is already set up.
 2. **Tablet-ready whiteboard with palm rejection.** An infinite canvas for a stylus (Apple Pencil, S-Pen). The pen
    draws, finger touches only pan and zoom, and accidental palm marks are ignored.
 3. **Encrypted locked folders.** Folders protected by a passphrase. Their files are encrypted at rest and unlocked

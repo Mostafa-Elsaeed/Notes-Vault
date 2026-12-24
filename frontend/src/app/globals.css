@@ -1401,6 +1401,51 @@ body {
   background: color-mix(in srgb, var(--color-red) 18%, transparent);
 }
 
+/* ---------- AI ---------- */
+
+.modal.mod-ai {
+  width: min(720px, 94vw);
+}
+.ai-actions,
+.ai-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.ai-tags {
+  gap: 8px 16px;
+}
+.ai-instruction {
+  display: flex;
+  gap: 8px;
+}
+.ai-instruction input,
+.ai-instruction select {
+  flex: 1;
+  min-width: 0;
+}
+.ai-instruction button {
+  flex: none;
+}
+.ai-preview {
+  max-height: 50vh;
+  min-height: 60px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 4px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ai-diff {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+}
+.ai-gap {
+  color: var(--text-faint);
+}
+
 /* ---------- public sharing ---------- */
 
 .view-action.is-shared {
