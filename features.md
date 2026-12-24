@@ -91,7 +91,7 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
 
 ## Deployment
 
-- One Docker image (`ghcr.io/mostafa-elsaeed/notes-vault`) with the Next.js frontend and the .NET API.
+- One Docker image (`ghcr.io/mostafa-elsaeed/notes-vault`) for `linux/amd64` and `linux/arm64`, with the Next.js frontend and the .NET API.
   The API is reached through `/api` on the same origin.
 - **SQLite** (default, in the `/data` volume) or **PostgreSQL**, chosen with `Database__Provider`.
 - Database migrations run automatically on startup for both databases.

@@ -17,7 +17,7 @@ Source code, issues and full documentation: https://github.com/Mostafa-Elsaeed/N
 | `1.2.3` | A released version (from a `v1.2.3` git tag) |
 | `sha-abc1234` | A build of one specific commit |
 
-Images are `linux/amd64`.
+Images are multi-arch: `linux/amd64` and `linux/arm64` (Raspberry Pi 4/5 with a 64-bit OS, Ampere, Graviton).
 
 ## Quick start (SQLite)
 

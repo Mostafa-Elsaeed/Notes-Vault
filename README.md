@@ -34,7 +34,7 @@ database, revisions, one server for many devices.
 
 Every push to `main` runs the tests, builds one image containing the API and the web server, smoke-tests it
 against SQLite and PostgreSQL, and publishes it as `ghcr.io/mostafa-elsaeed/notes-vault:latest`
-(plus a `sha-…` tag, and a version tag for `v*` git tags). The image is built for `linux/amd64`.
+(plus a `sha-…` tag, and a version tag for `v*` git tags). The image is multi-arch: `linux/amd64` and `linux/arm64` (Raspberry Pi 4/5 with a 64-bit OS, Ampere/Graviton, Apple silicon); Docker pulls the right one.
 
 ### Example: SQLite
 
