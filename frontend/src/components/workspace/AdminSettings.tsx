@@ -340,6 +340,12 @@ export function AdminServerSettings() {
           >
             <Toggle value={data.sharingEnabled} onChange={(sharingEnabled) => save({ sharingEnabled })} />
           </Setting>
+          <Setting
+            name="Connected AI apps"
+            description="Let users connect Claude, Claude Code and other MCP apps to their own vaults with a key. Turning it off blocks every key at once; the keys are kept."
+          >
+            <Toggle value={data.mcpEnabled} onChange={(mcpEnabled) => save({ mcpEnabled })} />
+          </Setting>
         </>
       )}
     </>

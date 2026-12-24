@@ -122,6 +122,51 @@ public class PublicShare
 	public DateTime CreatedAt { get; set; }
 }
 
+/// <summary>A key that lets an AI app read one vault through the MCP server.</summary>
+public class McpKey
+{
+	public Guid Id { get; set; }
+	public Guid VaultId { get; set; }
+	public Vault? Vault { get; set; }
+
+	/// <summary>Which app it is for, as the user calls it.</summary>
+	public required string Name { get; set; }
+
+	public required string KeyHash { get; set; }
+
+	/// <summary>Whether the app may suggest edits, which the user then reviews.</summary>
+	public bool CanSuggest { get; set; }
+
+	public DateTime CreatedAt { get; set; }
+	public DateTime? LastUsedAt { get; set; }
+}
+
+/// <summary>A change an AI app asked for, waiting for the user to accept or reject it.</summary>
+public class EditSuggestion
+{
+	public Guid Id { get; set; }
+	public Guid VaultId { get; set; }
+	public Vault? Vault { get; set; }
+
+	/// <summary>The note to change; null for a new note.</summary>
+	public Guid? EntryId { get; set; }
+	public VaultEntry? Entry { get; set; }
+
+	/// <summary>The path when it was suggested. An existing note may have been renamed since.</summary>
+	public required string Path { get; set; }
+
+	/// <summary>The text to replace; null for a new note or an addition to the end.</summary>
+	public string? OldText { get; set; }
+
+	public required string NewText { get; set; }
+	public string? Reason { get; set; }
+
+	/// <summary>Name of the key that was used.</summary>
+	public required string App { get; set; }
+
+	public DateTime CreatedAt { get; set; }
+}
+
 /// <summary>How to reach an AI provider: one user's own connection, or the one the admin shares with everyone.</summary>
 public class AiConnection
 {

@@ -26,6 +26,7 @@ database, revisions, one server for many devices.
 - Version history: a slider scrubs through a note's past versions, shows what changed and restores any of them.
 - Public sharing: one note as a read-only web page, as an open or a password-protected link.
 - AI on a note (summarize, rewrite, action items, tags) with Anthropic, OpenAI, Gemini or a local model (Ollama, LM Studio). Changes are reviewed before they are saved.
+- Connected AI apps: Claude, Claude Code, Cursor and other MCP apps can search and read a vault and suggest edits, with your own subscription there.
 - Optimistic concurrency: every write carries the version it was based on, and a stale write gets 409
   instead of overwriting another device's change.
 - First-run admin account (setup token in the log) and an admin panel: users, sign-ups, stats.
@@ -134,6 +135,7 @@ The database tables are created and upgraded automatically when the container st
 | `GitHub__Enabled` | `true` | Default for the admin's "GitHub sync" switch |
 | `Plugins__Enabled` | `true` | Default for the admin's "Community plugins" switch (installing plugins) |
 | `Sharing__Enabled` | `true` | Default for the admin's "Public sharing" switch |
+| `Mcp__Enabled` | `true` | Default for the admin's "Connected AI apps" switch |
 | `Ai__Mode` | `personal` | Default for who provides the AI key: `shared` (one key for all), `personal` (each user's own) or `off` |
 
 To update: `docker compose pull && docker compose up -d`.
@@ -294,12 +296,24 @@ On Linux, `host.docker.internal` needs `extra_hosts: ["host.docker.internal:host
 (the repository's compose file has it), and Ollama has to accept connections from Docker (`OLLAMA_HOST=0.0.0.0`; keep
 its port closed to the internet). Ollama's default context is short; for long notes, create a model with a larger `num_ctx`.
 
+## Connected AI apps
+
+Create a key in **Settings → Connected AI apps**. The page shows the address (`https://<your server>/api/mcp`) and the key.
+
+- **Claude app** (including the Pro plan): add a custom connector with the address, sign-in method *API key*, header
+  `authorization`, and the key. Anthropic's servers make the connection, so the address must be public https:// on port 443.
+- **Claude Code**: `claude mcp add --transport http notes-vault <address> --header "Authorization: Bearer <key>"`
+- **Other MCP apps**: Streamable HTTP, with the key as `Authorization: Bearer <key>` or `X-Api-Key: <key>`.
+
+Apps cannot change notes. What they suggest waits for a review, behind the robot icon in the left sidebar.
+
 ## Data model
 
 ```
 AspNetUsers (Identity) 1─* vaults 1─* vault_entries 1─* entry_revisions
                                       vault_entries 1─0..1 public_shares
                            vaults 1─0..1 github_links 1─* github_synced_files
+                           vaults 1─* mcp_keys · edit_suggestions (connected AI apps)
 AspNetUsers 1─0..1 ai_connections (plus one row shared by all users)
 server_settings (key/value, set from the admin panel)
 peer_links 1─* peer_entry_bases · sync_tombstones · peer_user_aliases (server sync)
@@ -331,6 +345,10 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | GET | `/api/ai` | Whether AI is available, and the user's own connection (without its key) |
 | PUT/DELETE | `/api/ai/connection` | The user's own provider, key and model |
 | POST | `/api/ai/models` · `/api/ai/run` | List a provider's models · run an action (streamed as JSON lines) |
+| POST | `/api/mcp` | MCP server for connected AI apps; needs one of their keys instead of the cookie |
+| GET/POST/DELETE | `/api/mcp-keys` · `/{keyId}` | Keys of connected apps |
+| GET/DELETE | `/api/vaults/{id}/suggestions` · `/{suggestionId}` | Suggested changes: list / show / reject |
+| POST | `/api/vaults/{id}/suggestions/{suggestionId}/accept` | Save a suggested change |
 | GET/PUT | `/api/admin/ai` | Who provides the key |
 | PUT/DELETE/POST | `/api/admin/ai/connection` · `/models` | The connection shared by all users |
 | GET | `/api/vaults/{id}/search?q=` | Search names and content |

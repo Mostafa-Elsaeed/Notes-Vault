@@ -1442,6 +1442,13 @@ body {
   font-family: var(--font-monospace);
   font-size: var(--font-ui-small);
 }
+.suggestion-position {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  color: var(--text-muted);
+}
 .ai-gap {
   color: var(--text-faint);
 }

@@ -15,10 +15,10 @@ import {
   runAi,
   useAiStatus,
 } from "@/lib/ai";
-import { diffLines } from "@/lib/diff";
 import { parseMetadata } from "@/lib/vault/metadata";
 import { stem } from "@/lib/vault/paths";
 import { useLoad } from "./AdminSettings";
+import { DiffView } from "./DiffView";
 import { Modal, Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -109,7 +109,6 @@ export function AiDialog({
 
   const text = answer ? cleanAnswer(answer.text, answer.source.note) : "";
   const proposal = useMemo(() => (answer?.done ? propose(answer.action, answer.source, text, skipped) : null), [answer, text, skipped]);
-  const changes = useMemo(() => (answer && proposal?.content ? diffLines(answer.source.note, proposal.content) : []), [answer, proposal]);
 
   const accept = async () => {
     if (!answer || !proposal?.content) return;
@@ -213,22 +212,7 @@ export function AiDialog({
           ))}
         </div>
       )}
-      {proposal?.content && (
-        <div className="ai-preview ai-diff">
-          {withoutFarLines(changes).map((line, i) =>
-            line ? (
-              <div key={i} className={`diff-line is-${line.type}`}>
-                <span className="diff-sign">{line.type === "added" ? "+" : line.type === "removed" ? "−" : ""}</span>
-                <span>{line.text || " "}</span>
-              </div>
-            ) : (
-              <div key={i} className="ai-gap">
-                ⋯
-              </div>
-            ),
-          )}
-        </div>
-      )}
+      {proposal?.content && <DiffView before={answer.source.note} after={proposal.content} />}
       {error && <p className="setting-error">{error}</p>}
       <div className="modal-button-container">
         {proposal?.content && (
@@ -276,15 +260,6 @@ function propose(action: AiAction, { note, selection }: AiSource, text: string, 
       content = applyRewrite(note, range, text);
   }
   return content === note ? { tags, nothing: tags ? undefined : "Nothing to change." } : { tags, content };
-}
-
-/** Unchanged lines far from a change are left out (null marks the gap). */
-function withoutFarLines<T extends { type: string }>(lines: T[], around = 2): (T | null)[] {
-  const near = new Set<number>();
-  lines.forEach((line, i) => {
-    if (line.type !== "same") for (let j = i - around; j <= i + around; j++) near.add(j);
-  });
-  return lines.flatMap((line, i) => (near.has(i) ? [line] : i === 0 || near.has(i - 1) ? [null] : []));
 }
 
 const unavailableText = (mode: string) =>

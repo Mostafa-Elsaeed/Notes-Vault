@@ -1,4 +1,4 @@
-import { api, ApiError, type EntryStat } from "@/lib/api";
+import { api, ApiError, type EntryStat, type FileContent } from "@/lib/api";
 import { Events } from "./events";
 import { parseLinktext, parseMetadata, type CachedMetadata } from "./metadata";
 import { basename, extension, isHidden, isMarkdown, isSameOrInside, join, key, parentOf, stem } from "./paths";
@@ -197,6 +197,18 @@ export class VaultStore extends Events {
     this.trigger("modify", updated);
     this.afterChange();
     return updated;
+  }
+
+  /** Takes over a note that the server has just written itself. */
+  receive(file: FileContent) {
+    const isNew = !this.exists(file.path);
+    const stat: EntryStat = { ...file, kind: "file", binary: false };
+    if (isNew) this.ensureFoldersLocally(file.path);
+    this.stats.set(key(file.path), stat);
+    this.indexContent(file.path, file.content);
+    // The last argument says that no editor here wrote this.
+    this.trigger(isNew ? "create" : "modify", stat, true);
+    this.afterChange();
   }
 
   async upload(folder: string, file: File) {

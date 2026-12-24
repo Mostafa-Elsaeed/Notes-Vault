@@ -28,11 +28,13 @@ import { FileExplorer } from "./FileExplorer";
 import { useVaultSnapshot } from "./hooks";
 import { NoteView } from "./NoteView";
 import { Prompt } from "./Prompt";
+import { SuggestionsDialog, SuggestionsRibbonButton } from "./ConnectedApps";
 import { GitHubRibbonButton, runGitHubSync } from "./GitHubSettings";
 import { SettingsModal, type Section } from "./SettingsModal";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { ShareDialog } from "./Sharing";
 import { getAiStatus, refreshAiStatus } from "@/lib/ai";
+import { useSuggestionLoader } from "@/lib/suggestions";
 import { useShareLoader } from "@/lib/shares";
 import { useScreen } from "@/lib/screen";
 import { PluginRibbon, PluginStatusBar } from "./plugins";
@@ -101,6 +103,7 @@ export function Workspace({
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
   const [prompt, setPrompt] = useState<"switcher" | "commands" | null>(null);
+  const [reviewing, setReviewing] = useState(false);
   const [noteTool, setNoteTool] = useState<NoteTool | null>(null);
   const [settingsOpen, setSettingsOpen] = useState<false | Section>(false);
   const [settingsVault, setSettingsVault] = useState<string | undefined>(undefined);
@@ -121,6 +124,19 @@ export function Workspace({
     setNotices((n) => [...n, { id, message }]);
     setTimeout(() => setNotices((n) => n.filter((x) => x.id !== id)), 5000);
   }, []);
+
+  useSuggestionLoader(
+    vault.id,
+    useCallback(
+      (fresh) =>
+        notice(
+          fresh.length === 1
+            ? `${fresh[0].app} suggests a change to "${stem(fresh[0].path)}". To review it, press the robot icon in the left sidebar.`
+            : `${fresh.length} suggested changes wait for your review. Press the robot icon in the left sidebar.`,
+        ),
+      [notice],
+    ),
+  );
 
   const saves = useMemo(
     () =>
@@ -305,6 +321,7 @@ export function Workspace({
       { id: "file-recovery:open", name: "Show version history", run: () => openTool("history"), available: () => hasNote() },
       { id: "publish:share", name: "Share current note to web", run: () => openTool("share"), available: () => hasNote() },
       { id: "ai:open", name: "AI: Summarize, rewrite, action items or tags", run: () => openTool("ai"), available: () => hasNote() && !aiOff() },
+      { id: "ai:review", name: "AI: Review suggested changes", run: () => setReviewing(true) },
       { id: "app:go-back", name: "Navigate back", hotkey: "Alt + ←", run: () => api.navigate(layoutRef.current.activeId, -1) },
       { id: "app:go-forward", name: "Navigate forward", hotkey: "Alt + →", run: () => api.navigate(layoutRef.current.activeId, 1) },
       { id: "theme:toggle", name: "Toggle light/dark mode", run: () => import("@/lib/settings").then((s) => s.updateSettings({ theme: s.getSettings().theme === "dark" ? "light" : "dark" })) },
@@ -558,6 +575,7 @@ export function Workspace({
                   <Terminal size={18} />
                 </button>
                 <GitHubRibbonButton onSetup={() => setSettingsOpen("github")} />
+                <SuggestionsRibbonButton onOpen={() => setReviewing(true)} />
                 <PluginRibbon />
               </div>
               <div className="side-dock-settings">
@@ -693,6 +711,7 @@ export function Workspace({
           }}
         />
       )}
+      {reviewing && <SuggestionsDialog onClose={() => setReviewing(false)} />}
       {noteTool?.kind === "share" && <ShareDialog key={noteTool.path} path={noteTool.path} onClose={() => setNoteTool(null)} />}
       {dialog && <Dialog request={dialog} onDone={() => setDialog(null)} />}
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
