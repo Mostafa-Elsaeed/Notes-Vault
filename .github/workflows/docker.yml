@@ -64,7 +64,7 @@ jobs:
           docker run -d --name app-sqlite -p 3000:3000 -v "$RUNNER_TEMP/smoke-data:/data" notes-vault:test
           bash docker/smoke-test.sh http://localhost:3000 || { docker logs app-sqlite 2>&1 | tail -n 60 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=app-sqlite log::/"; echo; exit 1; }
           test -f "$RUNNER_TEMP/smoke-data/notes.db" || { echo "::error::notes.db was not written to the mounted folder"; exit 1; }
-          docker top app-sqlite -eo uid,args | grep NotesVault.Api.dll | grep -q '^1654 ' || { docker top app-sqlite -eo uid,args; echo "::error::the API does not run as the app user (uid 1654)"; exit 1; }
+          docker top app-sqlite -eo pid,uid,args | awk '/NotesVault.Api.dll/ && $2 == 1654 { found = 1 } END { exit !found }' || { docker top app-sqlite -eo pid,uid,args; echo "::error::the API does not run as the app user (uid 1654)"; exit 1; }
           docker rm -f app-sqlite
 
       - name: Smoke test with PostgreSQL
