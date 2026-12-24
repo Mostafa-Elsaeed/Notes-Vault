@@ -1,7 +1,23 @@
 ﻿"use client";
 
 import { useRouter } from "next/navigation";
+import {
+  ChevronLeft,
+  ChevronRight,
+  FolderOpen,
+  GitBranch,
+  LayoutDashboard,
+  Network,
+  Palette,
+  PenLine,
+  Puzzle,
+  ServerCog,
+  UserRound,
+  Users,
+  X,
+} from "lucide-react";
 import { useState } from "react";
+import { useScreen } from "@/lib/screen";
 import { api } from "@/lib/api";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
@@ -12,25 +28,100 @@ import { useWorkspace } from "./WorkspaceContext";
 
 export type Section = "editor" | "appearance" | "vaults" | "account" | "plugins" | "github" | "admin-overview" | "admin-users" | "admin-settings" | "admin-servers";
 
+type SectionInfo = { id: Section; label: string; icon: React.ReactNode };
+
 export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClose: () => void; initial?: Section; vaultId?: string }) {
   const ws = useWorkspace();
   const [section, setSection] = useState<Section>(initial);
-  const sections: { id: Section; label: string }[] = [
-    { id: "editor", label: "Editor" },
-    { id: "appearance", label: "Appearance" },
-    { id: "vaults", label: "Vaults" },
-    { id: "github", label: "GitHub sync" },
-    { id: "plugins", label: "Community plugins" },
-    { id: "account", label: "Account" },
+  const phone = useScreen() === "phone";
+  // On phones, plain "open settings" starts at the list of sections; a link to a section opens it directly.
+  const [listOpen, setListOpen] = useState(initial === "editor");
+  const sections: SectionInfo[] = [
+    { id: "editor", label: "Editor", icon: <PenLine size={18} /> },
+    { id: "appearance", label: "Appearance", icon: <Palette size={18} /> },
+    { id: "vaults", label: "Vaults", icon: <FolderOpen size={18} /> },
+    { id: "github", label: "GitHub sync", icon: <GitBranch size={18} /> },
+    { id: "plugins", label: "Community plugins", icon: <Puzzle size={18} /> },
+    { id: "account", label: "Account", icon: <UserRound size={18} /> },
   ];
-  const adminSections: { id: Section; label: string }[] = ws.isAdmin
+  const adminSections: SectionInfo[] = ws.isAdmin
     ? [
-        { id: "admin-overview", label: "Overview" },
-        { id: "admin-users", label: "Users" },
-        { id: "admin-settings", label: "Server settings" },
-        { id: "admin-servers", label: "Linked servers" },
+        { id: "admin-overview", label: "Overview", icon: <LayoutDashboard size={18} /> },
+        { id: "admin-users", label: "Users", icon: <Users size={18} /> },
+        { id: "admin-settings", label: "Server settings", icon: <ServerCog size={18} /> },
+        { id: "admin-servers", label: "Linked servers", icon: <Network size={18} /> },
       ]
     : [];
+
+  const content = (
+    <>
+      {section === "editor" && <EditorSettings />}
+      {section === "appearance" && <AppearanceSettings />}
+      {section === "vaults" && <VaultSettings initialVaultId={vaultId} />}
+      {section === "plugins" && <PluginSettings />}
+      {section === "github" && <GitHubSettings />}
+      {section === "account" && <AccountSettings />}
+      {section === "admin-overview" && <AdminOverview />}
+      {section === "admin-users" && <AdminUsers />}
+      {section === "admin-settings" && <AdminServerSettings />}
+      {section === "admin-servers" && <PeerSettings />}
+    </>
+  );
+
+  if (phone) {
+    const current = [...sections, ...adminSections].find((x) => x.id === section);
+    const group = (title: string, items: SectionInfo[]) =>
+      items.length > 0 && (
+        <div className="mobile-settings-group">
+          <div className="mobile-settings-group-title">{title}</div>
+          <div className="mobile-settings-list">
+            {items.map((x) => (
+              <button
+                key={x.id}
+                className="mobile-settings-row"
+                onClick={() => {
+                  setSection(x.id);
+                  setListOpen(false);
+                }}
+              >
+                <span className="mobile-settings-icon">{x.icon}</span>
+                <span className="mobile-settings-label">{x.label}</span>
+                <ChevronRight size={18} className="mobile-settings-chevron" />
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    return (
+      <Modal onClose={onClose} className="mod-settings mod-mobile-settings">
+        <div className="mobile-settings">
+          <div className="mobile-settings-header">
+            {listOpen ? (
+              <span className="mobile-settings-header-side" />
+            ) : (
+              <button className="clickable-icon mobile-settings-header-side" aria-label="All settings" onClick={() => setListOpen(true)}>
+                <ChevronLeft size={22} />
+              </button>
+            )}
+            <div className="mobile-settings-title">{listOpen ? "Settings" : current?.label}</div>
+            <button className="clickable-icon mobile-settings-header-side" aria-label="Close settings" onClick={onClose}>
+              <X size={22} />
+            </button>
+          </div>
+          <div className="mobile-settings-body">
+            {listOpen ? (
+              <>
+                {group("Options", sections)}
+                {group("Server (admin)", adminSections)}
+              </>
+            ) : (
+              content
+            )}
+          </div>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal onClose={onClose} className="mod-settings">
@@ -45,18 +136,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
             <NavItem key={s.id} label={s.label} active={section === s.id} onClick={() => setSection(s.id)} />
           ))}
         </div>
-        <div className="vertical-tab-content">
-          {section === "editor" && <EditorSettings />}
-          {section === "appearance" && <AppearanceSettings />}
-          {section === "vaults" && <VaultSettings initialVaultId={vaultId} />}
-          {section === "plugins" && <PluginSettings />}
-          {section === "github" && <GitHubSettings />}
-          {section === "account" && <AccountSettings />}
-          {section === "admin-overview" && <AdminOverview />}
-          {section === "admin-users" && <AdminUsers />}
-          {section === "admin-settings" && <AdminServerSettings />}
-          {section === "admin-servers" && <PeerSettings />}
-        </div>
+        <div className="vertical-tab-content">{content}</div>
       </div>
     </Modal>
   );

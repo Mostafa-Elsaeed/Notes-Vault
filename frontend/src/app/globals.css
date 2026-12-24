@@ -2030,10 +2030,7 @@ kbd {
     max-width: calc(100vw - 16px);
   }
 
-  /* Settings: full screen, sections as a scrolling strip at the top. */
-  .modal-container:has(.mod-settings) {
-    align-items: stretch;
-  }
+  /* Settings: full screen, list of sections, then one section with a back button. */
   .modal.mod-settings {
     width: 100vw;
     max-width: 100vw;
@@ -2043,52 +2040,26 @@ kbd {
     border-radius: 0;
     padding: 0;
   }
-  .mod-settings .modal-close-button {
-    top: 2px;
-    right: 4px;
-    z-index: 2;
-    width: 40px;
-    height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--background-secondary);
-  }
-  .vertical-tabs-container {
-    flex-direction: column;
-  }
-  .vertical-tab-header {
-    width: auto;
-    display: flex;
-    gap: 4px;
-    padding: 8px 48px 8px 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    border-right: none;
-    border-bottom: 1px solid var(--background-modifier-border);
-  }
-  .vertical-tab-header-group-title {
+  .mod-mobile-settings > .modal-close-button {
     display: none;
   }
-  .vertical-tab-nav-item {
-    flex: none;
-    white-space: nowrap;
-    padding: 8px 12px;
-  }
-  .vertical-tab-content {
-    padding: 16px;
-  }
 
-  /* Setting rows stack: label above its control. */
+  /* Setting rows: switches and buttons stay beside the label; fields and lists go under it. */
   .setting-item {
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 10px 14px;
   }
   .setting-item-info {
-    flex-basis: 100%;
+    flex: 1 1 150px;
+    min-width: 0;
   }
   .setting-item-control {
     flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .setting-item-control:has(.setting-input, select, .slider, .setting-error) {
+    flex-basis: 100%;
+    justify-content: flex-start;
   }
   .setting-input,
   .vertical-tab-content .dropdown {
@@ -2177,4 +2148,105 @@ kbd {
     padding-top: 10px;
     padding-bottom: 10px;
   }
+}
+
+/* ---------- Settings on phones ---------- */
+.mobile-settings {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.mobile-settings-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 52px;
+  padding: 0 6px;
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+.mobile-settings-header-side {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mobile-settings-title {
+  flex: 1;
+  text-align: center;
+  font-weight: 600;
+  font-size: 1.05em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mobile-settings-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+}
+.mobile-settings-body > h2:first-child,
+.mobile-settings-body .admin-heading h2 {
+  display: none;
+}
+.mobile-settings-body .admin-heading {
+  justify-content: flex-end;
+}
+.mobile-settings-group + .mobile-settings-group {
+  margin-top: 22px;
+}
+.mobile-settings-group-title {
+  padding: 0 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+.mobile-settings-list {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--background-secondary);
+}
+.mobile-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-normal);
+  font-size: 16px;
+  text-align: left;
+}
+.mobile-settings-row + .mobile-settings-row {
+  border-top: 1px solid var(--background-modifier-border);
+}
+.mobile-settings-row:active {
+  background: var(--background-modifier-hover);
+}
+.mobile-settings-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+  color: var(--interactive-accent);
+}
+.mobile-settings-label {
+  flex: 1;
+}
+.mobile-settings-chevron {
+  color: var(--text-faint);
 }
