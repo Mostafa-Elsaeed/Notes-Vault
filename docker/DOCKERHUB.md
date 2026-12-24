@@ -4,6 +4,9 @@ A self-hosted, multi-user note-taking app with an Obsidian-style interface: mark
 `[[wikilinks]]`, backlinks, tags, an outline, search, a quick switcher, a command palette and version history.
 Notes are stored in SQLite or PostgreSQL, and each user can have several vaults.
 
+Users can sync a vault two ways with a GitHub repository (works with the Obsidian Git plugin), and admins
+can link several Notes Vault servers so accounts, vaults and notes stay in step between them.
+
 Source code, issues and full documentation: https://github.com/Mostafa-Elsaeed/Notes-Vault
 
 ## Tags

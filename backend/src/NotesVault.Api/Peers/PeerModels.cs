@@ -1,0 +1,98 @@
+namespace NotesVault.Api.Peers;
+
+/// <summary>The four kinds of rows exchanged, in the order they are synced (parents before children).</summary>
+public enum PeerTable
+{
+	Users,
+	Vaults,
+	Entries,
+	Deletes,
+}
+
+/// <summary>
+/// One changed row as it travels between servers. Which fields are set depends on <see cref="Type"/>:
+/// "user", "vault", "entry" or "delete".
+/// </summary>
+public record PeerItem
+{
+	public required string Type { get; init; }
+	public Guid Id { get; init; }
+
+	/// <summary>When the sending server last wrote the row (its clock); decides "latest wins" for users and vaults.</summary>
+	public DateTime Stamp { get; init; }
+
+	// user
+	public string? Email { get; init; }
+	public string? PasswordHash { get; init; }
+	public string? SecurityStamp { get; init; }
+	public bool IsDisabled { get; init; }
+	public DateTimeOffset? LockoutEnd { get; init; }
+	public DateTime? CreatedAt { get; init; }
+
+	// vault
+	public Guid? OwnerId { get; init; }
+	public string? Name { get; init; }
+
+	// entry
+	public Guid? VaultId { get; init; }
+	public string? Path { get; init; }
+	public bool IsFolder { get; init; }
+	public string? Text { get; init; }
+	public byte[]? Bytes { get; init; }
+	public string? Hash { get; init; }
+	public DateTime? ModifiedAt { get; init; }
+
+	// delete
+	public string? DeletedType { get; init; }
+
+	/// <summary>Pushed entries: the content hash and path the sender last agreed on with the receiver.</summary>
+	public string? BaseHash { get; init; }
+
+	public string? BasePath { get; init; }
+}
+
+public record PeerPage(List<PeerItem> Items, long Next, bool More);
+
+public record PeerApplyRequest(List<PeerItem> Items);
+
+/// <summary>Outcome of one pushed item: "applied", "conflict" (receiver changed it too) or "skipped".</summary>
+public record PeerItemResult(Guid Id, string Status, string? Hash = null, string? Path = null, string? Message = null);
+
+public record PeerApplyResponse(List<PeerItemResult> Results);
+
+public record PeerHello(Guid ServerId, string Name, string? Version = null);
+
+/// <summary>Per-table positions of an outgoing link, in ticks of the stamp clock of the side that owns the rows.</summary>
+public class PeerCursors
+{
+	public Dictionary<PeerTable, long> Pull { get; set; } = new();
+	public Dictionary<PeerTable, long> Push { get; set; } = new();
+}
+
+// ---------- admin API ----------
+
+public record PeerLinkDto(
+	Guid Id,
+	string Name,
+	string Direction,
+	string? Url,
+	string? RemoteName,
+	int IntervalMinutes,
+	long CreatedAt,
+	long? LastSyncAt,
+	bool? LastSyncOk,
+	string? LastMessage);
+
+public record PeerOverviewDto(Guid ServerId, string ServerName, List<PeerLinkDto> Links);
+
+public record ServerNameRequest(string? Name);
+
+public record CreateKeyRequest(string? Name);
+
+public record CreatedKeyDto(PeerLinkDto Link, string Key);
+
+public record ConnectRequest(string? Url, string? Key, string? Name, int? IntervalMinutes);
+
+public record UpdatePeerRequest(string? Name, int? IntervalMinutes);
+
+public record PeerSyncResult(int Received, int Sent, int Conflicts, List<string> Warnings, string Message);

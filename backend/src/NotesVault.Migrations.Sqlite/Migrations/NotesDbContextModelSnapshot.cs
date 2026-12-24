@@ -15,7 +15,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224095850_GitHubSync";
+    public override string LastMigrationId => "20261224101408_ServerSync";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -203,6 +203,12 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("SecurityStamp")
                     .HasColumnType("TEXT");
 
+                b.Property<Guid?>("SyncSource")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("SyncStamp")
+                    .HasColumnType("TEXT");
+
                 b.Property<bool>("TwoFactorEnabled")
                     .HasColumnType("INTEGER");
 
@@ -218,6 +224,8 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("NormalizedUserName")
                     .IsUnique()
                     .HasDatabaseName("UserNameIndex");
+
+                b.HasIndex("SyncStamp");
 
                 b.ToTable("AspNetUsers");
             });
@@ -313,6 +321,102 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("github_synced_files");
             });
 
+        modelBuilder.Entity("NotesVault.Data.PeerEntryBase", b =>
+            {
+                b.Property<Guid>("LinkId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("EntryId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Hash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Path")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("LinkId", "EntryId");
+
+                b.ToTable("peer_entry_bases");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.PeerLink", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Cursors")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Direction")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("EncryptedKey")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("IntervalMinutes")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("KeyHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("LastMessage")
+                    .HasMaxLength(2000)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("LastSyncAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool?>("LastSyncOk")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("RemoteName")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("RemoteServerId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Url")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("KeyHash")
+                    .IsUnique();
+
+                b.ToTable("peer_links");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.PeerUserAlias", b =>
+            {
+                b.Property<Guid>("AliasId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("AliasId");
+
+                b.ToTable("peer_user_aliases");
+            });
+
         modelBuilder.Entity("NotesVault.Data.ServerSetting", b =>
             {
                 b.Property<string>("Key")
@@ -326,6 +430,40 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Key");
 
                 b.ToTable("server_settings");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.SyncTombstone", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("EntityId")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Path")
+                    .HasMaxLength(1024)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("SyncSource")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("SyncStamp")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("VaultId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SyncStamp");
+
+                b.HasIndex("Kind", "EntityId");
+
+                b.ToTable("sync_tombstones");
             });
 
         modelBuilder.Entity("NotesVault.Data.Vault", b =>
@@ -345,7 +483,15 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("OwnerId")
                     .HasColumnType("TEXT");
 
+                b.Property<Guid?>("SyncSource")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("SyncStamp")
+                    .HasColumnType("TEXT");
+
                 b.HasKey("Id");
+
+                b.HasIndex("SyncStamp");
 
                 b.HasIndex("OwnerId", "Name")
                     .IsUnique();
@@ -387,6 +533,12 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("Size")
                     .HasColumnType("INTEGER");
 
+                b.Property<Guid?>("SyncSource")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("SyncStamp")
+                    .HasColumnType("TEXT");
+
                 b.Property<Guid>("VaultId")
                     .HasColumnType("TEXT");
 
@@ -395,6 +547,8 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
+
+                b.HasIndex("SyncStamp");
 
                 b.HasIndex("VaultId", "PathKey")
                     .IsUnique();
@@ -480,6 +634,15 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("NotesVault.Data.GitHubLink", null)
                     .WithMany()
                     .HasForeignKey("VaultId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("NotesVault.Data.PeerEntryBase", b =>
+            {
+                b.HasOne("NotesVault.Data.PeerLink", null)
+                    .WithMany()
+                    .HasForeignKey("LinkId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

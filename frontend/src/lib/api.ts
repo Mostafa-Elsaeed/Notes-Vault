@@ -76,6 +76,33 @@ export interface ServerSettings {
   gitHubSyncEnabled: boolean;
 }
 
+export interface PeerLink {
+  id: string;
+  name: string;
+  direction: "incoming" | "outgoing";
+  url: string | null;
+  remoteName: string | null;
+  intervalMinutes: number;
+  createdAt: number;
+  lastSyncAt: number | null;
+  lastSyncOk: boolean | null;
+  lastMessage: string | null;
+}
+
+export interface PeerOverview {
+  serverId: string;
+  serverName: string;
+  links: PeerLink[];
+}
+
+export interface PeerSyncResult {
+  received: number;
+  sent: number;
+  conflicts: number;
+  warnings: string[];
+  message: string;
+}
+
 export interface GitHubLink {
   linked: boolean;
   owner?: string;
@@ -163,6 +190,16 @@ export const api = {
     settings: () => request<ServerSettings>("/api/admin/settings"),
     saveSettings: (settings: ServerSettings) =>
       request<ServerSettings>("/api/admin/settings", { method: "PUT", body: json(settings) }),
+    peers: () => request<PeerOverview>("/api/admin/peers"),
+    renameServer: (name: string) => request<PeerOverview>("/api/admin/peers/name", { method: "PUT", body: json({ name }) }),
+    createPeerKey: (name: string) =>
+      request<{ link: PeerLink; key: string }>("/api/admin/peers/keys", { method: "POST", body: json({ name }) }),
+    connectPeer: (body: { url: string; key: string; name?: string; intervalMinutes: number }) =>
+      request<PeerLink>("/api/admin/peers/connect", { method: "POST", body: json(body) }),
+    updatePeer: (id: string, body: { name?: string; intervalMinutes?: number }) =>
+      request<PeerLink>(`/api/admin/peers/${id}`, { method: "PATCH", body: json(body) }),
+    deletePeer: (id: string) => request<void>(`/api/admin/peers/${id}`, { method: "DELETE" }),
+    syncPeer: (id: string) => request<PeerSyncResult>(`/api/admin/peers/${id}/sync`, { method: "POST" }),
   },
   github: {
     get: (vaultId: string) => request<GitHubLink>(`/api/vaults/${vaultId}/github`),

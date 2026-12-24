@@ -1,0 +1,124 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using NotesVault.Api.Admin;
+using NotesVault.Data;
+
+namespace NotesVault.Api.Peers;
+
+public static class PeerEndpoints
+{
+	public static IServiceCollection AddPeerSync(this IServiceCollection services)
+	{
+		services.AddHttpClient(PeerSyncService.HttpClientName, client => client.Timeout = TimeSpan.FromMinutes(5));
+		services.AddScoped<PeerFeed>();
+		services.AddScoped<PeerApplier>();
+		services.AddScoped<PeerSyncService>();
+		services.AddHostedService<PeerSyncScheduler>();
+		return services;
+	}
+
+	public static IEndpointRouteBuilder MapPeerEndpoints(this IEndpointRouteBuilder app)
+	{
+		// What linked servers call. A key issued on this server is the only way in; it gives full access to all data.
+		var peer = app.MapGroup("/api/peer").AllowAnonymous().WithTags("Server sync (server to server)");
+
+		peer.MapPost("/hello", async (PeerHello caller, HttpRequest request, PeerSyncService svc, CancellationToken ct) =>
+			await svc.AuthenticateAsync(request, ct) is { } link
+				? Results.Ok(await svc.GreetAsync(link, caller, ct))
+				: Results.Unauthorized());
+
+		peer.MapGet("/changes", async (PeerTable table, long since, HttpRequest request, PeerSyncService svc,
+			CancellationToken ct) =>
+			await svc.AuthenticateAsync(request, ct) is { } link
+				? Results.Ok(await svc.ChangesAsync(link, table, since, ct))
+				: Results.Unauthorized());
+
+		peer.MapPost("/apply", async (PeerApplyRequest body, HttpRequest request, PeerSyncService svc, CancellationToken ct) =>
+			await svc.AuthenticateAsync(request, ct) is { } link
+				? Results.Ok(await svc.ReceiveAsync(link, body, ct))
+				: Results.Unauthorized())
+			.WithMetadata(new RequestSizeLimitAttribute(256L * 1024 * 1024)); // a page can carry one large attachment
+
+		// The admin panel's "Servers" section.
+		var admin = app.MapGroup("/api/admin/peers").RequireAuthorization(Roles.AdminPolicy).WithTags("Admin");
+
+		admin.MapGet("/", (PeerSyncService svc, CancellationToken ct) => svc.OverviewAsync(ct));
+
+		admin.MapPut("/name", (ServerNameRequest body, PeerSyncService svc, CancellationToken ct) =>
+			svc.RenameServerAsync(body.Name, ct));
+
+		admin.MapPost("/keys", (CreateKeyRequest body, PeerSyncService svc, CancellationToken ct) =>
+			svc.CreateKeyAsync(body.Name, ct));
+
+		admin.MapPost("/connect", (ConnectRequest body, PeerSyncService svc, CancellationToken ct) =>
+			svc.ConnectAsync(body, ct));
+
+		admin.MapPatch("/{id:guid}", (Guid id, UpdatePeerRequest body, PeerSyncService svc, CancellationToken ct) =>
+			svc.UpdateAsync(id, body, ct));
+
+		admin.MapDelete("/{id:guid}", async (Guid id, PeerSyncService svc, CancellationToken ct) =>
+		{
+			await svc.DeleteAsync(id, ct);
+			return Results.NoContent();
+		});
+
+		admin.MapPost("/{id:guid}/sync", (Guid id, PeerSyncService svc, CancellationToken ct) => svc.SyncAsync(id, ct));
+
+		return app;
+	}
+}
+
+/// <summary>Every minute, syncs each outgoing link whose interval has passed.</summary>
+public class PeerSyncScheduler(IServiceScopeFactory scopes, IConfiguration config, TimeProvider time,
+	ILogger<PeerSyncScheduler> logger) : BackgroundService
+{
+	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+	{
+		if (!config.GetValue("Peers:BackgroundSync", true))
+		{
+			return;
+		}
+
+		using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), time);
+		while (await timer.WaitForNextTickAsync(stoppingToken))
+		{
+			try
+			{
+				await RunDueSyncsAsync(stoppingToken);
+			}
+			catch (Exception e) when (e is not OperationCanceledException)
+			{
+				logger.LogError(e, "Scheduled server sync failed");
+			}
+		}
+	}
+
+	private async Task RunDueSyncsAsync(CancellationToken ct)
+	{
+		List<Guid> due;
+		await using (var scope = scopes.CreateAsyncScope())
+		{
+			var db = scope.ServiceProvider.GetRequiredService<NotesDbContext>();
+			var now = time.GetUtcNow().UtcDateTime;
+			var links = await db.PeerLinks.AsNoTracking()
+				.Where(l => l.Direction == PeerDirection.Outgoing && l.IntervalMinutes > 0)
+				.Select(l => new { l.Id, l.IntervalMinutes, l.LastSyncAt })
+				.ToListAsync(ct);
+			due = links.Where(l => l.LastSyncAt is null || l.LastSyncAt.Value.AddMinutes(l.IntervalMinutes) <= now)
+				.Select(l => l.Id).ToList();
+		}
+
+		foreach (var id in due)
+		{
+			await using var scope = scopes.CreateAsyncScope();
+			try
+			{
+				await scope.ServiceProvider.GetRequiredService<PeerSyncService>().SyncAsync(id, ct);
+			}
+			catch (Vaults.VaultException e)
+			{
+				logger.LogInformation("Scheduled sync with linked server {Id} failed: {Message}", id, e.Message);
+			}
+		}
+	}
+}

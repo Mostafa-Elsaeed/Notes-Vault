@@ -2,8 +2,23 @@ using Microsoft.AspNetCore.Identity;
 
 namespace NotesVault.Data;
 
-public class AppUser : IdentityUser<Guid>
+/// <summary>Rows that server sync copies between linked servers.</summary>
+public interface ISyncTracked
 {
+	Guid Id { get; }
+
+	/// <summary>When this server last wrote the row (its own clock). Peers read changes since a stamp.</summary>
+	DateTime SyncStamp { get; set; }
+
+	/// <summary>The peer link the last write came from, so it is not sent straight back; null for local edits.</summary>
+	Guid? SyncSource { get; set; }
+}
+
+public class AppUser : IdentityUser<Guid>, ISyncTracked
+{
+	public DateTime SyncStamp { get; set; }
+	public Guid? SyncSource { get; set; }
+
 	/// <summary>Null for accounts created before this column existed.</summary>
 	public DateTime? CreatedAt { get; set; } = DateTime.UtcNow;
 
@@ -27,9 +42,11 @@ public class ServerSetting
 /// A vault is the unit Obsidian works with: a tree of files and folders.
 /// Here it is stored in the database instead of on disk, and every vault belongs to one user.
 /// </summary>
-public class Vault
+public class Vault : ISyncTracked
 {
 	public Guid Id { get; set; }
+	public DateTime SyncStamp { get; set; }
+	public Guid? SyncSource { get; set; }
 	public Guid OwnerId { get; set; }
 	public AppUser? Owner { get; set; }
 	public required string Name { get; set; }
@@ -47,9 +64,11 @@ public enum EntryKind
 /// One file or folder in a vault, addressed by its vault-relative path (e.g. "Projects/Ideas.md"),
 /// the same way Obsidian's TAbstractFile is. Plugin data and settings live in the vault too, under ".obsidian/".
 /// </summary>
-public class VaultEntry
+public class VaultEntry : ISyncTracked
 {
 	public Guid Id { get; set; }
+	public DateTime SyncStamp { get; set; }
+	public Guid? SyncSource { get; set; }
 	public Guid VaultId { get; set; }
 	public Vault? Vault { get; set; }
 
@@ -121,4 +140,86 @@ public class GitHubSyncedFile
 	public Guid VaultId { get; set; }
 	public required string PathKey { get; set; }
 	public required string BlobSha { get; set; }
+}
+
+public enum SyncKind
+{
+	User = 0,
+	Vault = 1,
+	Entry = 2,
+}
+
+/// <summary>Remembers a deleted user, vault or file so the deletion reaches linked servers.</summary>
+public class SyncTombstone
+{
+	public Guid Id { get; set; }
+	public SyncKind Kind { get; set; }
+	public Guid EntityId { get; set; }
+
+	/// <summary>Files and folders: where it was, so a folder can be matched by path on servers that know it by another id.</summary>
+	public Guid? VaultId { get; set; }
+
+	public string? Path { get; set; }
+
+	public DateTime SyncStamp { get; set; }
+	public Guid? SyncSource { get; set; }
+}
+
+public enum PeerDirection
+{
+	/// <summary>This server connects to the other one and drives the sync both ways.</summary>
+	Outgoing = 0,
+
+	/// <summary>The other server connects here with a key this server issued.</summary>
+	Incoming = 1,
+}
+
+/// <summary>A link to another Notes Vault server.</summary>
+public class PeerLink
+{
+	public Guid Id { get; set; }
+	public required string Name { get; set; }
+	public PeerDirection Direction { get; set; }
+
+	/// <summary>Outgoing: the other server's address.</summary>
+	public string? Url { get; set; }
+
+	/// <summary>Outgoing: the key the other server issued, encrypted with this server's data-protection keys.</summary>
+	public string? EncryptedKey { get; set; }
+
+	/// <summary>Incoming: SHA-256 of the key handed out (the key itself is shown once and not stored).</summary>
+	public string? KeyHash { get; set; }
+
+	public Guid? RemoteServerId { get; set; }
+	public string? RemoteName { get; set; }
+
+	/// <summary>Outgoing: minutes between automatic syncs (0 = only on demand).</summary>
+	public int IntervalMinutes { get; set; }
+
+	/// <summary>Outgoing: how far each table has been pulled and pushed (JSON).</summary>
+	public string? Cursors { get; set; }
+
+	public DateTime CreatedAt { get; set; }
+	public DateTime? LastSyncAt { get; set; }
+	public bool? LastSyncOk { get; set; }
+	public string? LastMessage { get; set; }
+}
+
+/// <summary>
+/// Outgoing links: each file's content hash and path as last agreed with the other server, the common base
+/// that tells which side changed a file.
+/// </summary>
+public class PeerEntryBase
+{
+	public Guid LinkId { get; set; }
+	public Guid EntryId { get; set; }
+	public required string Hash { get; set; }
+	public required string Path { get; set; }
+}
+
+/// <summary>An account merged into another one with the same email on a linked server.</summary>
+public class PeerUserAlias
+{
+	public Guid AliasId { get; set; }
+	public Guid UserId { get; set; }
 }

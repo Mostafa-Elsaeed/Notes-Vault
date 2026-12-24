@@ -4,6 +4,7 @@ using NotesVault.Api.Admin;
 using NotesVault.Api.Auth;
 using NotesVault.Api.Data;
 using NotesVault.Api.GitHub;
+using NotesVault.Api.Peers;
 using NotesVault.Api.Vaults;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,6 +17,7 @@ builder.Services.AddScoped<ServerSettingsService>();
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddSingleton<SetupState>();
 builder.Services.AddGitHubSync();
+builder.Services.AddPeerSync();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<VaultExceptionHandler>();
 
@@ -42,6 +44,7 @@ app.MapNotesAuth();
 app.MapSetup();
 app.MapAdminEndpoints();
 app.MapGitHubEndpoints();
+app.MapPeerEndpoints();
 app.MapVaultEndpoints();
 
 await app.MigrateNotesDatabaseAsync();

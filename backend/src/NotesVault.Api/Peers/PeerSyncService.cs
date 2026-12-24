@@ -1,0 +1,580 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using NotesVault.Api.Admin;
+using NotesVault.Api.Vaults;
+using NotesVault.Data;
+
+namespace NotesVault.Api.Peers;
+
+public class PeerException(string message) : Exception(message);
+
+/// <summary>
+/// Server-to-server sync. A link has two ends: the server that issued a key (incoming) and the server that was given
+/// the key (outgoing). The outgoing end does all the work: it pulls the other server's changes, then pushes its own,
+/// so only it has to be able to reach the other one.
+/// </summary>
+public class PeerSyncService(
+	NotesDbContext db,
+	PeerFeed feed,
+	PeerApplier applier,
+	ServerSettingsService settings,
+	IHttpClientFactory http,
+	IDataProtectionProvider protection,
+	TimeProvider time,
+	ILogger<PeerSyncService> logger)
+{
+	public const string HttpClientName = "peers";
+
+	/// <summary>Changes are re-read this far back, so rows committed late by slow transactions are not missed.</summary>
+	public static readonly TimeSpan Overlap = TimeSpan.FromMinutes(2);
+
+	private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> Locks = new();
+	private static readonly PeerTable[] Tables = [PeerTable.Users, PeerTable.Vaults, PeerTable.Entries, PeerTable.Deletes];
+	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+	private IDataProtector Protector => protection.CreateProtector("NotesVault.Peers.Key");
+	private DateTime Now => time.GetUtcNow().UtcDateTime;
+
+	// ---------- this server ----------
+
+	public async Task<PeerHello> HelloAsync(CancellationToken ct)
+	{
+		var id = await settings.GetValueAsync("server.id", ct);
+		if (!Guid.TryParse(id, out var serverId))
+		{
+			serverId = Guid.NewGuid();
+			await settings.SetAsync("server.id", serverId.ToString(), ct);
+			await db.SaveChangesAsync(ct);
+		}
+
+		var name = await settings.GetValueAsync("server.name", ct) ?? "Notes Vault";
+		var version = typeof(PeerSyncService).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+		return new PeerHello(serverId, name, version);
+	}
+
+	public async Task<PeerOverviewDto> OverviewAsync(CancellationToken ct)
+	{
+		var hello = await HelloAsync(ct);
+		var links = await db.PeerLinks.AsNoTracking().OrderBy(l => l.CreatedAt).ToListAsync(ct);
+		return new PeerOverviewDto(hello.ServerId, hello.Name, links.Select(ToDto).ToList());
+	}
+
+	public async Task<PeerOverviewDto> RenameServerAsync(string? name, CancellationToken ct)
+	{
+		await settings.SetAsync("server.name", CleanName(name, "Notes Vault"), ct);
+		await db.SaveChangesAsync(ct);
+		return await OverviewAsync(ct);
+	}
+
+	// ---------- managing links ----------
+
+	/// <summary>Issues a key another server can use to link to this one. The key is returned once and only its hash is kept.</summary>
+	public async Task<CreatedKeyDto> CreateKeyAsync(string? name, CancellationToken ct)
+	{
+		var key = "nvp_" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).Replace('+', 'A').Replace('/', 'B').TrimEnd('=');
+		var link = new PeerLink
+		{
+			Id = Guid.NewGuid(),
+			Name = CleanName(name, "Linked server"),
+			Direction = PeerDirection.Incoming,
+			KeyHash = HashKey(key),
+			CreatedAt = Now,
+		};
+		db.PeerLinks.Add(link);
+		await db.SaveChangesAsync(ct);
+		return new CreatedKeyDto(ToDto(link), key);
+	}
+
+	/// <summary>Links this server to another one with a key that server issued, after checking it answers.</summary>
+	public async Task<PeerLinkDto> ConnectAsync(ConnectRequest request, CancellationToken ct)
+	{
+		var url = CleanUrl(request.Url);
+		var key = request.Key?.Trim();
+		if (string.IsNullOrEmpty(key))
+		{
+			throw new VaultException(VaultError.BadRequest, "Enter the key created on the other server.");
+		}
+
+		var interval = CleanInterval(request.IntervalMinutes ?? 15);
+		var link = new PeerLink
+		{
+			Id = Guid.NewGuid(),
+			Name = "",
+			Direction = PeerDirection.Outgoing,
+			Url = url,
+			EncryptedKey = Protector.Protect(key),
+			IntervalMinutes = interval,
+			CreatedAt = Now,
+		};
+
+		PeerHello remote;
+		try
+		{
+			remote = await ExchangeHelloAsync(link, ct);
+		}
+		catch (PeerException e)
+		{
+			throw new VaultException(VaultError.BadRequest, e.Message);
+		}
+
+		if (await db.PeerLinks.AnyAsync(l => l.Direction == PeerDirection.Outgoing && l.RemoteServerId == remote.ServerId, ct))
+		{
+			throw new VaultException(VaultError.Conflict, $"This server is already linked to '{remote.Name}'.");
+		}
+
+		link.RemoteServerId = remote.ServerId;
+		link.RemoteName = remote.Name;
+		link.Name = CleanName(request.Name, remote.Name);
+		db.PeerLinks.Add(link);
+		await db.SaveChangesAsync(ct);
+		return ToDto(link);
+	}
+
+	public async Task<PeerLinkDto> UpdateAsync(Guid id, UpdatePeerRequest request, CancellationToken ct)
+	{
+		var link = await FindAsync(id, ct);
+		if (request.Name is not null)
+		{
+			link.Name = CleanName(request.Name, link.Name);
+		}
+
+		if (request.IntervalMinutes is { } interval)
+		{
+			link.IntervalMinutes = CleanInterval(interval);
+		}
+
+		await db.SaveChangesAsync(ct);
+		return ToDto(link);
+	}
+
+	public async Task DeleteAsync(Guid id, CancellationToken ct)
+	{
+		db.PeerLinks.Remove(await FindAsync(id, ct));
+		await db.SaveChangesAsync(ct);
+	}
+
+	// ---------- the incoming end: answering a linked server ----------
+
+	/// <summary>The incoming link a request's bearer key belongs to, or null.</summary>
+	public async Task<PeerLink?> AuthenticateAsync(HttpRequest request, CancellationToken ct)
+	{
+		var header = request.Headers.Authorization.ToString();
+		if (!header.StartsWith("Bearer ", StringComparison.Ordinal))
+		{
+			return null;
+		}
+
+		var hash = HashKey(header["Bearer ".Length..].Trim());
+		return await db.PeerLinks.FirstOrDefaultAsync(l => l.Direction == PeerDirection.Incoming && l.KeyHash == hash, ct);
+	}
+
+	public async Task<PeerHello> GreetAsync(PeerLink link, PeerHello caller, CancellationToken ct)
+	{
+		var hello = await HelloAsync(ct);
+		if (caller.ServerId == hello.ServerId)
+		{
+			throw new VaultException(VaultError.BadRequest, "A server cannot be linked to itself.");
+		}
+
+		link.RemoteServerId = caller.ServerId;
+		link.RemoteName = CleanName(caller.Name, "Linked server");
+		link.LastSyncAt = Now;
+		link.LastSyncOk = true;
+		link.LastMessage = "Connected";
+		await db.SaveChangesAsync(ct);
+		return hello;
+	}
+
+	public Task<PeerPage> ChangesAsync(PeerLink link, PeerTable table, long since, CancellationToken ct) =>
+		feed.ReadAsync(table, since, link.Id, ct);
+
+	public async Task<PeerApplyResponse> ReceiveAsync(PeerLink link, PeerApplyRequest request, CancellationToken ct)
+	{
+		var linkId = link.Id;
+		var results = new List<PeerItemResult>();
+		foreach (var item in request.Items)
+		{
+			var @base = item.BaseHash is { } hash && item.BasePath is { } path ? new EntryBase(hash, path) : null;
+			results.Add(await applier.ApplyAsync(item, linkId, @base, conflictCopies: false, ct));
+		}
+
+		await db.PeerLinks.Where(l => l.Id == linkId).ExecuteUpdateAsync(s => s
+			.SetProperty(l => l.LastSyncAt, Now)
+			.SetProperty(l => l.LastSyncOk, true)
+			.SetProperty(l => l.LastMessage, $"Received {results.Count(r => r.Status == "applied")} changes"), ct);
+		return new PeerApplyResponse(results);
+	}
+
+	// ---------- the outgoing end: running a sync ----------
+
+	public async Task<PeerSyncResult> SyncAsync(Guid id, CancellationToken ct)
+	{
+		var gate = Locks.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));
+		if (!await gate.WaitAsync(TimeSpan.FromMinutes(5), ct))
+		{
+			throw new VaultException(VaultError.Conflict, "A sync with this server is already running.");
+		}
+
+		try
+		{
+			var link = await FindAsync(id, ct);
+			if (link.Direction != PeerDirection.Outgoing)
+			{
+				throw new VaultException(VaultError.BadRequest, "The other server runs the sync for this link.");
+			}
+
+			PeerSyncResult result;
+			try
+			{
+				result = await RunAsync(link, ct);
+			}
+			catch (Exception e) when (e is PeerException or HttpRequestException or TaskCanceledException or JsonException
+				&& !ct.IsCancellationRequested)
+			{
+				logger.LogWarning(e, "Sync with server {Name} failed", link.Name);
+				await RecordAsync(id, false, e is PeerException ? e.Message : $"Could not reach the server: {e.Message}", ct);
+				throw new VaultException(VaultError.BadRequest, e is PeerException ? e.Message : $"Could not reach the server: {e.Message}");
+			}
+
+			await RecordAsync(id, true, result.Message, ct);
+			return result;
+		}
+		finally
+		{
+			gate.Release();
+		}
+	}
+
+	private async Task<PeerSyncResult> RunAsync(PeerLink link, CancellationToken ct)
+	{
+		var remote = await ExchangeHelloAsync(link, ct);
+		if (link.RemoteServerId is { } known && known != remote.ServerId)
+		{
+			throw new PeerException("A different server now answers at this address. Remove the link and connect again.");
+		}
+
+		var linkId = link.Id;
+		var cursors = string.IsNullOrEmpty(link.Cursors)
+			? new PeerCursors()
+			: JsonSerializer.Deserialize<PeerCursors>(link.Cursors, Json) ?? new PeerCursors();
+		int received = 0, sent = 0, conflicts = 0;
+		var warnings = new List<string>();
+		using var client = CreateClient(link);
+
+		// 1. Pull: apply the other server's changes, making conflict copies where both sides changed a file.
+		foreach (var table in Tables)
+		{
+			var since = Back(cursors.Pull.GetValueOrDefault(table));
+			while (true)
+			{
+				var page = await GetAsync<PeerPage>(client, $"api/peer/changes?table={table}&since={since}", ct);
+				foreach (var item in page.Items)
+				{
+					var @base = await BaseAsync(linkId, item.Id, ct);
+					var result = await applier.ApplyAsync(item, linkId, @base, conflictCopies: true, ct);
+					if (result.Status == "skipped")
+					{
+						Warn(warnings, item, result);
+						continue;
+					}
+
+					if (result.Message == PeerApplier.ConflictCopy)
+					{
+						conflicts++;
+					}
+
+					await SetBaseAsync(linkId, item, PeerApplier.HashOf(item), item.Path, ct);
+					if (result.Status == "applied")
+					{
+						received++;
+					}
+				}
+
+				cursors.Pull[table] = Math.Max(cursors.Pull.GetValueOrDefault(table), page.Next);
+				await SaveCursorsAsync(linkId, cursors, ct);
+				if (!page.More)
+				{
+					break;
+				}
+
+				since = page.Next;
+			}
+		}
+
+		// 2. Push: send this server's changes (including ones from other linked servers), each with the last agreed state.
+		foreach (var table in Tables)
+		{
+			var since = Back(cursors.Push.GetValueOrDefault(table));
+			while (true)
+			{
+				var page = await feed.ReadAsync(table, since, linkId, ct);
+				if (page.Items.Count > 0)
+				{
+					var items = new List<PeerItem>();
+					foreach (var item in page.Items)
+					{
+						var @base = await BaseAsync(linkId, item.Id, ct);
+						items.Add(@base is null ? item : item with { BaseHash = @base.Hash, BasePath = @base.Path });
+					}
+
+					var response = await PostAsync<PeerApplyResponse>(client, "api/peer/apply", new PeerApplyRequest(items), ct);
+					foreach (var result in response.Results)
+					{
+						var item = items.FirstOrDefault(i => i.Id == result.Id);
+						if (item is null)
+						{
+							continue;
+						}
+
+						switch (result.Status)
+						{
+							case "applied" or PeerApplier.Unchanged:
+								if (item.Type == "delete")
+								{
+									await db.PeerEntryBases.Where(b => b.LinkId == linkId && b.EntryId == item.Id).ExecuteDeleteAsync(ct);
+								}
+								else
+								{
+									await SetBaseAsync(linkId, item, result.Hash ?? PeerApplier.HashOf(item), result.Path ?? item.Path, ct);
+								}
+
+								if (result.Status == "applied")
+								{
+									sent++;
+								}
+
+								break;
+							case "conflict":
+								conflicts++; // resolved on the next pull, which brings the other server's version
+								break;
+							case "kept":
+								break;
+							default:
+								Warn(warnings, item, result);
+								break;
+						}
+					}
+
+				}
+
+				cursors.Push[table] = Math.Max(cursors.Push.GetValueOrDefault(table), page.Next);
+				await SaveCursorsAsync(linkId, cursors, ct);
+				if (!page.More)
+				{
+					break;
+				}
+
+				since = page.Next;
+			}
+		}
+
+		var message = received == 0 && sent == 0 && conflicts == 0
+			? "Already up to date"
+			: string.Join(", ", new[]
+			{
+				received > 0 ? $"{received} received" : null,
+				sent > 0 ? $"{sent} sent" : null,
+				conflicts > 0 ? $"{conflicts} conflict{(conflicts == 1 ? "" : "s")}" : null,
+			}.Where(s => s is not null));
+		if (warnings.Count > 0)
+		{
+			message += $" ({warnings.Count} skipped)";
+		}
+
+		return new PeerSyncResult(received, sent, conflicts, warnings.Take(20).ToList(), message);
+	}
+
+	// ---------- helpers ----------
+
+	private async Task<PeerHello> ExchangeHelloAsync(PeerLink link, CancellationToken ct)
+	{
+		using var client = CreateClient(link);
+		var hello = await PostAsync<PeerHello>(client, "api/peer/hello", await HelloAsync(ct), ct);
+		if (hello.ServerId == (await HelloAsync(ct)).ServerId)
+		{
+			throw new PeerException("That address is this server. Use the address of the other server.");
+		}
+
+		return hello;
+	}
+
+	private HttpClient CreateClient(PeerLink link)
+	{
+		var client = http.CreateClient(HttpClientName);
+		client.BaseAddress = new Uri(link.Url!.TrimEnd('/') + "/");
+		client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Protector.Unprotect(link.EncryptedKey!));
+		return client;
+	}
+
+	private static async Task<T> GetAsync<T>(HttpClient client, string path, CancellationToken ct)
+	{
+		using var response = await client.GetAsync(path, ct);
+		return await ReadAsync<T>(response, ct);
+	}
+
+	private static async Task<T> PostAsync<T>(HttpClient client, string path, object body, CancellationToken ct)
+	{
+		using var response = await client.PostAsJsonAsync(path, body, Json, ct);
+		return await ReadAsync<T>(response, ct);
+	}
+
+	private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct)
+	{
+		if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+		{
+			throw new PeerException("The other server did not accept the key. Create a new key there and connect again.");
+		}
+
+		if (response.StatusCode == HttpStatusCode.NotFound)
+		{
+			throw new PeerException("No Notes Vault server with server sync answered at that address.");
+		}
+
+		if (!response.IsSuccessStatusCode)
+		{
+			var detail = await response.Content.ReadAsStringAsync(ct);
+			var message = TryDetail(detail) ?? $"The other server answered {(int)response.StatusCode} {response.ReasonPhrase}.";
+			throw new PeerException(message);
+		}
+
+		try
+		{
+			return await response.Content.ReadFromJsonAsync<T>(Json, ct)
+				?? throw new PeerException("The other server sent an empty answer.");
+		}
+		catch (JsonException)
+		{
+			throw new PeerException("The other server's answer was not understood. Is that the address of a Notes Vault server?");
+		}
+	}
+
+	private static string? TryDetail(string body)
+	{
+		try
+		{
+			using var doc = JsonDocument.Parse(body);
+			return doc.RootElement.TryGetProperty("detail", out var d) ? d.GetString() : null;
+		}
+		catch (JsonException)
+		{
+			return null;
+		}
+	}
+
+	private async Task<EntryBase?> BaseAsync(Guid linkId, Guid entryId, CancellationToken ct) =>
+		await db.PeerEntryBases.AsNoTracking()
+			.Where(b => b.LinkId == linkId && b.EntryId == entryId)
+			.Select(b => new EntryBase(b.Hash, b.Path))
+			.FirstOrDefaultAsync(ct);
+
+	private async Task SetBaseAsync(Guid linkId, PeerItem item, string hash, string? path, CancellationToken ct)
+	{
+		if (item.Type == "delete")
+		{
+			await db.PeerEntryBases.Where(b => b.LinkId == linkId && b.EntryId == item.Id).ExecuteDeleteAsync(ct);
+			return;
+		}
+
+		if (item.Type != "entry" || item.IsFolder || path is null)
+		{
+			return;
+		}
+
+		db.ChangeTracker.Clear();
+		var row = await db.PeerEntryBases.FirstOrDefaultAsync(b => b.LinkId == linkId && b.EntryId == item.Id, ct);
+		if (row is null)
+		{
+			db.PeerEntryBases.Add(new PeerEntryBase { LinkId = linkId, EntryId = item.Id, Hash = hash, Path = path });
+		}
+		else
+		{
+			row.Hash = hash;
+			row.Path = path;
+		}
+
+		await db.SaveChangesAsync(ct);
+		db.ChangeTracker.Clear();
+	}
+
+	private Task SaveCursorsAsync(Guid linkId, PeerCursors cursors, CancellationToken ct)
+	{
+		var json = JsonSerializer.Serialize(cursors, Json);
+		return db.PeerLinks.Where(l => l.Id == linkId).ExecuteUpdateAsync(s => s.SetProperty(l => l.Cursors, json), ct);
+	}
+
+	private Task RecordAsync(Guid linkId, bool ok, string message, CancellationToken ct)
+	{
+		var now = Now;
+		var text = message.Length > 2000 ? message[..2000] : message;
+		return db.PeerLinks.Where(l => l.Id == linkId).ExecuteUpdateAsync(s => s
+			.SetProperty(l => l.LastSyncAt, now)
+			.SetProperty(l => l.LastSyncOk, ok)
+			.SetProperty(l => l.LastMessage, text), CancellationToken.None);
+	}
+
+	private static void Warn(List<string> warnings, PeerItem item, PeerItemResult result) =>
+		warnings.Add($"{item.Path ?? item.Name ?? item.Email ?? item.Type}: {result.Message}");
+
+	private static long Back(long ticks) => Math.Max(0, ticks - Overlap.Ticks);
+
+	private async Task<PeerLink> FindAsync(Guid id, CancellationToken ct) =>
+		await db.PeerLinks.FirstOrDefaultAsync(l => l.Id == id, ct)
+		?? throw new VaultException(VaultError.NotFound, "Linked server not found.");
+
+	public static string HashKey(string key) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+
+	private static string CleanName(string? name, string fallback)
+	{
+		var clean = name?.Trim();
+		if (string.IsNullOrEmpty(clean))
+		{
+			return fallback;
+		}
+
+		return clean.Length > 100 ? clean[..100] : clean;
+	}
+
+	private static int CleanInterval(int minutes) => minutes is >= 0 and <= 10080
+		? minutes
+		: throw new VaultException(VaultError.BadRequest, "The interval must be between 0 and 10080 minutes.");
+
+	private static string CleanUrl(string? raw)
+	{
+		var text = raw?.Trim() ?? "";
+		if (!text.Contains("://", StringComparison.Ordinal))
+		{
+			text = "https://" + text;
+		}
+
+		if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")
+			|| string.IsNullOrEmpty(uri.Host) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.UserInfo))
+		{
+			throw new VaultException(VaultError.BadRequest, "Enter the other server's address, like https://notes.example.com.");
+		}
+
+		return uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
+	}
+
+	private static long Ms(DateTime value) =>
+		new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+
+	private static PeerLinkDto ToDto(PeerLink l) => new(
+		l.Id,
+		l.Name,
+		l.Direction == PeerDirection.Outgoing ? "outgoing" : "incoming",
+		l.Url,
+		l.RemoteName,
+		l.IntervalMinutes,
+		Ms(l.CreatedAt),
+		l.LastSyncAt is { } at ? Ms(at) : null,
+		l.LastSyncOk,
+		l.LastMessage);
+}

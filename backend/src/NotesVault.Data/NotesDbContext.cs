@@ -17,14 +17,84 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<ServerSetting> ServerSettings => Set<ServerSetting>();
 	public DbSet<GitHubLink> GitHubLinks => Set<GitHubLink>();
 	public DbSet<GitHubSyncedFile> GitHubSyncedFiles => Set<GitHubSyncedFile>();
+	public DbSet<SyncTombstone> SyncTombstones => Set<SyncTombstone>();
+	public DbSet<PeerLink> PeerLinks => Set<PeerLink>();
+	public DbSet<PeerEntryBase> PeerEntryBases => Set<PeerEntryBase>();
+	public DbSet<PeerUserAlias> PeerUserAliases => Set<PeerUserAlias>();
+
+	/// <summary>
+	/// Set while applying changes received from a linked server: rows written are marked as coming from that link,
+	/// so they are not sent straight back to it.
+	/// </summary>
+	public Guid? ApplyingFromPeer { get; set; }
+
+	/// <summary>
+	/// Rows written while applying peer changes that end up different from what the peer sent (merged, moved, conflict
+	/// copies): they are marked as local edits so they flow back to that peer too.
+	/// </summary>
+	public HashSet<Guid> SendBack { get; } = [];
+
+	/// <summary>User properties that server sync copies; other changes (last seen, failed logins) stay local.</summary>
+	private static readonly HashSet<string> SyncedUserProperties =
+	[
+		nameof(AppUser.UserName), nameof(AppUser.NormalizedUserName), nameof(AppUser.Email), nameof(AppUser.NormalizedEmail),
+		nameof(AppUser.EmailConfirmed), nameof(AppUser.PasswordHash), nameof(AppUser.SecurityStamp),
+		nameof(AppUser.IsDisabled), nameof(AppUser.SyncSource),
+	];
+
+	public override int SaveChanges(bool acceptAllChangesOnSuccess)
+	{
+		StampSyncChanges();
+		return base.SaveChanges(acceptAllChangesOnSuccess);
+	}
+
+	public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+	{
+		StampSyncChanges();
+		return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+	}
+
+	/// <summary>Stamps changed users, vaults and files, and records deletions as tombstones, for server sync.</summary>
+	private void StampSyncChanges()
+	{
+		var now = DateTime.UtcNow;
+		foreach (var entry in ChangeTracker.Entries<ISyncTracked>().ToList())
+		{
+			switch (entry.State)
+			{
+				case EntityState.Added:
+				case EntityState.Modified when entry.Entity is not AppUser
+					|| entry.Properties.Any(p => p.IsModified && SyncedUserProperties.Contains(p.Metadata.Name)):
+					entry.Entity.SyncStamp = now;
+					entry.Entity.SyncSource = SendBack.Contains(entry.Entity.Id) ? null : ApplyingFromPeer;
+					break;
+				case EntityState.Deleted:
+					var kind = entry.Entity switch
+					{
+						AppUser => SyncKind.User,
+						Vault => SyncKind.Vault,
+						_ => SyncKind.Entry,
+					};
+					Add(new SyncTombstone
+					{
+						Id = Guid.NewGuid(), Kind = kind, EntityId = entry.Entity.Id, SyncStamp = now, SyncSource = ApplyingFromPeer,
+						VaultId = (entry.Entity as VaultEntry)?.VaultId, Path = (entry.Entity as VaultEntry)?.Path,
+					});
+					break;
+			}
+		}
+	}
 
 	protected override void OnModelCreating(ModelBuilder builder)
 	{
 		base.OnModelCreating(builder);
 
+		builder.Entity<AppUser>(e => e.HasIndex(u => u.SyncStamp));
+
 		builder.Entity<Vault>(e =>
 		{
 			e.ToTable("vaults");
+			e.HasIndex(v => v.SyncStamp);
 			e.Property(v => v.Name).HasMaxLength(200);
 			e.HasIndex(v => new { v.OwnerId, v.Name }).IsUnique();
 			e.HasOne(v => v.Owner).WithMany(u => u.Vaults).HasForeignKey(v => v.OwnerId).OnDelete(DeleteBehavior.Cascade);
@@ -33,6 +103,7 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 		builder.Entity<VaultEntry>(e =>
 		{
 			e.ToTable("vault_entries");
+			e.HasIndex(x => x.SyncStamp);
 			e.Property(x => x.Path).HasMaxLength(1024);
 			e.Property(x => x.PathKey).HasMaxLength(1024);
 			e.Property(x => x.Version).IsConcurrencyToken();
@@ -73,6 +144,40 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.Property(x => x.PathKey).HasMaxLength(1024);
 			e.Property(x => x.BlobSha).HasMaxLength(64);
 			e.HasOne<GitHubLink>().WithMany().HasForeignKey(x => x.VaultId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<SyncTombstone>(e =>
+		{
+			e.ToTable("sync_tombstones");
+			e.HasIndex(x => x.SyncStamp);
+			e.HasIndex(x => new { x.Kind, x.EntityId });
+			e.Property(x => x.Path).HasMaxLength(1024);
+		});
+
+		builder.Entity<PeerLink>(e =>
+		{
+			e.ToTable("peer_links");
+			e.Property(x => x.Name).HasMaxLength(200);
+			e.Property(x => x.Url).HasMaxLength(500);
+			e.Property(x => x.KeyHash).HasMaxLength(64);
+			e.Property(x => x.RemoteName).HasMaxLength(200);
+			e.Property(x => x.LastMessage).HasMaxLength(2000);
+			e.HasIndex(x => x.KeyHash).IsUnique();
+		});
+
+		builder.Entity<PeerEntryBase>(e =>
+		{
+			e.ToTable("peer_entry_bases");
+			e.HasKey(x => new { x.LinkId, x.EntryId });
+			e.Property(x => x.Hash).HasMaxLength(64);
+			e.Property(x => x.Path).HasMaxLength(1024);
+			e.HasOne<PeerLink>().WithMany().HasForeignKey(x => x.LinkId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<PeerUserAlias>(e =>
+		{
+			e.ToTable("peer_user_aliases");
+			e.HasKey(x => x.AliasId);
 		});
 	}
 }

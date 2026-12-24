@@ -1600,3 +1600,20 @@ kbd {
   max-width: 280px;
   text-align: right;
 }
+.setting-key {
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid var(--interactive-accent);
+  border-radius: 6px;
+}
+.setting-key code {
+  display: block;
+  word-break: break-all;
+  user-select: all;
+  font-family: var(--font-monospace, monospace);
+  padding: 8px 0;
+}
+.setting-key .setting-actions {
+  border-top: none;
+  padding-bottom: 0;
+}

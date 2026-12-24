@@ -378,7 +378,7 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 	}
 
 	/// <summary>Creates any missing parent folders of <paramref name="path"/>, like Obsidian does on create.</summary>
-	private async Task EnsureFoldersAsync(Guid vaultId, string path, CancellationToken ct)
+	internal async Task EnsureFoldersAsync(Guid vaultId, string path, CancellationToken ct)
 	{
 		var ancestors = VaultPath.Ancestors(path).ToList();
 		if (ancestors.Count == 0)
@@ -413,7 +413,7 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 		}
 	}
 
-	private async Task MaybeKeepRevisionAsync(VaultEntry entry, CancellationToken ct)
+	internal async Task MaybeKeepRevisionAsync(VaultEntry entry, CancellationToken ct)
 	{
 		if (string.IsNullOrEmpty(entry.Content) || entry.PathKey.StartsWith(".obsidian/", StringComparison.Ordinal))
 		{

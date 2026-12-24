@@ -1,0 +1,233 @@
+using System.Net;
+using System.Net.Http.Json;
+using NotesVault.Api.Peers;
+using NotesVault.Api.Vaults;
+
+namespace NotesVault.Tests;
+
+/// <summary>Two real servers, each with its own database: B links to A and drives the sync.</summary>
+public sealed class PeerSyncTests : IAsyncLifetime
+{
+	private readonly ApiFactory _a = new();
+	private readonly ApiFactory _b = new();
+	private HttpClient _adminA = null!;
+	private HttpClient _adminB = null!;
+	private Guid _linkId;
+
+	public PeerSyncTests()
+	{
+		_b.PeerHandler = () => _a.Server.CreateHandler();
+	}
+
+	public async Task InitializeAsync()
+	{
+		_adminA = await _a.AdminClientAsync();
+		_adminB = await _b.AdminClientAsync();
+		var key = await (await _adminA.PostAsJsonAsync("/api/admin/peers/keys", new { name = "Server B" }))
+			.Content.ReadFromJsonAsync<CreatedKeyDto>();
+		var connect = await _adminB.PostAsJsonAsync("/api/admin/peers/connect",
+			new { url = "http://server-a.test", key = key!.Key, intervalMinutes = 0 });
+		Assert.True(connect.StatusCode == HttpStatusCode.OK, await connect.Content.ReadAsStringAsync());
+		_linkId = (await connect.Content.ReadFromJsonAsync<PeerLinkDto>())!.Id;
+	}
+
+	public Task DisposeAsync()
+	{
+		_a.Dispose();
+		_b.Dispose();
+		return Task.CompletedTask;
+	}
+
+	private async Task<PeerSyncResult> SyncAsync()
+	{
+		var response = await _adminB.PostAsync($"/api/admin/peers/{_linkId}/sync", null);
+		Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+		return (await response.Content.ReadFromJsonAsync<PeerSyncResult>())!;
+	}
+
+	private static async Task<VaultDto> VaultAsync(HttpClient client, string name = "Notes")
+	{
+		var vaults = (await client.GetFromJsonAsync<List<VaultDto>>("/api/vaults"))!;
+		if (vaults.FirstOrDefault(v => v.Name == name) is { } existing)
+		{
+			return existing;
+		}
+
+		var response = await client.PostAsJsonAsync("/api/vaults", new { name });
+		return (await response.Content.ReadFromJsonAsync<VaultDto>())!;
+	}
+
+	private static Task Write(HttpClient client, Guid vaultId, string path, string content) =>
+		client.PutAsJsonAsync($"/api/vaults/{vaultId}/files", new { path, content });
+
+	private static async Task<string?> Read(HttpClient client, Guid vaultId, string path)
+	{
+		var response = await client.GetAsync($"/api/vaults/{vaultId}/files?path={Uri.EscapeDataString(path)}");
+		return response.IsSuccessStatusCode ? (await response.Content.ReadFromJsonAsync<FileContentDto>())!.Content : null;
+	}
+
+	private static async Task<List<string>> Files(HttpClient client, Guid vaultId) =>
+		(await client.GetFromJsonAsync<List<EntryStatDto>>($"/api/vaults/{vaultId}/entries"))!
+		.Where(e => e.Kind == "file").Select(e => e.Path).Order().ToList();
+
+	[Fact]
+	public async Task Linking_needs_an_admin_and_a_valid_key()
+	{
+		var user = await _b.UserClientAsync();
+		Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/admin/peers")).StatusCode);
+
+		var wrong = await _adminB.PostAsJsonAsync("/api/admin/peers/connect", new { url = "http://server-a.test", key = "nvp_wrong" });
+		Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+		Assert.Contains("key", await wrong.Content.ReadAsStringAsync());
+
+		var anonymous = _a.CreateClient();
+		Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/peer/changes?table=Users&since=0")).StatusCode);
+
+		// Both ends list the link; the key is never shown again.
+		var overviewA = await _adminA.GetFromJsonAsync<PeerOverviewDto>("/api/admin/peers");
+		var incoming = Assert.Single(overviewA!.Links);
+		Assert.Equal("incoming", incoming.Direction);
+		var overviewB = await _adminB.GetFromJsonAsync<PeerOverviewDto>("/api/admin/peers");
+		var outgoing = Assert.Single(overviewB!.Links);
+		Assert.Equal("outgoing", outgoing.Direction);
+		Assert.DoesNotContain("nvp_", await _adminA.GetStringAsync("/api/admin/peers"));
+
+		// The link can be removed from either end.
+		Assert.Equal(HttpStatusCode.NoContent, (await _adminA.DeleteAsync($"/api/admin/peers/{incoming.Id}")).StatusCode);
+		var sync = await _adminB.PostAsync($"/api/admin/peers/{_linkId}/sync", null);
+		Assert.Equal(HttpStatusCode.BadRequest, sync.StatusCode);
+	}
+
+	[Fact]
+	public async Task Accounts_vaults_and_notes_flow_both_ways()
+	{
+		var email = $"ann-{Guid.NewGuid():N}@example.test";
+		var annA = await _a.UserClientAsync(email);
+		var vault = await VaultAsync(annA);
+		await Write(annA, vault.Id, "Projects/Plan.md", "# Plan\nfrom A");
+		await annA.PutAsync($"/api/vaults/{vault.Id}/raw?path=img.png", new ByteArrayContent([137, 80, 78, 71, 0, 1, 2]));
+
+		var first = await SyncAsync();
+		Assert.True(first.Received > 0);
+
+		// The account works on B with the same password, with the same vault and files.
+		var annB = await _b.SignInAsync(email);
+		var vaultB = Assert.Single((await annB.GetFromJsonAsync<List<VaultDto>>("/api/vaults"))!);
+		Assert.Equal(vault.Id, vaultB.Id);
+		Assert.Equal("# Plan\nfrom A", await Read(annB, vault.Id, "Projects/Plan.md"));
+		Assert.Equal(new byte[] { 137, 80, 78, 71, 0, 1, 2 }, await annB.GetByteArrayAsync($"/api/vaults/{vault.Id}/raw?path=img.png"));
+
+		// Changes made on B reach A.
+		await Write(annB, vault.Id, "Projects/Plan.md", "# Plan\nedited on B");
+		await Write(annB, vault.Id, "New on B.md", "hello");
+		await annB.PostAsJsonAsync($"/api/vaults/{vault.Id}/rename", new { from = "img.png", to = "Assets/img.png" });
+		var second = await SyncAsync();
+		Assert.True(second.Sent > 0);
+		Assert.Equal("# Plan\nedited on B", await Read(annA, vault.Id, "Projects/Plan.md"));
+		Assert.Equal("hello", await Read(annA, vault.Id, "New on B.md"));
+		Assert.Equal(["Assets/img.png", "New on B.md", "Projects/Plan.md"], await Files(annA, vault.Id));
+
+		// Nothing bounces back and forth.
+		Assert.Equal("Already up to date", (await SyncAsync()).Message);
+	}
+
+	[Fact]
+	public async Task A_note_changed_on_both_servers_keeps_both_versions()
+	{
+		var email = $"cat-{Guid.NewGuid():N}@example.test";
+		var catA = await _a.UserClientAsync(email);
+		var vault = await VaultAsync(catA);
+		await Write(catA, vault.Id, "Shared.md", "original");
+		await SyncAsync();
+		var catB = await _b.SignInAsync(email);
+
+		await Write(catA, vault.Id, "Shared.md", "changed on A");
+		await Write(catB, vault.Id, "Shared.md", "changed on B");
+		var result = await SyncAsync();
+		Assert.Equal(1, result.Conflicts);
+		await SyncAsync();
+
+		foreach (var client in new[] { catA, catB })
+		{
+			var files = await Files(client, vault.Id);
+			Assert.Equal(2, files.Count);
+			Assert.Equal("changed on B", await Read(client, vault.Id, "Shared.md"));
+			var copy = Assert.Single(files, f => f.StartsWith("Shared (conflict ", StringComparison.Ordinal));
+			Assert.Equal("changed on A", await Read(client, vault.Id, copy));
+		}
+	}
+
+	[Fact]
+	public async Task Deletions_sync_but_an_edit_wins_over_a_delete()
+	{
+		var email = $"dan-{Guid.NewGuid():N}@example.test";
+		var danA = await _a.UserClientAsync(email);
+		var vault = await VaultAsync(danA);
+		await Write(danA, vault.Id, "Gone.md", "bye");
+		await Write(danA, vault.Id, "Folder/Kept.md", "v1");
+		await SyncAsync();
+		var danB = await _b.SignInAsync(email);
+
+		await danA.DeleteAsync($"/api/vaults/{vault.Id}/entries?path=Gone.md");
+		await danA.DeleteAsync($"/api/vaults/{vault.Id}/entries?path=Folder");
+		await Write(danB, vault.Id, "Folder/Kept.md", "v2 edited on B");
+		await SyncAsync();
+		await SyncAsync();
+
+		foreach (var client in new[] { danA, danB })
+		{
+			Assert.Equal(["Folder/Kept.md"], await Files(client, vault.Id));
+			Assert.Equal("v2 edited on B", await Read(client, vault.Id, "Folder/Kept.md"));
+		}
+
+		// Deleting a whole vault on B removes it on A.
+		Assert.Equal(HttpStatusCode.NoContent, (await danB.DeleteAsync($"/api/vaults/{vault.Id}")).StatusCode);
+		var last = await SyncAsync();
+		Assert.True(last.Sent > 0, last.Message + " | " + string.Join("; ", last.Warnings));
+		Assert.Empty((await danA.GetFromJsonAsync<List<VaultDto>>("/api/vaults"))!);
+	}
+
+	[Fact]
+	public async Task The_same_email_on_both_servers_becomes_one_account()
+	{
+		var email = $"eve-{Guid.NewGuid():N}@example.test";
+		var eveA = await _a.UserClientAsync(email);
+		var eveB = await _b.UserClientAsync(email);
+		var work = await VaultAsync(eveA, "Work");
+		var home = await VaultAsync(eveB, "Home");
+		await Write(eveA, work.Id, "a.md", "from A");
+		await Write(eveB, home.Id, "b.md", "from B");
+		await SyncAsync();
+
+		foreach (var client in new[] { eveA, eveB })
+		{
+			var names = (await client.GetFromJsonAsync<List<VaultDto>>("/api/vaults"))!.Select(v => v.Name).Order();
+			Assert.Equal(["Home", "Work"], names);
+		}
+
+		Assert.Equal("from B", await Read(eveA, home.Id, "b.md"));
+		Assert.Equal("from A", await Read(eveB, work.Id, "a.md"));
+	}
+
+	[Fact]
+	public async Task Two_new_files_with_the_same_name_both_survive()
+	{
+		var email = $"fay-{Guid.NewGuid():N}@example.test";
+		var fayA = await _a.UserClientAsync(email);
+		var vault = await VaultAsync(fayA);
+		await SyncAsync();
+		var fayB = await _b.SignInAsync(email);
+
+		await Write(fayA, vault.Id, "Daily/Today.md", "A's day");
+		await Write(fayB, vault.Id, "Daily/Today.md", "B's day");
+		await SyncAsync();
+		await SyncAsync();
+
+		var filesA = await Files(fayA, vault.Id);
+		Assert.Equal(filesA, await Files(fayB, vault.Id));
+		Assert.Equal(["Daily/Today (2).md", "Daily/Today.md"], filesA);
+		var contents = new[] { await Read(fayA, vault.Id, filesA[0]), await Read(fayA, vault.Id, filesA[1]) }.Order();
+		Assert.Equal(["A's day", "B's day"], contents);
+		Assert.Equal(await Read(fayA, vault.Id, "Daily/Today.md"), await Read(fayB, vault.Id, "Daily/Today.md"));
+	}
+}

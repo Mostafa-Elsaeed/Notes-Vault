@@ -26,6 +26,9 @@ database, revisions, one server for many devices.
 - Version history: a copy of a note is kept at most every 10 minutes while it changes (last 50), and can be restored.
 - Optimistic concurrency: every write carries the version it was based on, and a stale write gets 409
   instead of overwriting another device's change.
+- First-run admin account (setup token in the log) and an admin panel: users, sign-ups, stats.
+- Two-way [GitHub sync](#github-sync) per vault, compatible with the Obsidian Git plugin.
+- [Linked servers](#linking-servers-server-sync): two-way sync of accounts, vaults and notes between servers.
 
 ## Deploying with Docker
 
@@ -177,6 +180,31 @@ It works like the Obsidian Git plugin, so the same repository can be used from O
 Tokens are encrypted with the server's data-protection keys (in `/data/keys`). The admin can turn GitHub sync
 off for the whole server.
 
+## Linking servers (server sync)
+
+Two or more Notes Vault servers can be kept in step, for example one at home and one on a VPS. The admin does it in
+**Settings → Server (admin) → Linked servers**:
+
+1. On server **A**: *Create key*. Copy the key; it is shown once and only its hash is stored.
+2. On server **B**: enter A's address (`https://notes.example.com`) and the key, then *Link and sync*.
+
+B does all the work: it pulls A's changes, then pushes its own, on demand or on a schedule. Only B needs to reach A, so
+B can sit behind NAT. To link more servers, repeat this; changes travel along the links (A ↔ B ↔ C).
+
+What is synced, both ways:
+
+- **Accounts**: email, password, disabled state. Someone who has an account on both servers with the same email ends up
+  with one account that sees the vaults from both. Admin rights stay per server, and an admin of a server is never
+  deleted by another server.
+- **Vaults, notes, folders and attachments**, including `.obsidian/`. Every item has the same id on every server.
+- **Conflicts**: if a note changed on both servers between two syncs, the version on the server running the sync (B)
+  stays, and the other one is saved next to it as `Name (conflict YYYY-MM-DD HHmm).md` on both. A file edited on one
+  server and deleted on the other is kept. Two different new files with the same name both survive (one becomes
+  `Name (2).md`).
+
+Not synced: GitHub links, server settings and link keys. A key gives full read/write access to every account and note
+on the server that issued it, so use HTTPS between servers and remove the link (on either side) if a key leaks.
+
 ## Running it locally
 
 Requires the .NET 11 SDK and Node.js 26 or newer.
@@ -242,6 +270,7 @@ revisions, search and sandboxed attachments.
 AspNetUsers (Identity) 1─* vaults 1─* vault_entries 1─* entry_revisions
                            vaults 1─0..1 github_links 1─* github_synced_files
 server_settings (key/value, set from the admin panel)
+peer_links 1─* peer_entry_bases · sync_tombstones · peer_user_aliases (server sync)
 ```
 
 `vault_entries` holds both files and folders, addressed by vault-relative path ("Projects/Idea.md"), which is
@@ -270,6 +299,9 @@ All routes need the auth cookie except `/api/auth/*` and `/api/health`.
 | GET | `/api/admin/stats` · `/api/admin/users` | Admin: overview, users (admin role required) |
 | PATCH/DELETE | `/api/admin/users/{id}` · POST `/password` | Admin: role, disable, delete, reset password |
 | GET/PUT | `/api/admin/settings` | Admin: server settings |
+| GET · POST `keys` · POST `connect` | `/api/admin/peers` | Admin: linked servers, new key, link to a server |
+| PATCH/DELETE · POST `/sync` | `/api/admin/peers/{id}` | Admin: change, remove, sync a link |
+| POST `hello` · GET `changes` · POST `apply` | `/api/peer/*` | Server to server (bearer key), not for browsers |
 
 ## Obsidian plugins: the plan for milestone 2
 

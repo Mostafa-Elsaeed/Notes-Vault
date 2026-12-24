@@ -38,7 +38,7 @@ function formatUptime(seconds: number) {
 }
 
 /** Loads data for a section and reloads it on demand. */
-function useLoad<T>(load: () => Promise<T>) {
+export function useLoad<T>(load: () => Promise<T>) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reload = useCallback(() => {

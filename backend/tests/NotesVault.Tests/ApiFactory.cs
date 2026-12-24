@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NotesVault.Api.Admin;
 using NotesVault.Api.GitHub;
+using NotesVault.Api.Peers;
 
 namespace NotesVault.Tests;
 
@@ -24,18 +25,26 @@ public class ApiFactory : WebApplicationFactory<Program>
 	/// <summary>Where GitHub API calls of this server go.</summary>
 	public FakeGitHub GitHub { get; } = new();
 
+	/// <summary>Where this server's calls to linked servers go (another test server), if anywhere.</summary>
+	public Func<HttpMessageHandler>? PeerHandler { get; set; }
+
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
 	{
 		builder.UseSetting("Database:Provider", "Sqlite");
 		builder.UseSetting("ConnectionStrings:Notes", $"Data Source={_dbPath};Pooling=False");
 		builder.UseSetting("GitHub:BackgroundSync", "false");
+		builder.UseSetting("Peers:BackgroundSync", "false");
 		foreach (var (key, value) in Settings)
 		{
 			builder.UseSetting(key, value);
 		}
 
 		builder.ConfigureTestServices(services =>
-			services.AddHttpClient(GitHubClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => GitHub));
+		{
+			services.AddHttpClient(GitHubClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => GitHub);
+			services.AddHttpClient(PeerSyncService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() =>
+				PeerHandler?.Invoke() ?? throw new HttpRequestException("No linked server in this test."));
+		});
 	}
 
 	public string SetupToken()
