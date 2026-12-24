@@ -28,7 +28,7 @@ FROM node:26-trixie-slim AS node-runtime
 FROM mcr.microsoft.com/dotnet/aspnet:11.0
 # Node.js 26 links against libatomic, which the .NET base image does not ship.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libatomic1 \
+    && apt-get install -y --no-install-recommends libatomic1 util-linux \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 
@@ -52,8 +52,8 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000
 
-# "app" is the unprivileged user that ships with the .NET images.
-USER app
+# The entrypoint starts as root only to fix the owner of /data, then runs both servers as "app", the
+# unprivileged user that ships with the .NET images (setpriv comes from util-linux).
 VOLUME ["/data"]
 EXPOSE 3000
 
