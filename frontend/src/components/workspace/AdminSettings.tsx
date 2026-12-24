@@ -3,9 +3,10 @@
 // Admin sections of the settings modal: server overview, user management and server-wide settings.
 // The server checks the admin role on every call; these sections are only shown to admins.
 
+import { Ban, CircleCheck, KeyRound, MoreVertical, ShieldCheck, ShieldOff, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, type AdminStats, type AdminUser, type ServerSettings } from "@/lib/api";
-import { Setting, Toggle } from "./ui";
+import { type MenuItem, Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
 export function formatBytes(bytes: number) {
@@ -110,50 +111,44 @@ export function AdminUsers() {
     reload();
   };
 
-  const actions = (user: AdminUser) => {
-    const self = user.email === ws.email;
-    return (
-      <>
-        <button
-          disabled={self}
-          onClick={() => run(() => api.admin.updateUser(user.id, { isAdmin: !user.isAdmin }))}
-          title={self ? "You cannot change your own role" : undefined}
-        >
-          {user.isAdmin ? "Remove admin" : "Make admin"}
-        </button>
-        <button disabled={self} onClick={() => run(() => api.admin.updateUser(user.id, { isDisabled: !user.isDisabled }))}>
-          {user.isDisabled ? "Enable" : "Disable"}
-        </button>
-        <button
-          onClick={async () => {
-            const password = await ws.askText(
-              `New password for ${user.email}`,
-              "",
-              "At least 8 characters with upper and lower case, a digit and a symbol. Their open sessions end within a minute.",
-            );
-            if (password) await run(() => api.admin.resetPassword(user.id, password), "Password changed.");
-          }}
-        >
-          Reset password
-        </button>
-        <button
-          className="mod-warning"
-          disabled={self}
-          onClick={async () => {
-            if (
-              await ws.askConfirm(
-                `Delete ${user.email}?`,
-                `Their ${user.vaults} vault(s) and ${user.files} file(s) are deleted permanently. This cannot be undone.`,
-                "Delete",
-              )
-            )
-              await run(() => api.admin.deleteUser(user.id), "User deleted.");
-          }}
-        >
-          Delete
-        </button>
-      </>
+  const resetPassword = async (user: AdminUser) => {
+    const password = await ws.askText(
+      `New password for ${user.email}`,
+      "",
+      "At least 8 characters with upper and lower case, a digit and a symbol. Their open sessions end within a minute.",
     );
+    if (password) await run(() => api.admin.resetPassword(user.id, password), "Password changed.");
+  };
+
+  const deleteUser = async (user: AdminUser) => {
+    const ok = await ws.askConfirm(
+      `Delete ${user.email}?`,
+      `Their ${user.vaults} vault(s) and ${user.files} file(s) are deleted permanently. This cannot be undone.`,
+      "Delete",
+    );
+    if (ok) await run(() => api.admin.deleteUser(user.id), "User deleted.");
+  };
+
+  /** The row's ⋮ menu. Admins cannot change their own role, disable or delete themselves, so those are left out. */
+  const openMenu = (user: AdminUser, button: HTMLElement) => {
+    const self = user.email === ws.email;
+    const items: MenuItem[] = [];
+    if (!self) {
+      items.push(
+        user.isAdmin
+          ? { title: "Remove admin", icon: <ShieldOff size={16} />, onClick: () => void run(() => api.admin.updateUser(user.id, { isAdmin: false })) }
+          : { title: "Make admin", icon: <ShieldCheck size={16} />, onClick: () => void run(() => api.admin.updateUser(user.id, { isAdmin: true })) },
+        user.isDisabled
+          ? { title: "Enable account", icon: <CircleCheck size={16} />, onClick: () => void run(() => api.admin.updateUser(user.id, { isDisabled: false })) }
+          : { title: "Disable account", icon: <Ban size={16} />, onClick: () => void run(() => api.admin.updateUser(user.id, { isDisabled: true })) },
+      );
+    }
+    items.push({ title: "Reset password", icon: <KeyRound size={16} />, onClick: () => void resetPassword(user) });
+    if (!self) {
+      items.push({ separator: true }, { title: "Delete user", icon: <Trash2 size={16} />, danger: true, onClick: () => void deleteUser(user) });
+    }
+    const rect = button.getBoundingClientRect();
+    ws.showMenu({ clientX: rect.right - 190, clientY: rect.bottom + 4 }, items);
   };
 
   return (
@@ -187,7 +182,16 @@ export function AdminUsers() {
                 <td title={u.createdAt ? `Joined ${new Date(u.createdAt).toLocaleString()}` : undefined}>
                   {formatAgo(u.lastSeenAt, now)}
                 </td>
-                <td className="admin-actions">{actions(u)}</td>
+                <td className="admin-row-menu">
+                  <button
+                    className="clickable-icon"
+                    aria-label={`Actions for ${u.email}`}
+                    title="Actions"
+                    onClick={(e) => openMenu(u, e.currentTarget)}
+                  >
+                    <MoreVertical size={18} />
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>

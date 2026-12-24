@@ -1706,3 +1706,10 @@ kbd {
   box-shadow: 0 0 0 2px var(--background-secondary);
 }
 .gh-ribbon-dot.is-error { background: var(--text-error); }
+.admin-row-menu {
+  width: 1%;
+  text-align: right;
+}
+.admin-row-menu .clickable-icon {
+  padding: 4px;
+}

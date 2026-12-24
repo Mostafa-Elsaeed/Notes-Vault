@@ -2,10 +2,11 @@
 
 // Admin → "Linked servers": two-way sync of all accounts, vaults and notes with other Notes Vault servers.
 
+import { MoreVertical, RefreshCw, Unlink } from "lucide-react";
 import { useState } from "react";
 import { api, type PeerLink } from "@/lib/api";
 import { formatAgo, useLoad } from "./AdminSettings";
-import { Setting } from "./ui";
+import { type MenuItem, Setting } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
 const INTERVALS = [
@@ -86,6 +87,17 @@ export function PeerSettings() {
     if (ok) await run(link.id, () => api.admin.deletePeer(link.id));
   };
 
+  /** The row's ⋮ menu. Only the server that holds the key runs the sync, so incoming links can only be removed. */
+  const openMenu = (link: PeerLink, button: HTMLElement) => {
+    const items: MenuItem[] = [];
+    if (link.direction === "outgoing") {
+      items.push({ title: "Sync now", icon: <RefreshCw size={16} />, onClick: () => void sync(link) }, { separator: true });
+    }
+    items.push({ title: "Remove link", icon: <Unlink size={16} />, danger: true, onClick: () => void remove(link) });
+    const rect = button.getBoundingClientRect();
+    ws.showMenu({ clientX: rect.right - 170, clientY: rect.bottom + 4 }, items);
+  };
+
   const changeInterval = (link: PeerLink, minutes: number) =>
     run(link.id, () => api.admin.updatePeer(link.id, { intervalMinutes: minutes }));
 
@@ -150,15 +162,22 @@ export function PeerSettings() {
                     <span className="setting-item-description">Run by the other server</span>
                   )}
                 </td>
-                <td className="admin-actions">
-                  {link.direction === "outgoing" && (
-                    <button className="mod-cta" disabled={busy !== null} onClick={() => sync(link)}>
-                      {busy === link.id ? "Syncing…" : "Sync now"}
+                <td className="admin-row-menu">
+                  {busy === link.id ? (
+                    <span className="clickable-icon" aria-label="Working…" title="Working…">
+                      <RefreshCw size={18} className="gh-spin" />
+                    </span>
+                  ) : (
+                    <button
+                      className="clickable-icon"
+                      aria-label={`Actions for ${link.name}`}
+                      title="Actions"
+                      disabled={busy !== null}
+                      onClick={(e) => openMenu(link, e.currentTarget)}
+                    >
+                      <MoreVertical size={18} />
                     </button>
                   )}
-                  <button className="mod-warning" disabled={busy !== null} onClick={() => remove(link)}>
-                    Remove
-                  </button>
                 </td>
               </tr>
             ))}
