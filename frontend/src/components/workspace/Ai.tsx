@@ -13,11 +13,13 @@ import {
   type Range,
   refreshAiStatus,
   runAi,
+  unavailableText,
   useAiStatus,
 } from "@/lib/ai";
 import { parseMetadata } from "@/lib/vault/metadata";
 import { stem } from "@/lib/vault/paths";
 import { useLoad } from "./AdminSettings";
+import { type ChatPlace, updateSettings, useSettings } from "@/lib/settings";
 import { DiffView } from "./DiffView";
 import { Modal, Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
@@ -262,16 +264,10 @@ function propose(action: AiAction, { note, selection }: AiSource, text: string, 
   return content === note ? { tags, nothing: tags ? undefined : "Nothing to change." } : { tags, content };
 }
 
-const unavailableText = (mode: string) =>
-  mode === "off"
-    ? "AI is turned off on this server."
-    : mode === "shared"
-      ? "The admin of this server has not set up AI yet."
-      : "Add your own AI key to use this.";
-
 // ---------- settings ----------
 
 export function AiSettings() {
+  const { chatPlace } = useSettings();
   const status = useAiStatus();
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -294,6 +290,15 @@ export function AiSettings() {
       )}
       {status?.mode === "personal" && (
         <ConnectionForm key={JSON.stringify(status.own)} current={status.own} allowCustomUrl={status.allowCustomUrl} client={api.ai} onChanged={refreshAiStatus} />
+      )}
+      {status && status.mode !== "off" && (
+        <Setting name="Chat panel" description="Where the chat about your notes is, on this device. Its tab has a speech bubble icon.">
+          <select className="dropdown" value={chatPlace} onChange={(e) => updateSettings({ chatPlace: e.target.value as ChatPlace })}>
+            <option value="right">Right sidebar</option>
+            <option value="left">Left sidebar</option>
+            <option value="hidden">Hidden</option>
+          </select>
+        </Setting>
       )}
     </>
   );

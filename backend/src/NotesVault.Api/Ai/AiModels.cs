@@ -46,6 +46,18 @@ public record AiAdminRequest(string? Mode, bool AllowCustomUrl);
 
 public record AiRunRequest(string? Action, string? Text, string? Instruction = null, List<string>? KnownTags = null);
 
+/// <param name="Role">"user" or "assistant", in turns; the first and the last are the user's.</param>
+public record AiMessage(string Role, string Content);
+
+/// <summary>A note, or the parts of it that fit the question, as picked by the browser.</summary>
+public record AiNote(string Path, string Text, string? Modified = null);
+
+/// <param name="Today">The user's date, which may differ from the server's.</param>
+public record AiChatRequest(List<AiMessage>? Messages, List<AiNote>? Notes = null, string? OpenNote = null, string? Today = null);
+
+/// <param name="Thorough">Whether the model should think more; actions on a note need little.</param>
+public record AiPrompt(string System, IReadOnlyList<AiMessage> Messages, bool Thorough = false);
+
 /// <summary>One line of the answer stream.</summary>
 public record AiChunk(string? Text = null, string? Error = null, bool? Done = null);
 

@@ -6,6 +6,7 @@ import { Check, ChevronsUpDown, FolderCog, LogOut, Plus, Settings } from "lucide
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { forgetChats } from "@/lib/chat";
 import { useWorkspace } from "./WorkspaceContext";
 
 export function VaultSwitcher({ onSettings, onAccount }: { onSettings: (vaultId?: string) => void; onAccount: () => void }) {
@@ -18,6 +19,7 @@ export function VaultSwitcher({ onSettings, onAccount }: { onSettings: (vaultId?
     try {
       await ws.saves.flush();
       await api.auth.logout();
+      forgetChats();
       router.replace("/login");
     } catch (e) {
       ws.notice((e as Error).message);

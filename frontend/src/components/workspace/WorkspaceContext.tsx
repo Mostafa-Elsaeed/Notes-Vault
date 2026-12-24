@@ -18,9 +18,9 @@ export interface Leaf {
   index: number;
 }
 
-export type LeftTab = "files" | "search" | "tags";
+export type LeftTab = "files" | "search" | "tags" | "chat";
 /** A plugin view's tab is "plugin:<leaf id>". */
-export type RightTab = "backlinks" | "outgoing" | "outline" | `plugin:${string}`;
+export type RightTab = "backlinks" | "outgoing" | "outline" | "chat" | `plugin:${string}`;
 
 export interface Layout {
   leaves: Leaf[];

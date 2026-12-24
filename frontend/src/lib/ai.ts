@@ -20,11 +20,22 @@ export async function refreshAiStatus() {
   for (const fn of listeners) fn();
 }
 
+export const unavailableText = (mode: string) =>
+  mode === "off"
+    ? "AI is turned off on this server."
+    : mode === "shared"
+      ? "The admin of this server has not set up AI yet."
+      : "Add your own AI key to use this.";
+
 // ---------- running an action ----------
 
 /** Streams the answer, calling onText with everything received so far. Rejects unless the answer is complete. */
 export async function runAi(run: AiRun, onText: (text: string) => void, signal: AbortSignal): Promise<string> {
-  const response = await api.ai.run(run, signal);
+  return readAnswer(await api.ai.run(run, signal), onText);
+}
+
+/** Reads the server's answer stream: one JSON object per line. */
+export async function readAnswer(response: Response, onText: (text: string) => void): Promise<string> {
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
   let text = "";
   let pending = "";

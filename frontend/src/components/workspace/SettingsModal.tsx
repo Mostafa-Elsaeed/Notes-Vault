@@ -22,6 +22,7 @@ import {
 import { useState } from "react";
 import { useScreen } from "@/lib/screen";
 import { api } from "@/lib/api";
+import { forgetChats } from "@/lib/chat";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { AdminAiSettings, AiSettings } from "./Ai";
 import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
@@ -327,6 +328,7 @@ function AccountSettings() {
           onClick={async () => {
             await ws.saves.flush();
             await api.auth.logout();
+            forgetChats();
             router.replace("/login");
           }}
         >

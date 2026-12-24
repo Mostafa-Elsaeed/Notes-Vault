@@ -90,6 +90,13 @@ export interface AiRun {
   knownTags?: string[];
 }
 
+export interface AiChatRequest {
+  messages: { role: "user" | "assistant"; content: string }[];
+  notes: { path: string; text: string; modified: string }[];
+  openNote: string | null;
+  today: string;
+}
+
 /** An AI app's access to one vault. */
 export interface McpKey {
   id: string;
@@ -366,6 +373,8 @@ export const api = {
     models: (body: AiConnectionInput) => request<string[]>("/api/ai/models", { method: "POST", body: json(body) }),
     /** The answer is a stream; see runAi. */
     run: (body: AiRun, signal: AbortSignal) => send("/api/ai/run", { method: "POST", body: json(body), signal }),
+    /** The answer is a stream; see ask in lib/chat.ts. */
+    chat: (body: AiChatRequest, signal: AbortSignal) => send("/api/ai/chat", { method: "POST", body: json(body), signal }),
   },
   mcpKeys: {
     list: () => request<{ enabled: boolean; keys: McpKey[] }>("/api/mcp-keys"),
