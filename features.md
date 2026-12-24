@@ -1,0 +1,119 @@
+# Notes Vault: features
+
+A self-hosted, multi-user note-taking app with an Obsidian-style interface. The frontend is Next.js and the backend
+is ASP.NET Core with EF Core. It ships as one Docker image.
+
+## Accounts and security
+
+- Register, sign in and sign out with an HttpOnly, SameSite=Strict cookie. The cookie can be HTTPS-only.
+- The admin can close sign-ups.
+- Each user can have several vaults. Every query is limited to the signed-in owner, so another user's vault answers 404.
+- Disabled accounts are signed out within about a minute.
+- Attachments are served with a sandbox Content-Security-Policy.
+
+## First run and admin panel
+
+- On first start the server prints a one-time **setup token** in its log. The setup page uses it to create the admin
+  account, or to promote an existing account.
+- Sign-ups stay closed until the admin account exists.
+- **Overview**: number of users, admins, disabled accounts, vaults, files and folders, storage used, database type,
+  version, uptime, and GitHub links (with how many are failing).
+- **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
+  admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
+- **Server settings**: allow sign-ups, and turn GitHub sync on or off for the whole server.
+- **Linked servers**: server-to-server sync (see below).
+
+## Workspace (Obsidian-style)
+
+- Ribbon, file explorer, tabs with back/forward history, resizable left and right sidebars, status bar.
+- Dark and light themes and an accent colour.
+- File explorer: drag and drop, context menus, rename and move folders with everything inside them.
+- Quick switcher (Ctrl+O) and command palette (Ctrl+P).
+- Hotkeys: Ctrl+N, Ctrl+E, Ctrl+W, Ctrl+T, Ctrl+, , F2, Alt+←/→.
+
+## Editor and reading view
+
+- CodeMirror 6 with **live preview**: markdown syntax is hidden except near the cursor. A source mode is also available.
+- `[[` link autocomplete. Paste or drop images to upload them.
+- An editable inline title that renames the file.
+- The reading view renders:
+  - wikilinks and `![[embeds]]` (images and notes)
+  - `#tags`, `==highlights==`, `> [!callouts]` and tasks
+- Links resolve the way Obsidian does (shortest unambiguous path). Clicking an unresolved link creates the note.
+
+## Navigation and search
+
+- Backlinks (linked and unlinked mentions), outgoing links, outline and a tag pane.
+- Full-text search across file names and content, done on the server.
+
+## Data safety
+
+- **Version history**: a copy of a note is kept at most every 10 minutes while it changes, up to the last 50.
+  Any copy can be restored.
+- **Optimistic concurrency**: every write carries the version it was based on. A stale write gets 409 instead of
+  overwriting another device's change.
+- Attachments up to 50 MB. Plugin-style settings live under `.obsidian/` in the vault.
+
+## GitHub sync (per vault)
+
+- Link a vault to a GitHub repository with a fine-grained personal access token (Contents: read and write).
+  An empty repository works.
+- **Two-way**, compatible with the Obsidian Git plugin:
+  - Changes made here are committed to GitHub.
+  - Commits made elsewhere (another device, Obsidian Git, github.com) come back here.
+- **Conflicts**: if a note changed on both sides, this vault's version stays and GitHub's version is saved as
+  `Name (conflict YYYY-MM-DD HHmm).md`. An edit wins over a delete.
+- Each sync is one commit that only fast-forwards the branch, never a force-push. If someone pushes during a sync,
+  the sync starts over.
+- You can sync on demand ("Sync now", or the command palette command **GitHub: Sync now**) or automatically, from
+  every 5 minutes to once a day.
+- Tokens are stored encrypted and never returned by the API. The image does not need git installed.
+
+## Linked servers (server-to-server sync)
+
+- An admin links two or more Notes Vault servers:
+  1. Create a key on one server.
+  2. Enter that server's address and the key on the other.
+- The server holding the key pulls the other server's changes, then pushes its own, so only it needs to reach the
+  other (it can be behind NAT). Changes also travel across chains of servers (A ↔ B ↔ C).
+- **Two-way sync** of accounts (email, password, disabled state), vaults, notes, folders and attachments.
+  Every item keeps the same id on every server.
+- Accounts with the same email on two servers become one account that sees the vaults from both servers.
+- **Conflicts**:
+  - A note changed on both servers keeps both versions (a conflict copy).
+  - An edit wins over a delete.
+  - Two different new files with the same name both survive (one becomes `Name (2).md`).
+- Deletions travel to the other servers.
+- Not synced: admin rights, GitHub links, server settings and keys. An admin of a server is never deleted by another
+  server.
+- Keys are shown once and only their hash is stored. A warning appears when a link would not use HTTPS.
+- You can sync on demand or on a schedule. Each link shows its last sync time and result.
+
+## Deployment
+
+- One Docker image (`ghcr.io/mostafa-elsaeed/notes-vault`) with the Next.js frontend and the .NET API.
+  The API is reached through `/api` on the same origin.
+- **SQLite** (default, in the `/data` volume) or **PostgreSQL**, chosen with `Database__Provider`.
+- Database migrations run automatically on startup for both databases.
+- The container starts as root only to fix ownership of `/data`, then runs as an unprivileged user.
+- Encryption keys (login cookies and stored tokens) are kept in `/data/keys`, so restarts don't sign anyone out.
+- Settings come from environment variables: database, sign-ups, secure cookie, migrations, GitHub sync default.
+- Compose examples for SQLite and PostgreSQL are in the README.
+
+## Built with
+
+- Node.js 26, Next.js 16, React 19, CodeMirror 6, TypeScript.
+- .NET 11, ASP.NET Core Identity, EF Core 11 (SQLite and Npgsql).
+
+## Tests and CI
+
+- 58 backend tests that run the real API against throw-away SQLite databases. They cover:
+  - accounts, vaults, files, revisions and search
+  - admin setup and the admin panel
+  - GitHub sync, against an in-memory fake GitHub
+  - server sync, with two real servers in one test
+- GitHub Actions:
+  - runs the tests, type-check and lint
+  - builds the image
+  - smoke-tests the image on SQLite and on PostgreSQL
+  - publishes to GHCR (and to Docker Hub once its secrets are added)
