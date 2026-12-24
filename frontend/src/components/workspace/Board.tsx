@@ -1,0 +1,715 @@
+"use client";
+
+import "@excalidraw/excalidraw/index.css";
+import {
+  CaptureUpdateAction,
+  Excalidraw,
+  exportToBlob,
+  getCommonBounds,
+  getFreeDrawSvgPath,
+  hashElementsVersion,
+  MainMenu,
+  newElementWith,
+  restoreElements,
+} from "@excalidraw/excalidraw";
+import type { ExcalidrawElement, ExcalidrawFreeDrawElement } from "@excalidraw/excalidraw/element/types";
+import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
+import { Eraser, FileText, Hand, Highlighter, ImageDown, Lasso, Maximize, Minimize, PenLine, Redo2, Shapes, Trash2, Undo2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import type { EntryStat } from "@/lib/api";
+import { type BoardFile, mergeBoards, type Paper, PAPERS, parseBoard, sameElements, writeBoard } from "@/lib/board/file";
+import { FingerGestures, type FingerMode, type View } from "@/lib/board/fingers";
+import { isCaught, type Point, Stroke } from "@/lib/board/ink";
+import { type BoardSettings, type BoardTool, getSettings, updateSettings, useSettings } from "@/lib/settings";
+import { key, parentOf, stem } from "@/lib/vault/paths";
+import { useWorkspace } from "./WorkspaceContext";
+
+const TOOLS: { id: BoardTool; name: string; icon: React.ReactNode }[] = [
+  { id: "pen", name: "Pen", icon: <PenLine size={20} /> },
+  { id: "highlighter", name: "Highlighter", icon: <Highlighter size={20} /> },
+  { id: "eraser", name: "Eraser", icon: <Eraser size={20} /> },
+  { id: "lasso", name: "Select by drawing around", icon: <Lasso size={20} /> },
+  { id: "shapes", name: "Shapes, text and images", icon: <Shapes size={20} /> },
+];
+const INKS = {
+  pen: { colors: ["#1e1e1e", "#1971c2", "#e03131", "#2f9e44", "#f08c00", "#9c36b5"], widths: [0.4, 0.8, 1.6], opacity: 100 },
+  highlighter: { colors: ["#ffd43b", "#69db7c", "#74c0fc", "#faa2c1", "#ffa94d"], widths: [3, 5, 8], opacity: 40 },
+};
+const WIDTH_NAMES = ["Thin", "Medium", "Thick"];
+const PAPER_NAMES: Record<Paper, string> = { blank: "Blank", ruled: "Lines", grid: "Grid", dots: "Dots" };
+const FINGER_NAMES: Record<FingerMode, string> = {
+  move: "Fingers move and zoom the page",
+  ignore: "Ignore fingers completely",
+  draw: "Fingers write, too",
+};
+/** Distance between the lines of the paper. */
+const LINE = 32;
+/** Boards are large files, so they are saved after a longer break than notes. */
+const SAVE_DELAY = 1500;
+
+/** So long after the last line, the writer is taken to pause. */
+const PEN_PAUSE = 400;
+
+/** Where each board was last looked at, until the page is closed. */
+const views = new Map<string, View>();
+let fingerHintShown = false;
+
+type Scene = { elements: readonly ExcalidrawElement[]; appState: AppState; files: BinaryFiles };
+type Drawing = { pointer: number; type: string; left: number; top: number } & ({ stroke: Stroke } | { loop: Point[] });
+
+const paperState = (paper: Paper) => ({ viewBackgroundColor: paper === "blank" ? "#ffffff" : "transparent" });
+const newId = () => Array.from({ length: 2 }, () => Math.random().toString(36).slice(2, 12)).join("");
+
+/**
+ * A whiteboard for handwriting. Excalidraw keeps the elements, the undo history and the shape tools. Ink is drawn here,
+ * on a layer of its own: with every position the pen reports, its pressure, and nothing to wait for. Fingers and the
+ * writing hand never reach Excalidraw unless the user wants to write with them.
+ */
+export function Board({ path, file, active }: { path: string; file: BoardFile; active: boolean }) {
+  const ws = useWorkspace();
+  const { vault, saves, notice } = ws;
+  const settings = useSettings();
+  const { board } = settings;
+  const [excalidraw, setExcalidraw] = useState<ExcalidrawImperativeAPI | null>(null);
+  const [tool, setTool] = useState<BoardTool>("pen");
+  const [paper, setPaper] = useState(file.paper);
+  const [hasSelection, setHasSelection] = useState(false);
+  const [full, setFull] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const ink = useRef<HTMLCanvasElement>(null);
+
+  // ---------- saving, and changes from other devices ----------
+
+  /** The board as the server last had it, to tell what has changed here since. */
+  const known = useRef(file);
+  const api = useRef<ExcalidrawImperativeAPI | null>(null);
+  useEffect(() => {
+    api.current = excalidraw;
+  }, [excalidraw]);
+  const written = useRef<string | null>(null);
+  const scene = useRef<Scene | null>(null);
+  const savedHash = useRef<number | null>(null);
+  const paperRef = useRef(paper);
+
+  /** Hands lines that are still on the ink layer to Excalidraw. */
+  const settle = useRef(() => {});
+
+  const save = useCallback(() => {
+    saves.schedule(
+      path,
+      () => {
+        settle.current();
+        // Not asked from Excalidraw: it may be closed, and empty, by now.
+        written.current = writeBoard({ ...scene.current!, paper: paperRef.current });
+        return written.current;
+      },
+      SAVE_DELAY,
+    );
+  }, [saves, path]);
+
+  const onChange = useCallback(
+    (elements: readonly ExcalidrawElement[], appState: AppState, files: BinaryFiles) => {
+      if (appState.isLoading) return;
+      scene.current = { elements, appState, files };
+      // What fingers may do is decided here, not by Excalidraw's own pen mode.
+      if (appState.penMode) api.current?.updateScene({ appState: { penMode: false }, captureUpdate: CaptureUpdateAction.NEVER });
+      setHasSelection(Object.keys(appState.selectedElementIds).length > 0);
+      const hash = hashElementsVersion(elements);
+      if (savedHash.current !== null && savedHash.current !== hash) save();
+      savedHash.current = hash;
+    },
+    [save],
+  );
+
+  const changePaper = (next: Paper) => {
+    paperRef.current = next;
+    setPaper(next);
+    excalidraw?.updateScene({ appState: paperState(next), captureUpdate: CaptureUpdateAction.NEVER });
+    updateSettings({ board: { ...getSettings().board, paper: next } });
+    save();
+  };
+
+  useEffect(() => {
+    if (!excalidraw) return;
+    const ref = vault.on("modify", (e: EntryStat) => {
+      const text = key(e.path) === key(path) ? vault.cachedRead(path) : undefined;
+      if (text === undefined || !scene.current) return;
+      let theirs: BoardFile;
+      try {
+        theirs = parseBoard(text);
+      } catch {
+        return;
+      }
+      if (text === written.current) {
+        known.current = theirs;
+        return;
+      }
+      const { elements, files } = scene.current;
+      const mine: BoardFile = { elements: elements as ExcalidrawElement[], appState: {}, files, paper: paperRef.current };
+      const merged = mergeBoards({ ...known.current, appState: {} }, mine, theirs);
+      known.current = theirs;
+      if (merged.paper !== paperRef.current) {
+        paperRef.current = merged.paper;
+        setPaper(merged.paper);
+      }
+      if (!sameElements(merged.elements, mine.elements)) {
+        const next = restoreElements(merged.elements as ExcalidrawElement[], null);
+        savedHash.current = hashElementsVersion(next);
+        excalidraw.addFiles(Object.values(theirs.files) as BinaryFileData[]);
+        excalidraw.updateScene({ elements: next, appState: paperState(merged.paper), captureUpdate: CaptureUpdateAction.NEVER });
+      }
+      if (!sameElements(merged.elements, theirs.elements)) save();
+    });
+    return () => vault.offref(ref);
+  }, [excalidraw, vault, path, save]);
+
+  // Coming back to the board: another device may have written on it.
+  useEffect(() => {
+    if (!active || !excalidraw) return;
+    const refresh = async () => {
+      if (document.visibilityState !== "visible") return void saves.flush(path);
+      await saves.flush(path);
+      // Without a connection the board stays as it is.
+      await vault.refresh(path).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    void refresh();
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [active, excalidraw, vault, saves, path]);
+
+  // ---------- view ----------
+
+  const [initialData] = useState<ExcalidrawInitialDataState>(() => {
+    const view = views.get(key(path));
+    // Like a page: from its top left corner, below the options of the pen.
+    const [left, top] = file.elements.length ? getCommonBounds(file.elements as ExcalidrawElement[]) : [0, 0];
+    const start = view ?? { x: 40 - left, y: 80 - top, zoom: 1 };
+    return {
+      elements: file.elements as ExcalidrawElement[],
+      files: file.files as BinaryFiles,
+      appState: {
+        ...(file.appState as Partial<AppState>),
+        ...paperState(file.paper),
+        scrollX: start.x,
+        scrollY: start.y,
+        zoom: { value: start.zoom as AppState["zoom"]["value"] },
+      },
+    };
+  });
+
+  /** Moves the paper with the board. */
+  const onScrollChange = useCallback(
+    (x: number, y: number, zoom: { value: number }) => {
+      views.set(key(path), { x, y, zoom: zoom.value });
+      const el = stage.current;
+      if (!el) return;
+      let line = LINE * zoom.value;
+      while (line < 14) line *= 2;
+      el.style.setProperty("--paper-line", `${line}px`);
+      el.style.setProperty("--paper-x", `${(x * zoom.value) % line}px`);
+      el.style.setProperty("--paper-y", `${(y * zoom.value) % line}px`);
+    },
+    [path],
+  );
+  useEffect(() => {
+    if (!excalidraw) return;
+    const { scrollX, scrollY, zoom } = excalidraw.getAppState();
+    onScrollChange(scrollX, scrollY, zoom);
+    return excalidraw.onScrollChange(onScrollChange);
+  }, [excalidraw, onScrollChange]);
+
+  const press = useCallback((button: "undo" | "redo") => {
+    settle.current();
+    stage.current?.querySelector<HTMLButtonElement>(`[data-testid="button-${button}"]`)?.click();
+  }, []);
+
+  // ---------- pen and fingers ----------
+
+  const live = useRef<{ tool: BoardTool; board: BoardSettings }>({ tool, board });
+  useEffect(() => {
+    live.current = { tool, board };
+  }, [tool, board]);
+
+  useEffect(() => {
+    if (!excalidraw) return;
+    settle.current();
+    excalidraw.setActiveTool({ type: tool === "eraser" ? "eraser" : "selection" });
+    excalidraw.updateScene({ appState: { selectedElementIds: {}, selectedGroupIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
+  }, [excalidraw, tool]);
+
+  useEffect(() => {
+    const area = stage.current;
+    const canvas = ink.current;
+    if (!excalidraw || !area || !canvas) return;
+    const context = canvas.getContext("2d")!;
+    const roles = new Map<number, "ink" | "finger">();
+    let drawing: Drawing | null = null;
+    /**
+     * Finished lines. Excalidraw needs a moment to take one over, longer the fuller the board is, so they wait here
+     * until the pen rests: the next letter must not wait for the last one.
+     */
+    let waiting: { stroke: Stroke; path: Path2D }[] = [];
+    /** Lines that Excalidraw has and will show in a moment. */
+    let leaving: typeof waiting = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let lastType = "";
+    let space = false;
+    let penSeen = false;
+
+    const view = (): View => {
+      const { scrollX, scrollY, zoom } = excalidraw.getAppState();
+      return { x: scrollX, y: scrollY, zoom: zoom.value };
+    };
+    const gestures = new FingerGestures(
+      view,
+      ({ x, y, zoom }) =>
+        // At once: a line that starts in the same moment must start where the page is then.
+        flushSync(() =>
+          excalidraw.updateScene({
+            appState: { scrollX: x, scrollY: y, zoom: { value: zoom as AppState["zoom"]["value"] } },
+            captureUpdate: CaptureUpdateAction.NEVER,
+          }),
+        ),
+      (fingers) => fingers === 2 && press("undo"),
+    );
+
+    /** The same shape that Excalidraw will give the line. */
+    const outline = (stroke: Stroke, ahead: { point: Point; pressure: number }[] | null) => {
+      const element = stroke.toElement("");
+      return new Path2D(
+        getFreeDrawSvgPath({
+          ...element,
+          points: ahead ? [...element.points, ...ahead.map((a) => a.point)] : element.points,
+          pressures: ahead && !stroke.simulatePressure ? [...element.pressures, ...ahead.map((a) => a.pressure)] : element.pressures,
+          lastCommittedPoint: ahead ? null : element.lastCommittedPoint,
+        } as unknown as ExcalidrawFreeDrawElement),
+      );
+    };
+
+    const paint = (predicted: PointerEvent[] = []) => {
+      const { x, y, zoom } = view();
+      const scale = zoom * (canvas.width / canvas.clientWidth || 1);
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      const fill = (stroke: Stroke, path: Path2D) => {
+        context.setTransform(scale, 0, 0, scale, (x + stroke.x) * scale, (y + stroke.y) * scale);
+        context.globalAlpha = stroke.opacity / 100;
+        context.fillStyle = stroke.strokeColor;
+        context.fill(path);
+      };
+      for (const line of [...leaving, ...waiting]) fill(line.stroke, line.path);
+      if (drawing && "stroke" in drawing) {
+        const { stroke } = drawing;
+        const ahead = predicted.map((e) => {
+          const [px, py] = place(e, drawing!);
+          return { point: [px - stroke.x, py - stroke.y] as Point, pressure: e.pressure };
+        });
+        fill(stroke, outline(stroke, ahead));
+      }
+      if (drawing && "loop" in drawing) {
+        context.setTransform(scale, 0, 0, scale, x * scale, y * scale);
+        context.globalAlpha = 1;
+        context.strokeStyle = "#6965db";
+        context.lineWidth = 1.5 / zoom;
+        context.setLineDash([6 / zoom, 4 / zoom]);
+        context.beginPath();
+        for (const [px, py] of drawing.loop) context.lineTo(px, py);
+        context.stroke();
+        context.setLineDash([]);
+      }
+    };
+
+    const place = (e: { clientX: number; clientY: number }, { left, top }: { left: number; top: number }): Point => {
+      const { x, y, zoom } = view();
+      return [(e.clientX - left) / zoom - x, (e.clientY - top) / zoom - y];
+    };
+    const touch = (e: PointerEvent) => {
+      const { left, top } = area.getBoundingClientRect();
+      return { id: e.pointerId, x: e.clientX - left, y: e.clientY - top, size: Math.max(e.width, e.height), time: e.timeStamp };
+    };
+    const hold = (e: Event) => {
+      e.stopPropagation();
+      if (e.cancelable) e.preventDefault();
+    };
+
+    /** With something selected, the pen moves or resizes it instead of drawing another loop. */
+    const onSelection = ([x, y]: Point) => {
+      const { selectedElementIds, zoom } = excalidraw.getAppState();
+      const chosen = excalidraw.getSceneElements().filter((el) => selectedElementIds[el.id]);
+      if (!chosen.length) return false;
+      const [x1, y1, x2, y2] = getCommonBounds(chosen);
+      const edge = 28 / zoom.value;
+      return x > x1 - edge && x < x2 + edge && y > y1 - edge && y < y2 + edge;
+    };
+
+    const start = (e: PointerEvent) => {
+      const { tool: now, board: options } = live.current;
+      const { left, top } = area.getBoundingClientRect();
+      const base = { pointer: e.pointerId, type: e.pointerType, left, top };
+      const [x, y] = place(e, base);
+      if (now === "lasso") {
+        if (onSelection([x, y])) return false;
+        drawing = { ...base, loop: [[x, y]] };
+      } else {
+        const which = now === "highlighter" ? "highlighter" : "pen";
+        const { color, width } = options[which];
+        // A highlighter is a felt tip of one width.
+        const pressure = which === "highlighter" ? 0.5 : e.pressure;
+        const noPressure = which === "pen" && e.pointerType !== "pen";
+        drawing = { ...base, stroke: new Stroke(x, y, pressure, color, width, INKS[which].opacity, noPressure) };
+      }
+      return true;
+    };
+
+    const select = (loop: Point[]) => {
+      const elements = excalidraw.getSceneElements();
+      const caught = loop.length > 2 ? elements.filter((el) => !el.locked && isCaught(el as Parameters<typeof isCaught>[0], loop)) : [];
+      const groups = new Set(caught.flatMap((el) => el.groupIds));
+      const ids = elements.filter((el) => caught.includes(el) || el.groupIds.some((g) => groups.has(g))).map((el) => [el.id, true as const]);
+      excalidraw.updateScene({
+        appState: { selectedElementIds: Object.fromEntries(ids), selectedGroupIds: {} },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+    };
+
+    const finish = () => {
+      const done = drawing;
+      drawing = null;
+      if (!done) return;
+      if ("loop" in done) {
+        select(done.loop);
+        return paint();
+      }
+      waiting.push({ stroke: done.stroke, path: outline(done.stroke, null) });
+      paint();
+      handOverSoon();
+      save();
+    };
+
+    const element = ({ stroke }: (typeof waiting)[number]) =>
+      restoreElements([stroke.toElement(newId()) as unknown as ExcalidrawElement], null)[0];
+
+    /** One line at a time, so that each can be undone. */
+    const handOver = () => {
+      const line = waiting.shift();
+      if (!line) return;
+      leaving.push(line);
+      flushSync(() =>
+        excalidraw.updateScene({
+          elements: [...excalidraw.getSceneElementsIncludingDeleted(), element(line)],
+          captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+        }),
+      );
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          leaving = leaving.filter((l) => l !== line);
+          paint();
+        }),
+      );
+    };
+    const handOverSoon = (delay = PEN_PAUSE) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (drawing) return;
+        handOver();
+        if (waiting.length) handOverSoon(0);
+      }, delay);
+    };
+    settle.current = () => {
+      clearTimeout(timer);
+      while (waiting.length) handOver();
+    };
+
+    const down = (e: PointerEvent) => {
+      if (!(e.target instanceof HTMLCanvasElement)) return;
+      lastType = e.pointerType;
+      const { tool: now, board: options } = live.current;
+      const inking = now !== "eraser" && now !== "shapes";
+      if (e.pointerType === "pen") {
+        penSeen = true;
+        gestures.penStarts(e.timeStamp);
+      }
+      if (e.pointerType === "touch") {
+        if (options.fingers !== "draw") {
+          hold(e);
+          roles.set(e.pointerId, "finger");
+          if (options.fingers === "move") gestures.down(touch(e));
+          return;
+        }
+        if (inking && drawing) {
+          // A second finger: this is a zoom, not a line.
+          hold(e);
+          if (drawing.type === "touch") {
+            const first = drawing.pointer;
+            const last = "loop" in drawing ? drawing.loop.at(-1)! : [drawing.stroke.x + drawing.stroke.points.at(-1)![0], drawing.stroke.y + drawing.stroke.points.at(-1)![1]];
+            const { x, y, zoom } = view();
+            drawing = null;
+            paint();
+            roles.set(first, "finger");
+            gestures.down({ id: first, x: (last[0] + x) * zoom, y: (last[1] + y) * zoom, size: 0, time: e.timeStamp });
+            gestures.down(touch(e));
+          }
+          roles.set(e.pointerId, "finger");
+          return;
+        }
+      }
+      if (!inking || e.button !== 0 || space) return;
+      if (drawing) return hold(e);
+      clearTimeout(timer);
+      if (!start(e)) return;
+      hold(e);
+      roles.set(e.pointerId, "ink");
+      e.target.setPointerCapture(e.pointerId);
+      // For the keyboard: undo, copy and paste.
+      area.querySelector<HTMLElement>(".excalidraw")?.focus({ preventScroll: true });
+      paint();
+    };
+
+    const move = (e: PointerEvent) => {
+      const role = roles.get(e.pointerId);
+      if (!role) {
+        const { tool: now } = live.current;
+        // A hovering pen is nothing Excalidraw needs to think about while writing.
+        if (e.pointerType === "pen" && (now === "pen" || now === "highlighter") && e.target instanceof HTMLCanvasElement) e.stopPropagation();
+        return;
+      }
+      hold(e);
+      if (role === "finger") return gestures.move(touch(e));
+      if (drawing?.pointer !== e.pointerId) return;
+      const { zoom } = view();
+      const all = e.getCoalescedEvents?.() ?? [];
+      for (const part of all.length ? all : [e]) {
+        const [x, y] = place(part, drawing);
+        if ("loop" in drawing) drawing.loop.push([x, y]);
+        else drawing.stroke.add(x, y, drawing.stroke.opacity < 100 ? 0.5 : part.pressure, zoom);
+      }
+      paint("stroke" in drawing && drawing.stroke.opacity === 100 ? e.getPredictedEvents?.() : []);
+    };
+
+    const up = (e: PointerEvent) => {
+      if (e.pointerType === "pen") gestures.penEnds(e.timeStamp);
+      const role = roles.get(e.pointerId);
+      if (!role) return;
+      hold(e);
+      roles.delete(e.pointerId);
+      if (role === "ink") {
+        // Also when the system takes the pen away: what is written stays.
+        if (drawing?.pointer === e.pointerId) finish();
+        return;
+      }
+      if (e.type === "pointercancel") gestures.cancel();
+      else gestures.up(e.pointerId, e.timeStamp);
+      const { tool: now, board: options } = live.current;
+      if (!penSeen && !fingerHintShown && options.fingers === "move" && (now === "pen" || now === "highlighter")) {
+        fingerHintShown = true;
+        notice("Fingers move the page. To write with a finger, change it with the hand button.");
+      }
+    };
+
+    /** The browser's own reactions to touches: long presses, double taps, handwriting input. */
+    const touches = (e: TouchEvent) => {
+      if (!(e.target instanceof HTMLCanvasElement)) return;
+      const { tool: now, board: options } = live.current;
+      if ((lastType === "touch" && options.fingers !== "draw") || (now !== "eraser" && now !== "shapes")) hold(e);
+    };
+    const clicks = (e: Event) => {
+      if (e.target instanceof HTMLCanvasElement && live.current.tool !== "shapes") hold(e);
+    };
+    const keys = (e: KeyboardEvent) => {
+      if (e.type === "keydown" && (e.ctrlKey || e.metaKey)) settle.current();
+      if (e.code === "Space") space = e.type === "keydown";
+    };
+
+    const resize = () => {
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = Math.round(canvas.clientWidth * ratio);
+      canvas.height = Math.round(canvas.clientHeight * ratio);
+      paint();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    const stopFollowing = excalidraw.onScrollChange(() => (waiting.length || leaving.length || drawing) && paint());
+
+    const options = { capture: true, passive: false };
+    const listeners: [string, (e: never) => void][] = [
+      ["pointerdown", down],
+      ["pointermove", move],
+      ["pointerup", up],
+      ["pointercancel", up],
+      ["touchstart", touches],
+      ["touchmove", touches],
+      ["touchend", touches],
+      ["contextmenu", clicks],
+      ["dblclick", clicks],
+    ];
+    for (const [name, fn] of listeners) area.addEventListener(name, fn as EventListener, options);
+    window.addEventListener("keydown", keys, true);
+    window.addEventListener("keyup", keys);
+    return () => {
+      finish();
+      clearTimeout(timer);
+      settle.current = () => {};
+      // Excalidraw is closed already: what it did not get goes straight into the file.
+      if (scene.current && waiting.length) scene.current = { ...scene.current, elements: [...scene.current.elements, ...waiting.map(element)] };
+      waiting = [];
+      stopFollowing();
+      observer.disconnect();
+      for (const [name, fn] of listeners) area.removeEventListener(name, fn as EventListener, options);
+      window.removeEventListener("keydown", keys, true);
+      window.removeEventListener("keyup", keys);
+    };
+  }, [excalidraw, press, notice, save]);
+
+  // ---------- actions ----------
+
+  const setInk = (patch: Partial<{ color: string; width: number }>) => {
+    if (tool !== "pen" && tool !== "highlighter") return;
+    const current = getSettings().board;
+    updateSettings({ board: { ...current, [tool]: { ...current[tool], ...patch } } });
+  };
+
+  const removeSelected = () => {
+    if (!excalidraw) return;
+    const { selectedElementIds } = excalidraw.getAppState();
+    excalidraw.updateScene({
+      elements: excalidraw.getSceneElementsIncludingDeleted().map((el) => (selectedElementIds[el.id] ? newElementWith(el, { isDeleted: true }) : el)),
+      appState: { selectedElementIds: {}, selectedGroupIds: {} },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+  };
+
+  const savePicture = async () => {
+    settle.current();
+    const elements = excalidraw?.getSceneElements() ?? [];
+    if (!elements.length) return notice("There is nothing on this board yet.");
+    try {
+      const blob = await exportToBlob({
+        elements,
+        files: excalidraw!.getFiles(),
+        appState: { exportBackground: true, viewBackgroundColor: "#ffffff" },
+        exportPadding: 24,
+        // Sharp, but never too large for a tablet to handle.
+        getDimensions: (width: number, height: number) => {
+          const scale = Math.min(2, 8000 / Math.max(width, height));
+          return { width: width * scale, height: height * scale, scale };
+        },
+      });
+      const { path: saved } = await vault.upload(parentOf(path), new File([blob], `${stem(path)}.png`, { type: "image/png" }));
+      notice(`Saved as "${saved}".`);
+    } catch (e) {
+      notice(`Could not save the picture: ${(e as Error).message}`);
+    }
+  };
+
+  const choose = <T extends string>(e: React.MouseEvent, all: readonly T[], names: Record<T, string>, current: T, set: (value: T) => void) => {
+    const { left, bottom } = e.currentTarget.getBoundingClientRect();
+    ws.showMenu(
+      { clientX: left, clientY: bottom + 4 },
+      all.map((id) => ({ title: names[id], icon: id === current ? "✓" : null, onClick: () => set(id) })),
+    );
+  };
+
+  const toggleFull = () => {
+    const next = !full;
+    setFull(next);
+    // Hides the browser's bars, too, where that is possible.
+    if (next) void document.documentElement.requestFullscreen?.().catch(() => {});
+    else if (document.fullscreenElement) void document.exitFullscreen();
+  };
+  useEffect(() => {
+    const changed = () => !document.fullscreenElement && setFull(false);
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+
+  const inkTool = tool === "pen" || tool === "highlighter" ? tool : null;
+  const button = (name: string, icon: React.ReactNode, onClick: (e: React.MouseEvent) => void, on?: boolean) => (
+    <button className={`clickable-icon${on ? " is-active" : ""}`} aria-label={name} title={name} aria-pressed={on} onClick={onClick}>
+      {icon}
+    </button>
+  );
+
+  const editor = useMemo(
+    () => (
+      <Excalidraw
+        excalidrawAPI={setExcalidraw}
+        initialData={initialData}
+        onChange={onChange}
+        theme={settings.theme}
+        aiEnabled={false}
+        UIOptions={{ canvasActions: { toggleTheme: false, changeViewBackgroundColor: false, saveToActiveFile: false } }}
+      >
+        <MainMenu>
+          <MainMenu.DefaultItems.LoadScene />
+          <MainMenu.DefaultItems.Export />
+          <MainMenu.DefaultItems.SearchMenu />
+          <MainMenu.DefaultItems.Help />
+          <MainMenu.DefaultItems.ClearCanvas />
+        </MainMenu>
+      </Excalidraw>
+    ),
+    [initialData, onChange, settings.theme],
+  );
+
+  return (
+    <div className={`board${full ? " is-full" : ""}${tool === "shapes" ? "" : " is-writing"}`} data-tool={tool}>
+      <div className="board-bar" role="toolbar" aria-label="Whiteboard">
+        <div className="board-group">
+          {TOOLS.map(({ id, name, icon }) => (
+            <span key={id}>{button(name, icon, () => setTool(id), tool === id)}</span>
+          ))}
+        </div>
+        <div className="board-group board-end">
+          {button("Undo", <Undo2 size={20} />, () => press("undo"))}
+          {button("Redo", <Redo2 size={20} />, () => press("redo"))}
+          {button(`Paper: ${PAPER_NAMES[paper]}`, <FileText size={20} />, (e) => choose(e, PAPERS, PAPER_NAMES, paper, changePaper))}
+          {button(FINGER_NAMES[board.fingers], <Hand size={20} />, (e) =>
+            choose(e, ["move", "ignore", "draw"], FINGER_NAMES, board.fingers, (fingers) => updateSettings({ board: { ...getSettings().board, fingers } })),
+          )}
+          {button("Save as picture", <ImageDown size={20} />, () => void savePicture())}
+          {button(full ? "Leave full screen" : "Full screen", full ? <Minimize size={20} /> : <Maximize size={20} />, toggleFull, full)}
+        </div>
+      </div>
+      <div className={`board-stage theme-${settings.theme}`} data-paper={paper} ref={stage}>
+        {editor}
+        <canvas className="board-ink" ref={ink} />
+        {/* Over the page, so that the page never moves when the tool changes. */}
+        {inkTool && (
+          <div className="board-options">
+            {INKS[inkTool].widths.map((width, i) => (
+              <span key={width}>
+                {button(
+                  WIDTH_NAMES[i],
+                  <span className="board-width" style={{ height: 2 + i * 3 }} />,
+                  () => setInk({ width }),
+                  board[inkTool].width === width,
+                )}
+              </span>
+            ))}
+            {INKS[inkTool].colors.map((color) => (
+              <button
+                key={color}
+                className={`board-color${board[inkTool].color === color ? " is-active" : ""}`}
+                aria-label={`Color ${color}`}
+                aria-pressed={board[inkTool].color === color}
+                onClick={() => setInk({ color })}
+              >
+                <span style={{ background: color }} />
+              </button>
+            ))}
+            <label className={`board-color${INKS[inkTool].colors.includes(board[inkTool].color) ? "" : " is-active"}`} title="Another color">
+              <span className="board-any-color" />
+              <input type="color" aria-label="Another color" value={board[inkTool].color} onChange={(e) => setInk({ color: e.target.value })} />
+            </label>
+          </div>
+        )}
+        {hasSelection && tool === "lasso" && <div className="board-options">{button("Delete selected", <Trash2 size={20} />, removeSelected)}</div>}
+      </div>
+    </div>
+  );
+}

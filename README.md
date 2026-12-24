@@ -30,6 +30,7 @@ The full lists: [finished features](finished-features.md) and [future features](
 - AI on a note (summarize, rewrite, action items, tags) with Anthropic, OpenAI, Gemini or a local model (Ollama, LM Studio). Changes are reviewed before they are saved.
 - AI chat in the sidebar that answers questions from your notes and links to them.
 - Web clipper: save a web page as a readable note, or complete with its design: as a copy that works offline, or as a live view.
+- Whiteboard for a stylus: pressure, palm rejection, fingers that only move the page, highlighter, lasso, lined paper and shapes.
 - Connected AI apps: Claude, Claude Code, Cursor and other MCP apps can search and read a vault and suggest edits, with your own subscription there.
 - Optimistic concurrency: every write carries the version it was based on, and a stale write gets 409
   instead of overwriting another device's change.

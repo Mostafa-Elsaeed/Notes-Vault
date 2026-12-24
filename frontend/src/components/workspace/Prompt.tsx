@@ -2,6 +2,7 @@
 
 import { CornerDownLeft } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isBoard } from "@/lib/board/file";
 import { basename, isMarkdown, parentOf, stem } from "@/lib/vault/paths";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -54,7 +55,7 @@ export function Prompt({ kind, onClose }: { kind: "switcher" | "commands"; onClo
       .slice(0, 50)
       .map(({ f }) => ({
         id: f.path,
-        title: isMarkdown(f.path) ? stem(f.path) : basename(f.path),
+        title: isMarkdown(f.path) || isBoard(f.path) ? stem(f.path) : basename(f.path),
         note: parentOf(f.path),
         run: (newLeaf: boolean) => ws.openFile(f.path, { newLeaf }),
       }));

@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ChevronsDownUp,
   FilePlus,
+  PenTool,
   FolderOpen,
   FolderPlus,
   Pencil,
@@ -14,6 +15,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
+import { isBoard } from "@/lib/board/file";
 import { basename, extension, isMarkdown, isSameOrInside, join, key, parentOf, stem } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/vault/VaultStore";
 import { pluginMenuItems } from "./plugins";
@@ -102,6 +104,7 @@ export function FileExplorer() {
         ? [{ title: "Open in new tab", icon: <SquareSplitHorizontal size={16} />, onClick: () => ws.openFile(entry.path, { newLeaf: true }) }]
         : []),
       { title: "New note", icon: <FilePlus size={16} />, onClick: () => ws.newNote(folder) },
+      { title: "New whiteboard", icon: <PenTool size={16} />, onClick: () => ws.newBoard(folder) },
       { title: "New folder", icon: <FolderPlus size={16} />, onClick: () => ws.newFolder(folder) },
       { title: "Upload attachment", icon: <Upload size={16} />, onClick: () => startUpload(folder) },
       ...(entry
@@ -120,8 +123,8 @@ export function FileExplorer() {
     const isFolder = entry.kind === "folder";
     const isOpen = expanded.has(key(entry.path));
     const isActive = activePath !== null && key(activePath) === key(entry.path);
-    const name = isMarkdown(entry.path) ? stem(entry.path) : basename(entry.path);
-    const ext = !isFolder && !isMarkdown(entry.path) ? extension(entry.path) : "";
+    const name = !isFolder && (isMarkdown(entry.path) || isBoard(entry.path)) ? stem(entry.path) : basename(entry.path);
+    const ext = !isFolder && !isMarkdown(entry.path) ? (isBoard(entry.path) ? "board" : extension(entry.path)) : "";
 
     return (
       <div key={entry.path} className={isFolder ? `tree-item nav-folder${isOpen ? "" : " is-collapsed"}` : "tree-item nav-file"}>

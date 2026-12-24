@@ -19,8 +19,8 @@ Not built yet, in the suggested order. Each one gets its own milestone. When one
    Highlighting a passage drops it into the note as a blockquote that links back to the exact paragraph or page.
 7. **Encrypted locked folders.** *(Size: medium to large.)* Folders protected by a passphrase. Their files are encrypted at
    rest and unlocked for the current session only, and they are always left out of search, AI context and public sharing.
-8. **Tablet-ready whiteboard with palm rejection.** *(Size: very large.)* An infinite canvas for a stylus (Apple Pencil,
-   S-Pen). The pen draws, finger touches only pan and zoom, and accidental palm marks are ignored.
-9. **AI-aware infinite canvas ("read the whole board").** *(Size: large. Needs the whiteboard.)* Select cards, PDFs, linked
+8. **More for handwriting.** *(Size: medium to large. Suggested during development.)* Write on PDF pages, save a board as a
+   PDF, and turn handwriting into text that search finds.
+9. **AI-aware infinite canvas ("read the whole board").** *(Size: large. The whiteboard it needs is there.)* Select cards, PDFs, linked
    notes and drawings on the whiteboard and ask the AI to analyse them together. It can spot connections, find gaps, or
    turn a brainstorm into a structured Markdown document.

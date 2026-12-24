@@ -313,13 +313,37 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 		var needle = q.ToLowerInvariant();
 		var hits = await db.Entries.AsNoTracking()
 			.Where(e => e.VaultId == vaultId && e.Kind == EntryKind.File && !e.PathKey.StartsWith(".obsidian/")
-				&& (e.PathKey.Contains(needle) || (e.Content != null && e.Content.ToLower().Contains(needle))))
+				&& (e.PathKey.Contains(needle)
+					|| (e.Content != null && !e.PathKey.EndsWith(Whiteboard.Extension) && e.Content.ToLower().Contains(needle))))
 			.OrderBy(e => e.PathKey)
 			.Take(100)
 			.Select(e => new { e.Path, e.Content })
 			.ToListAsync(ct);
 
-		return hits.Select(h => new SearchHitDto(h.Path, Snippet(h.Content, needle))).ToList();
+		var found = hits.ToDictionary(h => h.Path,
+			h => Snippet(Whiteboard.Is(h.Path) ? Whiteboard.Text(h.Content) : h.Content, needle));
+
+		// A whiteboard is mostly numbers and names of fields: only what is written on it counts.
+		var boards = db.Entries.AsNoTracking()
+			.Where(e => e.VaultId == vaultId && e.Kind == EntryKind.File && !e.PathKey.StartsWith(".obsidian/")
+				&& e.PathKey.EndsWith(Whiteboard.Extension) && e.Content != null && e.Content.ToLower().Contains(needle))
+			.OrderBy(e => e.PathKey)
+			.Select(e => new { e.Path, e.Content })
+			.AsAsyncEnumerable();
+		await foreach (var board in boards.WithCancellation(ct))
+		{
+			if (found.Count >= 100)
+			{
+				break;
+			}
+
+			if (Snippet(Whiteboard.Text(board.Content), needle) is { } snippet)
+			{
+				found[board.Path] = snippet;
+			}
+		}
+
+		return found.OrderBy(f => VaultPath.Key(f.Key), StringComparer.Ordinal).Select(f => new SearchHitDto(f.Key, f.Value)).ToList();
 	}
 
 	// ---------- sync support (GitHub and server sync; the caller has already checked access) ----------

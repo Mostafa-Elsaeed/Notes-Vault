@@ -62,6 +62,7 @@ export interface Workspace {
   openFile: (path: string, options?: { newLeaf?: boolean }) => void;
   openLink: (linktext: string, sourcePath: string, newLeaf?: boolean) => Promise<void>;
   newNote: (folder?: string, options?: { newLeaf?: boolean }) => Promise<void>;
+  newBoard: (folder?: string) => Promise<void>;
   newFolder: (folder?: string) => Promise<void>;
   renameEntry: (path: string) => Promise<void>;
   renameTo: (path: string, newPath: string) => Promise<boolean>;

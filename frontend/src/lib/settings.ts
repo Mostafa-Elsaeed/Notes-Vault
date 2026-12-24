@@ -1,12 +1,25 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { Paper } from "@/lib/board/file";
+import type { FingerMode } from "@/lib/board/fingers";
 
 /** Which sidebar the AI chat is in. */
 export type ChatPlace = "right" | "left" | "hidden";
 
 /** The readable text as a note, or the whole page with its design. */
 export type ClipAs = "article" | "saved" | "live";
+
+export type BoardTool = "pen" | "highlighter" | "eraser" | "lasso" | "shapes";
+
+/** How whiteboards are written on, with this device. */
+export interface BoardSettings {
+  pen: { color: string; width: number };
+  highlighter: { color: string; width: number };
+  fingers: FingerMode;
+  /** For new boards */
+  paper: Paper;
+}
 
 export interface AppSettings {
   theme: "dark" | "light";
@@ -20,6 +33,7 @@ export interface AppSettings {
   clipFolder: string;
   clipImages: boolean;
   clipAs: ClipAs;
+  board: BoardSettings;
 }
 
 const DEFAULTS: AppSettings = {
@@ -33,6 +47,7 @@ const DEFAULTS: AppSettings = {
   clipFolder: "Clippings",
   clipImages: true,
   clipAs: "article",
+  board: { pen: { color: "#1e1e1e", width: 0.8 }, highlighter: { color: "#ffd43b", width: 5 }, fingers: "move", paper: "ruled" },
 };
 
 const STORAGE_KEY = "notesvault.settings";
