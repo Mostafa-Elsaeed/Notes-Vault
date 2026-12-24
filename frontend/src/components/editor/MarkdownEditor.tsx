@@ -143,7 +143,7 @@ export function MarkdownEditor(props: Props) {
         syntaxHighlighting(highlight),
         autocompletion({ override: [wikilinkCompletion], icons: false }),
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
-        placeholder("Start writingâ€¦"),
+        placeholder("Start writing…"),
         previewMode.current.of(latest.current.livePreview ? livePreviewExtension() : []),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) latest.current.onChange(update.state.doc.toString());

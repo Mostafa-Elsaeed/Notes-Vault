@@ -262,7 +262,7 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
   const more = (e: React.MouseEvent) => {
     if (!path) return;
     ws.showMenu(e, [
-      { title: "Renameâ€¦", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(path) },
+      { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(path) },
       { title: "Open version history", icon: <History size={16} />, onClick: () => setShowHistory(true) },
       { title: "Find in vault", icon: <Search size={16} />, onClick: () => ws.showSearch(stem(path)) },
       { title: "Copy file path", icon: <Copy size={16} />, onClick: () => navigator.clipboard.writeText(path) },
@@ -337,7 +337,7 @@ function VersionHistory({ path, onClose }: { path: string; onClose: () => void }
     <Modal title={`Version history: ${stem(path)}`} onClose={onClose} className="mod-history">
       <div className="history-layout">
         <div className="history-list">
-          {revisions === null && <div className="pane-empty">Loadingâ€¦</div>}
+          {revisions === null && <div className="pane-empty">Loading…</div>}
           {revisions?.length === 0 && <div className="pane-empty">No earlier versions yet. Versions are kept every 10 minutes while you edit.</div>}
           {revisions?.map((r) => (
             <div

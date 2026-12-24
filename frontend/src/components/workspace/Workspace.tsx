@@ -28,6 +28,7 @@ import { Prompt } from "./Prompt";
 import { GitHubRibbonButton, runGitHubSync } from "./GitHubSettings";
 import { SettingsModal, type Section } from "./SettingsModal";
 import { VaultSwitcher } from "./VaultSwitcher";
+import { useScreen } from "@/lib/screen";
 import { RightSidebar, SearchView, TagsView } from "./Sidebars";
 import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeItem, Notices } from "./ui";
 import {
@@ -139,6 +140,36 @@ export function Workspace({
 
   const setLayout = useCallback((update: (l: Layout) => Layout) => setLayoutState(update), []);
   const activeLeaf = layout.leaves.find((l) => l.id === layout.activeId) ?? layout.leaves[0];
+
+  // ---------- small screens: sidebars become drawers over the note ----------
+
+  const screen = useScreen();
+  const leftDrawer = screen === "phone";
+  const rightDrawer = screen !== "desktop";
+  const docked = useRef<{ leftOpen: boolean; rightOpen: boolean } | null>(null);
+  useEffect(() => {
+    // Drawers start closed. The docked state is put back when the screen grows again.
+    if (screen !== "desktop") {
+      setLayout((l) => {
+        docked.current ??= { leftOpen: l.leftOpen, rightOpen: l.rightOpen };
+        return { ...l, leftOpen: leftDrawer ? false : docked.current.leftOpen, rightOpen: false };
+      });
+    } else if (docked.current) {
+      const restore = docked.current;
+      docked.current = null;
+      setLayout((l) => ({ ...l, ...restore }));
+    }
+  }, [screen, leftDrawer, setLayout]);
+  // Opening a note on a phone closes the file drawer so the note is visible.
+  const leafKey = `${activeLeaf?.id}:${activeLeaf?.path}`;
+  const [shownLeaf, setShownLeaf] = useState(leafKey);
+  if (shownLeaf !== leafKey) {
+    setShownLeaf(leafKey);
+    if (leftDrawer && layout.leftOpen) setLayoutState((l) => ({ ...l, leftOpen: false }));
+  }
+  const drawerOpen = (leftDrawer && layout.leftOpen) || (rightDrawer && layout.rightOpen);
+  const closeDrawers = () =>
+    setLayout((l) => ({ ...l, leftOpen: leftDrawer ? false : l.leftOpen, rightOpen: rightDrawer ? false : l.rightOpen }));
 
   // ---------- actions ----------
 
@@ -422,7 +453,7 @@ export function Workspace({
     <WorkspaceContext.Provider value={ws}>
       <div className={`app-container${settings.readableLineLength ? " is-readable" : ""}`}>
         <div className="horizontal-main-container">
-          <div className="workspace">
+          <div className={`workspace is-${screen}${drawerOpen ? " has-drawer" : ""}`}>
             {/* Ribbon */}
             <div className="workspace-ribbon side-dock-ribbon mod-left">
               <button
@@ -489,6 +520,15 @@ export function Workspace({
             <div className="workspace-split mod-vertical mod-root">
               <div className="workspace-tabs mod-top">
                 <div className="workspace-tab-header-container">
+                  {leftDrawer && (
+                    <button
+                      className="clickable-icon sidebar-toggle-button mod-left"
+                      aria-label="Open sidebar"
+                      onClick={() => setLayout((l) => ({ ...l, leftOpen: true }))}
+                    >
+                      <PanelLeft size={18} />
+                    </button>
+                  )}
                   <div className="workspace-tab-header-container-inner">
                     {layout.leaves.map((leaf) => (
                       <div
@@ -541,6 +581,8 @@ export function Workspace({
                 </div>
               </div>
             </div>
+
+            {drawerOpen && <div className="drawer-backdrop" onClick={closeDrawers} aria-hidden="true" />}
 
             {/* Right sidebar */}
             {layout.rightOpen && (

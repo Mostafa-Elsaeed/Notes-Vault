@@ -179,10 +179,10 @@ export function AdminUsers() {
           <thead>
             <tr>
               <th>Email</th>
-              <th>Vaults</th>
-              <th>Files</th>
-              <th>Storage</th>
-              <th>Last seen</th>
+              <th className="hide-phone">Vaults</th>
+              <th className="hide-phone">Files</th>
+              <th className="hide-phone">Storage</th>
+              <th className="hide-phone">Last seen</th>
               <th />
             </tr>
           </thead>
@@ -194,10 +194,10 @@ export function AdminUsers() {
                   {u.isAdmin && <span className="admin-badge">admin</span>}
                   {u.isDisabled && <span className="admin-badge mod-warning">disabled</span>}
                 </td>
-                <td>{u.vaults}</td>
-                <td>{u.files}</td>
-                <td>{formatBytes(u.storageBytes)}</td>
-                <td title={u.createdAt ? `Joined ${new Date(u.createdAt).toLocaleString()}` : undefined}>
+                <td className="hide-phone">{u.vaults}</td>
+                <td className="hide-phone">{u.files}</td>
+                <td className="hide-phone">{formatBytes(u.storageBytes)}</td>
+                <td className="hide-phone" title={u.createdAt ? `Joined ${new Date(u.createdAt).toLocaleString()}` : undefined}>
                   {formatAgo(u.lastSeenAt, now)}
                 </td>
                 <td className="admin-row-menu">

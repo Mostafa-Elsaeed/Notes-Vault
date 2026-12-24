@@ -139,7 +139,7 @@ export function PeerSettings() {
               <tr>
                 <th>Server</th>
                 <th>Last sync</th>
-                <th>Sync</th>
+                <th className="hide-phone">Sync</th>
                 <th />
               </tr>
             </thead>
@@ -161,7 +161,7 @@ export function PeerSettings() {
                       <div className={link.lastSyncOk === false ? "setting-error" : "setting-item-description"}>{link.lastMessage}</div>
                     )}
                   </td>
-                  <td>
+                  <td className="hide-phone">
                     {link.direction === "outgoing" ? (
                       <select
                         className="dropdown"
