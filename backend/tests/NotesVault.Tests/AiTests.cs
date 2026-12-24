@@ -211,4 +211,57 @@ public sealed class AiTests(ApiFactory server) : IClassFixture<ApiFactory>, IAsy
 		Assert.Empty(_server.Ai.Calls);
 		Assert.Equal(HttpStatusCode.Unauthorized, (await RunAsync(_server.CreateClient())).StatusCode);
 	}
+
+	[Theory]
+	[InlineData("anthropic", "claude-opus-5-6")]
+	[InlineData("openai", "gpt")]
+	public async Task A_chat_sends_the_earlier_turns_and_the_notes_with_the_newest_question(string provider, string model)
+	{
+		var user = await _server.UserClientAsync();
+		(await SaveAsync(user, provider, "sk", model)).EnsureSuccessStatusCode();
+		_server.Ai.Answer = _ => provider == "anthropic" ? FakeAi.Claude("end_turn", "At ", "nine") : FakeAi.OpenAi("stop", "At ", "nine");
+		var (text, last) = await AnswerAsync(await user.PostAsJsonAsync("/api/ai/chat", new
+		{
+			messages = new[]
+			{
+				new { role = "user", content = "Where do I go?" }, new { role = "assistant", content = "To Cairo." },
+				new { role = "user", content = "When?" },
+			},
+			notes = new[] { new { path = "Trips/Cairo.md", text = "Leaves at nine", modified = "2026-12-01" } },
+			openNote = "Trips/Cairo.md",
+			today = "2026-12-24",
+		}));
+		Assert.Equal("At nine", text);
+		Assert.True(last.Done);
+
+		using var body = JsonDocument.Parse(Assert.Single(_server.Ai.Calls).Body);
+		var messages = body.RootElement.GetProperty("messages").EnumerateArray().Where(m => m.GetProperty("role").GetString() != "system").ToList();
+		Assert.Equal(["user", "assistant", "user"], messages.Select(m => m.GetProperty("role").GetString()));
+		Assert.Equal("Where do I go?", messages[0].GetProperty("content").GetString());
+		var question = messages[2].GetProperty("content").GetString()!;
+		Assert.Contains("<note path=\"Trips/Cairo.md\" open=\"true\" modified=\"2026-12-01\">\nLeaves at nine\n</note>", question);
+		Assert.Contains("Today is 2026-12-24", question);
+		Assert.EndsWith("When?", question);
+	}
+
+	[Fact]
+	public async Task A_chat_without_a_question_or_with_too_much_text_is_refused()
+	{
+		var user = await _server.UserClientAsync();
+		(await SaveAsync(user, "openai", "sk")).EnsureSuccessStatusCode();
+		object[] bad =
+		[
+			new { },
+			new { messages = new[] { new { role = "user", content = " " } } },
+			new { messages = new[] { new { role = "system", content = "x" } } },
+			new { messages = new[] { new { role = "user", content = "x" }, new { role = "user", content = "x" }, new { role = "user", content = "x" } } },
+			new { messages = new[] { new { role = "user", content = "x" } }, notes = new[] { new { path = "a", text = new string('x', AiPrompts.MaxTextLength) } } },
+		];
+		foreach (var body in bad)
+		{
+			Assert.Equal(HttpStatusCode.BadRequest, (await user.PostAsJsonAsync("/api/ai/chat", body)).StatusCode);
+		}
+
+		Assert.Empty(_server.Ai.Calls);
+	}
 }

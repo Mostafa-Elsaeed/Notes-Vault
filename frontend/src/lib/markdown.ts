@@ -141,6 +141,18 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
   return DOMPurify.sanitize(html, { ADD_ATTR: ["target", "data-href", "data-tag", "data-heading", "data-callout", "data-task"] });
 }
 
+/**
+ * Renders an AI's answer. Nothing in it may load by itself: a note with hidden instructions could otherwise make the AI
+ * write an image address that carries the user's notes to someone else's server.
+ */
+export function renderAnswer(source: string, vault: RenderVault): string {
+  return DOMPurify.sanitize(renderMarkdown(source.replace(/!(?=\[)/g, ""), "", vault), {
+    ADD_ATTR: ["target", "data-href", "data-tag", "data-heading", "data-callout", "data-task"],
+    FORBID_TAGS: ["img", "picture", "source", "video", "audio", "svg", "math", "style", "form", "button", "textarea", "select"],
+    FORBID_ATTR: ["style", "src", "srcset", "poster", "background", "id"],
+  });
+}
+
 let embedDepth = 0;
 function renderEmbedded(text: string, path: string, vault: RenderVault) {
   if (embedDepth > 2) return "";

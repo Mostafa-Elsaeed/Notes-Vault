@@ -26,6 +26,7 @@ database, revisions, one server for many devices.
 - Version history: a slider scrubs through a note's past versions, shows what changed and restores any of them.
 - Public sharing: one note as a read-only web page, as an open or a password-protected link.
 - AI on a note (summarize, rewrite, action items, tags) with Anthropic, OpenAI, Gemini or a local model (Ollama, LM Studio). Changes are reviewed before they are saved.
+- AI chat in the sidebar that answers questions from your notes and links to them.
 - Connected AI apps: Claude, Claude Code, Cursor and other MCP apps can search and read a vault and suggest edits, with your own subscription there.
 - Optimistic concurrency: every write carries the version it was based on, and a stale write gets 409
   instead of overwriting another device's change.
@@ -296,6 +297,11 @@ On Linux, `host.docker.internal` needs `extra_hosts: ["host.docker.internal:host
 (the repository's compose file has it), and Ollama has to accept connections from Docker (`OLLAMA_HOST=0.0.0.0`; keep
 its port closed to the internet). Ollama's default context is short; for long notes, create a model with a larger `num_ctx`.
 
+The chat (speech bubble icon in the right sidebar) uses the same connection. Settings → AI moves it to the left sidebar or
+hides it. The browser picks the open note, the notes that fit a question and a few recent ones, and sends them along: up to about 60,000 characters, or 16,000 for a
+custom server. A local model needs a context window that holds this: about 8,000 tokens, more for a long chat (in Ollama, raise
+`OLLAMA_CONTEXT_LENGTH`). The chat is kept in the browser tab only.
+
 ## Connected AI apps
 
 Create a key in **Settings → Connected AI apps**. The page shows the address (`https://<your server>/api/mcp`) and the key.
@@ -342,6 +348,7 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | GET/PUT/DELETE | `/api/vaults/{id}/shares` | Public links: list / share a note or change its password / stop |
 | GET | `/api/public/shares/{token}` · `/images/{imageId}` | A shared note and its images, for visitors |
 | POST | `/api/public/shares/{token}/unlock` | Open a password-protected note |
+| POST | `/api/ai/chat` | Answer a question from the notes sent with it (streamed as JSON lines) |
 | GET | `/api/ai` | Whether AI is available, and the user's own connection (without its key) |
 | PUT/DELETE | `/api/ai/connection` | The user's own provider, key and model |
 | POST | `/api/ai/models` · `/api/ai/run` | List a provider's models · run an action (streamed as JSON lines) |

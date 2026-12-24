@@ -2,6 +2,7 @@
 
 import {
   Files,
+  MessageSquare,
   FilePlus,
   HelpCircle,
   PanelLeft,
@@ -28,6 +29,7 @@ import { FileExplorer } from "./FileExplorer";
 import { useVaultSnapshot } from "./hooks";
 import { NoteView } from "./NoteView";
 import { Prompt } from "./Prompt";
+import { ChatView, useChatPlace } from "./ChatView";
 import { SuggestionsDialog, SuggestionsRibbonButton } from "./ConnectedApps";
 import { GitHubRibbonButton, runGitHubSync } from "./GitHubSettings";
 import { SettingsModal, type Section } from "./SettingsModal";
@@ -98,6 +100,7 @@ export function Workspace({
   useShareLoader(vault);
   useEffect(() => void refreshAiStatus().catch(() => {}), []);
   const settings = useSettings();
+  const chatPlace = useChatPlace();
   const [layout, setLayoutState] = useState<Layout>(() => loadLayout(vaultInfo.id));
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -321,6 +324,16 @@ export function Workspace({
       { id: "file-recovery:open", name: "Show version history", run: () => openTool("history"), available: () => hasNote() },
       { id: "publish:share", name: "Share current note to web", run: () => openTool("share"), available: () => hasNote() },
       { id: "ai:open", name: "AI: Summarize, rewrite, action items or tags", run: () => openTool("ai"), available: () => hasNote() && !aiOff() },
+      ...(chatPlace === "hidden"
+        ? []
+        : [
+            {
+              id: "ai:chat",
+              name: "AI: Open chat",
+              run: () =>
+                setLayout((l) => (chatPlace === "left" ? { ...l, leftOpen: true, leftTab: "chat" } : { ...l, rightOpen: true, rightTab: "chat" })),
+            },
+          ]),
       { id: "ai:review", name: "AI: Review suggested changes", run: () => setReviewing(true) },
       { id: "app:go-back", name: "Navigate back", hotkey: "Alt + ←", run: () => api.navigate(layoutRef.current.activeId, -1) },
       { id: "app:go-forward", name: "Navigate forward", hotkey: "Alt + →", run: () => api.navigate(layoutRef.current.activeId, 1) },
@@ -464,7 +477,7 @@ export function Workspace({
     return api;
     // pluginVersion: plugins added or removed commands.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool]);
+  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, chatPlace]);
 
   useEffect(() => {
     wsRef.current = ws;
@@ -539,7 +552,10 @@ export function Workspace({
     { id: "files", label: "Files", icon: <Files size={16} /> },
     { id: "search", label: "Search", icon: <Search size={16} /> },
     { id: "tags", label: "Tags", icon: <Tags size={16} /> },
+    ...(chatPlace === "left" ? [{ id: "chat" as const, label: "AI chat", icon: <MessageSquare size={16} /> }] : []),
   ];
+
+  const leftTab = layout.leftTab === "chat" && chatPlace !== "left" ? "files" : layout.leftTab;
 
   if (loadError) {
     return (
@@ -595,7 +611,7 @@ export function Workspace({
                   {leftTabs.map((t) => (
                     <div
                       key={t.id}
-                      className={`workspace-tab-header clickable-icon${layout.leftTab === t.id ? " is-active" : ""}`}
+                      className={`workspace-tab-header clickable-icon${leftTab === t.id ? " is-active" : ""}`}
                       aria-label={t.label}
                       title={t.label}
                       onClick={() => setLayout((l) => ({ ...l, leftTab: t.id }))}
@@ -605,9 +621,10 @@ export function Workspace({
                   ))}
                 </div>
                 <div className="workspace-leaf-content sidebar-content">
-                  {layout.leftTab === "files" && <FileExplorer />}
-                  {layout.leftTab === "search" && <SearchView query={searchQuery} setQuery={setSearchQuery} />}
-                  {layout.leftTab === "tags" && <TagsView />}
+                  {leftTab === "files" && <FileExplorer />}
+                  {leftTab === "search" && <SearchView query={searchQuery} setQuery={setSearchQuery} />}
+                  {leftTab === "tags" && <TagsView />}
+                  {leftTab === "chat" && <ChatView />}
                 </div>
                 <VaultSwitcher
                   onAccount={() => setSettingsOpen("account")}

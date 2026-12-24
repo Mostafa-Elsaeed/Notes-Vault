@@ -80,6 +80,17 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
 - Users can only connect their own server addresses when the admin allows it, because the requests come from the
   Notes Vault server. Each user can make 20 requests a minute.
 
+## AI chat
+
+- Ask questions about your notes in a panel in the **right sidebar**. Settings → AI moves it to the left one or hides it
+  (per device).
+- Uses the AI connection that is already set up: a cloud provider or a local model, shared or your own.
+- With each question go the open note and the parts of other notes that fit it best, found by a word search in the
+  browser, plus a few recently changed notes when there is room. *Open note only* limits it to one note. Every answer lists the notes that were sent.
+- Answers link to the notes they come from. Follow-up questions, stop, ask again and copy.
+- It cannot change notes, and nothing in an answer (such as an image) is loaded by itself.
+- The chat stays in the browser tab: it survives a reload, and is gone when the tab closes or you sign out.
+
 ## Connected AI apps (MCP server)
 
 - Connect **Claude** (web, desktop, phone), **Claude Code**, **Cursor** or another app that supports the Model Context
@@ -161,7 +172,7 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
 
 ## Tests and CI
 
-- 96 backend tests that run the real API against throw-away SQLite databases. They cover:
+- 99 backend tests that run the real API against throw-away SQLite databases. They cover:
   - accounts, vaults, files, revisions and search
   - admin setup and the admin panel
   - GitHub sync, against an in-memory fake GitHub
@@ -170,7 +181,7 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
   - public sharing and the version history
   - AI settings and requests, against a fake provider
   - connected AI apps, with the official MCP client
-- 38 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
+- 47 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
   what a public page shows, how versions are compared and how AI answers are put into a note.
 - GitHub Actions:
   - runs the backend and frontend tests, type-check and lint
@@ -182,27 +193,25 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
 
 Not built yet. Each one will get its own milestone.
 
-1. **Chat with the vault.** Ask questions across all notes and get answers that link to the notes they come from. Uses
-   the AI connection that is already set up.
-2. **Tablet-ready whiteboard with palm rejection.** An infinite canvas for a stylus (Apple Pencil, S-Pen). The pen
+1. **Tablet-ready whiteboard with palm rejection.** An infinite canvas for a stylus (Apple Pencil, S-Pen). The pen
    draws, finger touches only pan and zoom, and accidental palm marks are ignored.
-3. **Encrypted locked folders.** Folders protected by a passphrase. Their files are encrypted at rest and unlocked
+2. **Encrypted locked folders.** Folders protected by a passphrase. Their files are encrypted at rest and unlocked
    for the current session only, and they are always left out of search, AI context and public sharing.
-4. **Smart web clipper and URL archiving.** Save a web page into the vault by pasting a URL or with a browser
+3. **Smart web clipper and URL archiving.** Save a web page into the vault by pasting a URL or with a browser
    extension.
    - *Offline snapshot* (default): the page and its media are stored once, so the note survives if the page changes
      or disappears.
    - *Live link*: the page is refreshed when the note opens, and the last cached copy is shown if the site is down.
-5. **Per-file and per-folder permissions.** Give other users on the server *Viewer* (read-only) or *Editor*
+4. **Per-file and per-folder permissions.** Give other users on the server *Viewer* (read-only) or *Editor*
    (read/write) access to single notes or folders, while personal folders stay private.
-6. **Voice-to-note and meeting transcription, 100% local.** Record from a phone or laptop. The audio is transcribed
+5. **Voice-to-note and meeting transcription, 100% local.** Record from a phone or laptop. The audio is transcribed
    on the server (Whisper / faster-whisper) with optional speaker labels, then summarized into takeaways and
    `- [ ]` action items in today's note, with the original audio linked.
-7. **AI-aware infinite canvas ("read the whole board").** Select cards, PDFs, linked notes and drawings on the
+6. **AI-aware infinite canvas ("read the whole board").** Select cards, PDFs, linked notes and drawings on the
    whiteboard and ask the AI to analyse them together. It can spot connections, find gaps, or turn a brainstorm into
    a structured Markdown document.
-8. **Dynamic "supertag" objects and automatic views.** Tags like `#book`, `#meeting` or `#project` add their own
+7. **Dynamic "supertag" objects and automatic views.** Tags like `#book`, `#meeting` or `#project` add their own
    frontmatter fields (author, rating, status, due date) and unlock Kanban, calendar and gallery views across the
    vault. Everything stays plain Markdown.
-9. **Split-screen "research and cite" browser.** Open a clipped page or PDF next to a note. Highlighting a passage
+8. **Split-screen "research and cite" browser.** Open a clipped page or PDF next to a note. Highlighting a passage
    drops it into the note as a blockquote that links back to the exact paragraph or page.

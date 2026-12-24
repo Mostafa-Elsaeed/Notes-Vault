@@ -57,7 +57,11 @@ public static class AiEndpoints
 		ai.MapPost("/models", (AiConnectionRequest body, ClaimsPrincipal user, AiService svc, AiClient client, CancellationToken ct) =>
 			ModelsAsync(VaultEndpoints.UserId(user), body, svc, client, ct));
 
-		ai.MapPost("/run", RunAsync).RequireRateLimiting(RunPolicy);
+		ai.MapPost("/run", (AiRunRequest body, HttpContext http, AiService svc, AiClient client, ILogger<AiClient> log) =>
+			StreamAsync(AiPrompts.Build(body), http, svc, client, log)).RequireRateLimiting(RunPolicy);
+
+		ai.MapPost("/chat", (AiChatRequest body, HttpContext http, AiService svc, AiClient client, ILogger<AiClient> log) =>
+			StreamAsync(AiPrompts.BuildChat(body), http, svc, client, log)).RequireRateLimiting(RunPolicy);
 
 		var admin = app.MapGroup("/api/admin/ai").RequireAuthorization(Roles.AdminPolicy).WithTags("AI");
 
@@ -94,10 +98,9 @@ public static class AiEndpoints
 	}
 
 	/// <summary>Answers with one JSON object per line: pieces of text, then "done" or an error.</summary>
-	private static async Task RunAsync(AiRunRequest body, HttpContext http, AiService svc, AiClient client, ILogger<AiClient> log)
+	private static async Task StreamAsync(AiPrompt prompt, HttpContext http, AiService svc, AiClient client, ILogger<AiClient> log)
 	{
 		var ct = http.RequestAborted;
-		var (system, user) = AiPrompts.Build(body);
 		var target = await svc.GetTargetAsync(VaultEndpoints.UserId(http.User), ct);
 
 		http.Response.ContentType = "application/x-ndjson";
@@ -112,7 +115,7 @@ public static class AiEndpoints
 
 		try
 		{
-			await foreach (var text in WithKeepAliveAsync(client.StreamAsync(target, system, user, ct), ct))
+			await foreach (var text in WithKeepAliveAsync(client.StreamAsync(target, prompt, ct), ct))
 			{
 				await WriteAsync(text is null ? null : new AiChunk(Text: text));
 			}

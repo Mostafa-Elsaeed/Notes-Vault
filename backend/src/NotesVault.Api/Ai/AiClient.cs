@@ -19,8 +19,8 @@ public class AiClient(IHttpClientFactory http)
 	private const int MaxOutputTokens = 64_000;
 
 	/// <summary>Streams the answer's text. An answer that ends early is an error: half a rewrite must never look complete.</summary>
-	public IAsyncEnumerable<string> StreamAsync(AiTarget target, string system, string user, CancellationToken ct) =>
-		target.Provider == AiProviders.Anthropic ? StreamClaudeAsync(target, system, user, ct) : StreamOpenAiAsync(target, system, user, ct);
+	public IAsyncEnumerable<string> StreamAsync(AiTarget target, AiPrompt prompt, CancellationToken ct) =>
+		target.Provider == AiProviders.Anthropic ? StreamClaudeAsync(target, prompt, ct) : StreamOpenAiAsync(target, prompt, ct);
 
 	public async Task<List<string>> ListModelsAsync(AiTarget target, CancellationToken ct)
 	{
@@ -64,8 +64,8 @@ public class AiClient(IHttpClientFactory http)
 
 	private const string Rejected = "The AI provider rejected the key. Check it in the settings.";
 	private const string Busy = "The AI provider's limit was reached. Wait a moment and try again.";
-	private const string CutOff = "The answer was cut off because it is too long. Select a smaller part of the note.";
-	private const string Declined = "The AI declined to work on this text.";
+	private const string CutOff = "The answer was cut off because it is too long. Ask for less, or select a smaller part of the note.";
+	private const string Declined = "The AI declined this request.";
 
 	// ---------- Claude ----------
 
@@ -81,15 +81,19 @@ public class AiClient(IHttpClientFactory http)
 		model is "claude-opus-5-6" or "claude-opus-5-5" or "claude-opus-5" or "claude-sonnet-5-6" or "claude-sonnet-5-5"
 			or "claude-fable-5-2" or "claude-fable-5-1";
 
-	private async IAsyncEnumerable<string> StreamClaudeAsync(AiTarget target, string system, string user,
+	private async IAsyncEnumerable<string> StreamClaudeAsync(AiTarget target, AiPrompt prompt,
 		[EnumeratorCancellation] CancellationToken ct)
 	{
 		var parameters = new MessageCreateParams
 		{
 			Model = target.Model,
 			MaxTokens = MaxOutputTokens,
-			System = system,
-			Messages = [new BetaUserMessageParam { Content = user }],
+			System = prompt.System,
+			Messages = prompt.Messages
+				.Select(m => m.Role == "user"
+					? (BetaMessageParam)new BetaUserMessageParam { Content = m.Content }
+					: new BetaAssistantMessageParam { Content = m.Content })
+				.ToList(),
 		};
 		if (HasFallback(target.Model))
 		{
@@ -97,7 +101,7 @@ public class AiClient(IHttpClientFactory http)
 			{
 				Betas = ["server-side-fallback-2026-07-01"],
 				Fallbacks = new Default(),
-				OutputConfig = new BetaOutputConfig { Effort = Effort.Low },
+				OutputConfig = new BetaOutputConfig { Effort = prompt.Thorough ? Effort.Medium : Effort.Low },
 			};
 		}
 
@@ -119,7 +123,7 @@ public class AiClient(IHttpClientFactory http)
 
 	// ---------- the OpenAI protocol ----------
 
-	private async IAsyncEnumerable<string> StreamOpenAiAsync(AiTarget target, string system, string user,
+	private async IAsyncEnumerable<string> StreamOpenAiAsync(AiTarget target, AiPrompt prompt,
 		[EnumeratorCancellation] CancellationToken ct)
 	{
 		using var request = Request(HttpMethod.Post, target, "chat/completions");
@@ -127,7 +131,8 @@ public class AiClient(IHttpClientFactory http)
 		{
 			model = target.Model,
 			stream = true,
-			messages = new[] { new { role = "system", content = system }, new { role = "user", content = user } },
+			messages = prompt.Messages.Select(m => new { role = m.Role, content = m.Content })
+				.Prepend(new { role = "system", content = prompt.System }),
 		});
 		using var response = await http.CreateClient(HttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
 		await EnsureOkAsync(response, ct);

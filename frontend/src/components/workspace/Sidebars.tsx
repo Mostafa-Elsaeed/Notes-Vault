@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronDown, ChevronRight, Link2, ListTree, Search as SearchIcon, Waypoints } from "lucide-react";
+import { ChevronDown, ChevronRight, Link2, ListTree, MessageSquare, Search as SearchIcon, Waypoints } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api, type SearchHit } from "@/lib/api";
 import { parseLinktext } from "@/lib/vault/metadata";
 import { key, parentOf, stem } from "@/lib/vault/paths";
+import { ChatView, useChatPlace } from "./ChatView";
 import { useVaultSnapshot } from "./hooks";
 import { PluginIcon, PluginLeafView, usePluginLeaves } from "./plugins";
 import { type RightTab, useWorkspace } from "./WorkspaceContext";
@@ -105,16 +106,17 @@ export function TagsView() {
 export function RightSidebar() {
   const ws = useWorkspace();
   const pluginLeaves = usePluginLeaves();
-  // A plugin view that is gone (e.g. after a reload) falls back to backlinks.
-  const tab =
-    ws.layout.rightTab.startsWith("plugin:") && !pluginLeaves.some((l) => `plugin:${l.id}` === ws.layout.rightTab)
-      ? "backlinks"
-      : ws.layout.rightTab;
+  const chatHere = useChatPlace() === "right";
+  // A view that is gone (a plugin's after a reload, or a chat that was moved) falls back to backlinks.
+  const wanted = ws.layout.rightTab;
+  const gone = wanted === "chat" ? !chatHere : wanted.startsWith("plugin:") && !pluginLeaves.some((l) => `plugin:${l.id}` === wanted);
+  const tab = gone ? "backlinks" : wanted;
   const setTab = (rightTab: RightTab) => ws.setLayout((l) => ({ ...l, rightTab }));
   const tabs: { id: RightTab; label: string; icon: React.ReactNode }[] = [
     { id: "backlinks", label: "Backlinks", icon: <Link2 size={16} /> },
     { id: "outgoing", label: "Outgoing links", icon: <Waypoints size={16} /> },
     { id: "outline", label: "Outline", icon: <ListTree size={16} /> },
+    ...(chatHere ? [{ id: "chat" as const, label: "AI chat", icon: <MessageSquare size={16} /> }] : []),
   ];
 
   return (
@@ -147,6 +149,7 @@ export function RightSidebar() {
         {tab === "backlinks" && <BacklinksView />}
         {tab === "outgoing" && <OutgoingView />}
         {tab === "outline" && <OutlineView />}
+        {tab === "chat" && <ChatView />}
         {tab.startsWith("plugin:") && <PluginLeafView leafId={tab.slice("plugin:".length)} />}
       </div>
     </>
