@@ -3,6 +3,8 @@
 # second user, creates a vault, writes and reads a note through the web port.
 # Usage: docker/smoke-test.sh http://localhost:3000 <container-name>
 set -euo pipefail
+# Name the failing step, so CI can show it in the run summary.
+trap 'echo "::error title=smoke test ($container)::failed at line $LINENO: $BASH_COMMAND"' ERR
 
 base="${1:-http://localhost:3000}"
 container="${2:?container name required}"
