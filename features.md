@@ -52,7 +52,23 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
   Any copy can be restored.
 - **Optimistic concurrency**: every write carries the version it was based on. A stale write gets 409 instead of
   overwriting another device's change.
-- Attachments up to 50 MB. Plugin-style settings live under `.obsidian/` in the vault.
+- Attachments up to 50 MB. Plugins and their settings live under `.obsidian/` in the vault, as in Obsidian.
+
+## Community plugins
+
+- Browse Obsidian's official plugin directory (12,000+ plugins) and install with one click. The server downloads
+  the plugin's latest GitHub release into the vault's `.obsidian/plugins/`. Update and uninstall from the same page.
+- Turn plugins on and off per vault, like in Obsidian (`community-plugins.json`). Each plugin's own settings tab
+  shows up under Settings → Community plugins.
+- Plugins add commands to the command palette (with their hotkeys), ribbon icons and status bar items. They can
+  also add sidebar views, items in file menus and suggestions while you type. They can change how the editor and
+  reading view look (e.g. Admonition boxes).
+- Safety:
+  - Only plugins from the official directory can be installed. Desktop-only plugins are refused.
+  - Plugins run only in browsers where you allowed them.
+  - The admin can stop installs server-wide.
+- Tried with Calendar, Natural Language Dates, Admonition and Reading Time. Tag Wrangler loads, but its features
+  act on Obsidian's own tag pane, which this app does not have.
 
 ## GitHub sync (per vault)
 
@@ -107,13 +123,15 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
 
 ## Tests and CI
 
-- 58 backend tests that run the real API against throw-away SQLite databases. They cover:
+- 65 backend tests that run the real API against throw-away SQLite databases. They cover:
   - accounts, vaults, files, revisions and search
   - admin setup and the admin panel
   - GitHub sync, against an in-memory fake GitHub
   - server sync, with two real servers in one test
+  - installing plugins, against a fake GitHub
+- 20 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer.
 - GitHub Actions:
-  - runs the tests, type-check and lint
+  - runs the backend and frontend tests, type-check and lint
   - builds the image
   - smoke-tests the image on SQLite and on PostgreSQL
   - publishes to GHCR (and to Docker Hub once its secrets are added)

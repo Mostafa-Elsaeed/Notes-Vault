@@ -6,6 +6,7 @@ import { api, type SearchHit } from "@/lib/api";
 import { parseLinktext } from "@/lib/vault/metadata";
 import { key, parentOf, stem } from "@/lib/vault/paths";
 import { useVaultSnapshot } from "./hooks";
+import { PluginIcon, PluginLeafView, usePluginLeaves } from "./plugins";
 import { type RightTab, useWorkspace } from "./WorkspaceContext";
 
 // ---------- Search (left sidebar) ----------
@@ -103,7 +104,12 @@ export function TagsView() {
 
 export function RightSidebar() {
   const ws = useWorkspace();
-  const tab = ws.layout.rightTab;
+  const pluginLeaves = usePluginLeaves();
+  // A plugin view that is gone (e.g. after a reload) falls back to backlinks.
+  const tab =
+    ws.layout.rightTab.startsWith("plugin:") && !pluginLeaves.some((l) => `plugin:${l.id}` === ws.layout.rightTab)
+      ? "backlinks"
+      : ws.layout.rightTab;
   const setTab = (rightTab: RightTab) => ws.setLayout((l) => ({ ...l, rightTab }));
   const tabs: { id: RightTab; label: string; icon: React.ReactNode }[] = [
     { id: "backlinks", label: "Backlinks", icon: <Link2 size={16} /> },
@@ -125,11 +131,23 @@ export function RightSidebar() {
             {t.icon}
           </div>
         ))}
+        {pluginLeaves.map((leaf) => (
+          <div
+            key={leaf.id}
+            className={`workspace-tab-header clickable-icon${tab === `plugin:${leaf.id}` ? " is-active" : ""}`}
+            aria-label={leaf.getDisplayText()}
+            title={leaf.getDisplayText()}
+            onClick={() => setTab(`plugin:${leaf.id}`)}
+          >
+            <PluginIcon name={leaf.getIcon()} />
+          </div>
+        ))}
       </div>
       <div className="workspace-leaf-content sidebar-content">
         {tab === "backlinks" && <BacklinksView />}
         {tab === "outgoing" && <OutgoingView />}
         {tab === "outline" && <OutlineView />}
+        {tab.startsWith("plugin:") && <PluginLeafView leafId={tab.slice("plugin:".length)} />}
       </div>
     </>
   );

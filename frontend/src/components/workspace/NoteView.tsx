@@ -1,13 +1,16 @@
 ﻿"use client";
 
 import { ArrowLeft, ArrowRight, BookOpen, Copy, FilePlus, History, MoreHorizontal, Pencil, PencilLine, Search, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { MarkdownEditor } from "@/components/editor/MarkdownEditor";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type EditorHandle, MarkdownEditor } from "@/components/editor/MarkdownEditor";
 import { api, type RevisionInfo } from "@/lib/api";
 import { renderMarkdown } from "@/lib/markdown";
+import { Component } from "@/lib/plugins/obsidian";
 import { useSettings } from "@/lib/settings";
-import { basename, isImage, isMarkdown, join, parentOf, stem, validateName } from "@/lib/vault/paths";
+import { basename, isImage, isMarkdown, join, key, parentOf, stem, validateName } from "@/lib/vault/paths";
+import type { EntryStat } from "@/lib/api";
 import { useVaultSnapshot } from "./hooks";
+import { pluginMenuItems } from "./plugins";
 import { Modal } from "./ui";
 import { type Leaf, useWorkspace } from "./WorkspaceContext";
 
@@ -94,6 +97,12 @@ function MarkdownLeaf({
   const [loaded, setLoaded] = useState<{ path: string; content: string } | null>(null);
   const draft = useRef<string | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
+  const renderedRef = useRef<HTMLDivElement>(null);
+  const editorHandle = useRef<EditorHandle | null>(null);
+  /** Text this view saved itself, so the store's echo of it is not taken for an outside change. */
+  const ownWrites = useRef(new Set<string>());
+  const plugins = ws.plugins;
+  const pluginVersion = useSyncExternalStore(plugins?.subscribe ?? noSubscribe, plugins?.getSnapshot ?? zero, zero);
 
   // Load the note (from the in-memory cache when possible).
   useEffect(() => {
@@ -113,6 +122,22 @@ function MarkdownLeaf({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
 
+  // Follow changes made to this note from elsewhere (a plugin, another tab), keeping what is being typed.
+  useEffect(() => {
+    const ref = vault.on("modify", (e: EntryStat) => {
+      if (key(e.path) !== key(path)) return;
+      const content = vault.cachedRead(path);
+      if (content === undefined || content === draft.current || ownWrites.current.has(content)) return;
+      draft.current = content;
+      setLoaded({ path, content });
+      const view = editorHandle.current?.view;
+      if (view && view.state.doc.toString() !== content) {
+        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: content } });
+      }
+    });
+    return () => vault.offref(ref);
+  }, [vault, path]);
+
   // The editor is re-created when switching back from reading view: give it the latest text.
   useEffect(() => {
     const latest = draft.current;
@@ -124,6 +149,17 @@ function MarkdownLeaf({
     return renderMarkdown(loaded.content, path, vault);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leaf.mode, loaded, path, vault, snapshot]);
+
+  // Let plugins post-process the rendered note (code block processors, etc.). The rendered block is re-created
+  // (keyed by pluginVersion) when plugins change, so they always start from fresh HTML.
+  useEffect(() => {
+    const el = renderedRef.current;
+    if (!el || !plugins || !html || !loaded) return;
+    const component = new Component();
+    component.load();
+    void plugins.app.plugins.postProcess(el, path, loaded.content, component);
+    return () => component.unload();
+  }, [html, plugins, pluginVersion, path, loaded]);
 
   const onPreviewClick = (event: React.MouseEvent) => {
     const target = event.target as HTMLElement;
@@ -165,10 +201,17 @@ function MarkdownLeaf({
                 path={loaded.path}
                 initialContent={loaded.content}
                 livePreview={livePreview}
+                leafId={leaf.id}
+                handle={editorHandle}
+                pluginExtensions={plugins?.extensions}
                 onChange={(text) => {
+                  if (text === draft.current) return;
                   draft.current = text;
+                  if (ownWrites.current.size > 50) ownWrites.current.clear();
+                  ownWrites.current.add(text);
                   // loaded.path, not path: while another file loads, the editor still shows the old one.
                   saves.schedule(loaded.path, text);
+                  plugins?.editorChanged();
                 }}
                 openLink={(linktext, newLeaf) => void ws.openLink(linktext, path, newLeaf)}
                 isResolved={(linktext) => !!vault.getFirstLinkpathDest(linktext, path)}
@@ -198,7 +241,7 @@ function MarkdownLeaf({
           <div className="markdown-reading-view">
             <div className="markdown-preview-view markdown-rendered" ref={previewRef} onClick={onPreviewClick}>
               {inlineTitle && <div className="inline-title">{title}</div>}
-              <div dangerouslySetInnerHTML={{ __html: html }} />
+              <div key={pluginVersion} ref={renderedRef} dangerouslySetInnerHTML={{ __html: html }} />
             </div>
           </div>
         )}
@@ -253,6 +296,11 @@ function InlineTitle({ path }: { path: string }) {
   );
 }
 
+const noSubscribe = () => () => {};
+const zero = () => 0;
+
+const withSeparator = <T extends object>(items: T[]) => (items.length ? [{ separator: true }, ...items] : []);
+
 function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; folder?: string; path?: string }) {
   const ws = useWorkspace();
   const [showHistory, setShowHistory] = useState(false);
@@ -267,6 +315,7 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
       { title: "Find in vault", icon: <Search size={16} />, onClick: () => ws.showSearch(stem(path)) },
       { title: "Copy file path", icon: <Copy size={16} />, onClick: () => navigator.clipboard.writeText(path) },
       { title: "New note in this folder", icon: <FilePlus size={16} />, onClick: () => ws.newNote(parentOf(path)) },
+      ...withSeparator(ws.plugins ? pluginMenuItems(ws.plugins.fileMenu(path, "more-options")) : []),
       { separator: true },
       { title: "Close", icon: <X size={16} />, onClick: () => ws.closeLeaf(leaf.id) },
       { title: "Delete file", icon: <Trash2 size={16} />, danger: true, onClick: () => ws.deleteEntry(path) },

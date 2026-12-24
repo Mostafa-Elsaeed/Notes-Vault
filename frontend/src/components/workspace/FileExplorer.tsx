@@ -16,6 +16,7 @@ import {
 import { useMemo, useRef, useState } from "react";
 import { basename, extension, isMarkdown, isSameOrInside, join, key, parentOf, stem } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/vault/VaultStore";
+import { pluginMenuItems } from "./plugins";
 import { useWorkspace } from "./WorkspaceContext";
 import { useVaultSnapshot } from "./hooks";
 
@@ -55,6 +56,8 @@ function buildTree(entries: EntryStat[], sort: SortOrder): TreeNode[] {
   sortAll(roots);
   return roots;
 }
+
+const withSeparator = <T extends object>(items: T[]) => (items.length ? [{ separator: true }, ...items] : []);
 
 export function FileExplorer() {
   const ws = useWorkspace();
@@ -108,6 +111,7 @@ export function FileExplorer() {
             { title: "Delete", icon: <Trash2 size={16} />, danger: true, onClick: () => ws.deleteEntry(entry.path) },
           ]
         : []),
+      ...(entry && ws.plugins ? withSeparator(pluginMenuItems(ws.plugins.fileMenu(entry.path, "file-explorer-context-menu"))) : []),
     ]);
   };
 

@@ -10,7 +10,7 @@ database, revisions, one server for many devices.
 | `backend/` | ASP.NET Core (.NET 11) minimal API, EF Core 11, ASP.NET Core Identity |
 | `frontend/` | Next.js 16 (App Router), React 19, CodeMirror 6, marked + DOMPurify, lucide icons |
 
-## What works (milestone 1)
+## What works
 
 - Accounts: register, sign in (HttpOnly, SameSite=Strict cookie), sign out. Registration can be closed.
 - Several vaults per user. Every query is scoped to the signed-in owner, so another user's vault answers 404.
@@ -29,6 +29,7 @@ database, revisions, one server for many devices.
 - First-run admin account (setup token in the log) and an admin panel: users, sign-ups, stats.
 - Two-way [GitHub sync](#github-sync) per vault, compatible with the Obsidian Git plugin.
 - [Linked servers](#linking-servers-server-sync): two-way sync of accounts, vaults and notes between servers.
+- [Community plugins](#community-plugins-milestone-2): install Obsidian plugins from the official directory and run them in the browser.
 
 ## Deploying with Docker
 
@@ -129,6 +130,7 @@ The database tables are created and upgraded automatically when the container st
 | `Auth__SecureCookie` | `false` | `true` marks the login cookie HTTPS-only; use it behind an HTTPS reverse proxy |
 | `Database__MigrateOnStartup` | `true` | Create and upgrade the database schema at startup |
 | `GitHub__Enabled` | `true` | Default for the admin's "GitHub sync" switch |
+| `Plugins__Enabled` | `true` | Default for the admin's "Community plugins" switch (installing plugins) |
 
 To update: `docker compose pull && docker compose up -d`.
 
@@ -260,9 +262,17 @@ cd backend
 dotnet test
 ```
 
+```powershell
+cd frontend
+npm test
+```
+
 The API tests start the real app with real migrations on a throw-away SQLite file: auth, isolation between
 users, path traversal, nested folder creation, folder rename and move, delete, stale-write conflicts,
-revisions, search and sandboxed attachments.
+revisions, search and sandboxed attachments. Plugin installs are tested against a fake GitHub.
+
+The frontend tests (Vitest) load a test plugin through the real plugin host. They check commands, settings,
+views, editor suggestions, post-processors and that turning a plugin off removes everything it added.
 
 ## Data model
 
@@ -275,7 +285,7 @@ peer_links 1─* peer_entry_bases · sync_tombstones · peer_user_aliases (serve
 
 `vault_entries` holds both files and folders, addressed by vault-relative path ("Projects/Idea.md"), which is
 how Obsidian's `Vault` API addresses them too. Text files keep `Content`, attachments keep `BinaryContent`.
-Plugin settings and data will live in the same table under `.obsidian/`, exactly where Obsidian plugins expect them.
+Community plugins, their settings and data live in the same table under `.obsidian/`, exactly where Obsidian keeps them.
 
 ## API
 
@@ -299,30 +309,53 @@ All routes need the auth cookie except `/api/auth/*` and `/api/health`.
 | GET | `/api/admin/stats` · `/api/admin/users` | Admin: overview, users (admin role required) |
 | PATCH/DELETE | `/api/admin/users/{id}` · POST `/password` | Admin: role, disable, delete, reset password |
 | GET/PUT | `/api/admin/settings` | Admin: server settings |
+| GET | `/api/plugins/directory` | Obsidian's community plugin directory (cached for an hour) |
+| POST | `/api/vaults/{id}/plugins` | Install or update a plugin from the directory into the vault |
 | GET · POST `keys` · POST `connect` | `/api/admin/peers` | Admin: linked servers, new key, link to a server |
 | PATCH/DELETE · POST `/sync` | `/api/admin/peers/{id}` | Admin: change, remove, sync a link |
 | POST `hello` · GET `changes` · POST `apply` | `/api/peer/*` | Server to server (bearer key), not for browsers |
 
-## Obsidian plugins: the plan for milestone 2
+## Community plugins (milestone 2)
 
-Obsidian plugins are CommonJS bundles (`main.js`) that `require("obsidian")` and get an `App` object.
-The frontend is already shaped for that:
+Obsidian community plugins can be installed and run in the browser.
 
-- `VaultStore` mirrors `Vault` + `MetadataCache` (same event names: `create`, `modify`, `delete`, `rename`,
-  `changed`, `resolved`; same `getFirstLinkpathDest`, `resolvedLinks`, `getFileCache`).
-- `Events` has the same `on / off / offref / trigger` shape plugins use with `registerEvent`.
-- The DOM uses Obsidian's class names (`workspace-leaf`, `view-header`, `nav-file-title`, `markdown-preview-view`,
-  `cm-editor`...) and theme variables (`--background-primary`, `--text-normal`, `--interactive-accent`...),
-  so plugin and theme CSS has something to hook into. Icons are Lucide, the same set `setIcon` uses.
+**Installing.** Settings → Community plugins → Browse lists Obsidian's official plugin directory. Install downloads
+the plugin's latest GitHub release (`main.js`, `manifest.json`, `styles.css`) on the server and stores it in the
+vault under `.obsidian/plugins/<id>/`, which is where Obsidian keeps it too. The list of plugins turned on is
+`.obsidian/community-plugins.json`, and a plugin's settings are its `data.json`. So a vault synced with Obsidian
+(GitHub sync or a linked server) keeps the same plugins and settings.
 
-Next steps: an `obsidian` module shim (`Plugin`, `PluginSettingTab`, `Setting`, `Modal`, `Notice`, `Menu`,
-`MarkdownView`, `TFile`/`TFolder`, `requestUrl`, `setIcon`, `normalizePath`...), a loader that evaluates
-`.obsidian/plugins/<id>/main.js` with a custom `require`, plugin install from the community list, and
-`registerEditorExtension` / `registerMarkdownPostProcessor` / `addCommand` / `addRibbonIcon` wired into the workspace.
+**Safety.**
 
-Limits to expect: this runs in a browser, so plugins marked `isDesktopOnly` or that use Node.js or Electron
-(`fs`, `child_process`, `electron`) cannot work. Plugins that also run on Obsidian mobile are the realistic
-target. Plugins can run arbitrary JavaScript in the page, so installing one must be an explicit, per-user choice.
+- The server only downloads plugins listed in Obsidian's directory, from their own GitHub repository.
+  It never fetches an arbitrary URL.
+- Plugins marked desktop-only are refused, because they need Node.js or Electron.
+- A plugin is code that runs in your browser with your access. Plugins only run in a browser where you turned on
+  "Turn on community plugins in this browser". That choice is per browser and off by default.
+- The admin can stop installs for the whole server in Server settings → Community plugins (or
+  `Plugins__Enabled=false`).
+
+**What plugins can use.** The `obsidian` module is re-implemented in `frontend/src/lib/plugins/`:
+
+- Core: `Plugin` with `loadData`/`saveData`, plus commands with hotkeys and editor or check callbacks.
+- UI hooks: ribbon icons, status bar items, settings tabs (`PluginSettingTab`, `Setting` and all its controls).
+- Dialogs and menus: `Modal`, `SuggestModal`/`FuzzySuggestModal`, `EditorSuggest` (suggestions while typing),
+  `Menu` and `Notice`.
+- Files: `Vault` and `DataAdapter`, `TFile`/`TFolder`, `MetadataCache`, `FileManager.processFrontMatter`.
+- Workspace: its events, sidebar views (`ItemView`), and `MarkdownView` with an `Editor` over CodeMirror 6.
+- Extending the editor and reading view: `registerEditorExtension`, `registerMarkdownPostProcessor` and
+  `registerMarkdownCodeBlockProcessor`.
+- Helpers: `requestUrl`, `moment`, `setIcon` (Lucide), `parseYaml` and friends.
+
+Plugins can also `require` the CodeMirror and Lezer packages.
+
+Tried with real plugins: Calendar, Natural Language Dates, Admonition and Reading Time work. Tag Wrangler loads,
+but its features act on Obsidian's own tag pane, which this app does not have.
+
+**Limits.**
+
+- Plugins that need Node.js, Electron or Obsidian internals beyond the public API will not work.
+- `requestUrl` is a normal browser request, so sites that do not allow cross-origin requests fail.
 
 ## Other next steps
 

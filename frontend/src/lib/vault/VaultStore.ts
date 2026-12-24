@@ -256,6 +256,16 @@ export class VaultStore extends Events {
     this.afterChange();
   }
 
+  /** Records a configuration file (e.g. under .obsidian) written or removed straight through the API. */
+  noteHiddenEntry(path: string, stat: EntryStat | null) {
+    if (stat) {
+      this.ensureFoldersLocally(stat.path);
+      this.stats.set(key(path), stat);
+    } else {
+      for (const k of [...this.stats.keys()]) if (k === key(path) || k.startsWith(key(path) + "/")) this.stats.delete(k);
+    }
+  }
+
   // ---------- internals ----------
 
   private ensureFoldersLocally(path: string) {

@@ -39,6 +39,7 @@ export function Prompt({ kind, onClose }: { kind: "switcher" | "commands"; onClo
   const suggestions = useMemo<Suggestion[]>(() => {
     if (kind === "commands") {
       return ws.commands
+        .filter((c) => !c.available || c.available())
         .map((c) => ({ c, score: fuzzyScore(query, c.name) }))
         .filter((x) => x.score !== null)
         .sort((a, b) => a.score! - b.score!)

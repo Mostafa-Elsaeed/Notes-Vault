@@ -71,10 +71,35 @@ export interface AdminUser {
   storageBytes: number;
 }
 
+export interface PluginListing {
+  id: string;
+  name: string;
+  author: string;
+  description: string;
+  repo: string;
+}
+
+export interface PluginDirectory {
+  enabled: boolean;
+  plugins: PluginListing[];
+}
+
+export interface InstalledManifest {
+  id: string;
+  name: string;
+  version: string;
+  minAppVersion?: string;
+  description?: string;
+  author?: string;
+  authorUrl?: string;
+  isDesktopOnly?: boolean;
+}
+
 export interface ServerSettings {
   allowRegistration: boolean;
   gitHubSyncEnabled: boolean;
   peerSyncEnabled: boolean;
+  pluginsEnabled: boolean;
 }
 
 export interface PeerLink {
@@ -223,6 +248,11 @@ export const api = {
     rename: (id: string, name: string) =>
       request<VaultInfo>(`/api/vaults/${id}`, { method: "PATCH", body: json({ name }) }),
     remove: (id: string) => request<void>(`/api/vaults/${id}`, { method: "DELETE" }),
+  },
+  plugins: {
+    directory: () => request<PluginDirectory>("/api/plugins/directory"),
+    install: (vaultId: string, id: string) =>
+      request<InstalledManifest>(`/api/vaults/${vaultId}/plugins`, { method: "POST", body: json({ id }) }),
   },
   files: {
     list: (vaultId: string) => request<EntryStat[]>(`/api/vaults/${vaultId}/entries`),

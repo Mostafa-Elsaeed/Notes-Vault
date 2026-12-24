@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { VaultInfo } from "@/lib/api";
+import type { PluginHost } from "@/lib/plugins/PluginHost";
 import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import type { MenuItem } from "./ui";
@@ -17,7 +18,8 @@ export interface Leaf {
 }
 
 export type LeftTab = "files" | "search" | "tags";
-export type RightTab = "backlinks" | "outgoing" | "outline";
+/** A plugin view's tab is "plugin:<leaf id>". */
+export type RightTab = "backlinks" | "outgoing" | "outline" | `plugin:${string}`;
 
 export interface Layout {
   leaves: Leaf[];
@@ -35,6 +37,9 @@ export interface Command {
   name: string;
   hotkey?: string;
   run: () => void;
+  /** For plugin commands that only apply sometimes (e.g. only in the editor). */
+  available?: () => boolean;
+  fromPlugin?: boolean;
 }
 
 export interface Workspace {
@@ -47,6 +52,8 @@ export interface Workspace {
   activeLeaf: Leaf;
   saves: SaveQueue;
   commands: Command[];
+  /** Community plugins, once the vault has loaded. */
+  plugins: PluginHost | null;
 
   openFile: (path: string, options?: { newLeaf?: boolean }) => void;
   openLink: (linktext: string, sourcePath: string, newLeaf?: boolean) => Promise<void>;

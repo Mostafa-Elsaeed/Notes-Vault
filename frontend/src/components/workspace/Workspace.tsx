@@ -14,8 +14,11 @@ import {
   X,
   ChevronsUpDown,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, type VaultInfo } from "@/lib/api";
+import { editorViews } from "@/lib/plugins/editors";
+import { Keymap, type Hotkey } from "@/lib/plugins/obsidian";
+import { PluginHost } from "@/lib/plugins/PluginHost";
 import { useSettings } from "@/lib/settings";
 import { isMarkdown, join, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
 import { parseLinktext } from "@/lib/vault/metadata";
@@ -29,6 +32,7 @@ import { GitHubRibbonButton, runGitHubSync } from "./GitHubSettings";
 import { SettingsModal, type Section } from "./SettingsModal";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { useScreen } from "@/lib/screen";
+import { PluginRibbon, PluginStatusBar } from "./plugins";
 import { RightSidebar, SearchView, TagsView } from "./Sidebars";
 import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeItem, Notices } from "./ui";
 import {
@@ -95,7 +99,10 @@ export function Workspace({
   const [settingsVault, setSettingsVault] = useState<string | undefined>(undefined);
   const [searchQuery, setSearchQuery] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [plugins, setPlugins] = useState<PluginHost | null>(null);
+  const pluginVersion = useSyncExternalStore(plugins?.subscribe ?? noSubscribe, plugins?.getSnapshot ?? zero, zero);
   const layoutRef = useRef(layout);
+  const wsRef = useRef<WorkspaceApi | null>(null);
 
   useEffect(() => {
     layoutRef.current = layout;
@@ -122,9 +129,44 @@ export function Workspace({
     [vault, notice],
   );
 
+  const setLayout = useCallback((update: (l: Layout) => Layout) => setLayoutState(update), []);
+
+  // Load the vault, then the community plugins it has turned on.
   useEffect(() => {
-    vault.load().catch((e) => setLoadError(e.message));
-  }, [vault]);
+    let cancelled = false;
+    let host: PluginHost | null = null;
+    const current = () => {
+      const l = layoutRef.current;
+      return l.leaves.find((x) => x.id === l.activeId) ?? l.leaves[0];
+    };
+    vault.load().then(
+      () => {
+        if (cancelled) return;
+        host = new PluginHost({
+          vault,
+          activePath: () => current()?.path ?? null,
+          activeLeafId: () => layoutRef.current.activeId,
+          activeMode: () => current()?.mode ?? "source",
+          activeEditorView: () => (current()?.mode === "source" ? (editorViews.get(layoutRef.current.activeId) ?? null) : null),
+          openFile: (path, newLeaf) => wsRef.current?.openFile(path, { newLeaf }),
+          openLink: (linktext, sourcePath, newLeaf) => wsRef.current?.openLink(linktext, sourcePath, newLeaf) ?? Promise.resolve(),
+          setMode: (mode) => wsRef.current?.setMode(layoutRef.current.activeId, mode),
+          openSettings: (tabId) => setSettingsOpen(tabId ? `plugin:${tabId}` : "plugins"),
+          closeSettings: () => setSettingsOpen(false),
+          appCommands: () => (wsRef.current?.commands ?? []).filter((c) => !c.fromPlugin),
+          revealSidebar: (leafId) =>
+            setLayout((l) => ({ ...l, rightOpen: true, rightTab: leafId ? `plugin:${leafId}` : l.rightTab })),
+        });
+        setPlugins(host);
+        host.start().catch((e) => console.error("Community plugins failed to start", e));
+      },
+      (e) => setLoadError(e.message),
+    );
+    return () => {
+      cancelled = true;
+      host?.dispose();
+    };
+  }, [vault, setLayout]);
 
   // Don't lose the last keystrokes when the tab is closed.
   useEffect(() => {
@@ -138,7 +180,6 @@ export function Workspace({
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, [saves]);
 
-  const setLayout = useCallback((update: (l: Layout) => Layout) => setLayoutState(update), []);
   const activeLeaf = layout.leaves.find((l) => l.id === layout.activeId) ?? layout.leaves[0];
 
   // ---------- small screens: sidebars become drawers over the note ----------
@@ -273,8 +314,18 @@ export function Workspace({
       updateLeaf(id, (leaf) => ({ ...leaf, mode: leaf.mode === "source" ? "preview" : "source" }));
     };
 
+    const pluginCommands: Command[] = (plugins?.commands() ?? []).map((c) => ({
+      id: c.id,
+      name: `${c.pluginName}: ${c.name}`,
+      hotkey: formatHotkey(c.hotkeys?.[0]),
+      run: () => void plugins!.app.executeCommand(c.id),
+      available: () => plugins!.app.isCommandAvailable(c),
+      fromPlugin: true,
+    }));
+
     const api: WorkspaceApi = {
       vault,
+      plugins,
       vaults,
       email,
       isAdmin,
@@ -282,7 +333,7 @@ export function Workspace({
       setLayout,
       activeLeaf,
       saves,
-      commands,
+      commands: [...commands, ...pluginCommands],
       openFile,
       openLink: async (linktext, sourcePath, inNewLeaf) => {
         const { path } = parseLinktext(linktext);
@@ -376,7 +427,18 @@ export function Workspace({
       manageVaults: () => setSettingsOpen("vaults"),
     };
     return api;
-  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice]);
+    // pluginVersion: plugins added or removed commands.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion]);
+
+  useEffect(() => {
+    wsRef.current = ws;
+  }, [ws]);
+
+  // Tell plugins when another note or mode is shown.
+  useEffect(() => {
+    plugins?.app.workspace.onActiveLeafChanged();
+  }, [plugins, activeLeaf.id, activeLeaf.path, activeLeaf.mode]);
 
   // ---------- hotkeys ----------
 
@@ -398,10 +460,14 @@ export function Workspace({
       if (e.key === "F2") return run("workspace:edit-file-title");
       if (e.altKey && e.key === "ArrowLeft") return run("app:go-back");
       if (e.altKey && e.key === "ArrowRight") return run("app:go-forward");
+      for (const c of plugins?.commands() ?? []) {
+        const hit = c.hotkeys?.some((h) => h.key.toLowerCase() === e.key.toLowerCase() && Keymap.matchModifiers(e, h.modifiers));
+        if (hit && plugins!.app.executeCommand(c.id)) return e.preventDefault();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [ws]);
+  }, [ws, plugins]);
 
   // ---------- theme ----------
 
@@ -474,6 +540,7 @@ export function Workspace({
                   <Terminal size={18} />
                 </button>
                 <GitHubRibbonButton onSetup={() => setSettingsOpen("github")} />
+                <PluginRibbon />
               </div>
               <div className="side-dock-settings">
                 <button className="clickable-icon side-dock-ribbon-action" aria-label="Help" title="Keyboard shortcuts: Ctrl+P commands, Ctrl+O switch file, Ctrl+N new note, Ctrl+E reading view" onClick={() => setPrompt("commands")}>
@@ -615,6 +682,15 @@ export function Workspace({
   );
 }
 
+const noSubscribe = () => () => {};
+const zero = () => 0;
+
+function formatHotkey(hotkey?: Hotkey) {
+  if (!hotkey) return undefined;
+  const mods = hotkey.modifiers.map((m) => (m === "Mod" ? "Ctrl" : m));
+  return [...mods, hotkey.key.length === 1 ? hotkey.key.toUpperCase() : hotkey.key].join(" + ");
+}
+
 function StatusBar() {
   const { vault, activeLeaf, setLayout } = useWorkspace();
   useVaultSnapshot(vault);
@@ -624,6 +700,7 @@ function StatusBar() {
   const backlinks = path ? vault.getBacklinks(path).length : 0;
   return (
     <div className="status-bar">
+      <PluginStatusBar />
       {path && content !== undefined && (
         <>
           <div

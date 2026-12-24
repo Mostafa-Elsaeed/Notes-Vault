@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NotesVault.Api.Admin;
 using NotesVault.Api.GitHub;
 using NotesVault.Api.Peers;
+using NotesVault.Api.Plugins;
 
 namespace NotesVault.Tests;
 
@@ -28,6 +29,9 @@ public class ApiFactory : WebApplicationFactory<Program>
 	/// <summary>Where this server's calls to linked servers go (another test server), if anywhere.</summary>
 	public Func<HttpMessageHandler>? PeerHandler { get; set; }
 
+	/// <summary>Where plugin downloads of this server go.</summary>
+	public FakeWeb Web { get; } = new();
+
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
 	{
 		builder.UseSetting("Database:Provider", "Sqlite");
@@ -42,6 +46,7 @@ public class ApiFactory : WebApplicationFactory<Program>
 		builder.ConfigureTestServices(services =>
 		{
 			services.AddHttpClient(GitHubClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => GitHub);
+			services.AddHttpClient(PluginInstaller.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Web);
 			services.AddHttpClient(PeerSyncService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() =>
 				PeerHandler?.Invoke() ?? throw new HttpRequestException("No linked server in this test."));
 		});

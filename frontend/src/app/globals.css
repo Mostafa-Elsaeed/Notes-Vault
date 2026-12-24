@@ -1060,8 +1060,26 @@ kbd {
   font-size: 0.9em;
 }
 
+/* Obsidian's callout colours as variables, which themes and plugins (e.g. Admonition) refer to. */
+body {
+  --callout-default: 8, 109, 221;
+  --callout-info: 8, 109, 221;
+  --callout-todo: 8, 109, 221;
+  --callout-summary: 0, 191, 188;
+  --callout-tip: 0, 191, 188;
+  --callout-important: 0, 191, 188;
+  --callout-success: 8, 185, 78;
+  --callout-question: 236, 117, 0;
+  --callout-warning: 236, 117, 0;
+  --callout-fail: 233, 49, 71;
+  --callout-error: 233, 49, 71;
+  --callout-bug: 233, 49, 71;
+  --callout-example: 120, 82, 238;
+  --callout-quote: 158, 158, 158;
+}
+
 .callout {
-  --callout-color: 8, 109, 221;
+  --callout-color: var(--callout-default);
   margin: 1em 0;
   padding: 12px 16px;
   border-radius: var(--radius-s);
@@ -1069,8 +1087,18 @@ kbd {
   border-left: 3px solid rgb(var(--callout-color));
 }
 .callout-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-weight: 600;
   color: rgb(var(--callout-color));
+}
+.callout-icon {
+  display: flex;
+}
+.callout-icon svg {
+  width: 16px;
+  height: 16px;
 }
 .callout-content > :first-child {
   margin-top: 0.3em;
@@ -1429,6 +1457,92 @@ kbd {
   box-shadow: var(--shadow);
   font-size: var(--font-ui-small);
   cursor: pointer;
+}
+
+/* ---------- community plugins ---------- */
+
+/* Suggestions that plugins show under the cursor or under a text field */
+.suggestion-container {
+  min-width: 220px;
+  max-width: 420px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow);
+  font-size: var(--font-ui-small);
+}
+.suggestion-container .prompt-instructions:empty {
+  display: none;
+}
+.suggestion-highlight {
+  color: var(--text-accent);
+  font-weight: 600;
+}
+.plugin-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.plugin-icon svg,
+.side-dock-ribbon-action svg.svg-icon {
+  width: 18px;
+  height: 18px;
+}
+.menu-item-icon .svg-icon {
+  width: 16px;
+  height: 16px;
+}
+.plugin-view-container {
+  height: 100%;
+  overflow: auto;
+}
+.plugin-view-container > .workspace-leaf-content > .view-header:has(.view-actions:empty) {
+  display: none;
+}
+.plugin-status-bar-item:empty {
+  display: none;
+}
+.installed-plugin-version {
+  margin-left: 4px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-weight: normal;
+}
+.installed-plugin .setting-item-control {
+  gap: 4px;
+}
+.installed-plugin .clickable-icon.mod-warning {
+  background: none;
+  color: var(--text-error, #e93147);
+}
+.installed-plugin .clickable-icon.mod-warning:hover {
+  background: var(--background-modifier-hover);
+}
+.installed-plugin .setting-item-description.mod-warning {
+  color: var(--text-warning, #e0ac00);
+}
+.plugin-browser-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.plugin-browser-header h2 {
+  margin: 0;
+}
+.plugin-browser-search {
+  width: 100%;
+  margin: 12px 0 4px;
+}
+.is-spinning {
+  animation: plugin-spin 1s linear infinite;
+}
+@keyframes plugin-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* ---------- login ---------- */

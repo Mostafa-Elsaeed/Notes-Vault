@@ -328,6 +328,12 @@ export function AdminServerSettings() {
           <Setting name="GitHub sync" description="Let users link their vaults to GitHub repositories. Turning it off stops all syncing; links are kept.">
             <Toggle value={data.gitHubSyncEnabled} onChange={(gitHubSyncEnabled) => save({ gitHubSyncEnabled })} />
           </Setting>
+          <Setting
+            name="Community plugins"
+            description="Let users install Obsidian community plugins from the official directory into their vaults. Turning it off stops new installs; plugins already in a vault stay, and each person decides in their own browser whether they run."
+          >
+            <Toggle value={data.pluginsEnabled} onChange={(pluginsEnabled) => save({ pluginsEnabled })} />
+          </Setting>
         </>
       )}
     </>

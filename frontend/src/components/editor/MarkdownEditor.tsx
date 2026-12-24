@@ -6,10 +6,11 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
-import { Compartment, EditorState } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, placeholder } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { useEffect, useRef } from "react";
+import { editorViews, type ExtensionSource } from "@/lib/plugins/editors";
 import { livePreview } from "./livePreview";
 
 const highlight = HighlightStyle.define([
@@ -48,6 +49,22 @@ interface Props {
   linkSuggestions: () => { label: string; detail?: string }[];
   uploadFiles: (files: File[]) => Promise<string[]>;
   handle?: React.RefObject<EditorHandle | null>;
+  /** The tab this editor is in, so plugins can find the active editor. */
+  leafId?: string;
+  /** Extensions added by plugins. */
+  pluginExtensions?: ExtensionSource;
+}
+
+/** A broken plugin extension should not take the editor down with it. */
+function pluginExtensionsSafe(source: ExtensionSource): Extension[] {
+  try {
+    const list = source.get();
+    EditorState.create({ extensions: list });
+    return list;
+  } catch (error) {
+    console.error("A plugin's editor extension could not be used", error);
+    return [];
+  }
 }
 
 export function MarkdownEditor(props: Props) {
@@ -55,6 +72,7 @@ export function MarkdownEditor(props: Props) {
   const view = useRef<EditorView | null>(null);
   const latest = useRef(props);
   const previewMode = useRef(new Compartment());
+  const pluginMode = useRef(new Compartment());
 
   useEffect(() => {
     latest.current = props;
@@ -69,7 +87,10 @@ export function MarkdownEditor(props: Props) {
     });
     view.current = editor;
     if (current.handle) current.handle.current = { view: editor };
+    const leafId = current.leafId;
+    if (leafId) editorViews.set(leafId, editor);
     return () => {
+      if (leafId && editorViews.get(leafId) === editor) editorViews.delete(leafId);
       editor.destroy();
       view.current = null;
     };
@@ -98,6 +119,15 @@ export function MarkdownEditor(props: Props) {
     window.addEventListener("notesvault:goto-line", onGoto);
     return () => window.removeEventListener("notesvault:goto-line", onGoto);
   }, []);
+
+  // Plugins can add or remove editor extensions at any time.
+  useEffect(() => {
+    const source = props.pluginExtensions;
+    if (!source) return;
+    const apply = () => view.current?.dispatch({ effects: pluginMode.current.reconfigure(pluginExtensionsSafe(source)) });
+    apply();
+    return source.subscribe(apply);
+  }, [props.pluginExtensions]);
 
   useEffect(() => {
     view.current?.dispatch({
@@ -145,6 +175,7 @@ export function MarkdownEditor(props: Props) {
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
         placeholder("Start writing…"),
         previewMode.current.of(latest.current.livePreview ? livePreviewExtension() : []),
+        pluginMode.current.of(latest.current.pluginExtensions ? pluginExtensionsSafe(latest.current.pluginExtensions) : []),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) latest.current.onChange(update.state.doc.toString());
         }),

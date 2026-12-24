@@ -24,9 +24,10 @@ import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings"
 import { GitHubSettings, GitHubVaultPanel, VaultStatusRow } from "./GitHubSettings";
 import { PeerSettings } from "./PeerSettings";
 import { Modal, Setting, Toggle } from "./ui";
+import { CommunityPluginSettings, PluginSettingTabView, usePluginHost } from "./plugins";
 import { useWorkspace } from "./WorkspaceContext";
 
-export type Section = "editor" | "appearance" | "vaults" | "account" | "plugins" | "github" | "admin-overview" | "admin-users" | "admin-settings" | "admin-servers";
+export type Section = "editor" | "appearance" | "vaults" | "account" | "plugins" | "github" | "admin-overview" | "admin-users" | "admin-settings" | "admin-servers" | `plugin:${string}`;
 
 type SectionInfo = { id: Section; label: string; icon: React.ReactNode };
 
@@ -52,13 +53,28 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
         { id: "admin-servers", label: "Linked servers", icon: <Network size={18} /> },
       ]
     : [];
+  // Plugins with options get their own section, as in Obsidian.
+  const pluginHost = usePluginHost();
+  const pluginSections: SectionInfo[] = pluginHost
+    ? [...pluginHost.app.plugins.settingTabs.values()]
+        .map((tab) => ({ id: `plugin:${tab.id}` as Section, label: tab.name, icon: <Puzzle size={18} /> }))
+        .sort((a, b) => a.label.localeCompare(b.label))
+    : [];
 
   const content = (
     <>
       {section === "editor" && <EditorSettings />}
       {section === "appearance" && <AppearanceSettings />}
       {section === "vaults" && <VaultSettings initialVaultId={vaultId} />}
-      {section === "plugins" && <PluginSettings />}
+      {section === "plugins" && (
+        <CommunityPluginSettings
+          openTab={(id) => {
+            setSection(`plugin:${id}`);
+            setListOpen(false);
+          }}
+        />
+      )}
+      {section.startsWith("plugin:") && <PluginSettingTabView id={section.slice("plugin:".length)} />}
       {section === "github" && <GitHubSettings />}
       {section === "account" && <AccountSettings />}
       {section === "admin-overview" && <AdminOverview />}
@@ -69,7 +85,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
   );
 
   if (phone) {
-    const current = [...sections, ...adminSections].find((x) => x.id === section);
+    const current = [...sections, ...pluginSections, ...adminSections].find((x) => x.id === section);
     const group = (title: string, items: SectionInfo[]) =>
       items.length > 0 && (
         <div className="mobile-settings-group">
@@ -112,6 +128,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
             {listOpen ? (
               <>
                 {group("Options", sections)}
+                {group("Community plugins", pluginSections)}
                 {group("Server (admin)", adminSections)}
               </>
             ) : (
@@ -129,6 +146,10 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
         <div className="vertical-tab-header">
           <div className="vertical-tab-header-group-title">Options</div>
           {sections.map((s) => (
+            <NavItem key={s.id} label={s.label} active={section === s.id} onClick={() => setSection(s.id)} />
+          ))}
+          {pluginSections.length > 0 && <div className="vertical-tab-header-group-title">Community plugins</div>}
+          {pluginSections.map((s) => (
             <NavItem key={s.id} label={s.label} active={section === s.id} onClick={() => setSection(s.id)} />
           ))}
           {adminSections.length > 0 && <div className="vertical-tab-header-group-title">Server (admin)</div>}
@@ -277,20 +298,6 @@ function VaultSettings({ initialVaultId }: { initialVaultId?: string }) {
           Delete vault
         </button>
       </Setting>
-    </>
-  );
-}
-
-function PluginSettings() {
-  return (
-    <>
-      <h2>Community plugins</h2>
-      <p className="setting-item-description">
-        Plugin support is the next milestone. Plugins will be stored in this vault under <code>.obsidian/plugins/&lt;id&gt;/</code>{" "}
-        (<code>manifest.json</code>, <code>main.js</code>, <code>styles.css</code>, <code>data.json</code>) and loaded through an{" "}
-        <code>obsidian</code> API compatibility layer. Plugins marked desktop-only, or that use Node.js / Electron APIs, cannot run in a
-        browser.
-      </p>
     </>
   );
 }
