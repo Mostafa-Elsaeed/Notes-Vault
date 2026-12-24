@@ -41,6 +41,20 @@ curl -fsS -b "$jar" -X PUT "$base/api/vaults/$vault/files" -H 'Content-Type: app
 content=$(curl -fsS -b "$jar" "$base/api/vaults/$vault/files?path=folder%2Fhello.md")
 
 case "$content" in
-*'# Hello [[World]]'*) echo "smoke test passed" ;;
+*'# Hello [[World]]'*) echo "notes work" ;;
 *) echo "unexpected content: $content"; exit 1 ;;
 esac
+
+# Admin panel: the admin adds an account, which then signs in.
+admin_jar="$(mktemp)"
+curl -fsS -c "$admin_jar" -X POST "$base/api/auth/login?useCookies=true" -H 'Content-Type: application/json' 	-d "{\"email\":\"admin-$email\",\"password\":\"$password\"}" >/dev/null
+added="added-$email"
+status=$(curl -sS -o /tmp/add-user.json -w '%{http_code} %{time_total}s' -b "$admin_jar" -X POST "$base/api/admin/users" 	-H 'Content-Type: application/json' -d "{\"email\":\"$added\",\"password\":\"$password\",\"isAdmin\":false}") || true
+echo "add user: $status $(cat /tmp/add-user.json 2>/dev/null)"
+case "$status" in
+200*) ;;
+*) docker logs --tail 60 "$container" 2>&1; exit 1 ;;
+esac
+curl -fsS -X POST "$base/api/auth/login?useCookies=true" -H 'Content-Type: application/json' 	-d "{\"email\":\"$added\",\"password\":\"$password\"}" >/dev/null
+
+echo "smoke test passed"
