@@ -14,6 +14,7 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<Vault> Vaults => Set<Vault>();
 	public DbSet<VaultEntry> Entries => Set<VaultEntry>();
 	public DbSet<EntryRevision> Revisions => Set<EntryRevision>();
+	public DbSet<PublicShare> PublicShares => Set<PublicShare>();
 	public DbSet<ServerSetting> ServerSettings => Set<ServerSetting>();
 	public DbSet<GitHubLink> GitHubLinks => Set<GitHubLink>();
 	public DbSet<GitHubSyncedFile> GitHubSyncedFiles => Set<GitHubSyncedFile>();
@@ -116,6 +117,15 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.ToTable("entry_revisions");
 			e.HasIndex(x => new { x.EntryId, x.CreatedAt });
 			e.HasOne(x => x.Entry).WithMany(x => x.Revisions).HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<PublicShare>(e =>
+		{
+			e.ToTable("public_shares");
+			e.Property(x => x.Token).HasMaxLength(64);
+			e.HasIndex(x => x.Token).IsUnique();
+			e.HasIndex(x => x.EntryId).IsUnique();
+			e.HasOne(x => x.Entry).WithOne().HasForeignKey<PublicShare>(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
 		});
 
 		builder.Entity<ServerSetting>(e =>

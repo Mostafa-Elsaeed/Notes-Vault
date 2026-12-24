@@ -334,6 +334,12 @@ export function AdminServerSettings() {
           >
             <Toggle value={data.pluginsEnabled} onChange={(pluginsEnabled) => save({ pluginsEnabled })} />
           </Setting>
+          <Setting
+            name="Public sharing"
+            description="Let users share single notes as public web pages. Turning it off stops every public link at once; the links are kept and work again when it is turned back on."
+          >
+            <Toggle value={data.sharingEnabled} onChange={(sharingEnabled) => save({ sharingEnabled })} />
+          </Setting>
         </>
       )}
     </>

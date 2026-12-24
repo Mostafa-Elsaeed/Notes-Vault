@@ -187,9 +187,10 @@ export class VaultStore extends Events {
     return stat;
   }
 
-  async modify(path: string, content: string) {
+  /** `keepRevision`: always keep the overwritten text as a version (for restoring an older one). */
+  async modify(path: string, content: string, { keepRevision = false } = {}) {
     const stat = this.getEntry(path);
-    const file = await api.files.write(this.id, path, content, stat?.version);
+    const file = await api.files.write(this.id, path, content, stat?.version, keepRevision);
     const updated: EntryStat = { ...file, kind: "file", binary: false };
     this.stats.set(key(file.path), updated);
     this.indexContent(file.path, content);

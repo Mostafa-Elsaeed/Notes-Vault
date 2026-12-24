@@ -41,20 +41,13 @@ public static class VaultEndpoints
 			svc.ReadTextAsync(UserId(user), vaultId, path, ct));
 
 		vault.MapPut("/files", (Guid vaultId, WriteFileRequest body, ClaimsPrincipal user, VaultService svc,
-			CancellationToken ct) => svc.WriteTextAsync(UserId(user), vaultId, body.Path, body.Content, body.ExpectedVersion, ct));
+			CancellationToken ct) => svc.WriteTextAsync(UserId(user), vaultId, body.Path, body.Content, body.ExpectedVersion, ct,
+				body.KeepRevision));
 
 		vault.MapGet("/raw", async (Guid vaultId, string? path, HttpContext http, VaultService svc, CancellationToken ct) =>
 		{
 			var (bytes, filePath) = await svc.ReadBinaryAsync(UserId(http.User), vaultId, path, ct);
-			if (!ContentTypes.TryGetContentType(filePath, out var contentType))
-			{
-				contentType = "application/octet-stream";
-			}
-
-			// User-uploaded content is served from the app's origin: never let it run scripts (e.g. .html, .svg).
-			http.Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'";
-			http.Response.Headers.XContentTypeOptions = "nosniff";
-			return Results.Bytes(bytes, contentType);
+			return SandboxedFile(http, bytes, filePath);
 		});
 
 		vault.MapPut("/raw", async (Guid vaultId, string? path, HttpRequest request, VaultService svc, CancellationToken ct) =>
@@ -99,6 +92,19 @@ public static class VaultEndpoints
 			svc.SearchAsync(UserId(user), vaultId, q, ct));
 
 		return app;
+	}
+
+	/// <summary>Serves a file from a vault. It comes from the app's own origin, so it must never run scripts (e.g. .html, .svg).</summary>
+	public static IResult SandboxedFile(HttpContext http, byte[] bytes, string path)
+	{
+		if (!ContentTypes.TryGetContentType(path, out var contentType))
+		{
+			contentType = "application/octet-stream";
+		}
+
+		http.Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'";
+		http.Response.Headers.XContentTypeOptions = "nosniff";
+		return Results.Bytes(bytes, contentType);
 	}
 
 	public static Guid UserId(ClaimsPrincipal user) =>

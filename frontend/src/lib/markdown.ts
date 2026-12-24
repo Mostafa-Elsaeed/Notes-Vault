@@ -3,7 +3,19 @@ import { Marked, type Tokens } from "marked";
 import { api } from "@/lib/api";
 import { parseLinktext, slugifyHeading } from "@/lib/vault/metadata";
 import { isImage, isMarkdown, stem } from "@/lib/vault/paths";
-import type { VaultStore } from "@/lib/vault/VaultStore";
+
+/** What rendering needs to know about the vault around a note. `VaultStore` is one; public pages use a small stand-in. */
+export interface RenderVault {
+  id?: string;
+  getFirstLinkpathDest(linkpath: string, sourcePath: string): { path: string } | undefined;
+  cachedRead(path: string): string | undefined;
+  /** Where to load an image from; by default the signed-in user's vault. */
+  fileUrl?(path: string): string;
+  /** Links into the vault, tags and tasks cannot be used (public pages). */
+  readOnly?: boolean;
+}
+
+const fileUrl = (vault: RenderVault, path: string) => vault.fileUrl?.(path) ?? api.files.rawUrl(vault.id ?? "", path);
 
 const escape = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -18,7 +30,7 @@ interface WikiToken extends Tokens.Generic {
  * [[wikilinks]], ![[embeds]], #tags, ==highlights== and > [!callouts].
  * Output is sanitised with DOMPurify: notes are user content and are rendered into the app's own origin.
  */
-export function renderMarkdown(source: string, sourcePath: string, vault: VaultStore): string {
+export function renderMarkdown(source: string, sourcePath: string, vault: RenderVault): string {
   const marked = new Marked({ gfm: true, breaks: false });
 
   marked.use({
@@ -40,12 +52,13 @@ export function renderMarkdown(source: string, sourcePath: string, vault: VaultS
 
           if (embed && dest && isImage(dest.path)) {
             const width = alias && /^\d+(x\d+)?$/.test(alias) ? ` width="${alias.split("x")[0]}"` : "";
-            return `<span class="internal-embed image-embed"><img src="${escape(api.files.rawUrl(vault.id, dest.path))}" alt="${escape(stem(dest.path))}"${width}></span>`;
+            return `<span class="internal-embed image-embed"><img src="${escape(fileUrl(vault, dest.path))}" alt="${escape(stem(dest.path))}"${width}></span>`;
           }
           if (embed && dest && isMarkdown(dest.path)) {
             const text = vault.cachedRead(dest.path) ?? "";
             return `<div class="internal-embed markdown-embed"><div class="markdown-embed-title">${escape(stem(dest.path))}</div>${renderEmbedded(text, dest.path, vault)}</div>`;
           }
+          if (vault.readOnly) return `<span class="private-link">${label}</span>`;
           const cls = dest ? "internal-link" : "internal-link is-unresolved";
           return `<a class="${cls}" data-href="${escape(path + subpath)}" href="#">${label}</a>`;
         },
@@ -59,7 +72,10 @@ export function renderMarkdown(source: string, sourcePath: string, vault: VaultS
           if (m) return { type: "tag", raw: m[0], text: m[1] };
           return undefined;
         },
-        renderer: (token) => `<a class="tag" data-tag="#${escape(token.text)}" href="#">#${escape(token.text)}</a>`,
+        renderer: (token) =>
+          vault.readOnly
+            ? `<span class="tag">#${escape(token.text)}</span>`
+            : `<a class="tag" data-tag="#${escape(token.text)}" href="#">#${escape(token.text)}</a>`,
       },
       {
         name: "highlight",
@@ -101,12 +117,13 @@ export function renderMarkdown(source: string, sourcePath: string, vault: VaultS
         if (/^[a-z][a-z0-9+.-]*:/i.test(href)) {
           return `<a class="external-link" href="${escape(href)}" target="_blank" rel="noopener noreferrer"${title ? ` title="${escape(title)}"` : ""}>${text}</a>`;
         }
+        if (vault.readOnly) return `<span class="private-link">${text}</span>`;
         return `<a class="internal-link" data-href="${escape(decodeSafe(href))}" href="#">${text}</a>`;
       },
       image({ href, text }) {
         if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return `<img src="${escape(href)}" alt="${escape(text)}">`;
         const dest = vault.getFirstLinkpathDest(decodeSafe(href), sourcePath);
-        return dest ? `<img src="${escape(api.files.rawUrl(vault.id, dest.path))}" alt="${escape(text)}">` : "";
+        return dest ? `<img src="${escape(fileUrl(vault, dest.path))}" alt="${escape(text)}">` : "";
       },
       listitem(item) {
         const body = this.parser.parse(item.tokens);
@@ -114,7 +131,7 @@ export function renderMarkdown(source: string, sourcePath: string, vault: VaultS
         return `<li class="task-list-item${item.checked ? " is-checked" : ""}" data-task="${item.checked ? "x" : " "}">${body}</li>\n`;
       },
       checkbox({ checked }) {
-        return `<input type="checkbox" class="task-list-item-checkbox"${checked ? " checked" : ""}> `;
+        return `<input type="checkbox" class="task-list-item-checkbox"${checked ? " checked" : ""}${vault.readOnly ? " disabled" : ""}> `;
       },
     },
   });
@@ -125,7 +142,7 @@ export function renderMarkdown(source: string, sourcePath: string, vault: VaultS
 }
 
 let embedDepth = 0;
-function renderEmbedded(text: string, path: string, vault: VaultStore) {
+function renderEmbedded(text: string, path: string, vault: RenderVault) {
   if (embedDepth > 2) return "";
   embedDepth++;
   try {

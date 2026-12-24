@@ -48,11 +48,24 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
 
 ## Data safety
 
-- **Version history**: a copy of a note is kept at most every 10 minutes while it changes, up to the last 50.
-  Any copy can be restored.
+- **Version history with a slider**: drag a slider at the top of a note to see it as it was, or what has changed since.
+  - A version is kept at most every 2 minutes while a note changes. Older ones are thinned out: one per 15 minutes
+    after an hour, one per hour after a day, one per day after a week (400 at most).
+  - Any version can be restored. The text it replaces is always kept as a version too.
 - **Optimistic concurrency**: every write carries the version it was based on. A stale write gets 409 instead of
   overwriting another device's change.
 - Attachments up to 50 MB. Plugins and their settings live under `.obsidian/` in the vault, as in Obsidian.
+
+## Public sharing
+
+- **Share to web** (note menu or command palette) turns one note into a read-only web page that needs no login, as an
+  open link or with a password. Visitors always see the latest text.
+- Only that note and the images embedded in it can be opened. Links to other notes and embedded notes appear as plain
+  text, and properties (frontmatter) and HTML comments are left out.
+- The link follows the note when it is renamed. It ends when you stop sharing or delete the note.
+- A globe in the note's header shows that it is public, and Settings → Shared notes lists every link in the vault.
+- Password guessing is limited to 10 attempts a minute per link. Changing the password locks out earlier visitors.
+- The admin can turn public sharing off for the whole server, which stops all links at once.
 
 ## Community plugins
 
@@ -100,7 +113,7 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
   - An edit wins over a delete.
   - Two different new files with the same name both survive (one becomes `Name (2).md`).
 - Deletions travel to the other servers.
-- Not synced: admin rights, GitHub links, server settings and keys. An admin of a server is never deleted by another
+- Not synced: admin rights, GitHub links, public links, server settings and keys. An admin of a server is never deleted by another
   server.
 - Keys are shown once and only their hash is stored. A warning appears when a link would not use HTTPS.
 - You can sync on demand or on a schedule. Each link shows its last sync time and result.
@@ -123,13 +136,15 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
 
 ## Tests and CI
 
-- 65 backend tests that run the real API against throw-away SQLite databases. They cover:
+- 75 backend tests that run the real API against throw-away SQLite databases. They cover:
   - accounts, vaults, files, revisions and search
   - admin setup and the admin panel
   - GitHub sync, against an in-memory fake GitHub
   - server sync, with two real servers in one test
   - installing plugins, against a fake GitHub
-- 20 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer.
+  - public sharing and the version history
+- 29 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
+  what a public page shows and how versions are compared.
 - GitHub Actions:
   - runs the backend and frontend tests, type-check and lint
   - builds the image
@@ -143,32 +158,28 @@ Not built yet. Each one will get its own milestone.
 1. **Flexible AI integration (local or cloud).** Use local models (Ollama, LM Studio) for full privacy, or a cloud
    API (OpenAI, Anthropic, Gemini or any OpenAI-compatible endpoint). Summarize, rewrite, extract action items,
    auto-tag, or chat with the vault. Every change is reviewed before it is saved.
-2. **Instant single-page public sharing.** Turn one note into a clean, read-only web page that needs no login, as an
-   open link or a password-protected link. The rest of the vault stays private.
-3. **Tablet-ready whiteboard with palm rejection.** An infinite canvas for a stylus (Apple Pencil, S-Pen). The pen
+2. **Tablet-ready whiteboard with palm rejection.** An infinite canvas for a stylus (Apple Pencil, S-Pen). The pen
    draws, finger touches only pan and zoom, and accidental palm marks are ignored.
-4. **Encrypted locked folders.** Folders protected by a passphrase. Their files are encrypted at rest and unlocked
+3. **Encrypted locked folders.** Folders protected by a passphrase. Their files are encrypted at rest and unlocked
    for the current session only, and they are always left out of search, AI context and public sharing.
-5. **Smart web clipper and URL archiving.** Save a web page into the vault by pasting a URL or with a browser
+4. **Smart web clipper and URL archiving.** Save a web page into the vault by pasting a URL or with a browser
    extension.
    - *Offline snapshot* (default): the page and its media are stored once, so the note survives if the page changes
      or disappears.
    - *Live link*: the page is refreshed when the note opens, and the last cached copy is shown if the site is down.
-6. **Built-in MCP server, one per user.** A Model Context Protocol endpoint limited to the user's own vault and
+5. **Built-in MCP server, one per user.** A Model Context Protocol endpoint limited to the user's own vault and
    permissions. AI tools and coding agents (Claude Code, Cursor, local agents) can search, read and propose edits,
    and every edit is reviewed before anything is overwritten.
-7. **Per-file and per-folder permissions.** Give other users on the server *Viewer* (read-only) or *Editor*
+6. **Per-file and per-folder permissions.** Give other users on the server *Viewer* (read-only) or *Editor*
    (read/write) access to single notes or folders, while personal folders stay private.
-8. **Voice-to-note and meeting transcription, 100% local.** Record from a phone or laptop. The audio is transcribed
+7. **Voice-to-note and meeting transcription, 100% local.** Record from a phone or laptop. The audio is transcribed
    on the server (Whisper / faster-whisper) with optional speaker labels, then summarized into takeaways and
    `- [ ]` action items in today's note, with the original audio linked.
-9. **AI-aware infinite canvas ("read the whole board").** Select cards, PDFs, linked notes and drawings on the
+8. **AI-aware infinite canvas ("read the whole board").** Select cards, PDFs, linked notes and drawings on the
    whiteboard and ask the AI to analyse them together. It can spot connections, find gaps, or turn a brainstorm into
    a structured Markdown document.
-10. **Time-travel slider for any note.** Every note keeps a server-side Git history, and a slider at the top of the
-    note scrubs through past versions in real time. No commit hashes or command line needed.
-11. **Dynamic "supertag" objects and automatic views.** Tags like `#book`, `#meeting` or `#project` add their own
-    frontmatter fields (author, rating, status, due date) and unlock Kanban, calendar and gallery views across the
-    vault. Everything stays plain Markdown.
-12. **Split-screen "research and cite" browser.** Open a clipped page or PDF next to a note. Highlighting a passage
+9. **Dynamic "supertag" objects and automatic views.** Tags like `#book`, `#meeting` or `#project` add their own
+   frontmatter fields (author, rating, status, due date) and unlock Kanban, calendar and gallery views across the
+   vault. Everything stays plain Markdown.
+10. **Split-screen "research and cite" browser.** Open a clipped page or PDF next to a note. Highlighting a passage
     drops it into the note as a blockquote that links back to the exact paragraph or page.

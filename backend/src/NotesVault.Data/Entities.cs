@@ -106,6 +106,22 @@ public class EntryRevision
 	public DateTime CreatedAt { get; set; }
 }
 
+/// <summary>A public, read-only link to one note. It follows the note when it is renamed and goes away with it.</summary>
+public class PublicShare
+{
+	public Guid Id { get; set; }
+	public Guid EntryId { get; set; }
+	public VaultEntry? Entry { get; set; }
+
+	/// <summary>The random part of the link's address; whoever has it can open the note.</summary>
+	public required string Token { get; set; }
+
+	/// <summary>Null for an open link.</summary>
+	public string? PasswordHash { get; set; }
+
+	public DateTime CreatedAt { get; set; }
+}
+
 /// <summary>A vault's link to a GitHub repository for two-way sync (one link per vault).</summary>
 public class GitHubLink
 {

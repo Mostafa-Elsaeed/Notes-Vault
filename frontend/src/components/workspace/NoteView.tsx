@@ -1,17 +1,18 @@
 ﻿"use client";
 
-import { ArrowLeft, ArrowRight, BookOpen, Copy, FilePlus, History, MoreHorizontal, Pencil, PencilLine, Search, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Copy, FilePlus, Globe, History, MoreHorizontal, Pencil, PencilLine, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { type EditorHandle, MarkdownEditor } from "@/components/editor/MarkdownEditor";
-import { api, type RevisionInfo } from "@/lib/api";
+import { api } from "@/lib/api";
 import { renderMarkdown } from "@/lib/markdown";
 import { Component } from "@/lib/plugins/obsidian";
+import { useShares } from "@/lib/shares";
 import { useSettings } from "@/lib/settings";
 import { basename, isImage, isMarkdown, join, key, parentOf, stem, validateName } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/api";
 import { useVaultSnapshot } from "./hooks";
 import { pluginMenuItems } from "./plugins";
-import { Modal } from "./ui";
+import { TimeTravel } from "./TimeTravel";
 import { type Leaf, useWorkspace } from "./WorkspaceContext";
 
 export function NoteView({ leaf }: { leaf: Leaf }) {
@@ -188,11 +189,31 @@ function MarkdownLeaf({
   };
 
   const title = stem(path);
+  const travelling = loaded?.path === path && ws.noteTool?.kind === "history" && key(ws.noteTool.path) === key(path);
+
+  const restoreVersion = async (content: string) => {
+    await saves.flush(path);
+    // The restored text may be something typed here earlier: it must still reach the editor.
+    ownWrites.current.clear();
+    await vault.modify(path, content, { keepRevision: true });
+  };
 
   return (
     <div className="workspace-leaf-content" data-type="markdown" data-mode={leaf.mode}>
       <ViewHeader leaf={leaf} title={title} folder={parentOf(path)} path={path} />
-      <div className={`view-content${readable ? " is-readable-line-width" : ""}`}>
+      {travelling && (
+        <div className={`view-content${readable ? " is-readable-line-width" : ""}`}>
+          <TimeTravel
+            key={path}
+            path={path}
+            readCurrent={() => draft.current ?? ""}
+            onRestore={restoreVersion}
+            onClose={() => ws.setNoteTool(null)}
+          />
+        </div>
+      )}
+      {/* Kept while looking at old versions, so the editor's undo history and scroll position survive. */}
+      <div className={`view-content${readable ? " is-readable-line-width" : ""}`} style={travelling ? { display: "none" } : undefined}>
         {leaf.mode === "source" ? (
           <div className="markdown-source-view-container">
             {inlineTitle && <InlineTitle path={path} />}
@@ -303,7 +324,7 @@ const withSeparator = <T extends object>(items: T[]) => (items.length ? [{ separ
 
 function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; folder?: string; path?: string }) {
   const ws = useWorkspace();
-  const [showHistory, setShowHistory] = useState(false);
+  const shared = useShares(ws.vault.id).some((s) => path && key(s.path) === key(path));
   const canBack = leaf.index > 0;
   const canForward = leaf.index < leaf.history.length - 1;
 
@@ -311,7 +332,8 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
     if (!path) return;
     ws.showMenu(e, [
       { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(path) },
-      { title: "Open version history", icon: <History size={16} />, onClick: () => setShowHistory(true) },
+      { title: "Version history", icon: <History size={16} />, onClick: () => ws.setNoteTool({ kind: "history", path }) },
+      { title: shared ? "Sharing options…" : "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path }) },
       { title: "Find in vault", icon: <Search size={16} />, onClick: () => ws.showSearch(stem(path)) },
       { title: "Copy file path", icon: <Copy size={16} />, onClick: () => navigator.clipboard.writeText(path) },
       { title: "New note in this folder", icon: <FilePlus size={16} />, onClick: () => ws.newNote(parentOf(path)) },
@@ -343,6 +365,16 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
         <span className="view-header-title">{title}</span>
       </div>
       <div className="view-actions">
+        {path && shared && (
+          <button
+            className="clickable-icon view-action is-shared"
+            aria-label="This note is public. Sharing options"
+            title="This note is public"
+            onClick={() => ws.setNoteTool({ kind: "share", path })}
+          >
+            <Globe size={18} />
+          </button>
+        )}
         {path && isMarkdown(path) && (
           <button
             className="clickable-icon view-action"
@@ -358,60 +390,7 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
           </button>
         )}
       </div>
-      {showHistory && path && <VersionHistory path={path} onClose={() => setShowHistory(false)} />}
     </div>
-  );
-}
-
-function VersionHistory({ path, onClose }: { path: string; onClose: () => void }) {
-  const ws = useWorkspace();
-  const [revisions, setRevisions] = useState<RevisionInfo[] | null>(null);
-  const [selected, setSelected] = useState<{ id: string; content: string } | null>(null);
-
-  useEffect(() => {
-    api.files.revisions(ws.vault.id, path).then(setRevisions, (e) => ws.notice(e.message));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path]);
-
-  const restore = async () => {
-    if (!selected) return;
-    if (!(await ws.askConfirm("Restore this version?", "The current content will be kept as a new version.", "Restore"))) return;
-    await ws.saves.flush(path);
-    await ws.vault.modify(path, selected.content);
-    ws.notice("Version restored. Reopen the note to see it.");
-    onClose();
-  };
-
-  return (
-    <Modal title={`Version history: ${stem(path)}`} onClose={onClose} className="mod-history">
-      <div className="history-layout">
-        <div className="history-list">
-          {revisions === null && <div className="pane-empty">Loading…</div>}
-          {revisions?.length === 0 && <div className="pane-empty">No earlier versions yet. Versions are kept every 10 minutes while you edit.</div>}
-          {revisions?.map((r) => (
-            <div
-              key={r.id}
-              className={`history-item${selected?.id === r.id ? " is-active" : ""}`}
-              onClick={async () => {
-                const rev = await api.files.revision(ws.vault.id, r.id);
-                setSelected({ id: rev.id, content: rev.content });
-              }}
-            >
-              {new Date(r.createdAt).toLocaleString()}
-              <span className="history-size">{r.size} chars</span>
-            </div>
-          ))}
-        </div>
-        <div className="history-preview">
-          {selected ? <pre>{selected.content}</pre> : <div className="pane-empty">Select a version</div>}
-        </div>
-      </div>
-      <div className="modal-button-container">
-        <button className="mod-cta" disabled={!selected} onClick={restore}>
-          Restore this version
-        </button>
-      </div>
-    </Modal>
   );
 }
 

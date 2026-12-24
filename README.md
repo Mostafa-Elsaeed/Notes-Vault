@@ -23,7 +23,8 @@ database, revisions, one server for many devices.
 - Backlinks (linked and unlinked mentions), outgoing links, outline, tag pane, full-text search (server side).
 - Quick switcher (Ctrl+O), command palette (Ctrl+P), hotkeys (Ctrl+N, Ctrl+E, Ctrl+W, Ctrl+T, F2, Alt+←/→).
 - Drag and drop in the file explorer, context menus, rename and move of folders with everything inside.
-- Version history: a copy of a note is kept at most every 10 minutes while it changes (last 50), and can be restored.
+- Version history: a slider scrubs through a note's past versions, shows what changed and restores any of them.
+- Public sharing: one note as a read-only web page, as an open or a password-protected link.
 - Optimistic concurrency: every write carries the version it was based on, and a stale write gets 409
   instead of overwriting another device's change.
 - First-run admin account (setup token in the log) and an admin panel: users, sign-ups, stats.
@@ -131,6 +132,7 @@ The database tables are created and upgraded automatically when the container st
 | `Database__MigrateOnStartup` | `true` | Create and upgrade the database schema at startup |
 | `GitHub__Enabled` | `true` | Default for the admin's "GitHub sync" switch |
 | `Plugins__Enabled` | `true` | Default for the admin's "Community plugins" switch (installing plugins) |
+| `Sharing__Enabled` | `true` | Default for the admin's "Public sharing" switch |
 
 To update: `docker compose pull && docker compose up -d`.
 
@@ -204,7 +206,7 @@ What is synced, both ways:
   server and deleted on the other is kept. Two different new files with the same name both survive (one becomes
   `Name (2).md`).
 
-Not synced: GitHub links, server settings and link keys. A key gives full read/write access to every account and note
+Not synced: GitHub links, public links, server settings and link keys. A key gives full read/write access to every account and note
 on the server that issued it, so use HTTPS between servers and remove the link (on either side) if a key leaks.
 
 ## Running it locally
@@ -278,6 +280,7 @@ views, editor suggestions, post-processors and that turning a plugin off removes
 
 ```
 AspNetUsers (Identity) 1─* vaults 1─* vault_entries 1─* entry_revisions
+                                      vault_entries 1─0..1 public_shares
                            vaults 1─0..1 github_links 1─* github_synced_files
 server_settings (key/value, set from the admin panel)
 peer_links 1─* peer_entry_bases · sync_tombstones · peer_user_aliases (server sync)
@@ -289,7 +292,7 @@ Community plugins, their settings and data live in the same table under `.obsidi
 
 ## API
 
-All routes need the auth cookie except `/api/auth/*` and `/api/health`.
+All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/health`.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
@@ -303,6 +306,9 @@ All routes need the auth cookie except `/api/auth/*` and `/api/health`.
 | POST | `/api/vaults/{id}/folders` · `/api/vaults/{id}/rename` | Create folder / rename or move |
 | DELETE | `/api/vaults/{id}/entries?path=` | Delete a file or folder |
 | GET | `/api/vaults/{id}/revisions?path=` · `/revisions/{revId}` | Version history |
+| GET/PUT/DELETE | `/api/vaults/{id}/shares` | Public links: list / share a note or change its password / stop |
+| GET | `/api/public/shares/{token}` · `/images/{imageId}` | A shared note and its images, for visitors |
+| POST | `/api/public/shares/{token}/unlock` | Open a password-protected note |
 | GET | `/api/vaults/{id}/search?q=` | Search names and content |
 | GET/PUT/DELETE | `/api/vaults/{id}/github` · POST `/github/sync` | GitHub link settings / sync now |
 | GET/POST | `/api/setup` | First-run status / create the admin with the setup token |
