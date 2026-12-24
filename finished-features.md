@@ -1,7 +1,9 @@
-# Notes Vault: features
+# Notes Vault: finished features
 
 A self-hosted, multi-user note-taking app with an Obsidian-style interface. The frontend is Next.js and the backend
 is ASP.NET Core with EF Core. It ships as one Docker image.
+
+What is still to come is in [future-features.md](future-features.md).
 
 ## Accounts and security
 
@@ -79,6 +81,26 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
 - Keys are stored encrypted, never returned by the API, and only sent to the provider they were entered for.
 - Users can only connect their own server addresses when the admin allows it, because the requests come from the
   Notes Vault server. Each user can make 20 requests a minute.
+
+## Web clipper
+
+Press the globe icon (or run *Clip web page*), paste an address and choose how to save the page:
+
+- **Article**: only the text and images, without menus and ads, as a note you can edit and search. The images are saved in
+  the vault too (optional). The note gets properties for its source, author, site, dates and description, and the tag
+  `clippings`, much like Obsidian's own clipper.
+- **Full page, saved copy**: the page with its styles, fonts and images in one HTML file in the vault. It works offline
+  and stays the same if the page changes or disappears.
+- **Full page, live view**: opens the real site inside the app. Sites that do not allow this are shown as a fresh copy
+  without scripts. A saved copy is kept, and shown when the site is down.
+
+While looking at a full page you can switch between the saved copy and the live view, save a new copy, or open the original.
+
+- Saved copies have no scripts: parts that a page only builds with scripts are missing, and videos do not play.
+- The text of full pages is not found by search or the AI chat. Save an article for that.
+- The server downloads the pages, from the public internet only: addresses on private networks are refused. Pages that
+  need a sign-in cannot be saved.
+- Your choices are remembered (per device). The admin can turn the clipper off.
 
 ## AI chat
 
@@ -172,7 +194,7 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
 
 ## Tests and CI
 
-- 99 backend tests that run the real API against throw-away SQLite databases. They cover:
+- 141 backend tests that run the real API against throw-away SQLite databases. They cover:
   - accounts, vaults, files, revisions and search
   - admin setup and the admin panel
   - GitHub sync, against an in-memory fake GitHub
@@ -181,37 +203,10 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
   - public sharing and the version history
   - AI settings and requests, against a fake provider
   - connected AI apps, with the official MCP client
-- 47 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
+- 64 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
   what a public page shows, how versions are compared and how AI answers are put into a note.
 - GitHub Actions:
   - runs the backend and frontend tests, type-check and lint
   - builds the image
   - smoke-tests the image on SQLite and on PostgreSQL
   - publishes to GHCR (and to Docker Hub once its secrets are added)
-
-## Planned features
-
-Not built yet. Each one will get its own milestone.
-
-1. **Tablet-ready whiteboard with palm rejection.** An infinite canvas for a stylus (Apple Pencil, S-Pen). The pen
-   draws, finger touches only pan and zoom, and accidental palm marks are ignored.
-2. **Encrypted locked folders.** Folders protected by a passphrase. Their files are encrypted at rest and unlocked
-   for the current session only, and they are always left out of search, AI context and public sharing.
-3. **Smart web clipper and URL archiving.** Save a web page into the vault by pasting a URL or with a browser
-   extension.
-   - *Offline snapshot* (default): the page and its media are stored once, so the note survives if the page changes
-     or disappears.
-   - *Live link*: the page is refreshed when the note opens, and the last cached copy is shown if the site is down.
-4. **Per-file and per-folder permissions.** Give other users on the server *Viewer* (read-only) or *Editor*
-   (read/write) access to single notes or folders, while personal folders stay private.
-5. **Voice-to-note and meeting transcription, 100% local.** Record from a phone or laptop. The audio is transcribed
-   on the server (Whisper / faster-whisper) with optional speaker labels, then summarized into takeaways and
-   `- [ ]` action items in today's note, with the original audio linked.
-6. **AI-aware infinite canvas ("read the whole board").** Select cards, PDFs, linked notes and drawings on the
-   whiteboard and ask the AI to analyse them together. It can spot connections, find gaps, or turn a brainstorm into
-   a structured Markdown document.
-7. **Dynamic "supertag" objects and automatic views.** Tags like `#book`, `#meeting` or `#project` add their own
-   frontmatter fields (author, rating, status, due date) and unlock Kanban, calendar and gallery views across the
-   vault. Everything stays plain Markdown.
-8. **Split-screen "research and cite" browser.** Open a clipped page or PDF next to a note. Highlighting a passage
-   drops it into the note as a blockquote that links back to the exact paragraph or page.

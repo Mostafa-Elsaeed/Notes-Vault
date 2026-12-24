@@ -3,6 +3,7 @@ using NotesVault.Api;
 using NotesVault.Api.Admin;
 using NotesVault.Api.Ai;
 using NotesVault.Api.Auth;
+using NotesVault.Api.Clipper;
 using NotesVault.Api.Data;
 using NotesVault.Api.GitHub;
 using NotesVault.Api.Mcp;
@@ -26,6 +27,7 @@ builder.Services.AddPlugins();
 builder.Services.AddSharing();
 builder.Services.AddAi();
 builder.Services.AddVaultMcp();
+builder.Services.AddWebClipper();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<VaultExceptionHandler>();
 
@@ -59,6 +61,7 @@ app.MapVaultEndpoints();
 app.MapShareEndpoints();
 app.MapAiEndpoints();
 app.MapVaultMcp();
+app.MapWebClipper();
 
 await app.MigrateNotesDatabaseAsync();
 await app.InitializeSetupAsync();

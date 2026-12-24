@@ -2,6 +2,7 @@
 
 import {
   Files,
+  Globe,
   MessageSquare,
   FilePlus,
   HelpCircle,
@@ -30,6 +31,7 @@ import { useVaultSnapshot } from "./hooks";
 import { NoteView } from "./NoteView";
 import { Prompt } from "./Prompt";
 import { ChatView, useChatPlace } from "./ChatView";
+import { ClipDialog } from "./ClipDialog";
 import { SuggestionsDialog, SuggestionsRibbonButton } from "./ConnectedApps";
 import { GitHubRibbonButton, runGitHubSync } from "./GitHubSettings";
 import { SettingsModal, type Section } from "./SettingsModal";
@@ -106,6 +108,7 @@ export function Workspace({
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
   const [prompt, setPrompt] = useState<"switcher" | "commands" | null>(null);
+  const [clipping, setClipping] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [noteTool, setNoteTool] = useState<NoteTool | null>(null);
   const [settingsOpen, setSettingsOpen] = useState<false | Section>(false);
@@ -334,6 +337,7 @@ export function Workspace({
                 setLayout((l) => (chatPlace === "left" ? { ...l, leftOpen: true, leftTab: "chat" } : { ...l, rightOpen: true, rightTab: "chat" })),
             },
           ]),
+      { id: "clipper:open", name: "Clip web page", run: () => setClipping(true) },
       { id: "ai:review", name: "AI: Review suggested changes", run: () => setReviewing(true) },
       { id: "app:go-back", name: "Navigate back", hotkey: "Alt + ←", run: () => api.navigate(layoutRef.current.activeId, -1) },
       { id: "app:go-forward", name: "Navigate forward", hotkey: "Alt + →", run: () => api.navigate(layoutRef.current.activeId, 1) },
@@ -590,6 +594,9 @@ export function Workspace({
                 <button className="clickable-icon side-dock-ribbon-action" aria-label="Open command palette" title="Open command palette" onClick={() => setPrompt("commands")}>
                   <Terminal size={18} />
                 </button>
+                <button className="clickable-icon side-dock-ribbon-action" aria-label="Clip web page" title="Clip web page" onClick={() => setClipping(true)}>
+                  <Globe size={18} />
+                </button>
                 <GitHubRibbonButton onSetup={() => setSettingsOpen("github")} />
                 <SuggestionsRibbonButton onOpen={() => setReviewing(true)} />
                 <PluginRibbon />
@@ -728,6 +735,7 @@ export function Workspace({
           }}
         />
       )}
+      {clipping && <ClipDialog onClose={() => setClipping(false)} />}
       {reviewing && <SuggestionsDialog onClose={() => setReviewing(false)} />}
       {noteTool?.kind === "share" && <ShareDialog key={noteTool.path} path={noteTool.path} onClose={() => setNoteTool(null)} />}
       {dialog && <Dialog request={dialog} onDone={() => setDialog(null)} />}

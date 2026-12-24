@@ -90,6 +90,9 @@ export interface AiRun {
   knownTags?: string[];
 }
 
+/** How a saved web page opens. */
+export type PageMode = "saved" | "live";
+
 export interface AiChatRequest {
   messages: { role: "user" | "assistant"; content: string }[];
   notes: { path: string; text: string; modified: string }[];
@@ -199,6 +202,7 @@ export interface ServerSettings {
   pluginsEnabled: boolean;
   sharingEnabled: boolean;
   mcpEnabled: boolean;
+  clipperEnabled: boolean;
 }
 
 export interface PeerLink {
@@ -375,6 +379,24 @@ export const api = {
     run: (body: AiRun, signal: AbortSignal) => send("/api/ai/run", { method: "POST", body: json(body), signal }),
     /** The answer is a stream; see ask in lib/chat.ts. */
     chat: (body: AiChatRequest, signal: AbortSignal) => send("/api/ai/chat", { method: "POST", body: json(body), signal }),
+  },
+  clip: {
+    page: (url: string) => request<{ url: string; html: string }>("/api/clip/page", { method: "POST", body: json({ url }) }),
+    /** The server picks the extension, and a free name when this one is taken. */
+    image: (vaultId: string, body: { url: string; folder: string; name: string }) =>
+      request<EntryStat>(`/api/vaults/${vaultId}/clip/image`, { method: "POST", body: json(body) }),
+  },
+  savedPages: {
+    create: (vaultId: string, body: { url: string; folder: string; name: string; view: PageMode }) =>
+      request<{ file: EntryStat; missing: number }>(`/api/vaults/${vaultId}/clip/saved-page`, { method: "POST", body: json(body) }),
+    update: (vaultId: string, path: string) =>
+      request<{ file: EntryStat; missing: number }>(`/api/vaults/${vaultId}/clip/saved-page/update`, { method: "POST", body: json({ path }) }),
+    /** The page as it is now: opened from its site when that allows it, otherwise as a copy without scripts. */
+    live: (url: string) =>
+      request<{ url: string; framable: boolean; html: string | null }>("/api/clip/live", {
+        method: "POST",
+        body: json({ url, secure: location.protocol === "https:" }),
+      }),
   },
   mcpKeys: {
     list: () => request<{ enabled: boolean; keys: McpKey[] }>("/api/mcp-keys"),

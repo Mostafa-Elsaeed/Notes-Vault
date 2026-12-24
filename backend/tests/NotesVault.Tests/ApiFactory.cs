@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NotesVault.Api.Admin;
 using NotesVault.Api.Ai;
+using NotesVault.Api.Clipper;
 using NotesVault.Api.GitHub;
 using NotesVault.Api.Peers;
 using NotesVault.Api.Plugins;
@@ -36,6 +37,19 @@ public class ApiFactory : WebApplicationFactory<Program>
 	/// <summary>Where this server's AI requests go.</summary>
 	public FakeAi Ai { get; } = new();
 
+	/// <summary>What the web clipper of this server downloads.</summary>
+	public Func<HttpRequestMessage, HttpResponseMessage> Clipped { get; set; } = _ => new HttpResponseMessage(HttpStatusCode.NotFound);
+
+	private sealed class ClippedHandler(ApiFactory server) : HttpMessageHandler
+	{
+		protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+		{
+			var response = server.Clipped(request);
+			response.RequestMessage = request;
+			return Task.FromResult(response);
+		}
+	}
+
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
 	{
 		builder.UseSetting("Database:Provider", "Sqlite");
@@ -52,6 +66,7 @@ public class ApiFactory : WebApplicationFactory<Program>
 			services.AddHttpClient(GitHubClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => GitHub);
 			services.AddHttpClient(PluginInstaller.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Web);
 			services.AddHttpClient(AiClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Ai);
+			services.AddHttpClient(WebClipper.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new ClippedHandler(this));
 			services.AddHttpClient(PeerSyncService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() =>
 				PeerHandler?.Invoke() ?? throw new HttpRequestException("No linked server in this test."));
 		});

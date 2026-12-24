@@ -19,8 +19,10 @@
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.4",
+    "@joplin/turndown-plugin-gfm": "^1.0.73",
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
+    "@mozilla/readability": "^0.6.0",
     "codemirror": "^6.0.2",
     "dompurify": "^3.5.2",
     "lucide": "^1.96.0",
@@ -30,6 +32,7 @@
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "turndown": "^7.2.5",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
@@ -37,6 +40,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/turndown": "^5.0.6",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "jsdom": "^31.3.0",

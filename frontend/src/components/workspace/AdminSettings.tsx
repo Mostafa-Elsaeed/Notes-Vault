@@ -346,6 +346,9 @@ export function AdminServerSettings() {
           >
             <Toggle value={data.mcpEnabled} onChange={(mcpEnabled) => save({ mcpEnabled })} />
           </Setting>
+          <Setting name="Web clipper" description="Let users save web pages as notes. This server downloads the pages, from the public internet only.">
+            <Toggle value={data.clipperEnabled} onChange={(clipperEnabled) => save({ clipperEnabled })} />
+          </Setting>
         </>
       )}
     </>
