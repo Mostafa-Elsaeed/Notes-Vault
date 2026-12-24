@@ -16,6 +16,8 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<EntryRevision> Revisions => Set<EntryRevision>();
 	public DbSet<PublicShare> PublicShares => Set<PublicShare>();
 	public DbSet<AiConnection> AiConnections => Set<AiConnection>();
+	public DbSet<McpKey> McpKeys => Set<McpKey>();
+	public DbSet<EditSuggestion> EditSuggestions => Set<EditSuggestion>();
 	public DbSet<ServerSetting> ServerSettings => Set<ServerSetting>();
 	public DbSet<GitHubLink> GitHubLinks => Set<GitHubLink>();
 	public DbSet<GitHubSyncedFile> GitHubSyncedFiles => Set<GitHubSyncedFile>();
@@ -137,6 +139,25 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.Property(x => x.BaseUrl).HasMaxLength(500);
 			e.Property(x => x.Model).HasMaxLength(200);
 			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<McpKey>(e =>
+		{
+			e.ToTable("mcp_keys");
+			e.Property(x => x.Name).HasMaxLength(100);
+			e.Property(x => x.KeyHash).HasMaxLength(64);
+			e.HasIndex(x => x.KeyHash).IsUnique();
+			e.HasOne(x => x.Vault).WithMany().HasForeignKey(x => x.VaultId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<EditSuggestion>(e =>
+		{
+			e.ToTable("edit_suggestions");
+			e.Property(x => x.Path).HasMaxLength(1024);
+			e.Property(x => x.Reason).HasMaxLength(500);
+			e.Property(x => x.App).HasMaxLength(100);
+			e.HasOne(x => x.Vault).WithMany().HasForeignKey(x => x.VaultId).OnDelete(DeleteBehavior.Cascade);
+			e.HasOne(x => x.Entry).WithMany().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
 		});
 
 		builder.Entity<ServerSetting>(e =>

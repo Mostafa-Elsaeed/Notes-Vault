@@ -80,6 +80,18 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
 - Users can only connect their own server addresses when the admin allows it, because the requests come from the
   Notes Vault server. Each user can make 20 requests a minute.
 
+## Connected AI apps (MCP server)
+
+- Connect **Claude** (web, desktop, phone), **Claude Code**, **Cursor** or another app that supports the Model Context
+  Protocol. You use your own subscription in that app; Notes Vault needs no AI key for it.
+- Create a key under Settings → Connected AI apps. Each key opens **one vault** and is either read-only or may also
+  suggest changes. Keys are shown once, stored as a hash, and stop working at once when removed.
+- Apps can search, list and read notes. They can **suggest** edits, additions and new notes, but never change anything:
+  every suggestion waits until you accept it, shown as added and removed lines. The replaced text stays in the history.
+- Hidden folders (`.obsidian`, where plugin code lives) are never available to apps.
+- The Claude app needs the server on a public https:// address. Claude Code also works with a local one.
+- The admin can turn connected apps off for the whole server.
+
 ## Community plugins
 
 - Browse Obsidian's official plugin directory (12,000+ plugins) and install with one click. The server downloads
@@ -126,7 +138,7 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
   - An edit wins over a delete.
   - Two different new files with the same name both survive (one becomes `Name (2).md`).
 - Deletions travel to the other servers.
-- Not synced: admin rights, GitHub links, public links, server settings and keys. An admin of a server is never deleted by another
+- Not synced: admin rights, GitHub links, public links, connected apps and their suggestions, server settings and keys. An admin of a server is never deleted by another
   server.
 - Keys are shown once and only their hash is stored. A warning appears when a link would not use HTTPS.
 - You can sync on demand or on a schedule. Each link shows its last sync time and result.
@@ -149,7 +161,7 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
 
 ## Tests and CI
 
-- 87 backend tests that run the real API against throw-away SQLite databases. They cover:
+- 96 backend tests that run the real API against throw-away SQLite databases. They cover:
   - accounts, vaults, files, revisions and search
   - admin setup and the admin panel
   - GitHub sync, against an in-memory fake GitHub
@@ -157,6 +169,7 @@ is ASP.NET Core with EF Core. It ships as one Docker image.
   - installing plugins, against a fake GitHub
   - public sharing and the version history
   - AI settings and requests, against a fake provider
+  - connected AI apps, with the official MCP client
 - 38 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
   what a public page shows, how versions are compared and how AI answers are put into a note.
 - GitHub Actions:
@@ -180,19 +193,16 @@ Not built yet. Each one will get its own milestone.
    - *Offline snapshot* (default): the page and its media are stored once, so the note survives if the page changes
      or disappears.
    - *Live link*: the page is refreshed when the note opens, and the last cached copy is shown if the site is down.
-5. **Built-in MCP server, one per user.** A Model Context Protocol endpoint limited to the user's own vault and
-   permissions. AI tools and coding agents (Claude Code, Cursor, local agents) can search, read and propose edits,
-   and every edit is reviewed before anything is overwritten.
-6. **Per-file and per-folder permissions.** Give other users on the server *Viewer* (read-only) or *Editor*
+5. **Per-file and per-folder permissions.** Give other users on the server *Viewer* (read-only) or *Editor*
    (read/write) access to single notes or folders, while personal folders stay private.
-7. **Voice-to-note and meeting transcription, 100% local.** Record from a phone or laptop. The audio is transcribed
+6. **Voice-to-note and meeting transcription, 100% local.** Record from a phone or laptop. The audio is transcribed
    on the server (Whisper / faster-whisper) with optional speaker labels, then summarized into takeaways and
    `- [ ]` action items in today's note, with the original audio linked.
-8. **AI-aware infinite canvas ("read the whole board").** Select cards, PDFs, linked notes and drawings on the
+7. **AI-aware infinite canvas ("read the whole board").** Select cards, PDFs, linked notes and drawings on the
    whiteboard and ask the AI to analyse them together. It can spot connections, find gaps, or turn a brainstorm into
    a structured Markdown document.
-9. **Dynamic "supertag" objects and automatic views.** Tags like `#book`, `#meeting` or `#project` add their own
+8. **Dynamic "supertag" objects and automatic views.** Tags like `#book`, `#meeting` or `#project` add their own
    frontmatter fields (author, rating, status, due date) and unlock Kanban, calendar and gallery views across the
    vault. Everything stays plain Markdown.
-10. **Split-screen "research and cite" browser.** Open a clipped page or PDF next to a note. Highlighting a passage
-    drops it into the note as a blockquote that links back to the exact paragraph or page.
+9. **Split-screen "research and cite" browser.** Open a clipped page or PDF next to a note. Highlighting a passage
+   drops it into the note as a blockquote that links back to the exact paragraph or page.

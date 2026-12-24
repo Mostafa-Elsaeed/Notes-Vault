@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import {
+  Bot,
   ChevronLeft,
   ChevronRight,
   FolderOpen,
@@ -24,6 +25,7 @@ import { api } from "@/lib/api";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { AdminAiSettings, AiSettings } from "./Ai";
 import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
+import { ConnectedAppsSettings } from "./ConnectedApps";
 import { GitHubSettings, GitHubVaultPanel, VaultStatusRow } from "./GitHubSettings";
 import { SharedNotesSettings } from "./Sharing";
 import { PeerSettings } from "./PeerSettings";
@@ -31,7 +33,7 @@ import { Modal, Setting, Toggle } from "./ui";
 import { CommunityPluginSettings, PluginSettingTabView, usePluginHost } from "./plugins";
 import { useWorkspace } from "./WorkspaceContext";
 
-export type Section = "editor" | "appearance" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-servers" | `plugin:${string}`;
+export type Section = "editor" | "appearance" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-servers" | `plugin:${string}`;
 
 type SectionInfo = { id: Section; label: string; icon: React.ReactNode };
 
@@ -48,6 +50,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
     { id: "github", label: "GitHub sync", icon: <GitBranch size={18} /> },
     { id: "shares", label: "Shared notes", icon: <Globe size={18} /> },
     { id: "ai", label: "AI", icon: <Sparkles size={18} /> },
+    { id: "apps", label: "Connected AI apps", icon: <Bot size={18} /> },
     { id: "plugins", label: "Community plugins", icon: <Puzzle size={18} /> },
     { id: "account", label: "Account", icon: <UserRound size={18} /> },
   ];
@@ -85,6 +88,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
       {section === "github" && <GitHubSettings />}
       {section === "shares" && <SharedNotesSettings />}
       {section === "ai" && <AiSettings />}
+      {section === "apps" && <ConnectedAppsSettings />}
       {section === "account" && <AccountSettings />}
       {section === "admin-overview" && <AdminOverview />}
       {section === "admin-users" && <AdminUsers />}

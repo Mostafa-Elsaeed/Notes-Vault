@@ -15,7 +15,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224154628_AiConnections";
+    public override string LastMigrationId => "20261224160536_ConnectedApps";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -263,6 +263,51 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUsers");
             });
 
+        modelBuilder.Entity("NotesVault.Data.EditSuggestion", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("App")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("EntryId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("NewText")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("OldText")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Path")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("VaultId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EntryId");
+
+                b.HasIndex("VaultId");
+
+                b.ToTable("edit_suggestions");
+            });
+
         modelBuilder.Entity("NotesVault.Data.EntryRevision", b =>
             {
                 b.Property<Guid>("Id")
@@ -352,6 +397,44 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("VaultId", "PathKey");
 
                 b.ToTable("github_synced_files");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.McpKey", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("CanSuggest")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("KeyHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("LastUsedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("VaultId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("KeyHash")
+                    .IsUnique();
+
+                b.HasIndex("VaultId");
+
+                b.ToTable("mcp_keys");
             });
 
         modelBuilder.Entity("NotesVault.Data.PeerEntryBase", b =>
@@ -679,6 +762,24 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade);
             });
 
+        modelBuilder.Entity("NotesVault.Data.EditSuggestion", b =>
+            {
+                b.HasOne("NotesVault.Data.VaultEntry", "Entry")
+                    .WithMany()
+                    .HasForeignKey("EntryId")
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                b.HasOne("NotesVault.Data.Vault", "Vault")
+                    .WithMany()
+                    .HasForeignKey("VaultId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Entry");
+
+                b.Navigation("Vault");
+            });
+
         modelBuilder.Entity("NotesVault.Data.EntryRevision", b =>
             {
                 b.HasOne("NotesVault.Data.VaultEntry", "Entry")
@@ -708,6 +809,17 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("VaultId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("NotesVault.Data.McpKey", b =>
+            {
+                b.HasOne("NotesVault.Data.Vault", "Vault")
+                    .WithMany()
+                    .HasForeignKey("VaultId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Vault");
             });
 
         modelBuilder.Entity("NotesVault.Data.PeerEntryBase", b =>

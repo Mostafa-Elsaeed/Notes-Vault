@@ -90,6 +90,37 @@ export interface AiRun {
   knownTags?: string[];
 }
 
+/** An AI app's access to one vault. */
+export interface McpKey {
+  id: string;
+  name: string;
+  vaultId: string;
+  vaultName: string;
+  canSuggest: boolean;
+  createdAt: number;
+  lastUsedAt: number | null;
+}
+
+/** A change an AI app asked for, waiting for a review. */
+export interface Suggestion {
+  id: string;
+  path: string;
+  isNew: boolean;
+  reason: string | null;
+  app: string;
+  createdAt: number;
+}
+
+export interface SuggestionReview {
+  id: string;
+  path: string;
+  before: string;
+  /** null when it can no longer be applied; `problem` says why. */
+  after: string | null;
+  version: number;
+  problem: string | null;
+}
+
 export interface SearchHit {
   path: string;
   snippet: string | null;
@@ -160,6 +191,7 @@ export interface ServerSettings {
   peerSyncEnabled: boolean;
   pluginsEnabled: boolean;
   sharingEnabled: boolean;
+  mcpEnabled: boolean;
 }
 
 export interface PeerLink {
@@ -334,6 +366,19 @@ export const api = {
     models: (body: AiConnectionInput) => request<string[]>("/api/ai/models", { method: "POST", body: json(body) }),
     /** The answer is a stream; see runAi. */
     run: (body: AiRun, signal: AbortSignal) => send("/api/ai/run", { method: "POST", body: json(body), signal }),
+  },
+  mcpKeys: {
+    list: () => request<{ enabled: boolean; keys: McpKey[] }>("/api/mcp-keys"),
+    create: (body: { name: string; vaultId: string; canSuggest: boolean }) =>
+      request<{ info: McpKey; key: string }>("/api/mcp-keys", { method: "POST", body: json(body) }),
+    remove: (id: string) => request<void>(`/api/mcp-keys/${id}`, { method: "DELETE" }),
+  },
+  suggestions: {
+    list: (vaultId: string) => request<Suggestion[]>(`/api/vaults/${vaultId}/suggestions`),
+    review: (vaultId: string, id: string) => request<SuggestionReview>(`/api/vaults/${vaultId}/suggestions/${id}`),
+    accept: (vaultId: string, id: string, version: number) =>
+      request<FileContent>(`/api/vaults/${vaultId}/suggestions/${id}/accept`, { method: "POST", body: json({ version }) }),
+    reject: (vaultId: string, id: string) => request<void>(`/api/vaults/${vaultId}/suggestions/${id}`, { method: "DELETE" }),
   },
   shares: {
     list: (vaultId: string) => request<NoteShare[]>(`/api/vaults/${vaultId}/shares`),

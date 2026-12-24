@@ -127,10 +127,10 @@ function MarkdownLeaf({
 
   // Follow changes made to this note from elsewhere (a plugin, another tab), keeping what is being typed.
   useEffect(() => {
-    const ref = vault.on("modify", (e: EntryStat) => {
+    const ref = vault.on("modify", (e: EntryStat, fromServer?: boolean) => {
       if (key(e.path) !== key(path)) return;
       const content = vault.cachedRead(path);
-      if (content === undefined || content === draft.current || ownWrites.current.has(content)) return;
+      if (content === undefined || content === draft.current || (!fromServer && ownWrites.current.has(content))) return;
       draft.current = content;
       setLoaded({ path, content });
       const view = editorHandle.current?.view;
