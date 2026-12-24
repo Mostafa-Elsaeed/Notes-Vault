@@ -1583,3 +1583,20 @@ kbd {
 .admin-badge.mod-warning {
   color: var(--text-error);
 }
+
+/* ---------- Sync settings ---------- */
+.setting-input {
+  width: 260px;
+}
+.setting-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.setting-item-control .setting-value,
+.setting-item-control .setting-error {
+  max-width: 280px;
+  text-align: right;
+}

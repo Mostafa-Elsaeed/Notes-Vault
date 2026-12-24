@@ -4,22 +4,25 @@ using NotesVault.Data;
 namespace NotesVault.Api.Admin;
 
 /// <summary>Server-wide settings. Environment variables give the defaults; the admin panel can override them.</summary>
-public record ServerSettingsDto(bool AllowRegistration);
+public record ServerSettingsDto(bool AllowRegistration, bool GitHubSyncEnabled = true);
 
 public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 {
 	private const string AllowRegistrationKey = "auth.allowRegistration";
+	private const string GitHubSyncKey = "github.enabled";
 
 	public async Task<ServerSettingsDto> GetAsync(CancellationToken ct = default)
 	{
 		var values = await db.ServerSettings.AsNoTracking().ToDictionaryAsync(s => s.Key, s => s.Value, ct);
 		return new ServerSettingsDto(
-			AllowRegistration: Bool(values, AllowRegistrationKey, config.GetValue("Auth:AllowRegistration", true)));
+			AllowRegistration: Bool(values, AllowRegistrationKey, config.GetValue("Auth:AllowRegistration", true)),
+			GitHubSyncEnabled: Bool(values, GitHubSyncKey, config.GetValue("GitHub:Enabled", true)));
 	}
 
 	public async Task<ServerSettingsDto> UpdateAsync(ServerSettingsDto settings, CancellationToken ct = default)
 	{
 		await SetAsync(AllowRegistrationKey, settings.AllowRegistration ? "true" : "false", ct);
+		await SetAsync(GitHubSyncKey, settings.GitHubSyncEnabled ? "true" : "false", ct);
 		await db.SaveChangesAsync(ct);
 		return await GetAsync(ct);
 	}

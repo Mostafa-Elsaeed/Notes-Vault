@@ -67,6 +67,11 @@ function OverviewContent({ stats }: { stats: AdminStats }) {
     { label: "Vaults", value: String(stats.vaults) },
     { label: "Notes and files", value: String(stats.files), note: `${stats.folders} folders` },
     { label: "Storage", value: formatBytes(stats.storageBytes) },
+    {
+      label: "GitHub sync",
+      value: String(stats.gitHubLinks),
+      note: stats.gitHubFailing > 0 ? `${stats.gitHubFailing} failing` : "linked vaults",
+    },
   ];
   return (
     <>
@@ -211,9 +216,14 @@ export function AdminServerSettings() {
       <h2>Server settings</h2>
       {error && <p className="setting-error">{error}</p>}
       {data && (
-        <Setting name="Allow sign-ups" description="Let new people create an account on the sign-in page. Admins can always manage existing users.">
-          <Toggle value={data.allowRegistration} onChange={(allowRegistration) => save({ allowRegistration })} />
-        </Setting>
+        <>
+          <Setting name="Allow sign-ups" description="Let new people create an account on the sign-in page. Admins can always manage existing users.">
+            <Toggle value={data.allowRegistration} onChange={(allowRegistration) => save({ allowRegistration })} />
+          </Setting>
+          <Setting name="GitHub sync" description="Let users link their vaults to GitHub repositories. Turning it off stops all syncing; links are kept.">
+            <Toggle value={data.gitHubSyncEnabled} onChange={(gitHubSyncEnabled) => save({ gitHubSyncEnabled })} />
+          </Setting>
+        </>
       )}
     </>
   );

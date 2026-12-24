@@ -19,7 +19,9 @@ public record AdminStatsDto(
 	string Version,
 	long StartedAt,
 	long UptimeSeconds,
-	bool AllowRegistration);
+	bool AllowRegistration,
+	int GitHubLinks,
+	int GitHubFailing);
 
 public record AdminUserDto(
 	Guid Id,
@@ -69,7 +71,9 @@ public class AdminService(
 			Version: Version,
 			StartedAt: StartedAt.ToUnixTimeMilliseconds(),
 			UptimeSeconds: (long)(now - StartedAt).TotalSeconds,
-			AllowRegistration: (await settings.GetAsync(ct)).AllowRegistration);
+			AllowRegistration: (await settings.GetAsync(ct)).AllowRegistration,
+			GitHubLinks: await db.GitHubLinks.CountAsync(ct),
+			GitHubFailing: await db.GitHubLinks.CountAsync(l => l.LastSyncOk == false, ct));
 	}
 
 	public async Task<List<AdminUserDto>> ListUsersAsync(CancellationToken ct = default)

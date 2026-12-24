@@ -55,6 +55,8 @@ export interface AdminStats {
   startedAt: number;
   uptimeSeconds: number;
   allowRegistration: boolean;
+  gitHubLinks: number;
+  gitHubFailing: number;
 }
 
 export interface AdminUser {
@@ -71,6 +73,31 @@ export interface AdminUser {
 
 export interface ServerSettings {
   allowRegistration: boolean;
+  gitHubSyncEnabled: boolean;
+}
+
+export interface GitHubLink {
+  linked: boolean;
+  owner?: string;
+  repo?: string;
+  branch?: string;
+  intervalMinutes: number;
+  repoUrl?: string;
+  lastSyncAt?: number | null;
+  lastSyncOk?: boolean | null;
+  lastMessage?: string | null;
+  lastCommitSha?: string | null;
+}
+
+export interface GitHubSyncResult {
+  pulled: number;
+  pushed: number;
+  deletedLocally: number;
+  deletedOnGitHub: number;
+  conflicts: number;
+  commitSha: string | null;
+  warnings: string[];
+  message: string;
 }
 
 export class ApiError extends Error {
@@ -136,6 +163,13 @@ export const api = {
     settings: () => request<ServerSettings>("/api/admin/settings"),
     saveSettings: (settings: ServerSettings) =>
       request<ServerSettings>("/api/admin/settings", { method: "PUT", body: json(settings) }),
+  },
+  github: {
+    get: (vaultId: string) => request<GitHubLink>(`/api/vaults/${vaultId}/github`),
+    save: (vaultId: string, link: { repository: string; branch?: string; token?: string; intervalMinutes: number }) =>
+      request<GitHubLink>(`/api/vaults/${vaultId}/github`, { method: "PUT", body: json(link) }),
+    unlink: (vaultId: string) => request<void>(`/api/vaults/${vaultId}/github`, { method: "DELETE" }),
+    sync: (vaultId: string) => request<GitHubSyncResult>(`/api/vaults/${vaultId}/github/sync`, { method: "POST" }),
   },
   vaults: {
     list: () => request<VaultInfo[]>("/api/vaults"),

@@ -15,6 +15,8 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<VaultEntry> Entries => Set<VaultEntry>();
 	public DbSet<EntryRevision> Revisions => Set<EntryRevision>();
 	public DbSet<ServerSetting> ServerSettings => Set<ServerSetting>();
+	public DbSet<GitHubLink> GitHubLinks => Set<GitHubLink>();
+	public DbSet<GitHubSyncedFile> GitHubSyncedFiles => Set<GitHubSyncedFile>();
 
 	protected override void OnModelCreating(ModelBuilder builder)
 	{
@@ -50,6 +52,27 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.ToTable("server_settings");
 			e.HasKey(x => x.Key);
 			e.Property(x => x.Key).HasMaxLength(100);
+		});
+
+		builder.Entity<GitHubLink>(e =>
+		{
+			e.ToTable("github_links");
+			e.HasKey(x => x.VaultId);
+			e.Property(x => x.Owner).HasMaxLength(100);
+			e.Property(x => x.Repo).HasMaxLength(100);
+			e.Property(x => x.Branch).HasMaxLength(255);
+			e.Property(x => x.LastCommitSha).HasMaxLength(64);
+			e.Property(x => x.LastMessage).HasMaxLength(2000);
+			e.HasOne(x => x.Vault).WithOne().HasForeignKey<GitHubLink>(x => x.VaultId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<GitHubSyncedFile>(e =>
+		{
+			e.ToTable("github_synced_files");
+			e.HasKey(x => new { x.VaultId, x.PathKey });
+			e.Property(x => x.PathKey).HasMaxLength(1024);
+			e.Property(x => x.BlobSha).HasMaxLength(64);
+			e.HasOne<GitHubLink>().WithMany().HasForeignKey(x => x.VaultId).OnDelete(DeleteBehavior.Cascade);
 		});
 	}
 }

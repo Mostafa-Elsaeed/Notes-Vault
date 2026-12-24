@@ -86,3 +86,39 @@ public class EntryRevision
 	public required string Content { get; set; }
 	public DateTime CreatedAt { get; set; }
 }
+
+/// <summary>A vault's link to a GitHub repository for two-way sync (one link per vault).</summary>
+public class GitHubLink
+{
+	public Guid VaultId { get; set; }
+	public Vault? Vault { get; set; }
+
+	public required string Owner { get; set; }
+	public required string Repo { get; set; }
+	public required string Branch { get; set; }
+
+	/// <summary>The personal access token, encrypted with the server's data-protection keys.</summary>
+	public required string EncryptedToken { get; set; }
+
+	/// <summary>Minutes between automatic syncs; 0 means only when the user asks.</summary>
+	public int IntervalMinutes { get; set; }
+
+	/// <summary>The branch head at the end of the last successful sync.</summary>
+	public string? LastCommitSha { get; set; }
+
+	public DateTime? LastSyncAt { get; set; }
+	public bool? LastSyncOk { get; set; }
+	public string? LastMessage { get; set; }
+	public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>
+/// The git blob id of each file as it was after the last sync: the common base that tells which side changed
+/// a file since then (like the index in a git working copy).
+/// </summary>
+public class GitHubSyncedFile
+{
+	public Guid VaultId { get; set; }
+	public required string PathKey { get; set; }
+	public required string BlobSha { get; set; }
+}

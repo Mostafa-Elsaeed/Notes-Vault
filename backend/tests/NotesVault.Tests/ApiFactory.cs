@@ -2,8 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NotesVault.Api.Admin;
+using NotesVault.Api.GitHub;
 
 namespace NotesVault.Tests;
 
@@ -19,14 +21,21 @@ public class ApiFactory : WebApplicationFactory<Program>
 	/// <summary>Extra configuration for a test's server.</summary>
 	public Dictionary<string, string?> Settings { get; } = new();
 
+	/// <summary>Where GitHub API calls of this server go.</summary>
+	public FakeGitHub GitHub { get; } = new();
+
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
 	{
 		builder.UseSetting("Database:Provider", "Sqlite");
 		builder.UseSetting("ConnectionStrings:Notes", $"Data Source={_dbPath};Pooling=False");
+		builder.UseSetting("GitHub:BackgroundSync", "false");
 		foreach (var (key, value) in Settings)
 		{
 			builder.UseSetting(key, value);
 		}
+
+		builder.ConfigureTestServices(services =>
+			services.AddHttpClient(GitHubClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => GitHub));
 	}
 
 	public string SetupToken()

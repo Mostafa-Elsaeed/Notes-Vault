@@ -125,6 +125,7 @@ The database tables are created and upgraded automatically when the container st
 | `Auth__AllowRegistration` | `true` | `false` stops new sign-ups |
 | `Auth__SecureCookie` | `false` | `true` marks the login cookie HTTPS-only; use it behind an HTTPS reverse proxy |
 | `Database__MigrateOnStartup` | `true` | Create and upgrade the database schema at startup |
+| `GitHub__Enabled` | `true` | Default for the admin's "GitHub sync" switch |
 
 To update: `docker compose pull && docker compose up -d`.
 
@@ -153,6 +154,28 @@ Add two repository secrets under GitHub → Settings → Secrets and variables �
 From then on every build also pushes `<username>/notes-vault` to Docker Hub with the same tags, and pushes to
 `main` update the Docker Hub page from [`docker/DOCKERHUB.md`](docker/DOCKERHUB.md). To use that image with
 compose, set `NOTES_VAULT_IMAGE=<username>/notes-vault:latest` in `.env`.
+
+## GitHub sync
+
+Each user can link a vault to a GitHub repository in **Settings → GitHub sync**: the repository (`owner/name` or
+its URL, a new empty repository is fine), an optional branch, a
+[fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) limited to that
+repository with **Contents: Read and write**, and how often to sync automatically. The command palette has
+**GitHub: Sync now**.
+
+It works like the Obsidian Git plugin, so the same repository can be used from Obsidian on a laptop or phone:
+
+- The server remembers each file's state after the last sync. A file changed only here is committed to GitHub; a
+  file changed only on GitHub (another device, Obsidian Git, an edit on github.com) is written here.
+- A file changed on both sides keeps this vault's version, and GitHub's version is saved next to it as
+  `Name (conflict YYYY-MM-DD HHmm).md`, so nothing is lost. A file deleted on one side and edited on the other is kept.
+- Each sync pushes one commit that only fast-forwards the branch; it never force-pushes. If someone pushes in
+  the middle of a sync, it starts over.
+- Everything in the vault is synced, `.obsidian/` included. Files over 50 MB and names a vault cannot hold are
+  skipped with a warning. It uses GitHub's REST API, so the server needs no git installation.
+
+Tokens are encrypted with the server's data-protection keys (in `/data/keys`). The admin can turn GitHub sync
+off for the whole server.
 
 ## Running it locally
 
@@ -217,6 +240,8 @@ revisions, search and sandboxed attachments.
 
 ```
 AspNetUsers (Identity) 1─* vaults 1─* vault_entries 1─* entry_revisions
+                           vaults 1─0..1 github_links 1─* github_synced_files
+server_settings (key/value, set from the admin panel)
 ```
 
 `vault_entries` holds both files and folders, addressed by vault-relative path ("Projects/Idea.md"), which is
@@ -240,6 +265,11 @@ All routes need the auth cookie except `/api/auth/*` and `/api/health`.
 | DELETE | `/api/vaults/{id}/entries?path=` | Delete a file or folder |
 | GET | `/api/vaults/{id}/revisions?path=` · `/revisions/{revId}` | Version history |
 | GET | `/api/vaults/{id}/search?q=` | Search names and content |
+| GET/PUT/DELETE | `/api/vaults/{id}/github` · POST `/github/sync` | GitHub link settings / sync now |
+| GET/POST | `/api/setup` | First-run status / create the admin with the setup token |
+| GET | `/api/admin/stats` · `/api/admin/users` | Admin: overview, users (admin role required) |
+| PATCH/DELETE | `/api/admin/users/{id}` · POST `/password` | Admin: role, disable, delete, reset password |
+| GET/PUT | `/api/admin/settings` | Admin: server settings |
 
 ## Obsidian plugins: the plan for milestone 2
 

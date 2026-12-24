@@ -25,7 +25,8 @@ import { FileExplorer } from "./FileExplorer";
 import { useVaultSnapshot } from "./hooks";
 import { NoteView } from "./NoteView";
 import { Prompt } from "./Prompt";
-import { SettingsModal } from "./SettingsModal";
+import { runGitHubSync } from "./GitHubSettings";
+import { SettingsModal, type Section } from "./SettingsModal";
 import { RightSidebar, SearchView, TagsView } from "./Sidebars";
 import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeItem, Notices } from "./ui";
 import {
@@ -88,7 +89,7 @@ export function Workspace({
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
   const [prompt, setPrompt] = useState<"switcher" | "commands" | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState<false | "editor" | "vaults">(false);
+  const [settingsOpen, setSettingsOpen] = useState<false | Section>(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
   const layoutRef = useRef(layout);
@@ -216,6 +217,8 @@ export function Workspace({
       { id: "app:toggle-left-sidebar", name: "Toggle left sidebar", run: () => setLayout((l) => ({ ...l, leftOpen: !l.leftOpen })) },
       { id: "app:toggle-right-sidebar", name: "Toggle right sidebar", run: () => setLayout((l) => ({ ...l, rightOpen: !l.rightOpen })) },
       { id: "app:open-settings", name: "Open settings", hotkey: "Ctrl + ,", run: () => setSettingsOpen("editor") },
+      { id: "github:sync", name: "GitHub: Sync now", run: () => void runGitHubSync(api) },
+      { id: "github:settings", name: "GitHub: Open sync settings", run: () => setSettingsOpen("github") },
       { id: "workspace:edit-file-title", name: "Rename file", hotkey: "F2", run: () => activePath() && void api.renameEntry(activePath()!) },
       { id: "app:delete-file", name: "Delete current file", run: () => activePath() && void api.deleteEntry(activePath()!) },
       { id: "app:go-back", name: "Navigate back", hotkey: "Alt + ←", run: () => api.navigate(layoutRef.current.activeId, -1) },

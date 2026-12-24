@@ -310,6 +310,51 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 		return hits.Select(h => new SearchHitDto(h.Path, Snippet(h.Content, needle))).ToList();
 	}
 
+	// ---------- sync support (GitHub and server sync; the caller has already checked access) ----------
+
+	/// <summary>Writes a file pulled from a sync source, keeping a revision of overwritten text. Not saved.</summary>
+	public async Task<VaultEntry> ApplySyncedFileAsync(Guid vaultId, string path, string? text, byte[]? bytes,
+		CancellationToken ct = default)
+	{
+		var entry = await FindEntryAsync(vaultId, path, ct);
+		if (entry is null)
+		{
+			await EnsureFoldersAsync(vaultId, path, ct);
+			entry = NewEntry(vaultId, path, EntryKind.File);
+			db.Entries.Add(entry);
+		}
+		else
+		{
+			EnsureIsFile(entry);
+			if (entry.BinaryContent is null)
+			{
+				await MaybeKeepRevisionAsync(entry, ct);
+			}
+
+			entry.Version++;
+		}
+
+		entry.Content = bytes is null ? text ?? "" : null;
+		entry.BinaryContent = bytes;
+		entry.Size = bytes?.LongLength ?? Encoding.UTF8.GetByteCount(entry.Content!);
+		entry.ModifiedAt = Now;
+		return entry;
+	}
+
+	/// <summary>Deletes a file removed at a sync source. Not saved.</summary>
+	public async Task RemoveSyncedFileAsync(Guid vaultId, string path, CancellationToken ct = default)
+	{
+		if (await FindEntryAsync(vaultId, path, ct) is { Kind: EntryKind.File } entry)
+		{
+			db.Entries.Remove(entry);
+		}
+	}
+
+	public Task SaveSyncChangesAsync(CancellationToken ct = default) => SaveAsync(ct);
+
+	/// <summary>The bytes a file holds: UTF-8 for text files.</summary>
+	public static byte[] FileBytes(VaultEntry entry) => entry.BinaryContent ?? Encoding.UTF8.GetBytes(entry.Content ?? "");
+
 	// ---------- helpers ----------
 
 	private async Task<Vault> GetVaultAsync(Guid userId, Guid vaultId, CancellationToken ct) =>

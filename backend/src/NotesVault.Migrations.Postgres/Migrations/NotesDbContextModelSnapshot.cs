@@ -16,7 +16,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224094747_AdminAccounts";
+    public override string LastMigrationId => "20261224095859_GitHubSync";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -254,6 +254,74 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("entry_revisions");
             });
 
+        modelBuilder.Entity("NotesVault.Data.GitHubLink", b =>
+            {
+                b.Property<Guid>("VaultId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Branch")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("EncryptedToken")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int>("IntervalMinutes")
+                    .HasColumnType("integer");
+
+                b.Property<string>("LastCommitSha")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<string>("LastMessage")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
+
+                b.Property<DateTime?>("LastSyncAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool?>("LastSyncOk")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Owner")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("Repo")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.HasKey("VaultId");
+
+                b.ToTable("github_links");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.GitHubSyncedFile", b =>
+            {
+                b.Property<Guid>("VaultId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("PathKey")
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)");
+
+                b.Property<string>("BlobSha")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.HasKey("VaultId", "PathKey");
+
+                b.ToTable("github_synced_files");
+            });
+
         modelBuilder.Entity("NotesVault.Data.ServerSetting", b =>
             {
                 b.Property<string>("Key")
@@ -403,6 +471,26 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Entry");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.GitHubLink", b =>
+            {
+                b.HasOne("NotesVault.Data.Vault", "Vault")
+                    .WithOne()
+                    .HasForeignKey("NotesVault.Data.GitHubLink", "VaultId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Vault");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.GitHubSyncedFile", b =>
+            {
+                b.HasOne("NotesVault.Data.GitHubLink", null)
+                    .WithMany()
+                    .HasForeignKey("VaultId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("NotesVault.Data.Vault", b =>

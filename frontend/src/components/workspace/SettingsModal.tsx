@@ -5,10 +5,11 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
+import { GitHubSettings } from "./GitHubSettings";
 import { Modal, Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
-export type Section = "editor" | "appearance" | "vaults" | "account" | "plugins" | "admin-overview" | "admin-users" | "admin-settings";
+export type Section = "editor" | "appearance" | "vaults" | "account" | "plugins" | "github" | "admin-overview" | "admin-users" | "admin-settings";
 
 export function SettingsModal({ onClose, initial = "editor" }: { onClose: () => void; initial?: Section }) {
   const ws = useWorkspace();
@@ -17,6 +18,7 @@ export function SettingsModal({ onClose, initial = "editor" }: { onClose: () => 
     { id: "editor", label: "Editor" },
     { id: "appearance", label: "Appearance" },
     { id: "vaults", label: "Vaults" },
+    { id: "github", label: "GitHub sync" },
     { id: "plugins", label: "Community plugins" },
     { id: "account", label: "Account" },
   ];
@@ -46,6 +48,7 @@ export function SettingsModal({ onClose, initial = "editor" }: { onClose: () => 
           {section === "appearance" && <AppearanceSettings />}
           {section === "vaults" && <VaultSettings />}
           {section === "plugins" && <PluginSettings />}
+          {section === "github" && <GitHubSettings />}
           {section === "account" && <AccountSettings />}
           {section === "admin-overview" && <AdminOverview />}
           {section === "admin-users" && <AdminUsers />}
