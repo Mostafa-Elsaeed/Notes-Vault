@@ -138,11 +138,17 @@ export class ApiError extends Error {
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    credentials: "same-origin",
-    ...init,
-    headers: init?.body && typeof init.body === "string" ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      credentials: "same-origin",
+      ...init,
+      headers: init?.body && typeof init.body === "string" ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
+    });
+  } catch {
+    // The browser got no answer at all (offline, connection dropped, server restarting).
+    throw new ApiError(0, "Could not reach the server. Check your connection and try again.");
+  }
 
   if (!response.ok) {
     let message = response.statusText || `Request failed (${response.status})`;

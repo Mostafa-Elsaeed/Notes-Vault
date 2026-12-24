@@ -507,6 +507,7 @@ export function Workspace({
                   {layout.leftTab === "tags" && <TagsView />}
                 </div>
                 <VaultSwitcher
+                  onAccount={() => setSettingsOpen("account")}
                   onSettings={(vaultId) => {
                     setSettingsVault(vaultId);
                     setSettingsOpen("vaults");

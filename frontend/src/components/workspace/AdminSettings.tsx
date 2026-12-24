@@ -164,6 +164,7 @@ export function AdminUsers() {
       </div>
       {adding && (
         <AddUserForm
+          onRetryNeeded={reload}
           onCancel={() => setAdding(false)}
           onDone={(email) => {
             setAdding(false);
@@ -219,7 +220,15 @@ export function AdminUsers() {
   );
 }
 
-function AddUserForm({ onCancel, onDone }: { onCancel: () => void; onDone: (email: string) => void }) {
+function AddUserForm({
+  onCancel,
+  onDone,
+  onRetryNeeded,
+}: {
+  onCancel: () => void;
+  onDone: (email: string) => void;
+  onRetryNeeded: () => void;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
@@ -235,6 +244,8 @@ function AddUserForm({ onCancel, onDone }: { onCancel: () => void; onDone: (emai
       onDone(email.trim());
     } catch (err) {
       setError((err as Error).message);
+      // Without an answer we cannot tell whether the account was made, so show the current list.
+      if ((err as { status?: number }).status === 0) onRetryNeeded();
     } finally {
       setBusy(false);
     }

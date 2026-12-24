@@ -2,13 +2,28 @@
 
 // The vault name at the bottom of the left sidebar: a menu to open another vault, with a settings button per vault.
 
-import { Check, ChevronsUpDown, FolderCog, Plus, Settings } from "lucide-react";
+import { Check, ChevronsUpDown, FolderCog, LogOut, Plus, Settings } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useWorkspace } from "./WorkspaceContext";
 
-export function VaultSwitcher({ onSettings }: { onSettings: (vaultId?: string) => void }) {
+export function VaultSwitcher({ onSettings, onAccount }: { onSettings: (vaultId?: string) => void; onAccount: () => void }) {
   const ws = useWorkspace();
+  const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
+
+  const signOut = async () => {
+    setSigningOut(true);
+    try {
+      await ws.saves.flush();
+      await api.auth.logout();
+      router.replace("/login");
+    } catch (e) {
+      ws.notice((e as Error).message);
+      setSigningOut(false);
+    }
+  };
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -89,6 +104,23 @@ export function VaultSwitcher({ onSettings }: { onSettings: (vaultId?: string) =
       >
         <ChevronsUpDown size={14} />
         <span className="workspace-drawer-vault-name">{ws.vault.name}</span>
+      </div>
+      <div className="sidebar-account">
+        <button className="sidebar-account-who" title="Account settings" onClick={onAccount}>
+          <span className="sidebar-account-avatar" aria-hidden="true">
+            {(ws.email[0] ?? "?").toUpperCase()}
+          </span>
+          <span className="sidebar-account-email">{ws.email}</span>
+        </button>
+        <button
+          className="clickable-icon sidebar-account-signout"
+          aria-label="Sign out"
+          title="Sign out"
+          disabled={signingOut}
+          onClick={signOut}
+        >
+          <LogOut size={16} />
+        </button>
       </div>
     </div>
   );
