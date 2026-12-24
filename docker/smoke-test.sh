@@ -1,9 +1,11 @@
 #!/bin/bash
-# End-to-end check of a built image: signs up, creates a vault, writes and reads a note through the web port.
-# Usage: docker/smoke-test.sh http://localhost:3000
+# End-to-end check of a built image: runs first-run setup with the token from the container log, signs up a
+# second user, creates a vault, writes and reads a note through the web port.
+# Usage: docker/smoke-test.sh http://localhost:3000 <container-name>
 set -euo pipefail
 
 base="${1:-http://localhost:3000}"
+container="${2:?container name required}"
 jar="$(mktemp)"
 email="smoke-$RANDOM@example.test"
 password="Smoke-test-1!"
@@ -14,6 +16,14 @@ for i in $(seq 1 90); do
 	sleep 2
 done
 echo "health: $(curl -fsS "$base/api/health")"
+
+# First run: the setup token is the first non-empty line after the banner in the log.
+token=$(docker logs "$container" 2>&1 | awk '/enter this setup token/ { found = 1; next } found && NF { print $1; exit }')
+if [ -z "$token" ]; then echo "no setup token in the log"; exit 1; fi
+curl -fsS "$base/setup" >/dev/null
+curl -fsS -X POST "$base/api/setup" -H 'Content-Type: application/json' \
+	-d "{\"token\":\"$token\",\"email\":\"admin-$email\",\"password\":\"$password\"}" >/dev/null
+echo "setup done"
 
 curl -fsS "$base/login" >/dev/null
 curl -fsS -X POST "$base/api/auth/register" -H 'Content-Type: application/json' \

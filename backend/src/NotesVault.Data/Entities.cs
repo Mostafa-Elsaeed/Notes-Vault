@@ -4,7 +4,23 @@ namespace NotesVault.Data;
 
 public class AppUser : IdentityUser<Guid>
 {
+	/// <summary>Null for accounts created before this column existed.</summary>
+	public DateTime? CreatedAt { get; set; } = DateTime.UtcNow;
+
+	/// <summary>Last time the user opened the app (updated at most every few minutes).</summary>
+	public DateTime? LastSeenAt { get; set; }
+
+	/// <summary>Set by an admin. A disabled user cannot sign in and their sessions end.</summary>
+	public bool IsDisabled { get; set; }
+
 	public List<Vault> Vaults { get; set; } = [];
+}
+
+/// <summary>Server-wide settings changed from the admin panel. Values are strings (JSON for structured ones).</summary>
+public class ServerSetting
+{
+	public required string Key { get; set; }
+	public required string Value { get; set; }
 }
 
 /// <summary>

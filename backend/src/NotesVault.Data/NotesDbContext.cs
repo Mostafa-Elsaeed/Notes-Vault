@@ -14,6 +14,7 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<Vault> Vaults => Set<Vault>();
 	public DbSet<VaultEntry> Entries => Set<VaultEntry>();
 	public DbSet<EntryRevision> Revisions => Set<EntryRevision>();
+	public DbSet<ServerSetting> ServerSettings => Set<ServerSetting>();
 
 	protected override void OnModelCreating(ModelBuilder builder)
 	{
@@ -42,6 +43,13 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.ToTable("entry_revisions");
 			e.HasIndex(x => new { x.EntryId, x.CreatedAt });
 			e.HasOne(x => x.Entry).WithMany(x => x.Revisions).HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<ServerSetting>(e =>
+		{
+			e.ToTable("server_settings");
+			e.HasKey(x => x.Key);
+			e.Property(x => x.Key).HasMaxLength(100);
 		});
 	}
 }

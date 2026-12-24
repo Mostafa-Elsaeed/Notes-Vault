@@ -41,6 +41,7 @@ export interface Workspace {
   vault: VaultStore;
   vaults: VaultInfo[];
   email: string;
+  isAdmin: boolean;
   layout: Layout;
   setLayout: (update: (layout: Layout) => Layout) => void;
   activeLeaf: Leaf;

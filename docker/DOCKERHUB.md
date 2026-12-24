@@ -22,7 +22,9 @@ Images are `linux/amd64`.
 docker run -d --name notes-vault -p 3000:3000 -v notes-data:/data __IMAGE__:latest
 ```
 
-Open `http://<server>:3000` and create your account. Everything (database and encryption keys) is kept in
+On first start the server prints a one-time setup token in its log (`docker logs notes-vault`). Open
+`http://<server>:3000`, paste the token and create the admin account; the admin manages users and server
+settings from **Settings → Server (admin)**. Everything (database and encryption keys) is kept in
 the `/data` volume.
 
 ## Docker Compose

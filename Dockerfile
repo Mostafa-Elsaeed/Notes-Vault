@@ -9,7 +9,10 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS api-build
 WORKDIR /src
 COPY backend/ ./
-RUN dotnet publish src/NotesVault.Api -c Release -o /out /p:UseAppHost=false
+# Shown in the admin panel; CI passes the date and commit.
+ARG VERSION=dev
+RUN dotnet publish src/NotesVault.Api -c Release -o /out /p:UseAppHost=false \
+    /p:InformationalVersion=$VERSION /p:IncludeSourceRevisionInInformationalVersion=false
 
 # ---------- web ----------
 FROM node:26-trixie-slim AS web-build

@@ -46,7 +46,7 @@ function loadVaults() {
 
 export default function Home() {
   const router = useRouter();
-  const [state, setState] = useState<{ email: string; vaults: VaultInfo[]; current: VaultInfo } | null>(null);
+  const [state, setState] = useState<{ email: string; isAdmin: boolean; vaults: VaultInfo[]; current: VaultInfo } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,9 +57,12 @@ export default function Home() {
         const last = localStorage.getItem("notesvault.lastVault");
         const current = vaults.find((v) => v.id === last) ?? vaults[0];
         localStorage.setItem("notesvault.lastVault", current.id);
-        setState({ email: me.email, vaults, current });
+        setState({ email: me.email, isAdmin: me.isAdmin, vaults, current });
       } catch (e) {
-        if (e instanceof ApiError && e.status === 401) router.replace("/login");
+        if (e instanceof ApiError && e.status === 401) {
+          const options = await api.auth.options().catch(() => null);
+          router.replace(options?.needsSetup ? "/setup" : "/login");
+        }
         else setError((e as Error).message);
       }
     })();
@@ -74,5 +77,5 @@ export default function Home() {
     );
   }
   if (!state) return <div className="app-loading">Loading…</div>;
-  return <Workspace key={state.current.id} vaultInfo={state.current} vaults={state.vaults} email={state.email} />;
+  return <Workspace key={state.current.id} vaultInfo={state.current} vaults={state.vaults} email={state.email} isAdmin={state.isAdmin} />;
 }

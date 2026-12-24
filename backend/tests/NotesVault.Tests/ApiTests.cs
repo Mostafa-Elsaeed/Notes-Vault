@@ -1,43 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using NotesVault.Api.Vaults;
 
 namespace NotesVault.Tests;
 
-/// <summary>Runs the real API, with real migrations, against a throw-away SQLite database.</summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>
-{
-	private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"notesvault-test-{Guid.NewGuid():N}.db");
-
-	protected override void ConfigureWebHost(IWebHostBuilder builder)
-	{
-		builder.UseSetting("Database:Provider", "Sqlite");
-		builder.UseSetting("ConnectionStrings:Notes", $"Data Source={_dbPath};Pooling=False");
-	}
-
-	protected override void Dispose(bool disposing)
-	{
-		base.Dispose(disposing);
-		File.Delete(_dbPath);
-	}
-}
-
 public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
-	private async Task<HttpClient> SignedInClientAsync()
-	{
-		var client = factory.CreateClient();
-		var email = $"user-{Guid.NewGuid():N}@example.test";
-		const string password = "Sup3r-secret!";
-
-		var register = await client.PostAsJsonAsync("/api/auth/register", new { email, password });
-		Assert.Equal(HttpStatusCode.OK, register.StatusCode);
-		var login = await client.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email, password });
-		Assert.Equal(HttpStatusCode.OK, login.StatusCode);
-		return client;
-	}
+	private Task<HttpClient> SignedInClientAsync() => factory.UserClientAsync();
 
 	private static async Task<VaultDto> CreateVaultAsync(HttpClient client, string name = "Main")
 	{

@@ -1,0 +1,99 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using NotesVault.Api.Admin;
+
+namespace NotesVault.Tests;
+
+/// <summary>Runs the real API, with real migrations, against a throw-away SQLite database.</summary>
+public class ApiFactory : WebApplicationFactory<Program>
+{
+	public const string Password = "Sup3r-secret!";
+
+	private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"notesvault-test-{Guid.NewGuid():N}.db");
+	private readonly SemaphoreSlim _setupLock = new(1, 1);
+	private string? _adminEmail;
+
+	/// <summary>Extra configuration for a test's server.</summary>
+	public Dictionary<string, string?> Settings { get; } = new();
+
+	protected override void ConfigureWebHost(IWebHostBuilder builder)
+	{
+		builder.UseSetting("Database:Provider", "Sqlite");
+		builder.UseSetting("ConnectionStrings:Notes", $"Data Source={_dbPath};Pooling=False");
+		foreach (var (key, value) in Settings)
+		{
+			builder.UseSetting(key, value);
+		}
+	}
+
+	public string SetupToken()
+	{
+		_ = Server; // make sure the host has started, which is when the token is created
+		return Services.GetRequiredService<SetupState>().Token
+			?? throw new InvalidOperationException("Setup is already done.");
+	}
+
+	/// <summary>A client signed in as the server's admin, running first-run setup if needed.</summary>
+	public async Task<HttpClient> AdminClientAsync()
+	{
+		await _setupLock.WaitAsync();
+		try
+		{
+			if (_adminEmail is null)
+			{
+				var client = CreateClient();
+				var email = $"admin-{Guid.NewGuid():N}@example.test";
+				var response = await client.PostAsJsonAsync("/api/setup", new { token = SetupToken(), email, password = Password });
+				if (response.StatusCode != HttpStatusCode.NoContent)
+				{
+					throw new InvalidOperationException($"Setup failed: {await response.Content.ReadAsStringAsync()}");
+				}
+
+				_adminEmail = email;
+				return client;
+			}
+		}
+		finally
+		{
+			_setupLock.Release();
+		}
+
+		return await SignInAsync(_adminEmail);
+	}
+
+	/// <summary>A newly registered, signed-in ordinary user.</summary>
+	public async Task<HttpClient> UserClientAsync(string? email = null)
+	{
+		await AdminClientAsync();
+		email ??= $"user-{Guid.NewGuid():N}@example.test";
+		var client = CreateClient();
+		var register = await client.PostAsJsonAsync("/api/auth/register", new { email, password = Password });
+		if (register.StatusCode != HttpStatusCode.OK)
+		{
+			throw new InvalidOperationException($"Register failed: {await register.Content.ReadAsStringAsync()}");
+		}
+
+		return await SignInAsync(email);
+	}
+
+	public async Task<HttpClient> SignInAsync(string email, string password = Password)
+	{
+		var client = CreateClient();
+		var login = await client.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email, password });
+		if (login.StatusCode != HttpStatusCode.OK)
+		{
+			throw new InvalidOperationException($"Login failed ({login.StatusCode}): {await login.Content.ReadAsStringAsync()}");
+		}
+
+		return client;
+	}
+
+	protected override void Dispose(bool disposing)
+	{
+		base.Dispose(disposing);
+		File.Delete(_dbPath);
+	}
+}

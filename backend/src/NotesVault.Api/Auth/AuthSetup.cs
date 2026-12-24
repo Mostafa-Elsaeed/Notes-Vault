@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using NotesVault.Api.Admin;
 using NotesVault.Data;
 
 namespace NotesVault.Api.Auth;
@@ -9,14 +10,20 @@ public static class AuthSetup
 {
 	public static IServiceCollection AddNotesAuth(this IServiceCollection services)
 	{
-		services.AddAuthorization();
+		services.AddAuthorizationBuilder()
+			.AddPolicy(Roles.AdminPolicy, p => p.RequireRole(Roles.Admin));
 		services.AddIdentityApiEndpoints<AppUser>(o =>
 			{
 				o.User.RequireUniqueEmail = true;
 				o.Password.RequiredLength = 8;
 				o.Lockout.MaxFailedAccessAttempts = 10;
 			})
+			.AddRoles<IdentityRole<Guid>>()
 			.AddEntityFrameworkStores<NotesDbContext>();
+
+		// Sessions are re-checked against the database every minute, so disabling or deleting a user,
+		// or changing their password, ends their open sessions quickly.
+		services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
 
 		services.ConfigureApplicationCookie(o =>
 		{
@@ -58,14 +65,24 @@ public static class AuthSetup
 	{
 		var auth = app.MapGroup("/api/auth").WithTags("Auth");
 
-		// Registration can be closed after the first accounts exist: Auth__AllowRegistration=false
+		// Sign-ups are closed until the admin account exists, and after that whenever the admin turns them off
+		// (Auth__AllowRegistration gives the default).
 		auth.AddEndpointFilter(async (ctx, next) =>
 		{
 			var http = ctx.HttpContext;
-			if (http.Request.Path.Value?.EndsWith("/register", StringComparison.OrdinalIgnoreCase) == true
-				&& !app.Configuration.GetValue("Auth:AllowRegistration", true))
+			if (http.Request.Path.Value?.EndsWith("/register", StringComparison.OrdinalIgnoreCase) == true)
 			{
-				return Results.Problem("Registration is disabled on this server.", statusCode: StatusCodes.Status403Forbidden);
+				if (http.RequestServices.GetRequiredService<SetupState>().NeedsSetup)
+				{
+					return Results.Problem("This server is not set up yet. Create the admin account first.",
+						statusCode: StatusCodes.Status403Forbidden);
+				}
+
+				var settings = await http.RequestServices.GetRequiredService<ServerSettingsService>().GetAsync(http.RequestAborted);
+				if (!settings.AllowRegistration)
+				{
+					return Results.Problem("Registration is disabled on this server.", statusCode: StatusCodes.Status403Forbidden);
+				}
 			}
 
 			return await next(ctx);
@@ -74,11 +91,29 @@ public static class AuthSetup
 		// /register, /login (?useCookies=true), /refresh, /manage/info, ...
 		auth.MapIdentityApi<AppUser>();
 
-		auth.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(new
+		auth.MapGet("/me", async (ClaimsPrincipal principal, UserManager<AppUser> users, TimeProvider time) =>
 		{
-			id = user.FindFirstValue(ClaimTypes.NameIdentifier),
-			email = user.FindFirstValue(ClaimTypes.Email) ?? user.Identity?.Name,
-		})).RequireAuthorization();
+			var user = await users.GetUserAsync(principal);
+			if (user is null)
+			{
+				return Results.Unauthorized();
+			}
+
+			// Shown to the admin as "last seen"; written at most every 5 minutes.
+			var now = time.GetUtcNow().UtcDateTime;
+			if (user.LastSeenAt is null || now - user.LastSeenAt > TimeSpan.FromMinutes(5))
+			{
+				user.LastSeenAt = now;
+				await users.UpdateAsync(user);
+			}
+
+			return Results.Ok(new
+			{
+				id = user.Id,
+				email = user.Email,
+				isAdmin = await users.IsInRoleAsync(user, Roles.Admin),
+			});
+		}).RequireAuthorization();
 
 		auth.MapPost("/logout", async (SignInManager<AppUser> signIn) =>
 		{
@@ -86,10 +121,15 @@ public static class AuthSetup
 			return Results.NoContent();
 		}).RequireAuthorization();
 
-		auth.MapGet("/options", (IConfiguration config) => Results.Ok(new
+		auth.MapGet("/options", async (ServerSettingsService settings, SetupState setup, CancellationToken ct) =>
 		{
-			allowRegistration = config.GetValue("Auth:AllowRegistration", true),
-		}));
+			var needsSetup = setup.NeedsSetup;
+			return Results.Ok(new
+			{
+				allowRegistration = !needsSetup && (await settings.GetAsync(ct)).AllowRegistration,
+				needsSetup,
+			});
+		});
 
 		return app;
 	}

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.DataProtection;
 using NotesVault.Api;
+using NotesVault.Api.Admin;
 using NotesVault.Api.Auth;
 using NotesVault.Api.Data;
 using NotesVault.Api.Vaults;
@@ -10,6 +11,9 @@ builder.Services.AddNotesDatabase(builder.Configuration);
 builder.Services.AddNotesAuth();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<VaultService>();
+builder.Services.AddScoped<ServerSettingsService>();
+builder.Services.AddScoped<AdminService>();
+builder.Services.AddSingleton<SetupState>();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<VaultExceptionHandler>();
 
@@ -33,9 +37,12 @@ app.MapGet("/api/health", (IConfiguration config) => Results.Ok(new
 }));
 
 app.MapNotesAuth();
+app.MapSetup();
+app.MapAdminEndpoints();
 app.MapVaultEndpoints();
 
 await app.MigrateNotesDatabaseAsync();
+await app.InitializeSetupAsync();
 await app.RunAsync();
 
 public partial class Program;

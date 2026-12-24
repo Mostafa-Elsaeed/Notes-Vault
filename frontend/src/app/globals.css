@@ -1507,3 +1507,79 @@ kbd {
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* ---------- Admin ---------- */
+.setting-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+}
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.admin-stat {
+  padding: 12px 14px;
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+}
+.admin-stat-label {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.admin-stat-value {
+  font-size: 24px;
+  font-weight: 600;
+  margin-top: 4px;
+}
+.admin-stat-note {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+  margin-top: 2px;
+}
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-ui-small);
+}
+.admin-table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-muted);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.admin-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  vertical-align: middle;
+}
+.admin-table tr.is-disabled td:not(.admin-actions) {
+  color: var(--text-faint);
+}
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.admin-actions button {
+  font-size: var(--font-ui-smaller);
+  padding: 2px 8px;
+}
+.admin-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-smaller);
+  background: var(--background-modifier-hover);
+  color: var(--text-accent);
+}
+.admin-badge.mod-warning {
+  color: var(--text-error);
+}

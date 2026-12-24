@@ -1,0 +1,46 @@
+using Microsoft.EntityFrameworkCore;
+using NotesVault.Data;
+
+namespace NotesVault.Api.Admin;
+
+/// <summary>Server-wide settings. Environment variables give the defaults; the admin panel can override them.</summary>
+public record ServerSettingsDto(bool AllowRegistration);
+
+public class ServerSettingsService(NotesDbContext db, IConfiguration config)
+{
+	private const string AllowRegistrationKey = "auth.allowRegistration";
+
+	public async Task<ServerSettingsDto> GetAsync(CancellationToken ct = default)
+	{
+		var values = await db.ServerSettings.AsNoTracking().ToDictionaryAsync(s => s.Key, s => s.Value, ct);
+		return new ServerSettingsDto(
+			AllowRegistration: Bool(values, AllowRegistrationKey, config.GetValue("Auth:AllowRegistration", true)));
+	}
+
+	public async Task<ServerSettingsDto> UpdateAsync(ServerSettingsDto settings, CancellationToken ct = default)
+	{
+		await SetAsync(AllowRegistrationKey, settings.AllowRegistration ? "true" : "false", ct);
+		await db.SaveChangesAsync(ct);
+		return await GetAsync(ct);
+	}
+
+	public async Task<string?> GetValueAsync(string key, CancellationToken ct = default) =>
+		(await db.ServerSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Key == key, ct))?.Value;
+
+	/// <summary>Stages a value; the caller saves.</summary>
+	public async Task SetAsync(string key, string value, CancellationToken ct = default)
+	{
+		var row = await db.ServerSettings.FirstOrDefaultAsync(s => s.Key == key, ct);
+		if (row is null)
+		{
+			db.ServerSettings.Add(new ServerSetting { Key = key, Value = value });
+		}
+		else
+		{
+			row.Value = value;
+		}
+	}
+
+	private static bool Bool(Dictionary<string, string> values, string key, bool fallback) =>
+		values.TryGetValue(key, out var raw) && bool.TryParse(raw, out var parsed) ? parsed : fallback;
+}

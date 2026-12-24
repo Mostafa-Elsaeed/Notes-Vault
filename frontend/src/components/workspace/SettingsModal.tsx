@@ -4,12 +4,14 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { updateSettings, useSettings } from "@/lib/settings";
-import { Modal } from "./ui";
+import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
+import { Modal, Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
-type Section = "editor" | "appearance" | "vaults" | "account" | "plugins";
+export type Section = "editor" | "appearance" | "vaults" | "account" | "plugins" | "admin-overview" | "admin-users" | "admin-settings";
 
 export function SettingsModal({ onClose, initial = "editor" }: { onClose: () => void; initial?: Section }) {
+  const ws = useWorkspace();
   const [section, setSection] = useState<Section>(initial);
   const sections: { id: Section; label: string }[] = [
     { id: "editor", label: "Editor" },
@@ -18,6 +20,13 @@ export function SettingsModal({ onClose, initial = "editor" }: { onClose: () => 
     { id: "plugins", label: "Community plugins" },
     { id: "account", label: "Account" },
   ];
+  const adminSections: { id: Section; label: string }[] = ws.isAdmin
+    ? [
+        { id: "admin-overview", label: "Overview" },
+        { id: "admin-users", label: "Users" },
+        { id: "admin-settings", label: "Server settings" },
+      ]
+    : [];
 
   return (
     <Modal onClose={onClose} className="mod-settings">
@@ -25,13 +34,11 @@ export function SettingsModal({ onClose, initial = "editor" }: { onClose: () => 
         <div className="vertical-tab-header">
           <div className="vertical-tab-header-group-title">Options</div>
           {sections.map((s) => (
-            <div
-              key={s.id}
-              className={`vertical-tab-nav-item${section === s.id ? " is-active" : ""}`}
-              onClick={() => setSection(s.id)}
-            >
-              {s.label}
-            </div>
+            <NavItem key={s.id} label={s.label} active={section === s.id} onClick={() => setSection(s.id)} />
+          ))}
+          {adminSections.length > 0 && <div className="vertical-tab-header-group-title">Server (admin)</div>}
+          {adminSections.map((s) => (
+            <NavItem key={s.id} label={s.label} active={section === s.id} onClick={() => setSection(s.id)} />
           ))}
         </div>
         <div className="vertical-tab-content">
@@ -40,28 +47,19 @@ export function SettingsModal({ onClose, initial = "editor" }: { onClose: () => 
           {section === "vaults" && <VaultSettings />}
           {section === "plugins" && <PluginSettings />}
           {section === "account" && <AccountSettings />}
+          {section === "admin-overview" && <AdminOverview />}
+          {section === "admin-users" && <AdminUsers />}
+          {section === "admin-settings" && <AdminServerSettings />}
         </div>
       </div>
     </Modal>
   );
 }
 
-function Setting({ name, description, children }: { name: string; description?: string; children: React.ReactNode }) {
+function NavItem({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
-    <div className="setting-item">
-      <div className="setting-item-info">
-        <div className="setting-item-name">{name}</div>
-        {description && <div className="setting-item-description">{description}</div>}
-      </div>
-      <div className="setting-item-control">{children}</div>
-    </div>
-  );
-}
-
-function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <div className={`checkbox-container${value ? " is-enabled" : ""}`} role="switch" aria-checked={value} onClick={() => onChange(!value)}>
-      <input type="checkbox" checked={value} readOnly tabIndex={-1} />
+    <div className={`vertical-tab-nav-item${active ? " is-active" : ""}`} onClick={onClick}>
+      {label}
     </div>
   );
 }

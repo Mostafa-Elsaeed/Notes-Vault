@@ -69,7 +69,17 @@ function loadLayout(vaultId: string): Layout {
   return defaults;
 }
 
-export function Workspace({ vaultInfo, vaults, email }: { vaultInfo: VaultInfo; vaults: VaultInfo[]; email: string }) {
+export function Workspace({
+  vaultInfo,
+  vaults,
+  email,
+  isAdmin,
+}: {
+  vaultInfo: VaultInfo;
+  vaults: VaultInfo[];
+  email: string;
+  isAdmin: boolean;
+}) {
   const vault = useMemo(() => new VaultStore(vaultInfo.id, vaultInfo.name), [vaultInfo.id, vaultInfo.name]);
   useVaultSnapshot(vault);
   const settings = useSettings();
@@ -231,6 +241,7 @@ export function Workspace({ vaultInfo, vaults, email }: { vaultInfo: VaultInfo; 
       vault,
       vaults,
       email,
+      isAdmin,
       layout,
       setLayout,
       activeLeaf,
@@ -329,7 +340,7 @@ export function Workspace({ vaultInfo, vaults, email }: { vaultInfo: VaultInfo; 
       manageVaults: () => setSettingsOpen("vaults"),
     };
     return api;
-  }, [vault, vaults, email, layout, setLayout, activeLeaf, saves, notice]);
+  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice]);
 
   // ---------- hotkeys ----------
 

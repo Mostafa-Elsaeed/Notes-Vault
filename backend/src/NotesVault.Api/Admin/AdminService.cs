@@ -1,0 +1,160 @@
+using System.Reflection;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using NotesVault.Api.Data;
+using NotesVault.Api.Vaults;
+using NotesVault.Data;
+
+namespace NotesVault.Api.Admin;
+
+public record AdminStatsDto(
+	int Users,
+	int Admins,
+	int DisabledUsers,
+	int Vaults,
+	int Files,
+	int Folders,
+	long StorageBytes,
+	string Database,
+	string Version,
+	long StartedAt,
+	long UptimeSeconds,
+	bool AllowRegistration);
+
+public record AdminUserDto(
+	Guid Id,
+	string Email,
+	bool IsAdmin,
+	bool IsDisabled,
+	long? CreatedAt,
+	long? LastSeenAt,
+	int Vaults,
+	int Files,
+	long StorageBytes);
+
+public record AdminUserUpdate(bool? IsAdmin, bool? IsDisabled);
+
+public record PasswordResetRequest(string? Password);
+
+/// <summary>What the admin panel shows and changes. Callers are already authorized as admins.</summary>
+public class AdminService(
+	NotesDbContext db,
+	UserManager<AppUser> users,
+	ServerSettingsService settings,
+	IConfiguration config,
+	TimeProvider time)
+{
+	private static readonly DateTimeOffset StartedAt = DateTimeOffset.UtcNow;
+
+	public static string Version { get; } =
+		typeof(AdminService).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+		?? "dev";
+
+	public async Task<AdminStatsDto> GetStatsAsync(CancellationToken ct = default)
+	{
+		var now = time.GetUtcNow();
+		var files = await db.Entries.CountAsync(e => e.Kind == EntryKind.File, ct);
+		var folders = await db.Entries.CountAsync(e => e.Kind == EntryKind.Folder, ct);
+		var storage = await db.Entries.SumAsync(e => (long?)e.Size, ct) ?? 0;
+
+		return new AdminStatsDto(
+			Users: await db.Users.CountAsync(ct),
+			Admins: await db.CountAdminsAsync(ct),
+			DisabledUsers: await db.Users.CountAsync(u => u.IsDisabled, ct),
+			Vaults: await db.Vaults.CountAsync(ct),
+			Files: files,
+			Folders: folders,
+			StorageBytes: storage,
+			Database: DatabaseSetup.ParseProvider(config["Database:Provider"]).ToString(),
+			Version: Version,
+			StartedAt: StartedAt.ToUnixTimeMilliseconds(),
+			UptimeSeconds: (long)(now - StartedAt).TotalSeconds,
+			AllowRegistration: (await settings.GetAsync(ct)).AllowRegistration);
+	}
+
+	public async Task<List<AdminUserDto>> ListUsersAsync(CancellationToken ct = default)
+	{
+		var adminIds = (await users.GetUsersInRoleAsync(Roles.Admin)).Select(u => u.Id).ToHashSet();
+		var vaultCounts = await db.Vaults.GroupBy(v => v.OwnerId)
+			.Select(g => new { g.Key, Count = g.Count() })
+			.ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+		var usage = await db.Entries.Where(e => e.Kind == EntryKind.File)
+			.GroupBy(e => e.Vault!.OwnerId)
+			.Select(g => new { g.Key, Files = g.Count(), Bytes = g.Sum(e => e.Size) })
+			.ToDictionaryAsync(x => x.Key, ct);
+
+		var rows = await db.Users.AsNoTracking()
+			.Select(u => new { u.Id, u.Email, u.IsDisabled, u.CreatedAt, u.LastSeenAt })
+			.ToListAsync(ct);
+
+		return rows
+			.OrderBy(u => u.Email, StringComparer.OrdinalIgnoreCase)
+			.Select(u => new AdminUserDto(
+				u.Id,
+				u.Email ?? "",
+				adminIds.Contains(u.Id),
+				u.IsDisabled,
+				Ms(u.CreatedAt),
+				Ms(u.LastSeenAt),
+				vaultCounts.GetValueOrDefault(u.Id),
+				usage.TryGetValue(u.Id, out var used) ? used.Files : 0,
+				usage.TryGetValue(u.Id, out var bytes) ? bytes.Bytes : 0))
+			.ToList();
+	}
+
+	public async Task UpdateUserAsync(Guid actingUserId, Guid userId, AdminUserUpdate update, CancellationToken ct = default)
+	{
+		var user = await FindAsync(userId);
+		if (userId == actingUserId && (update.IsAdmin == false || update.IsDisabled == true))
+		{
+			throw new VaultException(VaultError.BadRequest, "You cannot remove your own admin rights or disable yourself.");
+		}
+
+		if (update.IsAdmin is { } isAdmin && isAdmin != await users.IsInRoleAsync(user, Roles.Admin))
+		{
+			Check(isAdmin ? await users.AddToRoleAsync(user, Roles.Admin) : await users.RemoveFromRoleAsync(user, Roles.Admin));
+		}
+
+		if (update.IsDisabled is { } disabled && disabled != user.IsDisabled)
+		{
+			user.IsDisabled = disabled;
+			// Lockout is what Identity's sign-in checks; a new security stamp ends the user's open sessions.
+			Check(await users.SetLockoutEnabledAsync(user, true));
+			Check(await users.SetLockoutEndDateAsync(user, disabled ? DateTimeOffset.MaxValue : null));
+			Check(await users.UpdateSecurityStampAsync(user));
+		}
+	}
+
+	public async Task ResetPasswordAsync(Guid userId, string? password, CancellationToken ct = default)
+	{
+		var user = await FindAsync(userId);
+		var token = await users.GeneratePasswordResetTokenAsync(user);
+		Check(await users.ResetPasswordAsync(user, token, password ?? ""));
+	}
+
+	public async Task DeleteUserAsync(Guid actingUserId, Guid userId, CancellationToken ct = default)
+	{
+		if (userId == actingUserId)
+		{
+			throw new VaultException(VaultError.BadRequest, "You cannot delete your own account here.");
+		}
+
+		// Vaults, notes and history are removed by the database's cascading deletes.
+		Check(await users.DeleteAsync(await FindAsync(userId)));
+	}
+
+	private async Task<AppUser> FindAsync(Guid userId) =>
+		await users.FindByIdAsync(userId.ToString()) ?? throw new VaultException(VaultError.NotFound, "User not found.");
+
+	private static void Check(IdentityResult result)
+	{
+		if (!result.Succeeded)
+		{
+			throw new VaultException(VaultError.BadRequest, string.Join(" ", result.Errors.Select(e => e.Description)));
+		}
+	}
+
+	private static long? Ms(DateTime? value) => value is { } v
+		? new DateTimeOffset(DateTime.SpecifyKind(v, DateTimeKind.Utc)).ToUnixTimeMilliseconds()
+		: null;
+}

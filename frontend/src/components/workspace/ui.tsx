@@ -179,3 +179,25 @@ export function Dialog({ request, onDone }: { request: DialogRequest; onDone: ()
     </Modal>
   );
 }
+
+// ---------- Settings rows ----------
+
+export function Setting({ name, description, children }: { name: string; description?: string; children: React.ReactNode }) {
+  return (
+    <div className="setting-item">
+      <div className="setting-item-info">
+        <div className="setting-item-name">{name}</div>
+        {description && <div className="setting-item-description">{description}</div>}
+      </div>
+      <div className="setting-item-control">{children}</div>
+    </div>
+  );
+}
+
+export function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className={`checkbox-container${value ? " is-enabled" : ""}`} role="switch" aria-checked={value} onClick={() => onChange(!value)}>
+      <input type="checkbox" checked={value} readOnly tabIndex={-1} />
+    </div>
+  );
+}

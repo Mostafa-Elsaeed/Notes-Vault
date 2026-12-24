@@ -36,6 +36,43 @@ export interface SearchHit {
   snippet: string | null;
 }
 
+export interface Me {
+  id: string;
+  email: string;
+  isAdmin: boolean;
+}
+
+export interface AdminStats {
+  users: number;
+  admins: number;
+  disabledUsers: number;
+  vaults: number;
+  files: number;
+  folders: number;
+  storageBytes: number;
+  database: string;
+  version: string;
+  startedAt: number;
+  uptimeSeconds: number;
+  allowRegistration: boolean;
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  isAdmin: boolean;
+  isDisabled: boolean;
+  createdAt: number | null;
+  lastSeenAt: number | null;
+  vaults: number;
+  files: number;
+  storageBytes: number;
+}
+
+export interface ServerSettings {
+  allowRegistration: boolean;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -78,13 +115,27 @@ const q = (path: string) => encodeURIComponent(path);
 
 export const api = {
   auth: {
-    me: () => request<{ id: string; email: string }>("/api/auth/me"),
-    options: () => request<{ allowRegistration: boolean }>("/api/auth/options"),
+    me: () => request<Me>("/api/auth/me"),
+    options: () => request<{ allowRegistration: boolean; needsSetup: boolean }>("/api/auth/options"),
     login: (email: string, password: string) =>
       request<void>("/api/auth/login?useCookies=true", { method: "POST", body: json({ email, password }) }),
     register: (email: string, password: string) =>
       request<void>("/api/auth/register", { method: "POST", body: json({ email, password }) }),
     logout: () => request<void>("/api/auth/logout", { method: "POST" }),
+  },
+  setup: (token: string, email: string, password: string) =>
+    request<void>("/api/setup", { method: "POST", body: json({ token, email, password }) }),
+  admin: {
+    stats: () => request<AdminStats>("/api/admin/stats"),
+    users: () => request<AdminUser[]>("/api/admin/users"),
+    updateUser: (id: string, update: { isAdmin?: boolean; isDisabled?: boolean }) =>
+      request<void>(`/api/admin/users/${id}`, { method: "PATCH", body: json(update) }),
+    resetPassword: (id: string, password: string) =>
+      request<void>(`/api/admin/users/${id}/password`, { method: "POST", body: json({ password }) }),
+    deleteUser: (id: string) => request<void>(`/api/admin/users/${id}`, { method: "DELETE" }),
+    settings: () => request<ServerSettings>("/api/admin/settings"),
+    saveSettings: (settings: ServerSettings) =>
+      request<ServerSettings>("/api/admin/settings", { method: "PUT", body: json(settings) }),
   },
   vaults: {
     list: () => request<VaultInfo[]>("/api/vaults"),

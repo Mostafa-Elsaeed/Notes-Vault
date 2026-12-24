@@ -101,7 +101,7 @@ public static class VaultEndpoints
 		return app;
 	}
 
-	private static Guid UserId(ClaimsPrincipal user) =>
+	public static Guid UserId(ClaimsPrincipal user) =>
 		Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)
 			?? throw new InvalidOperationException("Authenticated user has no id claim."));
 }

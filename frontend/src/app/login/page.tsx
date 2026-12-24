@@ -14,8 +14,14 @@ export default function LoginPage() {
   const [allowRegistration, setAllowRegistration] = useState(true);
 
   useEffect(() => {
-    api.auth.options().then((o) => setAllowRegistration(o.allowRegistration), () => {});
-  }, []);
+    api.auth.options().then(
+      (o) => {
+        if (o.needsSetup) router.replace("/setup");
+        setAllowRegistration(o.allowRegistration);
+      },
+      () => {},
+    );
+  }, [router]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
