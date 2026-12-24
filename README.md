@@ -33,17 +33,99 @@ Every push to `main` runs the tests, builds one image containing the API and the
 against SQLite and PostgreSQL, and publishes it as `ghcr.io/mostafa-elsaeed/notes-vault:latest`
 (plus a `sha-…` tag, and a version tag for `v*` git tags). The image is built for `linux/amd64`.
 
-On your server, copy `docker-compose.yml` and `.env.example` (renamed to `.env`), then:
+### Example: SQLite
+
+The simplest setup: one container, with the database in a folder on the server. Save this as
+`docker-compose.yml` in an empty folder:
+
+```yaml
+services:
+  notes-vault:
+    image: ghcr.io/mostafa-elsaeed/notes-vault:latest
+    container_name: notes-vault
+    restart: unless-stopped
+    ports:
+      - "3000:3000"            # change the left side to use another port on the server, e.g. "3005:3000"
+    environment:
+      Database__Provider: Sqlite
+      ConnectionStrings__Notes: Data Source=/data/notes.db
+      Auth__AllowRegistration: "true"   # set to "false" once your accounts exist
+      Auth__SecureCookie: "false"       # set to "true" when it is served over HTTPS
+    volumes:
+      - ./notes-data:/data     # notes.db and the login keys; back up this folder
+```
+
+```bash
+docker compose up -d
+curl http://localhost:3000/api/health     # {"status":"ok","database":"Sqlite"}
+```
+
+Open `http://<server>:3000` and sign up. On first start the container makes its `app` user (uid 1654) the
+owner of `./notes-data`, so the folder may be a host path or a named volume.
+
+### Example: PostgreSQL
+
+```yaml
+services:
+  notes-vault:
+    image: ghcr.io/mostafa-elsaeed/notes-vault:latest
+    container_name: notes-vault
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      Database__Provider: Postgres
+      ConnectionStrings__Notes: Host=postgres;Database=notesvault;Username=notesvault;Password=change-me
+      Auth__AllowRegistration: "true"
+      Auth__SecureCookie: "false"
+    volumes:
+      - ./notes-data:/data     # login keys
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: notes-vault-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: notesvault
+      POSTGRES_USER: notesvault
+      POSTGRES_PASSWORD: change-me   # same password as in ConnectionStrings__Notes
+    volumes:
+      - ./postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notesvault -d notesvault"]
+      interval: 5s
+      retries: 20
+```
+
+The database tables are created and upgraded automatically when the container starts.
+
+### Settings
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `Database__Provider` | `Sqlite` | `Sqlite` or `Postgres` |
+| `ConnectionStrings__Notes` | `Data Source=/data/notes.db` | Connection string for the chosen provider |
+| `Auth__AllowRegistration` | `true` | `false` stops new sign-ups |
+| `Auth__SecureCookie` | `false` | `true` marks the login cookie HTTPS-only; use it behind an HTTPS reverse proxy |
+| `Database__MigrateOnStartup` | `true` | Create and upgrade the database schema at startup |
+
+To update: `docker compose pull && docker compose up -d`.
+
+### Using the repository's compose file
+
+The [`docker-compose.yml`](docker-compose.yml) in this repository does the same, driven by a `.env` file.
+Copy it and `.env.example` (renamed to `.env`) to your server, then:
 
 ```bash
 docker compose up -d                       # SQLite, data in the notes-data volume
 docker compose --profile postgres up -d    # PostgreSQL: first set DB_PROVIDER / DB_CONNECTION / POSTGRES_PASSWORD in .env
 ```
 
-The app listens on port 3000 (`PORT` in `.env`). Put it behind your HTTPS reverse proxy and set
-`SECURE_COOKIE=true`; set `ALLOW_REGISTRATION=false` once your accounts exist.
-If the GitHub package is private, run `docker login ghcr.io` on the server first (or make the package public
-in the repository's Packages settings).
+Inside the container the API only listens on `127.0.0.1:5213`; the Next.js server on port 3000 serves the UI
+and proxies `/api` to it, so there is a single port to expose. Both run as the unprivileged `app` user.
 
 ### Publishing to Docker Hub as well
 
@@ -57,9 +139,6 @@ Add two repository secrets under GitHub → Settings → Secrets and variables �
 From then on every build also pushes `<username>/notes-vault` to Docker Hub with the same tags, and pushes to
 `main` update the Docker Hub page from [`docker/DOCKERHUB.md`](docker/DOCKERHUB.md). To use that image with
 compose, set `NOTES_VAULT_IMAGE=<username>/notes-vault:latest` in `.env`.
-
-Inside the container the API only listens on `127.0.0.1:5213`; the Next.js server on port 3000 serves the UI
-and proxies `/api` to it, so there is a single port to expose. Both run as the unprivileged `app` user.
 
 ## Running it locally
 
