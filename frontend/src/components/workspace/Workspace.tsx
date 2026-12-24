@@ -27,6 +27,7 @@ import { NoteView } from "./NoteView";
 import { Prompt } from "./Prompt";
 import { GitHubRibbonButton, runGitHubSync } from "./GitHubSettings";
 import { SettingsModal, type Section } from "./SettingsModal";
+import { VaultSwitcher } from "./VaultSwitcher";
 import { RightSidebar, SearchView, TagsView } from "./Sidebars";
 import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeItem, Notices } from "./ui";
 import {
@@ -90,6 +91,7 @@ export function Workspace({
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
   const [prompt, setPrompt] = useState<"switcher" | "commands" | null>(null);
   const [settingsOpen, setSettingsOpen] = useState<false | Section>(false);
+  const [settingsVault, setSettingsVault] = useState<string | undefined>(undefined);
   const [searchQuery, setSearchQuery] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
   const layoutRef = useRef(layout);
@@ -473,10 +475,12 @@ export function Workspace({
                   {layout.leftTab === "search" && <SearchView query={searchQuery} setQuery={setSearchQuery} />}
                   {layout.leftTab === "tags" && <TagsView />}
                 </div>
-                <div className="workspace-sidedock-vault-profile" onClick={() => setSettingsOpen("vaults")} title="Manage vaults">
-                  <ChevronsUpDown size={14} />
-                  <span className="workspace-drawer-vault-name">{vault.name}</span>
-                </div>
+                <VaultSwitcher
+                  onSettings={(vaultId) => {
+                    setSettingsVault(vaultId);
+                    setSettingsOpen("vaults");
+                  }}
+                />
                 <div className="workspace-leaf-resize-handle" onMouseDown={startResize("left")} />
               </div>
             )}
@@ -551,7 +555,16 @@ export function Workspace({
       </div>
 
       {prompt && <Prompt kind={prompt} onClose={() => setPrompt(null)} />}
-      {settingsOpen && <SettingsModal initial={settingsOpen} onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && (
+        <SettingsModal
+          initial={settingsOpen}
+          vaultId={settingsVault}
+          onClose={() => {
+            setSettingsOpen(false);
+            setSettingsVault(undefined);
+          }}
+        />
+      )}
       {dialog && <Dialog request={dialog} onDone={() => setDialog(null)} />}
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
       <Notices notices={notices} dismiss={(id) => setNotices((n) => n.filter((x) => x.id !== id))} />

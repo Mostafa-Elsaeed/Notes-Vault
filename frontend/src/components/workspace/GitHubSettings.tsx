@@ -46,11 +46,11 @@ export function GitHubSettings() {
 
       <div className="gh-vault-list" role="tablist" aria-label="Vaults">
         {ws.vaults.map((v) => (
-          <VaultRow key={v.id} id={v.id} name={v.name} current={v.id === ws.vault.id} active={v.id === selected} onSelect={() => setSelected(v.id)} />
+          <VaultStatusRow key={v.id} id={v.id} name={v.name} current={v.id === ws.vault.id} active={v.id === selected} onSelect={() => setSelected(v.id)} />
         ))}
       </div>
 
-      <VaultPanel key={vault.id} vaultId={vault.id} vaultName={vault.name} />
+      <GitHubVaultPanel key={vault.id} vaultId={vault.id} vaultName={vault.name} />
     </>
   );
 }
@@ -62,7 +62,7 @@ function StatusIcon({ link, syncing, size = 14 }: { link: GitHubLink | null; syn
   return <CircleCheck size={size} className={link.lastSyncAt ? "gh-ok" : "gh-muted"} />;
 }
 
-function VaultRow(props: { id: string; name: string; current: boolean; active: boolean; onSelect: () => void }) {
+export function VaultStatusRow(props: { id: string; name: string; current: boolean; active: boolean; onSelect: () => void }) {
   const { link, syncing } = useGitHub(props.id);
   return (
     <button
@@ -81,7 +81,7 @@ function VaultRow(props: { id: string; name: string; current: boolean; active: b
   );
 }
 
-function VaultPanel({ vaultId, vaultName }: { vaultId: string; vaultName: string }) {
+export function GitHubVaultPanel({ vaultId, vaultName }: { vaultId: string; vaultName: string }) {
   const ws = useWorkspace();
   const { link, error: loadError, syncing } = useGitHub(vaultId);
   const [editing, setEditing] = useState(false);

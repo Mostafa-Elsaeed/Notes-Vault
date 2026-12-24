@@ -5,14 +5,14 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
-import { GitHubSettings } from "./GitHubSettings";
+import { GitHubSettings, GitHubVaultPanel, VaultStatusRow } from "./GitHubSettings";
 import { PeerSettings } from "./PeerSettings";
 import { Modal, Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
 export type Section = "editor" | "appearance" | "vaults" | "account" | "plugins" | "github" | "admin-overview" | "admin-users" | "admin-settings" | "admin-servers";
 
-export function SettingsModal({ onClose, initial = "editor" }: { onClose: () => void; initial?: Section }) {
+export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClose: () => void; initial?: Section; vaultId?: string }) {
   const ws = useWorkspace();
   const [section, setSection] = useState<Section>(initial);
   const sections: { id: Section; label: string }[] = [
@@ -48,7 +48,7 @@ export function SettingsModal({ onClose, initial = "editor" }: { onClose: () => 
         <div className="vertical-tab-content">
           {section === "editor" && <EditorSettings />}
           {section === "appearance" && <AppearanceSettings />}
-          {section === "vaults" && <VaultSettings />}
+          {section === "vaults" && <VaultSettings initialVaultId={vaultId} />}
           {section === "plugins" && <PluginSettings />}
           {section === "github" && <GitHubSettings />}
           {section === "account" && <AccountSettings />}
@@ -117,55 +117,84 @@ function AppearanceSettings() {
   );
 }
 
-function VaultSettings() {
+function VaultSettings({ initialVaultId }: { initialVaultId?: string }) {
   const ws = useWorkspace();
+  const [selected, setSelected] = useState(initialVaultId ?? ws.vault.id);
+  const vault = ws.vaults.find((v) => v.id === selected) ?? ws.vault;
+  const current = vault.id === ws.vault.id;
+
+  const rename = async () => {
+    const name = await ws.askText("Rename vault", vault.name);
+    if (!name || name === vault.name) return;
+    try {
+      await api.vaults.rename(vault.id, name);
+      location.reload();
+    } catch (e) {
+      ws.notice((e as Error).message);
+    }
+  };
+
+  const remove = async () => {
+    const ok = await ws.askConfirm(
+      `Delete vault "${vault.name}"?`,
+      "All notes in this vault will be deleted permanently. This cannot be undone.",
+      "Delete",
+    );
+    if (!ok) return;
+    await api.vaults.remove(vault.id);
+    if (current) localStorage.removeItem("notesvault.lastVault");
+    location.reload();
+  };
+
+  const create = async () => {
+    const name = await ws.askText("Vault name", "New vault");
+    if (!name) return;
+    try {
+      ws.switchVault((await api.vaults.create(name)).id);
+    } catch (e) {
+      ws.notice((e as Error).message);
+    }
+  };
+
   return (
     <>
       <h2>Vaults</h2>
-      {ws.vaults.map((v) => (
-        <Setting key={v.id} name={v.name} description={v.id === ws.vault.id ? "Current vault" : undefined}>
-          {v.id !== ws.vault.id && <button onClick={() => ws.switchVault(v.id)}>Open</button>}
-          <button
-            onClick={async () => {
-              const name = await ws.askText("Rename vault", v.name);
-              if (!name || name === v.name) return;
-              try {
-                await api.vaults.rename(v.id, name);
-                location.reload();
-              } catch (e) {
-                ws.notice((e as Error).message);
-              }
-            }}
-          >
-            Rename
+      <p className="setting-item-description">Pick a vault to see its settings. Each vault has its own notes and its own GitHub sync.</p>
+      <div className="gh-vault-list" role="tablist" aria-label="Vaults">
+        {ws.vaults.map((v) => (
+          <VaultStatusRow
+            key={v.id}
+            id={v.id}
+            name={v.name}
+            current={v.id === ws.vault.id}
+            active={v.id === vault.id}
+            onSelect={() => setSelected(v.id)}
+          />
+        ))}
+      </div>
+      <div className="setting-actions vault-list-actions">
+        <button onClick={create}>New vault</button>
+      </div>
+
+      <h3 className="vault-settings-title">{vault.name}</h3>
+      <Setting name="Vault" description={current ? "This is the open vault." : "Open it to see and edit its notes."}>
+        {!current && (
+          <button className="mod-cta" onClick={() => ws.switchVault(vault.id)}>
+            Open vault
           </button>
-          <button
-            className="mod-warning"
-            onClick={async () => {
-              if (!(await ws.askConfirm(`Delete vault "${v.name}"?`, "All notes in this vault will be deleted permanently. This cannot be undone.", "Delete"))) return;
-              await api.vaults.remove(v.id);
-              location.reload();
-            }}
-          >
-            Delete
-          </button>
-        </Setting>
-      ))}
-      <Setting name="Create new vault">
-        <button
-          className="mod-cta"
-          onClick={async () => {
-            const name = await ws.askText("Vault name", "New vault");
-            if (!name) return;
-            try {
-              const vault = await api.vaults.create(name);
-              ws.switchVault(vault.id);
-            } catch (e) {
-              ws.notice((e as Error).message);
-            }
-          }}
-        >
-          Create
+        )}
+      </Setting>
+      <Setting name="Name">
+        <button onClick={rename}>Rename</button>
+      </Setting>
+
+      <h3 className="vault-settings-title">GitHub sync</h3>
+      <GitHubVaultPanel key={vault.id} vaultId={vault.id} vaultName={vault.name} />
+
+      <h3 className="vault-settings-title">Danger zone</h3>
+      <Setting name="Delete this vault" description="Deletes every note and attachment in it, on this server and on linked servers.">
+        <button className="mod-warning" onClick={remove}>
+          Delete vault
         </button>
       </Setting>
     </>

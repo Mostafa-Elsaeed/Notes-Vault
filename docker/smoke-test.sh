@@ -20,7 +20,8 @@ done
 echo "health: $(curl -fsS "$base/api/health")"
 
 # First run: the setup token is the first non-empty line after the banner in the log.
-token=$(docker logs "$container" 2>&1 | awk '/enter this setup token/ { found = 1; next } found && NF { print $1; exit }')
+# awk reads to the end: exiting early would cut off docker logs, and pipefail would count that as a failure.
+token=$(docker logs "$container" 2>&1 | awk '/enter this setup token/ { found = 1; next } found && NF && !done { print $1; done = 1 }')
 if [ -z "$token" ]; then echo "no setup token in the log"; exit 1; fi
 curl -fsS "$base/setup" >/dev/null
 curl -fsS -X POST "$base/api/setup" -H 'Content-Type: application/json' \

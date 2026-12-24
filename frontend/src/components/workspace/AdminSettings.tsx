@@ -3,7 +3,7 @@
 // Admin sections of the settings modal: server overview, user management and server-wide settings.
 // The server checks the admin role on every call; these sections are only shown to admins.
 
-import { Ban, CircleCheck, KeyRound, MoreVertical, ShieldCheck, ShieldOff, Trash2 } from "lucide-react";
+import { Ban, CircleCheck, KeyRound, MoreVertical, ShieldCheck, ShieldOff, Trash2, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, type AdminStats, type AdminUser, type ServerSettings } from "@/lib/api";
 import { type MenuItem, Setting, Toggle } from "./ui";
@@ -100,6 +100,7 @@ export function AdminUsers() {
   const ws = useWorkspace();
   const { data: users, error, reload } = useLoad(api.admin.users);
   const [now] = useState(() => Date.now());
+  const [adding, setAdding] = useState(false);
 
   const run = async (action: () => Promise<void>, done?: string) => {
     try {
@@ -153,7 +154,24 @@ export function AdminUsers() {
 
   return (
     <>
-      <h2>Users</h2>
+      <div className="admin-heading">
+        <h2>Users</h2>
+        {!adding && (
+          <button className="mod-cta admin-heading-action" onClick={() => setAdding(true)}>
+            <UserPlus size={15} /> Add user
+          </button>
+        )}
+      </div>
+      {adding && (
+        <AddUserForm
+          onCancel={() => setAdding(false)}
+          onDone={(email) => {
+            setAdding(false);
+            ws.notice(`Account created for ${email}.`);
+            reload();
+          }}
+        />
+      )}
       {error && <p className="setting-error">{error}</p>}
       {!users && !error && <p className="setting-item-description">Loading…</p>}
       {users && (
@@ -201,6 +219,61 @@ export function AdminUsers() {
   );
 }
 
+function AddUserForm({ onCancel, onDone }: { onCancel: () => void; onDone: (email: string) => void }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.admin.createUser({ email: email.trim(), password, isAdmin });
+      onDone(email.trim());
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="gh-panel gh-form admin-add-user" onSubmit={submit}>
+      <div className="gh-panel-title">Add a user</div>
+      <p className="setting-item-description">
+        Creates the account right away, even when sign-ups are closed. Give the person their email and password; they can
+        sign in at once.
+      </p>
+      <div className="gh-field-row">
+        <label className="gh-field">
+          <span>Email</span>
+          <input type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" />
+        </label>
+        <label className="gh-field">
+          <span>Password</span>
+          <input type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <small>8+ characters with upper and lower case, a digit and a symbol.</small>
+        </label>
+      </div>
+      <label className="admin-checkbox">
+        <input type="checkbox" checked={isAdmin} onChange={(e) => setIsAdmin(e.target.checked)} /> Make this user an admin
+      </label>
+      {error && <p className="setting-error">{error}</p>}
+      <div className="setting-actions">
+        <button type="button" onClick={onCancel} disabled={busy}>
+          Cancel
+        </button>
+        <button type="submit" className="mod-cta" disabled={busy}>
+          {busy ? "Creating…" : "Create user"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function AdminServerSettings() {
   const ws = useWorkspace();
   const { data, error, reload } = useLoad(api.admin.settings);
@@ -215,10 +288,27 @@ export function AdminServerSettings() {
     reload();
   };
 
+  const { data: identity, reload: reloadIdentity } = useLoad(api.admin.peers);
+  const renameServer = async () => {
+    const name = await ws.askText("Server name", identity?.serverName, "Shown to linked servers and in this panel.");
+    if (!name) return;
+    try {
+      await api.admin.renameServer(name);
+    } catch (e) {
+      ws.notice((e as Error).message);
+    }
+    reloadIdentity();
+  };
+
   return (
     <>
       <h2>Server settings</h2>
       {error && <p className="setting-error">{error}</p>}
+      <Setting name="Server name" description={identity ? `"${identity.serverName}". Linked servers show this name.` : "Loading…"}>
+        <button onClick={renameServer} disabled={!identity}>
+          Rename
+        </button>
+      </Setting>
       {data && (
         <>
           <Setting name="Allow sign-ups" description="Let new people create an account on the sign-in page. Admins can always manage existing users.">

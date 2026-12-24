@@ -38,6 +38,8 @@ public record AdminUserUpdate(bool? IsAdmin, bool? IsDisabled);
 
 public record PasswordResetRequest(string? Password);
 
+public record CreateUserRequest(string? Email, string? Password, bool IsAdmin);
+
 /// <summary>What the admin panel shows and changes. Callers are already authorized as admins.</summary>
 public class AdminService(
 	NotesDbContext db,
@@ -127,6 +129,30 @@ public class AdminService(
 			Check(await users.SetLockoutEndDateAsync(user, disabled ? DateTimeOffset.MaxValue : null));
 			Check(await users.UpdateSecurityStampAsync(user));
 		}
+	}
+
+	/// <summary>Creates an account for someone, also when sign-ups are closed.</summary>
+	public async Task<Guid> CreateUserAsync(CreateUserRequest request, CancellationToken ct = default)
+	{
+		var email = request.Email?.Trim() ?? "";
+		if (!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email) || email.Length == 0)
+		{
+			throw new VaultException(VaultError.BadRequest, "Enter a valid email address.");
+		}
+
+		if (await users.FindByEmailAsync(email) is not null)
+		{
+			throw new VaultException(VaultError.Conflict, $"There is already an account for {email}.");
+		}
+
+		var user = new AppUser { Id = Guid.NewGuid(), UserName = email, Email = email };
+		Check(await users.CreateAsync(user, request.Password ?? ""));
+		if (request.IsAdmin)
+		{
+			Check(await users.AddToRoleAsync(user, Roles.Admin));
+		}
+
+		return user.Id;
 	}
 
 	public async Task ResetPasswordAsync(Guid userId, string? password, CancellationToken ct = default)

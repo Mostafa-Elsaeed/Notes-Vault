@@ -185,4 +185,32 @@ public class AdminTests(ApiFactory factory) : IClassFixture<ApiFactory>
 			(await admin.PutAsJsonAsync("/api/admin/settings", new { allowRegistration = true })).EnsureSuccessStatusCode();
 		}
 	}
+
+	[Fact]
+	public async Task Admins_can_add_users_even_when_sign_ups_are_closed()
+	{
+		var admin = await factory.AdminClientAsync();
+		var email = $"added-{Guid.NewGuid():N}@example.test";
+		var user = await factory.UserClientAsync();
+		(await admin.PutAsJsonAsync("/api/admin/settings", new { allowRegistration = false })).EnsureSuccessStatusCode();
+		try
+		{
+			var create = await admin.PostAsJsonAsync("/api/admin/users", new { email, password = ApiFactory.Password, isAdmin = true });
+			Assert.Equal(HttpStatusCode.OK, create.StatusCode);
+			Assert.True((await FindUserAsync(admin, email)).IsAdmin);
+			await factory.SignInAsync(email); // the new account can sign in right away
+
+			var again = await admin.PostAsJsonAsync("/api/admin/users", new { email, password = ApiFactory.Password, isAdmin = false });
+			Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+			var weak = await admin.PostAsJsonAsync("/api/admin/users", new { email = $"w-{email}", password = "short", isAdmin = false });
+			Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
+
+			var forbidden = await user.PostAsJsonAsync("/api/admin/users", new { email = $"x-{email}", password = ApiFactory.Password });
+			Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+		}
+		finally
+		{
+			(await admin.PutAsJsonAsync("/api/admin/settings", new { allowRegistration = true })).EnsureSuccessStatusCode();
+		}
+	}
 }

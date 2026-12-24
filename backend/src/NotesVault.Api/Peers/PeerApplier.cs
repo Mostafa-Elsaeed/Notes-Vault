@@ -157,21 +157,40 @@ public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider ti
 			db.Vaults.Add(vault);
 		}
 
-		var wanted = string.IsNullOrWhiteSpace(item.Name) ? "Vault" : item.Name.Trim();
-		var name = wanted;
-		for (var n = 2; await db.Vaults.AnyAsync(v => v.OwnerId == ownerId && v.Name == name && v.Id != item.Id, ct); n++)
+		var name = string.IsNullOrWhiteSpace(item.Name) ? "Vault" : item.Name.Trim();
+		var holder = await db.Vaults.FirstOrDefaultAsync(v => v.OwnerId == ownerId && v.Name == name && v.Id != item.Id, ct);
+		if (holder is not null)
 		{
-			name = $"{wanted} ({n})";
-		}
-
-		if (name != wanted)
-		{
-			db.SendBack.Add(vault.Id);
+			// Two vaults with the same name: the smaller id keeps it on every server, so the servers agree
+			// instead of renaming each other's copy back and forth.
+			if (item.Id.CompareTo(holder.Id) < 0)
+			{
+				holder.Name = await FreeVaultNameAsync(ownerId, name, item.Id, ct);
+				Touch(holder);
+				await db.SaveChangesAsync(ct);
+			}
+			else
+			{
+				name = await FreeVaultNameAsync(ownerId, name, item.Id, ct);
+				db.SendBack.Add(vault.Id);
+			}
 		}
 
 		vault.OwnerId = ownerId;
 		vault.Name = name;
 		return Applied(item.Id);
+	}
+
+	private async Task<string> FreeVaultNameAsync(Guid ownerId, string name, Guid incomingId, CancellationToken ct)
+	{
+		for (var n = 2; ; n++)
+		{
+			var candidate = $"{name} ({n})";
+			if (!await db.Vaults.AnyAsync(v => v.OwnerId == ownerId && v.Name == candidate && v.Id != incomingId, ct))
+			{
+				return candidate;
+			}
+		}
 	}
 
 	// ---------- folders: matched by path, the smaller id wins when two servers made the same folder ----------
@@ -516,12 +535,12 @@ public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider ti
 	}
 
 	/// <summary>Marks a row as a local change, so the other server gets this server's version of it.</summary>
-	private void Touch(VaultEntry entry)
+	private void Touch(ISyncTracked row)
 	{
-		db.SendBack.Add(entry.Id);
-		if (db.Entry(entry).State is EntityState.Unchanged or EntityState.Modified)
+		db.SendBack.Add(row.Id);
+		if (db.Entry(row).State is EntityState.Unchanged or EntityState.Modified)
 		{
-			db.Entry(entry).Property(e => e.SyncSource).IsModified = true;
+			db.Entry(row).Property(nameof(ISyncTracked.SyncSource)).IsModified = true;
 		}
 	}
 

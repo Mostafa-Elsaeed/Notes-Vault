@@ -45,6 +45,14 @@ public class PeerSyncService(
 
 	// ---------- this server ----------
 
+	/// <summary>The admin's "Server sync" switch. When off, nothing syncs and linked servers are turned away; links and keys stay.</summary>
+	public async Task<bool> EnabledAsync(CancellationToken ct) => (await settings.GetAsync(ct)).PeerSyncEnabled;
+
+	public static IResult TurnedOff() => Results.Problem(
+		"Server sync is turned off on this server. An admin can turn it back on under Linked servers.",
+		statusCode: StatusCodes.Status503ServiceUnavailable);
+
+
 	public async Task<PeerHello> HelloAsync(CancellationToken ct)
 	{
 		var id = await settings.GetValueAsync("server.id", ct);
@@ -225,6 +233,11 @@ public class PeerSyncService(
 
 		try
 		{
+			if (!await EnabledAsync(ct))
+			{
+				throw new VaultException(VaultError.BadRequest, "Server sync is turned off. Turn it on to sync.");
+			}
+
 			var link = await FindAsync(id, ct);
 			if (link.Direction != PeerDirection.Outgoing)
 			{

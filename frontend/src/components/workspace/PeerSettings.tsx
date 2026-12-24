@@ -2,11 +2,11 @@
 
 // Admin → "Linked servers": two-way sync of all accounts, vaults and notes with other Notes Vault servers.
 
-import { MoreVertical, RefreshCw, Unlink } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, KeyRound, Link2, MoreVertical, RefreshCw, Server, Unlink } from "lucide-react";
 import { useState } from "react";
 import { api, type PeerLink } from "@/lib/api";
 import { formatAgo, useLoad } from "./AdminSettings";
-import { type MenuItem, Setting } from "./ui";
+import { type MenuItem, Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
 const INTERVALS = [
@@ -20,6 +20,7 @@ const INTERVALS = [
 export function PeerSettings() {
   const ws = useWorkspace();
   const { data, error, reload } = useLoad(api.admin.peers);
+  const { data: settings, reload: reloadSettings } = useLoad(api.admin.settings);
   const [now] = useState(() => Date.now());
   const [busy, setBusy] = useState<string | null>(null);
   const [newKey, setNewKey] = useState<string | null>(null);
@@ -40,9 +41,10 @@ export function PeerSettings() {
     }
   };
 
-  const rename = async () => {
-    const name = await ws.askText("Name of this server", data?.serverName, "Other servers show this name.");
-    if (name) await run("name", () => api.admin.renameServer(name));
+  const setEnabled = async (peerSyncEnabled: boolean) => {
+    if (!settings) return;
+    await run("switch", () => api.admin.saveSettings({ ...settings, peerSyncEnabled }));
+    reloadSettings();
   };
 
   const createKey = async () => {
@@ -104,6 +106,8 @@ export function PeerSettings() {
   if (error) return <p className="setting-error">{error}</p>;
   if (!data) return <p className="setting-item-description">Loading…</p>;
 
+  const enabled = settings?.peerSyncEnabled !== false;
+
   return (
     <>
       <h2>Linked servers</h2>
@@ -113,141 +117,162 @@ export function PeerSettings() {
         rights, GitHub links and server settings stay on each server.
       </p>
 
-      <Setting name="This server" description={`Other servers see it as "${data.serverName}".`}>
-        <button onClick={rename} disabled={busy !== null}>
-          Rename
-        </button>
-      </Setting>
-
-      {data.links.length > 0 && (
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th>Server</th>
-              <th>Last sync</th>
-              <th>Sync</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {data.links.map((link) => (
-              <tr key={link.id}>
-                <td>
-                  <div>{link.name}</div>
-                  <div className="setting-item-description">
-                    {link.direction === "outgoing" ? link.url : `Connects here with a key${link.remoteName ? ` · ${link.remoteName}` : " · not used yet"}`}
-                  </div>
-                </td>
-                <td>
-                  <div>{link.lastSyncAt ? formatAgo(link.lastSyncAt, now) : "Never"}</div>
-                  {link.lastMessage && (
-                    <div className={link.lastSyncOk === false ? "setting-error" : "setting-item-description"}>{link.lastMessage}</div>
-                  )}
-                </td>
-                <td>
-                  {link.direction === "outgoing" ? (
-                    <select
-                      className="dropdown"
-                      value={link.intervalMinutes}
-                      disabled={busy !== null}
-                      onChange={(e) => changeInterval(link, Number(e.target.value))}
-                    >
-                      {INTERVALS.map((i) => (
-                        <option key={i.value} value={i.value}>
-                          {i.label}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <span className="setting-item-description">Run by the other server</span>
-                  )}
-                </td>
-                <td className="admin-row-menu">
-                  {busy === link.id ? (
-                    <span className="clickable-icon" aria-label="Working…" title="Working…">
-                      <RefreshCw size={18} className="gh-spin" />
-                    </span>
-                  ) : (
-                    <button
-                      className="clickable-icon"
-                      aria-label={`Actions for ${link.name}`}
-                      title="Actions"
-                      disabled={busy !== null}
-                      onClick={(e) => openMenu(link, e.currentTarget)}
-                    >
-                      <MoreVertical size={18} />
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      <h3>Let another server link to this one</h3>
-      <p className="setting-item-description">
-        Create a key here, then enter this server&apos;s address and the key on the other server. Anyone with the key can
-        read and change all data on this server, so treat it like an admin password and only use it over HTTPS.
-      </p>
-      {newKey && (
-        <div className="setting-key">
-          <p>Copy this key now. It is not shown again.</p>
-          <code>{newKey}</code>
-          <div className="setting-actions">
-            <button onClick={() => void navigator.clipboard.writeText(newKey).then(() => ws.notice("Key copied."))}>Copy</button>
-            <button onClick={() => setNewKey(null)}>Done</button>
+      <div className={`peer-switch${enabled ? " is-on" : ""}`}>
+        <Server size={20} />
+        <div className="peer-switch-text">
+          <div className="peer-switch-title">Server sync is {enabled ? "on" : "off"}</div>
+          <div className="setting-item-description">
+            {enabled
+              ? `This server is "${data.serverName}" to the others. Rename it under Server settings.`
+              : "Nothing syncs and other servers are turned away. Your links and keys are kept, so turning it back on picks up where it left off."}
           </div>
         </div>
-      )}
-      <Setting name="New key">
-        <button onClick={createKey} disabled={busy !== null}>
-          Create key
-        </button>
-      </Setting>
+        <Toggle value={enabled} onChange={(v) => void setEnabled(v)} />
+      </div>
 
-      <h3>Link this server to another one</h3>
-      <form onSubmit={connect}>
-        <Setting name="Address" description="The other server's address, as you open it in the browser.">
-          <input
-            className="setting-input"
-            required
-            placeholder="https://notes.example.com"
-            spellCheck={false}
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-          />
-        </Setting>
-        {url.trim().startsWith("http://") && (
-          <p className="setting-error">Without HTTPS, notes and password hashes travel unencrypted. Use this only on a private network.</p>
+      <div className={enabled ? undefined : "peer-disabled"} aria-disabled={!enabled}>
+        <h3>Links</h3>
+        {data.links.length === 0 && <p className="setting-item-description">No linked servers yet. Add one below.</p>}
+        {data.links.length > 0 && (
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Server</th>
+                <th>Last sync</th>
+                <th>Sync</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {data.links.map((link) => (
+                <tr key={link.id}>
+                  <td>
+                    <div className="peer-name">
+                      {link.direction === "outgoing" ? <ArrowUpRight size={14} /> : <ArrowDownLeft size={14} />}
+                      {link.name}
+                    </div>
+                    <div className="setting-item-description">
+                      {link.direction === "outgoing" ? link.url : `Connects here with a key${link.remoteName ? ` · ${link.remoteName}` : " · not used yet"}`}
+                    </div>
+                  </td>
+                  <td>
+                    <div>{link.lastSyncAt ? formatAgo(link.lastSyncAt, now) : "Never"}</div>
+                    {link.lastMessage && (
+                      <div className={link.lastSyncOk === false ? "setting-error" : "setting-item-description"}>{link.lastMessage}</div>
+                    )}
+                  </td>
+                  <td>
+                    {link.direction === "outgoing" ? (
+                      <select
+                        className="dropdown"
+                        value={link.intervalMinutes}
+                        disabled={busy !== null || !enabled}
+                        onChange={(e) => changeInterval(link, Number(e.target.value))}
+                      >
+                        {INTERVALS.map((i) => (
+                          <option key={i.value} value={i.value}>
+                            {i.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="setting-item-description">Run by the other server</span>
+                    )}
+                  </td>
+                  <td className="admin-row-menu">
+                    {busy === link.id ? (
+                      <span className="clickable-icon" aria-label="Working…" title="Working…">
+                        <RefreshCw size={18} className="gh-spin" />
+                      </span>
+                    ) : (
+                      <button
+                        className="clickable-icon"
+                        aria-label={`Actions for ${link.name}`}
+                        title="Actions"
+                        disabled={busy !== null || !enabled}
+                        onClick={(e) => openMenu(link, e.currentTarget)}
+                      >
+                        <MoreVertical size={18} />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
-        <Setting name="Key" description="Created on the other server under Linked servers → Create key.">
-          <input
-            className="setting-input"
-            type="password"
-            autoComplete="off"
-            required
-            placeholder="nvp_…"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-          />
-        </Setting>
-        <Setting name="Sync automatically">
-          <select className="dropdown" value={interval} onChange={(e) => setSyncInterval(Number(e.target.value))}>
-            {INTERVALS.map((i) => (
-              <option key={i.value} value={i.value}>
-                {i.label}
-              </option>
-            ))}
-          </select>
-        </Setting>
-        {formError && <p className="setting-error">{formError}</p>}
-        <div className="setting-actions">
-          <button type="submit" className="mod-cta" disabled={busy !== null}>
-            {busy === "connect" ? "Linking…" : "Link and sync"}
-          </button>
-        </div>
-      </form>
+  
+  
+        <h3>Add a link</h3>
+        <div className="peer-cards">
+          <div className="peer-card">
+            <div className="peer-card-title"><KeyRound size={16} /> Let another server connect</div>
+            <p className="setting-item-description">
+              Create a key here, then enter this server&apos;s address and the key on the other server. Anyone with the key
+              can read and change all data here, so treat it like an admin password and use it only over HTTPS.
+            </p>
+            {newKey && (
+              <div className="setting-key">
+                <p>Copy this key now. It is not shown again.</p>
+                <code>{newKey}</code>
+                <div className="setting-actions">
+                  <button onClick={() => void navigator.clipboard.writeText(newKey).then(() => ws.notice("Key copied."))}>Copy</button>
+                  <button onClick={() => setNewKey(null)}>Done</button>
+                </div>
+              </div>
+            )}
+      
+            <div className="setting-actions">
+              <button onClick={createKey} disabled={busy !== null || !enabled}>
+                Create key
+              </button>
+            </div>
+          </div>
+          <form onSubmit={connect} className="peer-card">
+            <div className="peer-card-title"><Link2 size={16} /> Connect to another server</div>
+            <p className="setting-item-description">Enter the other server&apos;s address and a key created there. This server then runs the sync.</p>
+            <Setting name="Address" description="The other server's address, as you open it in the browser.">
+              <input
+                className="setting-input"
+                required
+                placeholder="https://notes.example.com"
+                spellCheck={false}
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+              />
+            </Setting>
+            {url.trim().startsWith("http://") && (
+              <p className="setting-error">Without HTTPS, notes and password hashes travel unencrypted. Use this only on a private network.</p>
+            )}
+            <Setting name="Key" description="Created on the other server under Linked servers → Create key.">
+              <input
+                className="setting-input"
+                type="password"
+                autoComplete="off"
+                required
+                placeholder="nvp_…"
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+              />
+            </Setting>
+            <Setting name="Sync automatically">
+              <select className="dropdown" value={interval} onChange={(e) => setSyncInterval(Number(e.target.value))}>
+                {INTERVALS.map((i) => (
+                  <option key={i.value} value={i.value}>
+                    {i.label}
+                  </option>
+                ))}
+              </select>
+            </Setting>
+            {formError && <p className="setting-error">{formError}</p>}
+            <div className="setting-actions">
+              <button type="submit" className="mod-cta" disabled={busy !== null || !enabled}>
+                {busy === "connect" ? "Linking…" : "Link and sync"}
+              </button>
+            </div>
+          </form>
+            </div>
+      </div>
     </>
   );
 }

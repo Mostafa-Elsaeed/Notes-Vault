@@ -1713,3 +1713,191 @@ kbd {
 .admin-row-menu .clickable-icon {
   padding: 4px;
 }
+
+/* ---------- Vault switcher ---------- */
+.vault-switcher {
+  position: relative;
+  flex: none;
+}
+.vault-switcher-menu {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(100% + 4px);
+  z-index: 40;
+  padding: 6px;
+  max-height: 60vh;
+  overflow-y: auto;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.vault-switcher-title {
+  padding: 4px 8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+.vault-switcher-row {
+  display: flex;
+  align-items: center;
+  border-radius: 5px;
+}
+.vault-switcher-row:hover,
+.vault-switcher-row.is-active {
+  background: var(--background-modifier-hover);
+}
+.vault-switcher-open,
+.vault-switcher-action {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  text-align: left;
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+.vault-switcher-action {
+  width: 100%;
+  border-radius: 5px;
+  color: var(--text-muted);
+}
+.vault-switcher-action:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.vault-switcher-check {
+  width: 14px;
+  flex: none;
+  color: var(--interactive-accent);
+}
+.vault-switcher-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vault-switcher-row.is-active .vault-switcher-name {
+  font-weight: 600;
+}
+.vault-switcher-gear {
+  flex: none;
+  padding: 4px;
+  margin-right: 2px;
+  opacity: 0.6;
+}
+.vault-switcher-row:hover .vault-switcher-gear {
+  opacity: 1;
+}
+.vault-list-actions {
+  border-top: none;
+  padding-top: 0;
+}
+.vault-settings-title {
+  margin: 22px 0 6px;
+  font-size: 1.05em;
+}
+
+/* ---------- Linked servers ---------- */
+.peer-switch {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+}
+.peer-switch.is-on {
+  border-color: color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+}
+.peer-switch.is-on > svg {
+  color: var(--interactive-accent);
+}
+.peer-switch-text {
+  flex: 1;
+  min-width: 0;
+}
+.peer-switch-title {
+  color: var(--text-normal);
+  font-weight: 600;
+}
+.peer-disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.peer-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.peer-name svg {
+  color: var(--text-muted);
+}
+.peer-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.peer-card {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+.peer-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.peer-card .setting-item {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: none;
+}
+.peer-card .setting-input,
+.peer-card .dropdown {
+  width: 100%;
+}
+.peer-card .setting-actions {
+  margin-top: auto;
+}
+
+/* ---------- Users ---------- */
+.admin-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.admin-heading-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.admin-add-user {
+  margin-bottom: 16px;
+}
+.admin-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: var(--font-ui-small);
+}

@@ -13,6 +13,9 @@ public static class AdminEndpoints
 
 		admin.MapGet("/users", (AdminService svc, CancellationToken ct) => svc.ListUsersAsync(ct));
 
+		admin.MapPost("/users", async (CreateUserRequest body, AdminService svc, CancellationToken ct) =>
+			Results.Ok(new { id = await svc.CreateUserAsync(body, ct) }));
+
 		admin.MapPatch("/users/{userId:guid}", async (Guid userId, AdminUserUpdate body, ClaimsPrincipal user,
 			AdminService svc, CancellationToken ct) =>
 		{

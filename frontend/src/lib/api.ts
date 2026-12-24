@@ -74,6 +74,7 @@ export interface AdminUser {
 export interface ServerSettings {
   allowRegistration: boolean;
   gitHubSyncEnabled: boolean;
+  peerSyncEnabled: boolean;
 }
 
 export interface PeerLink {
@@ -182,6 +183,8 @@ export const api = {
   admin: {
     stats: () => request<AdminStats>("/api/admin/stats"),
     users: () => request<AdminUser[]>("/api/admin/users"),
+    createUser: (user: { email: string; password: string; isAdmin: boolean }) =>
+      request<{ id: string }>("/api/admin/users", { method: "POST", body: json(user) }),
     updateUser: (id: string, update: { isAdmin?: boolean; isDisabled?: boolean }) =>
       request<void>(`/api/admin/users/${id}`, { method: "PATCH", body: json(update) }),
     resetPassword: (id: string, password: string) =>

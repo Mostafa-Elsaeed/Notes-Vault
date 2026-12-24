@@ -230,4 +230,50 @@ public sealed class PeerSyncTests : IAsyncLifetime
 		Assert.Equal(["A's day", "B's day"], contents);
 		Assert.Equal(await Read(fayA, vault.Id, "Daily/Today.md"), await Read(fayB, vault.Id, "Daily/Today.md"));
 	}
+
+	[Fact]
+	public async Task Two_vaults_with_the_same_name_settle_on_one_name_each()
+	{
+		var email = $"gus-{Guid.NewGuid():N}@example.test";
+		var gusA = await _a.UserClientAsync(email);
+		var gusB = await _b.UserClientAsync(email);
+		var onA = await VaultAsync(gusA, "My Vault");
+		var onB = await VaultAsync(gusB, "My Vault");
+		await SyncAsync();
+		await SyncAsync();
+		Assert.Equal("Already up to date", (await SyncAsync()).Message);
+
+		var keeper = onA.Id.CompareTo(onB.Id) < 0 ? onA.Id : onB.Id;
+		foreach (var client in new[] { gusA, gusB })
+		{
+			var vaults = (await client.GetFromJsonAsync<List<VaultDto>>("/api/vaults"))!;
+			Assert.Equal(2, vaults.Count);
+			Assert.Equal("My Vault", vaults.Single(v => v.Id == keeper).Name);
+			Assert.Equal("My Vault (2)", vaults.Single(v => v.Id != keeper).Name);
+		}
+	}
+
+	[Fact]
+	public async Task Server_sync_can_be_switched_off_and_on_without_losing_links()
+	{
+		var off = new { allowRegistration = true, gitHubSyncEnabled = true, peerSyncEnabled = false };
+		var on = new { allowRegistration = true, gitHubSyncEnabled = true, peerSyncEnabled = true };
+
+		// Off on the server that runs the sync.
+		(await _adminB.PutAsJsonAsync("/api/admin/settings", off)).EnsureSuccessStatusCode();
+		var blocked = await _adminB.PostAsync($"/api/admin/peers/{_linkId}/sync", null);
+		Assert.Equal(HttpStatusCode.BadRequest, blocked.StatusCode);
+		Assert.Contains("turned off", await blocked.Content.ReadAsStringAsync());
+		(await _adminB.PutAsJsonAsync("/api/admin/settings", on)).EnsureSuccessStatusCode();
+
+		// Off on the server that issued the key: it turns the other server away, and keeps the key.
+		(await _adminA.PutAsJsonAsync("/api/admin/settings", off)).EnsureSuccessStatusCode();
+		var refused = await _adminB.PostAsync($"/api/admin/peers/{_linkId}/sync", null);
+		Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+		Assert.Contains("turned off on this server", await refused.Content.ReadAsStringAsync());
+		Assert.Single((await _adminA.GetFromJsonAsync<PeerOverviewDto>("/api/admin/peers"))!.Links);
+
+		(await _adminA.PutAsJsonAsync("/api/admin/settings", on)).EnsureSuccessStatusCode();
+		await SyncAsync();
+	}
 }

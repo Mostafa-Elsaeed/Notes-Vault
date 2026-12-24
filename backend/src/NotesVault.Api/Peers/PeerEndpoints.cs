@@ -23,18 +23,24 @@ public static class PeerEndpoints
 		var peer = app.MapGroup("/api/peer").AllowAnonymous().WithTags("Server sync (server to server)");
 
 		peer.MapPost("/hello", async (PeerHello caller, HttpRequest request, PeerSyncService svc, CancellationToken ct) =>
-			await svc.AuthenticateAsync(request, ct) is { } link
+			!await svc.EnabledAsync(ct)
+				? PeerSyncService.TurnedOff()
+				: await svc.AuthenticateAsync(request, ct) is { } link
 				? Results.Ok(await svc.GreetAsync(link, caller, ct))
 				: Results.Unauthorized());
 
 		peer.MapGet("/changes", async (PeerTable table, long since, HttpRequest request, PeerSyncService svc,
 			CancellationToken ct) =>
-			await svc.AuthenticateAsync(request, ct) is { } link
+			!await svc.EnabledAsync(ct)
+				? PeerSyncService.TurnedOff()
+				: await svc.AuthenticateAsync(request, ct) is { } link
 				? Results.Ok(await svc.ChangesAsync(link, table, since, ct))
 				: Results.Unauthorized());
 
 		peer.MapPost("/apply", async (PeerApplyRequest body, HttpRequest request, PeerSyncService svc, CancellationToken ct) =>
-			await svc.AuthenticateAsync(request, ct) is { } link
+			!await svc.EnabledAsync(ct)
+				? PeerSyncService.TurnedOff()
+				: await svc.AuthenticateAsync(request, ct) is { } link
 				? Results.Ok(await svc.ReceiveAsync(link, body, ct))
 				: Results.Unauthorized())
 			.WithMetadata(new RequestSizeLimitAttribute(256L * 1024 * 1024)); // a page can carry one large attachment
@@ -98,6 +104,11 @@ public class PeerSyncScheduler(IServiceScopeFactory scopes, IConfiguration confi
 		List<Guid> due;
 		await using (var scope = scopes.CreateAsyncScope())
 		{
+			if (!await scope.ServiceProvider.GetRequiredService<PeerSyncService>().EnabledAsync(ct))
+			{
+				return;
+			}
+
 			var db = scope.ServiceProvider.GetRequiredService<NotesDbContext>();
 			var now = time.GetUtcNow().UtcDateTime;
 			var links = await db.PeerLinks.AsNoTracking()
