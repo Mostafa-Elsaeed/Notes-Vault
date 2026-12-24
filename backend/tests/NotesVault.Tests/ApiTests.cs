@@ -169,4 +169,22 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 		var hit = Assert.Single(hits!);
 		Assert.Equal("a.md", hit.Path);
 	}
+
+	[Fact]
+	public async Task Search_reads_only_the_typed_text_of_whiteboards()
+	{
+		var client = await SignedInClientAsync();
+		var vault = await CreateVaultAsync(client);
+		await client.PutAsJsonAsync($"/api/vaults/{vault.Id}/files", new { path = "Plan.excalidraw", content = """{"type":"excalidraw","elements":[{"type":"text","text":"Water the\nplants","originalText":"Water the plants"},{"type":"text","text":"gone","isDeleted":true},{"type":"freedraw","points":[[0,0]]}]}""" });
+		await client.PutAsJsonAsync($"/api/vaults/{vault.Id}/files", new { path = "Broken.excalidraw", content = "not json: water the plants" });
+
+		async Task<List<SearchHitDto>> Search(string q) =>
+			(await client.GetFromJsonAsync<List<SearchHitDto>>($"/api/vaults/{vault.Id}/search?q={q}"))!;
+
+		var hit = Assert.Single(await Search("WATER%20THE%20plants"));
+		Assert.Equal(("Plan.excalidraw", "Water the plants"), (hit.Path, hit.Snippet));
+		Assert.Empty(await Search("freedraw"));
+		Assert.Empty(await Search("gone"));
+		Assert.Null(Assert.Single(await Search("broken")).Snippet);
+	}
 }

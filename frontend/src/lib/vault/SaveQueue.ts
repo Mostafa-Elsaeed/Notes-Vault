@@ -5,7 +5,7 @@ import { key } from "./paths";
  * returned by the previous one (the API rejects stale versions with 409).
  */
 export class SaveQueue {
-  private pending = new Map<string, { path: string; content: string; timer: ReturnType<typeof setTimeout> }>();
+  private pending = new Map<string, { path: string; content: string | (() => string); timer: ReturnType<typeof setTimeout> }>();
   private chains = new Map<string, Promise<void>>();
 
   constructor(
@@ -14,11 +14,12 @@ export class SaveQueue {
     private delay = 600,
   ) {}
 
-  schedule(path: string, content: string) {
+  /** @param content A function is asked for the text when it is saved: whiteboards are too large to write out at every change. */
+  schedule(path: string, content: string | (() => string), delay = this.delay) {
     const k = key(path);
     const existing = this.pending.get(k);
     if (existing) clearTimeout(existing.timer);
-    const timer = setTimeout(() => this.flushOne(k), this.delay);
+    const timer = setTimeout(() => this.flushOne(k), delay);
     this.pending.set(k, { path, content, timer });
   }
 
@@ -38,9 +39,10 @@ export class SaveQueue {
     clearTimeout(item.timer);
     this.pending.delete(k);
 
+    const content = typeof item.content === "string" ? item.content : item.content();
     const previous = this.chains.get(k) ?? Promise.resolve();
     const next = previous
-      .then(() => this.save(item.path, item.content))
+      .then(() => this.save(item.path, content))
       .then(
         () => undefined,
         (error) => this.onError(item.path, error),

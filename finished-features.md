@@ -102,6 +102,25 @@ While looking at a full page you can switch between the saved copy and the live 
   need a sign-in cannot be saved.
 - Your choices are remembered (per device). The admin can turn the clipper off.
 
+## Whiteboard and handwriting
+
+Press the pen icon (or run *Create new whiteboard*) for an endless page to write and draw on, made for tablets with a
+stylus.
+
+- **Pen**: every position the pen reports is used, with its pressure. Three widths, any color, and a highlighter.
+- **Fingers never write.** They move and zoom the page, or do nothing at all; choose with the hand button. A tap with two
+  fingers undoes. Fingers can be allowed to write, for phones and tablets without a pen.
+- **The writing hand is ignored**: while the pen is down, shortly after, and whenever a touch is as large as a palm. If the
+  hand moved the page just before the pen landed, the page goes back.
+- Eraser (whole lines), select by drawing around, move, resize, delete, undo and redo.
+- Paper: blank, lines, grid or dots. Full screen.
+- Shapes, arrows, text and images, with the tools of [Excalidraw](https://github.com/excalidraw/excalidraw).
+- Boards are `.excalidraw` files in the vault, which Excalidraw itself can open, too. They are synced like notes. Typed text
+  on them is found by search; handwriting is not.
+- When two devices change the same board, the lines of both are kept. Changes from another device show when you come back
+  to the board.
+- "Save as picture" puts a PNG next to the board, to use in notes.
+
 ## AI chat
 
 - Ask questions about your notes in a panel in the **right sidebar**. Settings → AI moves it to the left one or hides it
@@ -194,7 +213,7 @@ While looking at a full page you can switch between the saved copy and the live 
 
 ## Tests and CI
 
-- 141 backend tests that run the real API against throw-away SQLite databases. They cover:
+- 142 backend tests that run the real API against throw-away SQLite databases. They cover:
   - accounts, vaults, files, revisions and search
   - admin setup and the admin panel
   - GitHub sync, against an in-memory fake GitHub
@@ -203,7 +222,7 @@ While looking at a full page you can switch between the saved copy and the live 
   - public sharing and the version history
   - AI settings and requests, against a fake provider
   - connected AI apps, with the official MCP client
-- 64 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
+- 79 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
   what a public page shows, how versions are compared and how AI answers are put into a note.
 - GitHub Actions:
   - runs the backend and frontend tests, type-check and lint

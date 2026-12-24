@@ -15,15 +15,17 @@ import {
   Terminal,
   X,
   ChevronsUpDown,
+  PenTool,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, type VaultInfo } from "@/lib/api";
 import { editorViews } from "@/lib/plugins/editors";
 import { Keymap, type Hotkey } from "@/lib/plugins/obsidian";
 import { PluginHost } from "@/lib/plugins/PluginHost";
-import { useSettings } from "@/lib/settings";
+import { getSettings, useSettings } from "@/lib/settings";
 import { isMarkdown, join, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
 import { parseLinktext } from "@/lib/vault/metadata";
+import { BOARD_EXTENSION, isBoard, mergeBoards, parseBoard, writeBoard } from "@/lib/board/file";
 import { SaveQueue } from "@/lib/vault/SaveQueue";
 import { VaultStore } from "@/lib/vault/VaultStore";
 import { FileExplorer } from "./FileExplorer";
@@ -147,7 +149,17 @@ export function Workspace({
   const saves = useMemo(
     () =>
       new SaveQueue(
-        (path, content) => vault.modify(path, content),
+        async (path, content) => {
+          try {
+            return await vault.modify(path, content);
+          } catch (error) {
+            if (!(error instanceof ApiError && error.status === 409 && isBoard(path) && vault.exists(path))) throw error;
+            // Two devices wrote on the same whiteboard: keep the lines of both.
+            const base = parseBoard(vault.cachedRead(path) ?? "");
+            const theirs = parseBoard(await vault.refresh(path));
+            return vault.modify(path, writeBoard(mergeBoards(base, parseBoard(content), theirs)));
+          }
+        },
         (path, error) =>
           notice(
             error instanceof ApiError && error.status === 409
@@ -290,6 +302,16 @@ export function Workspace({
       }
     };
 
+    const createBoard = async (folder: string) => {
+      const path = vault.getAvailablePath(folder, "Whiteboard", BOARD_EXTENSION);
+      try {
+        await vault.create(path, writeBoard({ elements: [], appState: {}, files: {}, paper: getSettings().board.paper }));
+        openFile(path);
+      } catch (error) {
+        report(error);
+      }
+    };
+
     const renameTo = async (from: string, to: string) => {
       if (from === to) return true;
       try {
@@ -312,6 +334,7 @@ export function Workspace({
 
     const commands: Command[] = [
       { id: "file-explorer:new-file", name: "Create new note", hotkey: "Ctrl + N", run: () => void createNote(parentOf(activeLeaf.path ?? "")) },
+      { id: "board:new", name: "Create new whiteboard", run: () => void createBoard(parentOf(activePath() ?? "")) },
       { id: "workspace:new-tab", name: "New tab", hotkey: "Ctrl + T", run: () => api.newTab() },
       { id: "switcher:open", name: "Quick switcher: Open quick switcher", hotkey: "Ctrl + O", run: () => setPrompt("switcher") },
       { id: "global-search:open", name: "Search: Search in all files", hotkey: "Ctrl + Shift + F", run: () => api.showSearch("") },
@@ -404,6 +427,7 @@ export function Workspace({
       newNote: async (folder, options) => {
         await createNote(folder ?? parentOf(activePath() ?? ""), undefined, options);
       },
+      newBoard: (folder) => createBoard(folder ?? parentOf(activePath() ?? "")),
       newFolder: async (folder = "") => {
         const name = await askText("New folder name", "Untitled");
         if (!name) return;
@@ -418,13 +442,13 @@ export function Workspace({
       renameEntry: async (path) => {
         const entry = vault.getEntry(path);
         if (!entry) return;
-        const md = entry.kind === "file" && isMarkdown(path);
+        const md = entry.kind === "file" && (isMarkdown(path) || isBoard(path));
         const current = md ? stem(path) : basename(path);
         const name = await askText(entry.kind === "folder" ? "Rename folder" : "Rename file", current);
         if (!name || name === current) return;
         const problem = validateName(name);
         if (problem) return notice(problem);
-        await renameTo(path, join(parentOf(path), md ? `${name}.md` : name));
+        await renameTo(path, join(parentOf(path), md ? `${name}.${extension(path)}` : name));
       },
       renameTo,
       deleteEntry: async (path) => {
@@ -591,6 +615,9 @@ export function Workspace({
                 <button className="clickable-icon side-dock-ribbon-action" aria-label="Create new note" title="Create new note" onClick={() => ws.newNote()}>
                   <FilePlus size={18} />
                 </button>
+                <button className="clickable-icon side-dock-ribbon-action" aria-label="Create new whiteboard" title="Create new whiteboard" onClick={() => ws.newBoard()}>
+                  <PenTool size={18} />
+                </button>
                 <button className="clickable-icon side-dock-ribbon-action" aria-label="Open command palette" title="Open command palette" onClick={() => setPrompt("commands")}>
                   <Terminal size={18} />
                 </button>
@@ -668,7 +695,7 @@ export function Workspace({
                       >
                         <div className="workspace-tab-header-inner">
                           <div className="workspace-tab-header-inner-title">
-                            {leaf.path ? (isMarkdown(leaf.path) ? stem(leaf.path) : basename(leaf.path)) : "New tab"}
+                            {leaf.path ? (isMarkdown(leaf.path) || isBoard(leaf.path) ? stem(leaf.path) : basename(leaf.path)) : "New tab"}
                           </div>
                           <div
                             className="workspace-tab-header-inner-close-button"
@@ -758,7 +785,7 @@ function StatusBar() {
   const { vault, activeLeaf, setLayout } = useWorkspace();
   useVaultSnapshot(vault);
   const path = activeLeaf.path;
-  const content = path ? vault.cachedRead(path) : undefined;
+  const content = path && !isBoard(path) ? vault.cachedRead(path) : undefined;
   const words = content ? (content.match(/[\p{L}\p{N}']+/gu) ?? []).length : 0;
   const backlinks = path ? vault.getBacklinks(path).length : 0;
   return (

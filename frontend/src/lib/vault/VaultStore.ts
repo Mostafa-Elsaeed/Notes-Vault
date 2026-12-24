@@ -107,6 +107,17 @@ export class VaultStore extends Events {
     return file.content;
   }
 
+  /** Gets the text from the server, in case another device has changed it. Save pending changes first. */
+  async refresh(path: string): Promise<string> {
+    const before = this.getEntry(path)?.version;
+    const file = await api.files.read(this.id, path);
+    // Saved here in the meantime: what was read is old already.
+    if (this.getEntry(path)?.version !== before) return this.contents.get(key(path)) ?? this.refresh(path);
+    this.contents.set(key(path), file.content);
+    if (file.version !== before) this.receive(file);
+    return file.content;
+  }
+
   /**
    * Resolves the target of `[[linkpath]]` written in `sourcePath`, following Obsidian's rules:
    * an explicit path wins, otherwise a file with that name; ties go to the same folder, then the shortest path.
@@ -306,7 +317,10 @@ export class VaultStore extends Events {
   }
 
   private indexContent(path: string, content: string) {
-    if (!isMarkdown(path) || isHidden(path)) return;
+    if (!isMarkdown(path) || isHidden(path)) {
+      if (this.contents.has(key(path))) this.contents.set(key(path), content);
+      return;
+    }
     this.contents.set(key(path), content);
     const meta = parseMetadata(content);
     this.metadata.set(key(path), meta);

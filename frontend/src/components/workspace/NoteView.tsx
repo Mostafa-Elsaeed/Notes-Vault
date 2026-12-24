@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Copy, FilePlus, Globe, History, MoreHo
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { type EditorHandle, MarkdownEditor } from "@/components/editor/MarkdownEditor";
 import { api } from "@/lib/api";
+import { isBoard } from "@/lib/board/file";
 import { renderMarkdown } from "@/lib/markdown";
 import { Component } from "@/lib/plugins/obsidian";
 import { useAiStatus } from "@/lib/ai";
@@ -13,6 +14,7 @@ import { basename, extension, isImage, isMarkdown, join, key, parentOf, stem, va
 import type { EntryStat } from "@/lib/api";
 import { AiDialog, type AiSource } from "./Ai";
 import { useVaultSnapshot } from "./hooks";
+import { BoardView } from "./BoardView";
 import { PageView } from "./PageView";
 import { pluginMenuItems } from "./plugins";
 import { TimeTravel } from "./TimeTravel";
@@ -46,6 +48,15 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
             </div>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (isBoard(path)) {
+    return (
+      <div className="workspace-leaf-content" data-type="board">
+        <ViewHeader leaf={leaf} title={stem(path)} />
+        <BoardView key={path} entry={entry} active={leaf.id === ws.activeLeaf.id} />
       </div>
     );
   }
