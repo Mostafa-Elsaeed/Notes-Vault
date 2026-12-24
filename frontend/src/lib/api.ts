@@ -31,6 +31,23 @@ export interface RevisionInfo {
   size: number;
 }
 
+/** A public link to one note. */
+export interface NoteShare {
+  path: string;
+  token: string;
+  hasPassword: boolean;
+  createdAt: number;
+}
+
+export interface PublicNote {
+  locked: boolean;
+  title?: string | null;
+  content?: string | null;
+  modifiedAt?: number | null;
+  /** Embed target as written in the note → address of the image. */
+  images?: Record<string, string> | null;
+}
+
 export interface SearchHit {
   path: string;
   snippet: string | null;
@@ -100,6 +117,7 @@ export interface ServerSettings {
   gitHubSyncEnabled: boolean;
   peerSyncEnabled: boolean;
   pluginsEnabled: boolean;
+  sharingEnabled: boolean;
 }
 
 export interface PeerLink {
@@ -254,13 +272,25 @@ export const api = {
     install: (vaultId: string, id: string) =>
       request<InstalledManifest>(`/api/vaults/${vaultId}/plugins`, { method: "POST", body: json({ id }) }),
   },
+  shares: {
+    list: (vaultId: string) => request<NoteShare[]>(`/api/vaults/${vaultId}/shares`),
+    save: (vaultId: string, path: string, change: { password?: string; removePassword?: boolean }) =>
+      request<NoteShare>(`/api/vaults/${vaultId}/shares`, { method: "PUT", body: json({ path, ...change }) }),
+    remove: (vaultId: string, path: string) => request<void>(`/api/vaults/${vaultId}/shares?path=${q(path)}`, { method: "DELETE" }),
+  },
+  /** For visitors of a shared note: no sign-in. */
+  publicShares: {
+    read: (token: string) => request<PublicNote>(`/api/public/shares/${q(token)}`),
+    unlock: (token: string, password: string) =>
+      request<void>(`/api/public/shares/${q(token)}/unlock`, { method: "POST", body: json({ password }) }),
+  },
   files: {
     list: (vaultId: string) => request<EntryStat[]>(`/api/vaults/${vaultId}/entries`),
     read: (vaultId: string, path: string) => request<FileContent>(`/api/vaults/${vaultId}/files?path=${q(path)}`),
-    write: (vaultId: string, path: string, content: string, expectedVersion?: number) =>
+    write: (vaultId: string, path: string, content: string, expectedVersion?: number, keepRevision = false) =>
       request<FileContent>(`/api/vaults/${vaultId}/files`, {
         method: "PUT",
-        body: json({ path, content, expectedVersion }),
+        body: json({ path, content, expectedVersion, keepRevision }),
       }),
     rawUrl: (vaultId: string, path: string) => `/api/vaults/${vaultId}/raw?path=${q(path)}`,
     writeRaw: (vaultId: string, path: string, data: Blob | ArrayBuffer) =>

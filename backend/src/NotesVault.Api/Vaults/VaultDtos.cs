@@ -9,7 +9,8 @@ public record EntryStatDto(string Path, string Kind, long Size, long Ctime, long
 
 public record FileContentDto(string Path, string Content, long Size, long Ctime, long Mtime, int Version);
 
-public record WriteFileRequest(string Path, string Content, int? ExpectedVersion);
+/// <param name="KeepRevision">Always keep the overwritten text as a version (used when restoring an older one).</param>
+public record WriteFileRequest(string Path, string Content, int? ExpectedVersion, bool KeepRevision = false);
 
 public record FolderRequest(string Path);
 

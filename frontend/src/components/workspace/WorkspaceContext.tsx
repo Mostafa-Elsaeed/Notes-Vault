@@ -42,6 +42,9 @@ export interface Command {
   fromPlugin?: boolean;
 }
 
+/** Something opened on top of a note: its version slider or the share dialog. */
+export type NoteTool = { kind: "history" | "share"; path: string };
+
 export interface Workspace {
   vault: VaultStore;
   vaults: VaultInfo[];
@@ -64,6 +67,8 @@ export interface Workspace {
   deleteEntry: (path: string) => Promise<void>;
   closeLeaf: (id: string) => void;
   newTab: () => void;
+  noteTool: NoteTool | null;
+  setNoteTool: (tool: NoteTool | null) => void;
   setActiveLeaf: (id: string) => void;
   setMode: (id: string, mode: ViewMode) => void;
   navigate: (id: string, delta: -1 | 1) => void;

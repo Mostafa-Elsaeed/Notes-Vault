@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FolderOpen,
+  Globe,
   GitBranch,
   LayoutDashboard,
   Network,
@@ -22,12 +23,13 @@ import { api } from "@/lib/api";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
 import { GitHubSettings, GitHubVaultPanel, VaultStatusRow } from "./GitHubSettings";
+import { SharedNotesSettings } from "./Sharing";
 import { PeerSettings } from "./PeerSettings";
 import { Modal, Setting, Toggle } from "./ui";
 import { CommunityPluginSettings, PluginSettingTabView, usePluginHost } from "./plugins";
 import { useWorkspace } from "./WorkspaceContext";
 
-export type Section = "editor" | "appearance" | "vaults" | "account" | "plugins" | "github" | "admin-overview" | "admin-users" | "admin-settings" | "admin-servers" | `plugin:${string}`;
+export type Section = "editor" | "appearance" | "vaults" | "account" | "plugins" | "github" | "shares" | "admin-overview" | "admin-users" | "admin-settings" | "admin-servers" | `plugin:${string}`;
 
 type SectionInfo = { id: Section; label: string; icon: React.ReactNode };
 
@@ -42,6 +44,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
     { id: "appearance", label: "Appearance", icon: <Palette size={18} /> },
     { id: "vaults", label: "Vaults", icon: <FolderOpen size={18} /> },
     { id: "github", label: "GitHub sync", icon: <GitBranch size={18} /> },
+    { id: "shares", label: "Shared notes", icon: <Globe size={18} /> },
     { id: "plugins", label: "Community plugins", icon: <Puzzle size={18} /> },
     { id: "account", label: "Account", icon: <UserRound size={18} /> },
   ];
@@ -76,6 +79,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
       )}
       {section.startsWith("plugin:") && <PluginSettingTabView id={section.slice("plugin:".length)} />}
       {section === "github" && <GitHubSettings />}
+      {section === "shares" && <SharedNotesSettings />}
       {section === "account" && <AccountSettings />}
       {section === "admin-overview" && <AdminOverview />}
       {section === "admin-users" && <AdminUsers />}

@@ -12,9 +12,21 @@ namespace NotesVault.Api.Vaults;
 public class VaultService(NotesDbContext db, TimeProvider time)
 {
 	/// <summary>A new revision of a text file is kept at most this often while it is being edited.</summary>
-	public static readonly TimeSpan RevisionInterval = TimeSpan.FromMinutes(10);
+	public static readonly TimeSpan RevisionInterval = TimeSpan.FromMinutes(2);
 
-	public const int MaxRevisionsPerFile = 50;
+	/// <summary>
+	/// Older revisions are thinned to one per period. The first tiers hold under 300 revisions however much a note
+	/// is edited, so a busy day never pushes out last month's versions.
+	/// </summary>
+	private static readonly (TimeSpan UpToAge, TimeSpan OnePer)[] RevisionTiers =
+	[
+		(TimeSpan.FromHours(1), TimeSpan.Zero), // all of them
+		(TimeSpan.FromDays(1), TimeSpan.FromMinutes(15)),
+		(TimeSpan.FromDays(7), TimeSpan.FromHours(1)),
+		(TimeSpan.MaxValue, TimeSpan.FromDays(1)),
+	];
+
+	public const int MaxRevisionsPerFile = 400;
 
 	private DateTime Now => time.GetUtcNow().UtcDateTime;
 
@@ -96,7 +108,7 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 	}
 
 	public async Task<FileContentDto> WriteTextAsync(Guid userId, Guid vaultId, string? rawPath, string? content,
-		int? expectedVersion, CancellationToken ct = default)
+		int? expectedVersion, CancellationToken ct = default, bool keepRevision = false)
 	{
 		await GetVaultAsync(userId, vaultId, ct);
 		var path = VaultPath.Normalize(rawPath);
@@ -128,7 +140,7 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 				return ToContentDto(entry);
 			}
 
-			await MaybeKeepRevisionAsync(entry, ct);
+			await MaybeKeepRevisionAsync(entry, ct, keepRevision);
 			entry.Version++;
 		}
 
@@ -413,7 +425,8 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 		}
 	}
 
-	internal async Task MaybeKeepRevisionAsync(VaultEntry entry, CancellationToken ct)
+	/// <param name="always">Keep it even when another one was kept moments ago.</param>
+	internal async Task MaybeKeepRevisionAsync(VaultEntry entry, CancellationToken ct, bool always = false)
 	{
 		if (string.IsNullOrEmpty(entry.Content) || entry.PathKey.StartsWith(".obsidian/", StringComparison.Ordinal))
 		{
@@ -421,7 +434,7 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 		}
 
 		var since = Now - RevisionInterval;
-		if (await db.Revisions.AnyAsync(r => r.EntryId == entry.Id && r.CreatedAt > since, ct))
+		if (!always && await db.Revisions.AnyAsync(r => r.EntryId == entry.Id && r.CreatedAt > since, ct))
 		{
 			return;
 		}
@@ -434,12 +447,41 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 			CreatedAt = Now,
 		});
 
-		var stale = await db.Revisions
+		var kept = await db.Revisions.AsNoTracking()
 			.Where(r => r.EntryId == entry.Id)
 			.OrderByDescending(r => r.CreatedAt)
-			.Skip(MaxRevisionsPerFile - 1)
+			.Select(r => new { r.Id, r.CreatedAt })
 			.ToListAsync(ct);
-		db.Revisions.RemoveRange(stale);
+		var stale = StaleRevisions(kept.Select(r => (r.Id, r.CreatedAt)), Now);
+		if (stale.Count > 0)
+		{
+			db.Revisions.RemoveRange(await db.Revisions.Where(r => stale.Contains(r.Id)).ToListAsync(ct));
+		}
+	}
+
+	/// <summary>Thins out older revisions so a note's history reaches far back without growing forever.</summary>
+	/// <param name="newestFirst">The revisions already stored, without the one being added.</param>
+	public static List<Guid> StaleRevisions(IEnumerable<(Guid Id, DateTime CreatedAt)> newestFirst, DateTime now)
+	{
+		var stale = new List<Guid>();
+		var periods = new HashSet<(TimeSpan, long)>();
+		var count = 1;
+		foreach (var (id, createdAt) in newestFirst)
+		{
+			var age = now - createdAt;
+			var period = RevisionTiers.First(t => age <= t.UpToAge).OnePer;
+			var isRepeat = period != TimeSpan.Zero && !periods.Add((period, createdAt.Ticks / period.Ticks));
+			if (isRepeat || count >= MaxRevisionsPerFile)
+			{
+				stale.Add(id);
+			}
+			else
+			{
+				count++;
+			}
+		}
+
+		return stale;
 	}
 
 	private VaultEntry NewEntry(Guid vaultId, string path, EntryKind kind)

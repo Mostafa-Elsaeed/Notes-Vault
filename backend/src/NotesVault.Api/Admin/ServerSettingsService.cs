@@ -4,7 +4,8 @@ using NotesVault.Data;
 namespace NotesVault.Api.Admin;
 
 /// <summary>Server-wide settings. Environment variables give the defaults; the admin panel can override them.</summary>
-public record ServerSettingsDto(bool AllowRegistration, bool GitHubSyncEnabled = true, bool PeerSyncEnabled = true, bool PluginsEnabled = true);
+public record ServerSettingsDto(bool AllowRegistration, bool GitHubSyncEnabled = true, bool PeerSyncEnabled = true, bool PluginsEnabled = true,
+	bool SharingEnabled = true);
 
 public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 {
@@ -12,6 +13,7 @@ public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 	private const string GitHubSyncKey = "github.enabled";
 	private const string PeerSyncKey = "peers.enabled";
 	private const string PluginsKey = "plugins.enabled";
+	private const string SharingKey = "sharing.enabled";
 
 	public async Task<ServerSettingsDto> GetAsync(CancellationToken ct = default)
 	{
@@ -20,7 +22,8 @@ public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 			AllowRegistration: Bool(values, AllowRegistrationKey, config.GetValue("Auth:AllowRegistration", true)),
 			GitHubSyncEnabled: Bool(values, GitHubSyncKey, config.GetValue("GitHub:Enabled", true)),
 			PeerSyncEnabled: Bool(values, PeerSyncKey, config.GetValue("Peers:Enabled", true)),
-			PluginsEnabled: Bool(values, PluginsKey, config.GetValue("Plugins:Enabled", true)));
+			PluginsEnabled: Bool(values, PluginsKey, config.GetValue("Plugins:Enabled", true)),
+			SharingEnabled: Bool(values, SharingKey, config.GetValue("Sharing:Enabled", true)));
 	}
 
 	public async Task<ServerSettingsDto> UpdateAsync(ServerSettingsDto settings, CancellationToken ct = default)
@@ -29,6 +32,7 @@ public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 		await SetAsync(GitHubSyncKey, settings.GitHubSyncEnabled ? "true" : "false", ct);
 		await SetAsync(PeerSyncKey, settings.PeerSyncEnabled ? "true" : "false", ct);
 		await SetAsync(PluginsKey, settings.PluginsEnabled ? "true" : "false", ct);
+		await SetAsync(SharingKey, settings.SharingEnabled ? "true" : "false", ct);
 		await db.SaveChangesAsync(ct);
 		return await GetAsync(ct);
 	}

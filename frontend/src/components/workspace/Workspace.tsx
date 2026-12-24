@@ -31,6 +31,8 @@ import { Prompt } from "./Prompt";
 import { GitHubRibbonButton, runGitHubSync } from "./GitHubSettings";
 import { SettingsModal, type Section } from "./SettingsModal";
 import { VaultSwitcher } from "./VaultSwitcher";
+import { ShareDialog } from "./Sharing";
+import { useShareLoader } from "@/lib/shares";
 import { useScreen } from "@/lib/screen";
 import { PluginRibbon, PluginStatusBar } from "./plugins";
 import { RightSidebar, SearchView, TagsView } from "./Sidebars";
@@ -40,6 +42,7 @@ import {
   type Layout,
   type Leaf,
   type LeftTab,
+  type NoteTool,
   type Workspace as WorkspaceApi,
   WorkspaceContext,
   useWorkspace,
@@ -89,12 +92,14 @@ export function Workspace({
 }) {
   const vault = useMemo(() => new VaultStore(vaultInfo.id, vaultInfo.name), [vaultInfo.id, vaultInfo.name]);
   useVaultSnapshot(vault);
+  useShareLoader(vault);
   const settings = useSettings();
   const [layout, setLayoutState] = useState<Layout>(() => loadLayout(vaultInfo.id));
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
   const [prompt, setPrompt] = useState<"switcher" | "commands" | null>(null);
+  const [noteTool, setNoteTool] = useState<NoteTool | null>(null);
   const [settingsOpen, setSettingsOpen] = useState<false | Section>(false);
   const [settingsVault, setSettingsVault] = useState<string | undefined>(undefined);
   const [searchQuery, setSearchQuery] = useState("");
@@ -295,6 +300,8 @@ export function Workspace({
       { id: "github:settings", name: "GitHub: Open sync settings", run: () => setSettingsOpen("github") },
       { id: "workspace:edit-file-title", name: "Rename file", hotkey: "F2", run: () => activePath() && void api.renameEntry(activePath()!) },
       { id: "app:delete-file", name: "Delete current file", run: () => activePath() && void api.deleteEntry(activePath()!) },
+      { id: "file-recovery:open", name: "Show version history", run: () => openTool("history"), available: () => hasNote() },
+      { id: "publish:share", name: "Share current note to web", run: () => openTool("share"), available: () => hasNote() },
       { id: "app:go-back", name: "Navigate back", hotkey: "Alt + ←", run: () => api.navigate(layoutRef.current.activeId, -1) },
       { id: "app:go-forward", name: "Navigate forward", hotkey: "Alt + →", run: () => api.navigate(layoutRef.current.activeId, 1) },
       { id: "theme:toggle", name: "Toggle light/dark mode", run: () => import("@/lib/settings").then((s) => s.updateSettings({ theme: s.getSettings().theme === "dark" ? "light" : "dark" })) },
@@ -307,6 +314,11 @@ export function Workspace({
     const activePath = () => {
       const l = layoutRef.current;
       return (l.leaves.find((x) => x.id === l.activeId) ?? l.leaves[0])?.path ?? null;
+    };
+
+    const hasNote = () => isMarkdown(activePath() ?? "");
+    const openTool = (kind: NoteTool["kind"]) => {
+      if (hasNote()) setNoteTool({ kind, path: activePath()! });
     };
 
     const toggleMode = () => {
@@ -400,6 +412,8 @@ export function Workspace({
         const leaf = newLeaf();
         setLayout((l) => ({ ...l, leaves: [...l.leaves, leaf], activeId: leaf.id }));
       },
+      noteTool,
+      setNoteTool,
       setActiveLeaf: (id) => setLayout((l) => ({ ...l, activeId: id })),
       setMode: (id, mode) => updateLeaf(id, (leaf) => ({ ...leaf, mode })),
       navigate: (id, delta) =>
@@ -429,7 +443,7 @@ export function Workspace({
     return api;
     // pluginVersion: plugins added or removed commands.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion]);
+  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool]);
 
   useEffect(() => {
     wsRef.current = ws;
@@ -675,6 +689,7 @@ export function Workspace({
           }}
         />
       )}
+      {noteTool?.kind === "share" && <ShareDialog key={noteTool.path} path={noteTool.path} onClose={() => setNoteTool(null)} />}
       {dialog && <Dialog request={dialog} onDone={() => setDialog(null)} />}
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
       <Notices notices={notices} dismiss={(id) => setNotices((n) => n.filter((x) => x.id !== id))} />

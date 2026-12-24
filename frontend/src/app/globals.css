@@ -1331,46 +1331,118 @@ body {
   display: none;
 }
 
-.modal.mod-history {
-  width: 900px;
-}
-.history-layout {
-  display: flex;
-  gap: 12px;
-  height: 55vh;
-}
-.history-list {
-  width: 260px;
-  overflow-y: auto;
-  border-right: 1px solid var(--background-modifier-border);
-  padding-right: 8px;
-}
-.history-item {
-  padding: 6px 10px;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-  font-size: var(--font-ui-small);
-  display: flex;
-  justify-content: space-between;
-}
-.history-item:hover {
-  background: var(--background-modifier-hover);
-}
-.history-item.is-active {
-  background: var(--background-modifier-active-hover);
-}
-.history-size {
-  color: var(--text-faint);
-}
-.history-preview {
+/* ---------- version slider ---------- */
+
+.time-travel {
   flex: 1;
-  overflow: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
-.history-preview pre {
-  margin: 0;
-  white-space: pre-wrap;
+.time-travel-bar {
+  flex: none;
+  padding: 10px 16px;
+  background: var(--background-secondary);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.time-travel-bar .slider {
+  width: 100%;
+  accent-color: var(--interactive-accent);
+}
+.time-travel-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 6px;
+  font-size: var(--font-ui-small);
+}
+.time-travel-label {
+  flex: 1;
+  min-width: 160px;
+  font-variant-numeric: tabular-nums;
+}
+.time-travel-count,
+.time-travel-changes {
+  color: var(--text-muted);
+}
+.time-travel-changes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.time-travel .markdown-preview-view {
+  padding-top: 20px;
+}
+/* Old versions are only for looking at. */
+.markdown-rendered.is-past a.internal-link,
+.markdown-rendered.is-past a.tag,
+.markdown-rendered.is-past .task-list-item-checkbox {
+  pointer-events: none;
+}
+.time-travel-diff {
   font-family: var(--font-monospace);
   font-size: var(--font-ui-small);
+}
+.diff-line {
+  display: flex;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.diff-sign {
+  flex: none;
+  width: 1.5em;
+  color: var(--text-muted);
+}
+.diff-line.is-added {
+  background: color-mix(in srgb, var(--color-green) 18%, transparent);
+}
+.diff-line.is-removed {
+  background: color-mix(in srgb, var(--color-red) 18%, transparent);
+}
+
+/* ---------- public sharing ---------- */
+
+.view-action.is-shared {
+  color: var(--text-accent);
+}
+.share-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.share-link input {
+  flex: 1;
+  min-width: 0;
+}
+.share-link button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.shared-note + .shared-note {
+  border-top: 1px solid var(--background-modifier-border);
+}
+.shared-note-page {
+  height: 100dvh;
+  overflow-y: auto;
+  background: var(--background-primary);
+}
+.shared-note-content {
+  max-width: var(--file-line-width);
+  margin: 0 auto;
+  padding: 40px 20px 80px;
+  font-family: var(--font-text);
+  font-size: var(--font-text-size);
+  line-height: var(--line-height-normal);
+  overflow-wrap: break-word;
+  user-select: text;
+}
+.shared-note-footer {
+  margin-top: 48px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
 }
 
 .prompt {

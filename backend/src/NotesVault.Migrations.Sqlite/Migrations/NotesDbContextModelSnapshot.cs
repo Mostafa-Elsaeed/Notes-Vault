@@ -15,7 +15,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224101408_ServerSync";
+    public override string LastMigrationId => "20261224150021_PublicSharing";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -417,6 +417,37 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("peer_user_aliases");
             });
 
+        modelBuilder.Entity("NotesVault.Data.PublicShare", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("EntryId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("PasswordHash")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Token")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EntryId")
+                    .IsUnique();
+
+                b.HasIndex("Token")
+                    .IsUnique();
+
+                b.ToTable("public_shares");
+            });
+
         modelBuilder.Entity("NotesVault.Data.ServerSetting", b =>
             {
                 b.Property<string>("Key")
@@ -645,6 +676,17 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("LinkId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("NotesVault.Data.PublicShare", b =>
+            {
+                b.HasOne("NotesVault.Data.VaultEntry", "Entry")
+                    .WithOne()
+                    .HasForeignKey("NotesVault.Data.PublicShare", "EntryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Entry");
             });
 
         modelBuilder.Entity("NotesVault.Data.Vault", b =>
