@@ -1617,3 +1617,92 @@ kbd {
   border-top: none;
   padding-bottom: 0;
 }
+
+/* ---------- GitHub sync ---------- */
+.gh-muted { color: var(--text-muted); }
+.gh-ok { color: var(--color-green); }
+.gh-error { color: var(--text-error); }
+.gh-spin { animation: gh-spin 1s linear infinite; }
+@keyframes gh-spin { to { transform: rotate(360deg); } }
+
+.gh-vault-list {
+  display: flex;
+  flex-direction: column;
+  margin: 18px 0 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.gh-vault-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  cursor: pointer;
+}
+.gh-vault-row + .gh-vault-row { border-top: 1px solid var(--background-modifier-border); }
+.gh-vault-row:hover { background: var(--background-modifier-hover); }
+.gh-vault-row.is-active {
+  background: var(--background-modifier-hover);
+  box-shadow: inset 3px 0 0 var(--interactive-accent);
+}
+.gh-vault-name { flex: 1; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+.gh-vault-repo { color: var(--text-muted); font-size: var(--font-ui-smaller); font-family: var(--font-monospace, monospace); }
+.gh-tag {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--background-modifier-border);
+  color: var(--text-muted);
+}
+
+.gh-panel {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 18px 20px 4px;
+  background: var(--background-secondary);
+}
+.gh-panel-title { font-weight: 600; font-size: 1.05em; margin-bottom: 10px; }
+.gh-steps { margin: 0 0 16px; padding-left: 20px; line-height: 1.6; color: var(--text-normal); }
+.gh-steps li { margin-bottom: 8px; }
+.gh-steps a { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+
+.gh-card { display: flex; align-items: flex-start; gap: 14px; padding-bottom: 14px; }
+.gh-card-icon { color: var(--interactive-accent); flex-shrink: 0; margin-top: 2px; }
+.gh-card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.gh-card-repo { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 1.1em; color: var(--text-normal); text-decoration: none; }
+.gh-card-repo:hover { text-decoration: underline; }
+.gh-card-meta { display: flex; align-items: center; gap: 10px; color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.gh-card-status { display: flex; align-items: flex-start; gap: 6px; font-size: var(--font-ui-smaller); line-height: 1.5; }
+.gh-card-status svg { flex-shrink: 0; margin-top: 2px; }
+.gh-card-status.is-error { color: var(--text-error); }
+.gh-card-status a { text-decoration: none; }
+.gh-sync-button { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+.gh-form { display: flex; flex-direction: column; gap: 14px; }
+.gh-field { display: flex; flex-direction: column; gap: 5px; flex: 1; }
+.gh-field > span { font-weight: 500; font-size: var(--font-ui-small, 14px); }
+.gh-field input, .gh-field select { width: 100%; }
+.gh-field small { color: var(--text-muted); font-size: 12px; }
+.gh-field-row { display: flex; gap: 14px; }
+.gh-panel .setting-actions { margin: 0 -20px; padding: 12px 20px; }
+
+.gh-ribbon { position: relative; }
+.gh-ribbon-dot {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-green);
+  box-shadow: 0 0 0 2px var(--background-secondary);
+}
+.gh-ribbon-dot.is-error { background: var(--text-error); }

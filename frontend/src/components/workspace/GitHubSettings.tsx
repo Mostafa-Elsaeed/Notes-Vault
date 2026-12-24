@@ -1,34 +1,26 @@
 "use client";
 
-// "GitHub sync" section of the settings modal: links the current vault to a GitHub repository.
+// "GitHub sync" section of the settings modal. Every vault links to its own repository: the list on top shows
+// all of the user's vaults and where each one syncs; the panel below sets up or manages the selected vault.
 
-import { useCallback, useEffect, useState } from "react";
+import { CircleAlert, CircleCheck, CircleDashed, ExternalLink, FolderGit2, GitBranch, RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
 import { api, type GitHubLink } from "@/lib/api";
+import { intervalLabel, setGitHubLink, refreshGitHub, SYNC_INTERVALS, syncGitHub, useGitHub } from "@/lib/githubSync";
 import { formatAgo } from "./AdminSettings";
-import { Setting } from "./ui";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
 
-const INTERVALS = [
-  { value: 0, label: "Only when I click Sync" },
-  { value: 5, label: "Every 5 minutes" },
-  { value: 15, label: "Every 15 minutes" },
-  { value: 30, label: "Every 30 minutes" },
-  { value: 60, label: "Every hour" },
-  { value: 360, label: "Every 6 hours" },
-  { value: 1440, label: "Once a day" },
-];
-
 /**
- * Saves pending edits, syncs the vault with GitHub and reports the result. When the sync changed files here,
- * the page reloads so every open note shows the new content.
+ * Saves pending edits, syncs a vault with GitHub and reports the result. When the sync changed files in the open
+ * vault, the page reloads so every open note shows the new content.
  */
-export async function runGitHubSync(ws: Workspace) {
+export async function runGitHubSync(ws: Workspace, vaultId = ws.vault.id) {
   await ws.saves.flush();
   try {
-    const result = await api.github.sync(ws.vault.id);
+    const result = await syncGitHub(vaultId);
     ws.notice(`GitHub sync: ${result.message}`);
     for (const warning of result.warnings.slice(0, 3)) ws.notice(warning);
-    if (result.pulled + result.deletedLocally + result.conflicts > 0) {
+    if (vaultId === ws.vault.id && result.pulled + result.deletedLocally + result.conflicts > 0) {
       setTimeout(() => location.reload(), 1200);
     }
     return true;
@@ -40,49 +32,187 @@ export async function runGitHubSync(ws: Workspace) {
 
 export function GitHubSettings() {
   const ws = useWorkspace();
-  const [link, setLink] = useState<GitHubLink | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [repository, setRepository] = useState("");
-  const [branch, setBranch] = useState("");
-  const [token, setToken] = useState("");
-  const [interval, setSyncInterval] = useState(15);
-  const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState(ws.vault.id);
+  const vault = ws.vaults.find((v) => v.id === selected) ?? ws.vault;
+
+  return (
+    <>
+      <h2>GitHub sync</h2>
+      <p className="setting-item-description">
+        Keep a vault in a GitHub repository and edit it anywhere, including from Obsidian with the Obsidian Git plugin.
+        Changes go both ways. <b>Each vault has its own repository</b>, so &quot;Work&quot; and &quot;Personal&quot; can
+        sync to different repositories.
+      </p>
+
+      <div className="gh-vault-list" role="tablist" aria-label="Vaults">
+        {ws.vaults.map((v) => (
+          <VaultRow key={v.id} id={v.id} name={v.name} current={v.id === ws.vault.id} active={v.id === selected} onSelect={() => setSelected(v.id)} />
+        ))}
+      </div>
+
+      <VaultPanel key={vault.id} vaultId={vault.id} vaultName={vault.name} />
+    </>
+  );
+}
+
+function StatusIcon({ link, syncing, size = 14 }: { link: GitHubLink | null; syncing?: boolean; size?: number }) {
+  if (syncing) return <RefreshCw size={size} className="gh-spin gh-muted" />;
+  if (!link?.linked) return <CircleDashed size={size} className="gh-muted" />;
+  if (link.lastSyncOk === false) return <CircleAlert size={size} className="gh-error" />;
+  return <CircleCheck size={size} className={link.lastSyncAt ? "gh-ok" : "gh-muted"} />;
+}
+
+function VaultRow(props: { id: string; name: string; current: boolean; active: boolean; onSelect: () => void }) {
+  const { link, syncing } = useGitHub(props.id);
+  return (
+    <button
+      role="tab"
+      aria-selected={props.active}
+      className={`gh-vault-row${props.active ? " is-active" : ""}`}
+      onClick={props.onSelect}
+    >
+      <StatusIcon link={link} syncing={syncing} />
+      <span className="gh-vault-name">
+        {props.name}
+        {props.current && <span className="gh-tag">open</span>}
+      </span>
+      <span className="gh-vault-repo">{link?.linked ? `${link.owner}/${link.repo}` : "Not linked"}</span>
+    </button>
+  );
+}
+
+function VaultPanel({ vaultId, vaultName }: { vaultId: string; vaultName: string }) {
+  const ws = useWorkspace();
+  const { link, error: loadError, syncing } = useGitHub(vaultId);
+  const [editing, setEditing] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
-  const load = useCallback(() => {
-    api.github.get(ws.vault.id).then(
-      (value) => {
-        setLink(value);
-        setNow(Date.now());
-        if (value.linked) {
-          setRepository(`${value.owner}/${value.repo}`);
-          setBranch(value.branch ?? "");
-          setSyncInterval(value.intervalMinutes);
-        }
-      },
-      (e: Error) => setError(e.message),
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  if (loadError && !link) return <p className="setting-error">{loadError}</p>;
+  if (!link) return <p className="setting-item-description">Loading…</p>;
+
+  if (!link.linked) {
+    return (
+      <div className="gh-panel">
+        <div className="gh-panel-title">Link &quot;{vaultName}&quot; to GitHub</div>
+        <ol className="gh-steps">
+          <li>
+            <b>Create a repository</b> on GitHub for this vault. A new, empty, private repository is best.{" "}
+            <a href="https://github.com/new" target="_blank" rel="noreferrer">
+              New repository <ExternalLink size={12} />
+            </a>
+          </li>
+          <li>
+            <b>Create a fine-grained token.</b> Under <i>Repository access</i> choose <i>Only select repositories</i> and pick
+            that repository. Under <i>Permissions → Contents</i> choose <i>Read and write</i>.{" "}
+            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">
+              New token <ExternalLink size={12} />
+            </a>
+          </li>
+          <li>
+            <b>Enter both below.</b> The first sync copies the vault to the repository, or the repository into the vault.
+          </li>
+        </ol>
+        <LinkForm vaultId={vaultId} link={link} onDone={() => setEditing(false)} />
+      </div>
     );
-  }, [ws.vault.id]);
-  useEffect(load, [load]);
+  }
+
+  const repoUrl = link.repoUrl ?? `https://github.com/${link.owner}/${link.repo}`;
+  const failed = link.lastSyncOk === false;
+  return (
+    <div className="gh-panel">
+      <div className="gh-card">
+        <FolderGit2 size={28} className="gh-card-icon" />
+        <div className="gh-card-main">
+          <a className="gh-card-repo" href={repoUrl} target="_blank" rel="noreferrer">
+            {link.owner}/{link.repo} <ExternalLink size={13} />
+          </a>
+          <div className="gh-card-meta">
+            <span className="gh-tag">{link.branch}</span>
+            <span>{intervalLabel(link.intervalMinutes)}</span>
+          </div>
+          <div className={`gh-card-status${failed ? " is-error" : ""}`}>
+            <StatusIcon link={link} syncing={syncing} />
+            <span>
+              {syncing
+                ? "Syncing…"
+                : link.lastSyncAt
+                  ? `${failed ? "Last sync failed" : "Synced"} ${formatAgo(link.lastSyncAt, now)}`
+                  : "Not synced yet"}
+              {!syncing && link.lastMessage && <span className="gh-muted"> · {link.lastMessage}</span>}
+              {!syncing && !failed && link.lastCommitSha && (
+                <a className="gh-muted" href={`${repoUrl}/commit/${link.lastCommitSha}`} target="_blank" rel="noreferrer">
+                  {" "}
+                  · {link.lastCommitSha.slice(0, 7)}
+                </a>
+              )}
+            </span>
+          </div>
+        </div>
+        <button className="mod-cta gh-sync-button" disabled={syncing} onClick={() => void runGitHubSync(ws, vaultId)}>
+          <RefreshCw size={14} className={syncing ? "gh-spin" : undefined} />
+          {syncing ? "Syncing…" : "Sync now"}
+        </button>
+      </div>
+
+      {editing ? (
+        <LinkForm vaultId={vaultId} link={link} onDone={() => setEditing(false)} />
+      ) : (
+        <div className="setting-actions">
+          <button
+            className="mod-warning"
+            onClick={async () => {
+              const ok = await ws.askConfirm(
+                `Unlink "${vaultName}" from GitHub?`,
+                "Syncing stops and the saved token is deleted. Files stay in the vault and in the repository.",
+                "Unlink",
+              );
+              if (!ok) return;
+              await api.github.unlink(vaultId);
+              await refreshGitHub(vaultId);
+            }}
+          >
+            Unlink
+          </button>
+          <button onClick={() => setEditing(true)}>Change settings</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LinkForm({ vaultId, link, onDone }: { vaultId: string; link: GitHubLink; onDone: () => void }) {
+  const ws = useWorkspace();
+  const [repository, setRepository] = useState(link.linked ? `${link.owner}/${link.repo}` : "");
+  const [branch, setBranch] = useState(link.branch ?? "");
+  const [token, setToken] = useState("");
+  const [interval, setSyncInterval] = useState(link.linked ? link.intervalMinutes : 15);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const saved = await api.github.save(ws.vault.id, {
+      const saved = await api.github.save(vaultId, {
         repository,
         branch: branch || undefined,
         token: token || undefined,
         intervalMinutes: interval,
       });
-      setToken("");
-      setLink(saved);
-      setBranch(saved.branch ?? "");
-      ws.notice(link?.linked ? "GitHub settings saved." : `Linked to ${saved.owner}/${saved.repo}. Syncing…`);
-      if (!link?.linked) {
-        await runGitHubSync(ws);
-        load();
+      setGitHubLink(vaultId, saved);
+      onDone();
+      if (link.linked) {
+        ws.notice("GitHub settings saved.");
+      } else {
+        ws.notice(`Linked to ${saved.owner}/${saved.repo}. Syncing…`);
+        await runGitHubSync(ws, vaultId);
       }
     } catch (err) {
       setError((err as Error).message);
@@ -91,103 +221,84 @@ export function GitHubSettings() {
     }
   };
 
-  const sync = async () => {
-    setBusy(true);
-    await runGitHubSync(ws);
-    setBusy(false);
-    load();
-  };
-
-  const unlink = async () => {
-    if (
-      !(await ws.askConfirm(
-        "Unlink from GitHub?",
-        "Automatic syncing stops and the saved token is deleted. Files stay in the vault and in the repository.",
-        "Unlink",
-      ))
-    )
-      return;
-    await api.github.unlink(ws.vault.id);
-    setRepository("");
-    setBranch("");
-    setToken("");
-    load();
-  };
-
-  if (!link && !error) return <p className="setting-item-description">Loading…</p>;
-
   return (
-    <>
-      <h2>GitHub sync</h2>
-      <p className="setting-item-description">
-        Keep <b>{ws.vault.name}</b> in a GitHub repository, like the Obsidian Git plugin. Changes go both ways: edits made here
-        are committed to GitHub, and commits made elsewhere (another device, Obsidian Git, github.com) come back here. When a note
-        changed on both sides, this vault&apos;s version is kept and GitHub&apos;s is saved next to it as a &quot;conflict&quot; copy.
-      </p>
-
-      {link?.linked && (
-        <Setting
-          name="Status"
-          description={
-            link.lastSyncAt ? `Last sync ${formatAgo(link.lastSyncAt, now)}${link.lastCommitSha ? ` · ${link.lastCommitSha.slice(0, 7)}` : ""}` : "Not synced yet"
-          }
-        >
-          {link.lastMessage && <span className={link.lastSyncOk === false ? "setting-error" : "setting-value"}>{link.lastMessage}</span>}
-          <button className="mod-cta" disabled={busy} onClick={sync}>
-            {busy ? "Syncing…" : "Sync now"}
-          </button>
-        </Setting>
-      )}
-
-      <form onSubmit={save}>
-        <Setting name="Repository" description="owner/name or the repository's github.com URL. A new, empty repository works too.">
-          <input
-            className="setting-input"
-            required
-            placeholder="you/my-notes"
-            spellCheck={false}
-            value={repository}
-            onChange={(e) => setRepository(e.target.value)}
-          />
-        </Setting>
-        <Setting name="Branch" description="Leave empty for the repository's default branch.">
-          <input className="setting-input" placeholder="main" spellCheck={false} value={branch} onChange={(e) => setBranch(e.target.value)} />
-        </Setting>
-        <Setting
-          name="Personal access token"
-          description="On GitHub: Settings → Developer settings → Fine-grained tokens. Give it access to this repository only, with Contents: Read and write. It is stored encrypted on this server."
-        >
-          <input
-            className="setting-input"
-            type="password"
-            autoComplete="off"
-            required={!link?.linked}
-            placeholder={link?.linked ? "Saved (enter a new one to replace it)" : "github_pat_…"}
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-          />
-        </Setting>
-        <Setting name="Sync automatically">
+    <form className="gh-form" onSubmit={save}>
+      <label className="gh-field">
+        <span>Repository</span>
+        <input required placeholder="you/my-notes  or  https://github.com/you/my-notes" spellCheck={false} value={repository} onChange={(e) => setRepository(e.target.value)} />
+      </label>
+      <label className="gh-field">
+        <span>Personal access token</span>
+        <input
+          type="password"
+          autoComplete="off"
+          required={!link.linked}
+          placeholder={link.linked ? "Saved. Enter a new one only to replace it" : "github_pat_…"}
+          value={token}
+          onChange={(e) => setToken(e.target.value)}
+        />
+        <small>Stored encrypted on this server and never shown again.</small>
+      </label>
+      <div className="gh-field-row">
+        <label className="gh-field">
+          <span>Branch</span>
+          <input placeholder="Default branch" spellCheck={false} value={branch} onChange={(e) => setBranch(e.target.value)} />
+        </label>
+        <label className="gh-field">
+          <span>Sync automatically</span>
           <select className="dropdown" value={interval} onChange={(e) => setSyncInterval(Number(e.target.value))}>
-            {INTERVALS.map((i) => (
+            {SYNC_INTERVALS.map((i) => (
               <option key={i.value} value={i.value}>
                 {i.label}
               </option>
             ))}
           </select>
-        </Setting>
-        {error && <p className="setting-error">{error}</p>}
-        <div className="setting-actions">
-          {link?.linked && (
-            <button type="button" className="mod-warning" onClick={unlink} disabled={busy}>
-              Unlink
-            </button>
-          )}
-          <button type="submit" className="mod-cta" disabled={busy}>
-            {link?.linked ? "Save" : "Link and sync"}
+        </label>
+      </div>
+      {error && <p className="setting-error">{error}</p>}
+      <div className="setting-actions">
+        {link.linked && (
+          <button type="button" onClick={onDone} disabled={busy}>
+            Cancel
           </button>
-        </div>
-      </form>
-    </>
+        )}
+        <button type="submit" className="mod-cta" disabled={busy}>
+          {busy ? "Checking…" : link.linked ? "Save" : "Link and sync"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Left ribbon button: syncs the open vault with GitHub, or opens the GitHub settings when the vault is not linked
+ * yet. A dot shows the state of the last sync.
+ */
+export function GitHubRibbonButton({ onSetup }: { onSetup: () => void }) {
+  const ws = useWorkspace();
+  const { link, syncing } = useGitHub(ws.vault.id);
+  const [now, setNow] = useState(() => Date.now());
+  const linked = !!link?.linked;
+  const failed = linked && link?.lastSyncOk === false;
+  const label = !linked
+    ? "GitHub sync: set up for this vault"
+    : syncing
+      ? `Syncing with ${link!.owner}/${link!.repo}…`
+      : `Sync with GitHub (${link!.owner}/${link!.repo})${
+          link!.lastSyncAt ? ` · ${failed ? "last sync failed" : "synced"} ${formatAgo(link!.lastSyncAt, now)}` : ""
+        }`;
+
+  return (
+    <button
+      className="clickable-icon side-dock-ribbon-action gh-ribbon"
+      aria-label={label}
+      title={label}
+      disabled={syncing}
+      onMouseEnter={() => setNow(Date.now())}
+      onClick={() => (linked ? void runGitHubSync(ws) : onSetup())}
+    >
+      {syncing ? <RefreshCw size={18} className="gh-spin" /> : <GitBranch size={18} />}
+      {linked && !syncing && <span className={`gh-ribbon-dot${failed ? " is-error" : ""}`} />}
+    </button>
   );
 }

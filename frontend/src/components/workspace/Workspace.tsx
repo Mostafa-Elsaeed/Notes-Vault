@@ -25,7 +25,7 @@ import { FileExplorer } from "./FileExplorer";
 import { useVaultSnapshot } from "./hooks";
 import { NoteView } from "./NoteView";
 import { Prompt } from "./Prompt";
-import { runGitHubSync } from "./GitHubSettings";
+import { GitHubRibbonButton, runGitHubSync } from "./GitHubSettings";
 import { SettingsModal, type Section } from "./SettingsModal";
 import { RightSidebar, SearchView, TagsView } from "./Sidebars";
 import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeItem, Notices } from "./ui";
@@ -440,6 +440,7 @@ export function Workspace({
                 <button className="clickable-icon side-dock-ribbon-action" aria-label="Open command palette" title="Open command palette" onClick={() => setPrompt("commands")}>
                   <Terminal size={18} />
                 </button>
+                <GitHubRibbonButton onSetup={() => setSettingsOpen("github")} />
               </div>
               <div className="side-dock-settings">
                 <button className="clickable-icon side-dock-ribbon-action" aria-label="Help" title="Keyboard shortcuts: Ctrl+P commands, Ctrl+O switch file, Ctrl+N new note, Ctrl+E reading view" onClick={() => setPrompt("commands")}>
