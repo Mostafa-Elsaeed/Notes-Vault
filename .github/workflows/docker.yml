@@ -62,6 +62,11 @@ jobs:
       - uses: docker/setup-buildx-action@v4
       - name: Version
         run: echo "VERSION=$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - name: Image names
+        # Registries need lowercase names; the owner and Docker Hub user may contain capitals.
+        run: |
+          echo "IMAGE=${IMAGE,,}" >> "$GITHUB_ENV"
+          echo "DOCKERHUB_REPO=${DOCKERHUB_REPO,,}" >> "$GITHUB_ENV"
 
       - name: Build image
         uses: docker/build-push-action@v7
@@ -154,6 +159,10 @@ jobs:
           pattern: digest-*
           merge-multiple: true
       - uses: docker/setup-buildx-action@v4
+      - name: Image names
+        run: |
+          echo "IMAGE=${IMAGE,,}" >> "$GITHUB_ENV"
+          echo "DOCKERHUB_REPO=${DOCKERHUB_REPO,,}" >> "$GITHUB_ENV"
 
       - name: Image tags
         id: meta
