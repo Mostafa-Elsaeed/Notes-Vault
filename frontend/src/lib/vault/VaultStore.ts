@@ -1,9 +1,31 @@
 import { api, ApiError, type EntryStat, type FileContent } from "@/lib/api";
+import {
+  decryptBytes,
+  decryptText,
+  encryptBytes,
+  encryptText,
+  isBeingRemoved,
+  isEncryptedBytes,
+  isEncryptedText,
+  LOCK_FILE,
+  makeLock,
+  markRemoving,
+  openLock,
+} from "./crypto";
 import { Events } from "./events";
 import { parseLinktext, parseMetadata, type CachedMetadata } from "./metadata";
 import { basename, extension, isHidden, isMarkdown, isSameOrInside, join, key, parentOf, stem } from "./paths";
 
 export type { EntryStat };
+
+/** Said when something needs a locked folder's files while it is locked. */
+export class FolderLocked extends Error {
+  constructor(folder: string) {
+    super(`"${basename(folder)}" is locked. Unlock it first.`);
+  }
+}
+
+type Progress = (done: number, total: number) => void;
 
 /**
  * Client-side view of one vault, modelled on Obsidian's `Vault` + `MetadataCache`:
@@ -22,6 +44,12 @@ export class VaultStore extends Events {
   resolvedLinks: Record<string, Record<string, number>> = {};
   unresolvedLinks: Record<string, Record<string, number>> = {};
   loaded = false;
+  /** Keys of the locked folders that are open now, by folder. Only ever in memory: closing or reloading the page locks them. */
+  private keys = new Map<string, Uint8Array>();
+  /** Folders about to be locked: closed on screen, while the last changes are still being saved. */
+  private closing = new Set<string>();
+  /** Decrypted pictures, as addresses the browser can show. "" while one is being loaded. */
+  private pictures = new Map<string, string>();
 
   constructor(
     public readonly id: string,
@@ -50,17 +78,298 @@ export class VaultStore extends Events {
     const entries = await api.files.list(this.id);
     this.stats = new Map(entries.map((e) => [key(e.path), e]));
 
-    const notes = entries.filter((e) => e.kind === "file" && isMarkdown(e.path) && !isHidden(e.path));
-    await runLimited(notes, 6, async (e) => {
-      const file = await api.files.read(this.id, e.path);
-      this.contents.set(key(e.path), file.content);
-      this.metadata.set(key(e.path), parseMetadata(file.content));
-    });
+    await this.loadNotes(entries.filter((e) => !this.lockOf(e.path)));
 
     this.rebuildLinks();
     this.loaded = true;
     this.changed();
     this.trigger("resolved");
+  }
+
+  private async loadNotes(entries: EntryStat[]) {
+    const notes = entries.filter((e) => e.kind === "file" && isMarkdown(e.path) && !isHidden(e.path));
+    await runLimited(notes, 6, async (e) => {
+      const { content } = await this.fetchText(e.path);
+      this.contents.set(key(e.path), content);
+      this.metadata.set(key(e.path), parseMetadata(content));
+    });
+  }
+
+  // ---------- locked folders ----------
+
+  /** The locked folder that a path is in (or is itself), open or not. */
+  lockOf(path: string): string | null {
+    const parts = path.split("/");
+    for (let i = parts.length; i > 0; i--) {
+      const folder = parts.slice(0, i).join("/");
+      if (this.stats.has(key(join(folder, LOCK_FILE)))) return folder;
+    }
+    return null;
+  }
+
+  /** In a locked folder that is not open now. */
+  isClosed(path: string) {
+    const lock = this.lockOf(path);
+    return lock !== null && (!this.keys.has(key(lock)) || this.closing.has(key(lock)));
+  }
+
+  hasOpenFolders() {
+    return this.keys.size > this.closing.size;
+  }
+
+  openFolders() {
+    return [...this.keys.keys()].filter((k) => !this.closing.has(k)).map((k) => this.getEntry(k)?.path ?? k);
+  }
+
+  /** A folder can be locked unless it is in a locked folder, or has one in it. */
+  canLock(folder: string) {
+    return !this.lockOf(folder) && !this.locksInside(folder);
+  }
+
+  private locksInside(folder: string) {
+    return this.getAllEntries().some((e) => basename(e.path) === LOCK_FILE && isSameOrInside(e.path, folder));
+  }
+
+  /** The key for a path; null when it is not in a locked folder. */
+  private keyFor(path: string) {
+    const lock = this.lockOf(path);
+    if (!lock) return null;
+    const found = this.keys.get(key(lock));
+    if (!found) throw new FolderLocked(lock);
+    return found;
+  }
+
+  /** Encrypts everything in a folder. It stays open until it is locked again. */
+  async addLock(folder: string, passphrase: string, onProgress?: Progress) {
+    if (!this.canLock(folder)) throw new Error("A locked folder cannot be inside another one.");
+    const { key: folderKey, file } = await makeLock(passphrase);
+    // Version 0: only if there is no such file, in case another device is locking this folder too.
+    const stat = await api.files.write(this.id, join(folder, LOCK_FILE), file, 0);
+    this.keys.set(key(folder), folderKey);
+    this.stats.set(key(stat.path), { ...stat, kind: "file", binary: false });
+    // From here on the server takes only encrypted files. If this is interrupted, opening the folder goes on with it.
+    try {
+      await this.encryptFolder(folder, folderKey, onProgress);
+    } finally {
+      this.afterChange();
+      this.trigger("lock", folder);
+    }
+  }
+
+  async unlock(folder: string, passphrase: string, onProgress?: Progress) {
+    const lockFile = await api.files.read(this.id, join(folder, LOCK_FILE));
+    const folderKey = await openLock(lockFile.content, passphrase);
+    // Taking the lock off was interrupted: the folder is still locked, so what was decrypted is encrypted again.
+    if (isBeingRemoved(lockFile.content)) {
+      await api.files.write(this.id, lockFile.path, markRemoving(lockFile.content, false), lockFile.version);
+    }
+    this.keys.set(key(folder), folderKey);
+    this.closing.delete(key(folder));
+    let problem: unknown = null;
+    try {
+      // Another device may have added files. Readable ones can come in from GitHub or a linked server.
+      await this.relist(folder);
+      await this.encryptFolder(folder, folderKey, onProgress);
+    } catch (e) {
+      problem = e;
+    }
+    await this.loadNotes(this.inside(folder));
+    this.afterChange();
+    if (problem) throw new Error(`The folder is open, but not all of its files are encrypted yet: ${(problem as Error).message}`);
+  }
+
+  /**
+   * Locks an open folder again. `save` stores what the views still hold when they close; the key is needed until then.
+   * When it fails (returns false), the folder stays open.
+   */
+  async lock(folder: string, save: () => Promise<boolean>) {
+    const k = key(folder);
+    if (!this.keys.has(k) || this.closing.has(k)) return true;
+    this.closing.add(k);
+    this.changed();
+    // The views close now; a whiteboard hands over its last lines while it does.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const saved = await save().catch(() => false);
+    this.closing.delete(k);
+    if (saved) {
+      this.keys.delete(k);
+      for (const e of this.inside(folder)) this.forget(e.path);
+    }
+    this.afterChange();
+    return saved;
+  }
+
+  async changePassphrase(folder: string, current: string, next: string) {
+    const path = join(folder, LOCK_FILE);
+    const lockFile = await api.files.read(this.id, path);
+    const { file } = await makeLock(next, await openLock(lockFile.content, current));
+    await api.files.write(this.id, path, file, lockFile.version);
+  }
+
+  /** Decrypts everything in a folder for good. */
+  async removeLock(folder: string, passphrase: string, onProgress?: Progress) {
+    const path = join(folder, LOCK_FILE);
+    const lockFile = await api.files.read(this.id, path);
+    const folderKey = await openLock(lockFile.content, passphrase);
+    await api.files.write(this.id, path, markRemoving(lockFile.content, true), lockFile.version);
+    this.keys.set(key(folder), folderKey);
+    try {
+      await this.relist(folder);
+      await this.convert(
+        folder,
+        (text) => (isEncryptedText(text) ? decryptText(folderKey, text) : null),
+        (bytes) => (isEncryptedBytes(bytes) ? decryptBytes(folderKey, bytes) : null),
+        onProgress,
+      );
+      // Last: the server refuses this while anything is still encrypted.
+      await api.files.remove(this.id, path);
+      this.stats.delete(key(path));
+      this.keys.delete(key(folder));
+      for (const e of this.inside(folder)) this.dropPicture(e.path);
+      await this.loadNotes(this.inside(folder));
+    } finally {
+      this.afterChange();
+    }
+    for (const e of this.inside(folder)) this.trigger("create", e);
+  }
+
+  private async relist(folder: string) {
+    const now = (await api.files.list(this.id)).filter((e) => isSameOrInside(e.path, folder));
+    const paths = new Set(now.map((e) => key(e.path)));
+    for (const e of this.getAllEntries()) {
+      if (isSameOrInside(e.path, folder) && !paths.has(key(e.path))) {
+        this.stats.delete(key(e.path));
+        this.forget(e.path);
+      }
+    }
+    for (const e of now) this.stats.set(key(e.path), e);
+  }
+
+  /** Forgets every key and decrypted picture, when the vault is closed. */
+  dispose() {
+    for (const k of [...this.pictures.keys()]) this.dropPicture(k);
+    this.keys.clear();
+  }
+
+  private inside(folder: string) {
+    return this.getAllEntries().filter((e) => e.kind === "file" && isSameOrInside(e.path, folder) && basename(e.path) !== LOCK_FILE);
+  }
+
+  private encryptFolder(folder: string, folderKey: Uint8Array, onProgress?: Progress) {
+    return this.convert(
+      folder,
+      (text) => (isEncryptedText(text) ? null : encryptText(folderKey, text)),
+      (bytes) => (isEncryptedBytes(bytes) ? null : encryptBytes(folderKey, bytes)),
+      onProgress,
+    );
+  }
+
+  /** Rewrites the files of a folder. The functions return null for a file that is right already. */
+  private async convert(folder: string, text: (t: string) => string | null, bytes: (b: Uint8Array) => Uint8Array | null, onProgress?: Progress) {
+    const files = this.inside(folder);
+    let done = 0;
+    let problem: unknown = null;
+    onProgress?.(0, files.length);
+    const queue = [...files];
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        for (let e = queue.shift(); e && !problem; e = queue.shift()) {
+          try {
+            await this.convertFile(e, text, bytes);
+          } catch (error) {
+            problem ??= error;
+          }
+          onProgress?.(++done, files.length);
+        }
+      }),
+    );
+    if (problem) throw problem;
+  }
+
+  private async convertFile(e: EntryStat, text: (t: string) => string | null, bytes: (b: Uint8Array) => Uint8Array | null) {
+    if (e.binary) {
+      const next = bytes(await this.fetchRaw(e.path));
+      if (next) this.stats.set(key(e.path), await api.files.writeRaw(this.id, e.path, next.slice().buffer));
+      return;
+    }
+    for (let attempt = 0; ; attempt++) {
+      const file = await api.files.read(this.id, e.path);
+      const next = text(file.content);
+      if (next === null) return;
+      try {
+        const saved = await api.files.write(this.id, e.path, next, file.version);
+        this.stats.set(key(e.path), { ...saved, kind: "file", binary: false });
+        return;
+      } catch (error) {
+        // Changed in the meantime by another device: take the new text.
+        if (!(error instanceof ApiError && error.status === 409) || attempt === 2) throw error;
+      }
+    }
+  }
+
+  private forget(path: string) {
+    this.contents.delete(key(path));
+    this.metadata.delete(key(path));
+    this.dropPicture(path);
+  }
+
+  private dropPicture(path: string) {
+    const url = this.pictures.get(key(path));
+    if (url) URL.revokeObjectURL(url);
+    this.pictures.delete(key(path));
+  }
+
+  private async fetchText(path: string): Promise<FileContent> {
+    const folderKey = this.keyFor(path);
+    const file = await api.files.read(this.id, path);
+    return folderKey ? { ...file, content: decryptText(folderKey, file.content) } : file;
+  }
+
+  private async fetchRaw(path: string) {
+    const response = await fetch(api.files.rawUrl(this.id, path), { credentials: "same-origin" });
+    if (!response.ok) throw new Error(`Could not read "${basename(path)}".`);
+    return new Uint8Array(await response.arrayBuffer());
+  }
+
+  /** The bytes of a file, decrypted when it is in a locked folder. */
+  async readBytes(path: string) {
+    const folderKey = this.keyFor(path);
+    const bytes = await this.fetchRaw(path);
+    if (!folderKey) return bytes;
+    // A text file (an .svg, for example) comes as its encrypted text.
+    if (this.getEntry(path)?.binary === false) return new TextEncoder().encode(decryptText(folderKey, new TextDecoder().decode(bytes)));
+    return decryptBytes(folderKey, bytes);
+  }
+
+  /** An older version of a file. */
+  async readRevision(path: string, id: string) {
+    const folderKey = this.keyFor(path);
+    const { content } = await api.files.revision(this.id, id);
+    return folderKey ? decryptText(folderKey, content) : content;
+  }
+
+  /**
+   * Where to show a picture from. One in a locked folder is decrypted first: until that is done this is an empty
+   * picture, and then the views are told to look again.
+   */
+  fileUrl(path: string) {
+    if (!this.lockOf(path)) return api.files.rawUrl(this.id, path);
+    const k = key(path);
+    if (this.isClosed(path)) return EMPTY_PICTURE;
+    const known = this.pictures.get(k);
+    if (known === undefined) {
+      this.pictures.set(k, "");
+      this.readBytes(path).then(
+        (bytes) => {
+          // Locked again in the meantime.
+          if (this.pictures.get(k) !== "" || this.isClosed(path)) return;
+          this.pictures.set(k, URL.createObjectURL(new Blob([bytes.slice()], { type: safeType(path) })));
+          this.changed();
+        },
+        (error) => console.error("Could not open", path, error),
+      );
+    }
+    return known || EMPTY_PICTURE;
   }
 
   // ---------- queries ----------
@@ -78,9 +387,11 @@ export class VaultStore extends Events {
     return [...this.stats.values()];
   }
 
-  /** Visible files and folders (what the file explorer shows). */
+  /** Visible files and folders (what the file explorer shows). Of a locked folder that is not open, only the folder. */
   getVisibleEntries() {
-    return this.getAllEntries().filter((e) => !isHidden(e.path));
+    const all = this.getAllEntries();
+    const closed = all.filter((e) => basename(e.path) === LOCK_FILE && this.isClosed(e.path)).map((e) => key(parentOf(e.path)) + "/");
+    return all.filter((e) => !isHidden(e.path) && !closed.some((c) => key(e.path).startsWith(c)));
   }
 
   getFiles() {
@@ -100,9 +411,10 @@ export class VaultStore extends Events {
   }
 
   async read(path: string) {
+    this.keyFor(path); // throws while it is locked
     const cached = this.contents.get(key(path));
     if (cached !== undefined) return cached;
-    const file = await api.files.read(this.id, path);
+    const file = await this.fetchText(path);
     this.contents.set(key(path), file.content);
     return file.content;
   }
@@ -110,7 +422,7 @@ export class VaultStore extends Events {
   /** Gets the text from the server, in case another device has changed it. Save pending changes first. */
   async refresh(path: string): Promise<string> {
     const before = this.getEntry(path)?.version;
-    const file = await api.files.read(this.id, path);
+    const file = await this.fetchText(path);
     // Saved here in the meantime: what was read is old already.
     if (this.getEntry(path)?.version !== before) return this.contents.get(key(path)) ?? this.refresh(path);
     this.contents.set(key(path), file.content);
@@ -126,6 +438,8 @@ export class VaultStore extends Events {
     const target = parseLinktext(linkpath).path;
     if (!target) return this.getEntry(sourcePath);
 
+    // With locked folders that are not open: a link to a note in one must not look like a link to a new note.
+    const files = () => this.getAllEntries().filter((e) => e.kind === "file" && !isHidden(e.path));
     const withMd = extension(target) ? target : `${target}.md`;
     const candidates = [withMd, target];
     const relativeBase = parentOf(sourcePath);
@@ -136,11 +450,11 @@ export class VaultStore extends Events {
 
     if (target.includes("/")) {
       const suffix = key("/" + withMd);
-      return this.getFiles().find((f) => key("/" + f.path).endsWith(suffix));
+      return files().find((f) => key("/" + f.path).endsWith(suffix));
     }
 
     const wantedName = key(basename(withMd));
-    const matches = this.getFiles().filter((f) => key(basename(f.path)) === wantedName);
+    const matches = files().filter((f) => key(basename(f.path)) === wantedName);
     if (matches.length <= 1) return matches[0];
     return (
       matches.find((f) => key(parentOf(f.path)) === key(relativeBase)) ??
@@ -169,7 +483,9 @@ export class VaultStore extends Events {
 
   getTags() {
     const counts = new Map<string, number>();
-    for (const meta of this.metadata.values()) {
+    for (const [path, meta] of this.metadata) {
+      // The tag list belongs to search, which leaves locked folders out.
+      if (this.lockOf(path)) continue;
       for (const { tag } of meta.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
     }
     return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
@@ -188,7 +504,8 @@ export class VaultStore extends Events {
 
   async create(path: string, content = "") {
     if (this.exists(path)) throw new ApiError(409, `"${path}" already exists.`);
-    const file = await api.files.write(this.id, path, content);
+    const folderKey = this.keyFor(path);
+    const file = await api.files.write(this.id, path, folderKey ? encryptText(folderKey, content) : content);
     this.ensureFoldersLocally(file.path);
     const stat: EntryStat = { ...file, kind: "file", binary: false };
     this.stats.set(key(file.path), stat);
@@ -201,7 +518,10 @@ export class VaultStore extends Events {
   /** `keepRevision`: always keep the overwritten text as a version (for restoring an older one). */
   async modify(path: string, content: string, { keepRevision = false } = {}) {
     const stat = this.getEntry(path);
-    const file = await api.files.write(this.id, path, content, stat?.version, keepRevision);
+    const folderKey = this.keyFor(path);
+    // The server cannot see that nothing has changed: encrypting the same text gives a different result every time.
+    if (folderKey && stat && !keepRevision && this.contents.get(key(path)) === content) return stat;
+    const file = await api.files.write(this.id, path, folderKey ? encryptText(folderKey, content) : content, stat?.version, keepRevision);
     const updated: EntryStat = { ...file, kind: "file", binary: false };
     this.stats.set(key(file.path), updated);
     this.indexContent(file.path, content);
@@ -224,7 +544,16 @@ export class VaultStore extends Events {
 
   async upload(folder: string, file: File) {
     const path = this.getAvailablePath(folder, stem(file.name), extension(file.name));
-    return this.receiveFile(await api.files.writeRaw(this.id, path, file));
+    return this.writeBytes(path, file);
+  }
+
+  async writeBytes(path: string, data: Blob | ArrayBuffer) {
+    const folderKey = this.keyFor(path);
+    if (folderKey) {
+      data = encryptBytes(folderKey, new Uint8Array(data instanceof Blob ? await data.arrayBuffer() : data)).buffer as ArrayBuffer;
+    }
+    this.dropPicture(path);
+    return this.receiveFile(await api.files.writeRaw(this.id, path, data));
   }
 
   /** Takes over an attachment that is on the server already. */
@@ -238,6 +567,7 @@ export class VaultStore extends Events {
   }
 
   async createFolder(path: string) {
+    this.keyFor(path);
     const stat = await api.files.createFolder(this.id, path);
     this.ensureFoldersLocally(stat.path);
     this.stats.set(key(stat.path), stat);
@@ -247,6 +577,12 @@ export class VaultStore extends Events {
   }
 
   async rename(from: string, to: string) {
+    // The folder that goes with a lock takes it along; everything else in it is encrypted for that folder only.
+    const source = this.lockOf(from);
+    const outer = source !== null && key(source) === key(from) ? null : source;
+    const target = parentOf(to) ? this.lockOf(parentOf(to)) : null;
+    if (key(outer ?? "") !== key(target ?? "")) return this.moveAcross(from, to);
+    this.renameLocks(from, to);
     const stat = await api.files.rename(this.id, from, to);
     this.ensureFoldersLocally(stat.path);
 
@@ -273,13 +609,49 @@ export class VaultStore extends Events {
     return stat;
   }
 
+  /** Moves into or out of a locked folder: every file is encrypted or decrypted on the way, and starts a new history. */
+  private async moveAcross(from: string, to: string) {
+    const entry = this.getEntry(from);
+    if (!entry) throw new ApiError(404, `"${from}" does not exist.`);
+    if (entry.kind === "folder" && this.locksInside(from)) throw new Error("A locked folder cannot be inside another one.");
+    if (this.exists(to)) throw new ApiError(409, `"${to}" already exists.`);
+    if (this.isClosed(from)) throw new FolderLocked(this.lockOf(from)!);
+    if (this.isClosed(to)) throw new FolderLocked(this.lockOf(to)!);
+    const all = this.getAllEntries().filter((e) => isSameOrInside(e.path, from));
+    const moved = (path: string) => to + path.slice(from.length);
+    try {
+      for (const e of all.filter((x) => x.kind === "folder").sort((a, b) => a.path.length - b.path.length)) {
+        if (!this.exists(moved(e.path))) await this.createFolder(moved(e.path));
+      }
+      for (const e of all.filter((x) => x.kind === "file")) {
+        if (e.binary) await this.writeBytes(moved(e.path), (await this.readBytes(e.path)).slice().buffer);
+        else await this.create(moved(e.path), await this.refresh(e.path));
+      }
+    } catch (error) {
+      // Nothing is lost: the originals go last.
+      if (this.exists(to)) await this.delete(to).catch(() => {});
+      throw error;
+    }
+    await this.delete(from);
+    return this.getEntry(to)!;
+  }
+
+  private renameLocks(from: string, to: string) {
+    for (const [k, folderKey] of [...this.keys]) {
+      if (!isSameOrInside(k, from)) continue;
+      this.keys.delete(k);
+      this.keys.set(key(to) + k.slice(from.length), folderKey);
+    }
+    for (const k of [...this.pictures.keys()]) if (isSameOrInside(k, from)) this.dropPicture(k);
+  }
+
   async delete(path: string) {
     await api.files.remove(this.id, path);
     const removed = this.getAllEntries().filter((e) => isSameOrInside(e.path, path));
     for (const entry of removed) {
       this.stats.delete(key(entry.path));
-      this.contents.delete(key(entry.path));
-      this.metadata.delete(key(entry.path));
+      this.keys.delete(key(entry.path));
+      this.forget(entry.path);
     }
     for (const entry of removed) this.trigger("delete", entry);
     this.afterChange();
@@ -351,6 +723,25 @@ export class VaultStore extends Events {
     this.unresolvedLinks = unresolved;
   }
 }
+
+const EMPTY_PICTURE = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+
+const TYPES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  bmp: "image/bmp",
+  webp: "image/webp",
+  avif: "image/avif",
+  svg: "image/svg+xml",
+  pdf: "application/pdf",
+  mp3: "audio/mpeg",
+  mp4: "video/mp4",
+};
+
+/** The type of a decrypted file. Not for .html and the like: opened from memory, it would run as a part of this app. */
+export const safeType = (path: string) => TYPES[extension(path)] ?? "application/octet-stream";
 
 async function runLimited<T>(items: T[], limit: number, fn: (item: T) => Promise<void>) {
   let next = 0;

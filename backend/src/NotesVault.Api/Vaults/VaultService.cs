@@ -113,6 +113,7 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 		await GetVaultAsync(userId, vaultId, ct);
 		var path = VaultPath.Normalize(rawPath);
 		content ??= "";
+		await EnsureMayWriteAsync(vaultId, path, LockedFolder.IsEncrypted(content), ct);
 
 		var entry = await FindEntryAsync(vaultId, path, ct);
 		if (entry is null)
@@ -140,7 +141,7 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 				return ToContentDto(entry);
 			}
 
-			await MaybeKeepRevisionAsync(entry, ct, keepRevision);
+			await MaybeKeepRevisionAsync(entry, content, ct, keepRevision);
 			entry.Version++;
 		}
 
@@ -157,6 +158,7 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 	{
 		await GetVaultAsync(userId, vaultId, ct);
 		var path = VaultPath.Normalize(rawPath);
+		await EnsureMayWriteAsync(vaultId, path, LockedFolder.IsEncrypted(bytes), ct);
 
 		var entry = await FindEntryAsync(vaultId, path, ct);
 		if (entry is null)
@@ -227,6 +229,7 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 				throw new VaultException(VaultError.Conflict, $"'{to}' already exists.");
 			}
 
+			await EnsureSameLockAsync(vaultId, entry, toKey, ct);
 			await EnsureFoldersAsync(vaultId, to, ct);
 		}
 
@@ -266,6 +269,12 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 				.Where(e => e.VaultId == vaultId && e.PathKey.StartsWith(prefix))
 				.ToListAsync(ct);
 			db.Entries.RemoveRange(children);
+		}
+		else if (LockedFolder.IsMarker(entry.PathKey)
+			&& await HasEncryptedFilesAsync(vaultId, entry.PathKey[..^LockedFolder.Marker.Length], ct))
+		{
+			throw new VaultException(VaultError.Conflict,
+				$"'{entry.Path}' holds the key of this folder. Without it, the encrypted files in the folder could never be opened again.");
 		}
 
 		db.Entries.Remove(entry);
@@ -311,9 +320,15 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 		// ToLower().Contains() translates to LOWER(...) LIKE on both SQLite and PostgreSQL,
 		// which keeps search case-insensitive and portable. Good enough until a full-text index is added.
 		var needle = q.ToLowerInvariant();
-		var hits = await db.Entries.AsNoTracking()
-			.Where(e => e.VaultId == vaultId && e.Kind == EntryKind.File && !e.PathKey.StartsWith(".obsidian/")
-				&& (e.PathKey.Contains(needle)
+		var searched = db.Entries.AsNoTracking()
+			.Where(e => e.VaultId == vaultId && e.Kind == EntryKind.File && !e.PathKey.StartsWith(".obsidian/"));
+		foreach (var locked in await LockedPrefixesAsync(vaultId, ct))
+		{
+			searched = searched.Where(e => !e.PathKey.StartsWith(locked));
+		}
+
+		var hits = await searched
+			.Where(e => (e.PathKey.Contains(needle)
 					|| (e.Content != null && !e.PathKey.EndsWith(Whiteboard.Extension) && e.Content.ToLower().Contains(needle))))
 			.OrderBy(e => e.PathKey)
 			.Take(100)
@@ -324,9 +339,8 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 			h => Snippet(Whiteboard.Is(h.Path) ? Whiteboard.Text(h.Content) : h.Content, needle));
 
 		// A whiteboard is mostly numbers and names of fields: only what is written on it counts.
-		var boards = db.Entries.AsNoTracking()
-			.Where(e => e.VaultId == vaultId && e.Kind == EntryKind.File && !e.PathKey.StartsWith(".obsidian/")
-				&& e.PathKey.EndsWith(Whiteboard.Extension) && e.Content != null && e.Content.ToLower().Contains(needle))
+		var boards = searched
+			.Where(e => e.PathKey.EndsWith(Whiteboard.Extension) && e.Content != null && e.Content.ToLower().Contains(needle))
 			.OrderBy(e => e.PathKey)
 			.Select(e => new { e.Path, e.Content })
 			.AsAsyncEnumerable();
@@ -344,6 +358,113 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 		}
 
 		return found.OrderBy(f => VaultPath.Key(f.Key), StringComparer.Ordinal).Select(f => new SearchHitDto(f.Key, f.Value)).ToList();
+	}
+
+	// ---------- locked folders ----------
+
+	/// <summary>The keys of the vault's locked folders, each with a slash at the end.</summary>
+	public async Task<List<string>> LockedPrefixesAsync(Guid vaultId, CancellationToken ct = default) =>
+		(await db.Entries.AsNoTracking()
+			.Where(e => e.VaultId == vaultId && e.Kind == EntryKind.File && e.PathKey.EndsWith(LockedFolder.MarkerSuffix))
+			.Select(e => e.PathKey)
+			.ToListAsync(ct))
+		.Select(k => k[..^LockedFolder.Marker.Length]).ToList();
+
+	/// <summary>Refuses what cannot work on encrypted files: AI apps and public sharing.</summary>
+	public async Task EnsureNotLockedAsync(Guid vaultId, string path, CancellationToken ct = default)
+	{
+		if (await LockOfAsync(vaultId, VaultPath.Key(path), ct) is not null)
+		{
+			throw new VaultException(VaultError.BadRequest, $"'{path}' is in a locked folder, which is private and encrypted.");
+		}
+	}
+
+	/// <summary>The marker of the locked folder that a path is in, without its content; null when it is in none.</summary>
+	private async Task<string?> LockOfAsync(Guid vaultId, string pathKey, CancellationToken ct)
+	{
+		var markers = VaultPath.Ancestors(pathKey).Select(a => a + LockedFolder.MarkerSuffix).ToList();
+		return markers.Count == 0
+			? null
+			: await db.Entries.AsNoTracking()
+				.Where(e => e.VaultId == vaultId && markers.Contains(e.PathKey))
+				.OrderByDescending(e => e.PathKey.Length)
+				.Select(e => e.PathKey)
+				.FirstOrDefaultAsync(ct);
+	}
+
+	/// <summary>
+	/// Only encrypted files may be written to a locked folder. An app that does not know of the lock yet (a tab that was
+	/// open on another device) would otherwise save readable text there.
+	/// </summary>
+	private async Task EnsureMayWriteAsync(Guid vaultId, string path, bool encrypted, CancellationToken ct)
+	{
+		var key = VaultPath.Key(path);
+		var marker = await LockOfAsync(vaultId, key, ct);
+		if (LockedFolder.IsMarker(key))
+		{
+			var folder = key[..^LockedFolder.Marker.Length];
+			if ((marker is not null && marker != key)
+				|| (await LockedPrefixesAsync(vaultId, ct)).Any(l => l != folder && l.StartsWith(folder, StringComparison.Ordinal)))
+			{
+				throw new VaultException(VaultError.BadRequest, "A locked folder cannot be inside another one.");
+			}
+
+			return;
+		}
+
+		if (marker is null || encrypted)
+		{
+			return;
+		}
+
+		var content = await db.Entries.AsNoTracking()
+			.Where(e => e.VaultId == vaultId && e.PathKey == marker).Select(e => e.Content).FirstOrDefaultAsync(ct);
+		if (!LockedFolder.IsBeingRemoved(content))
+		{
+			throw new VaultException(VaultError.BadRequest,
+				$"'{path}' is in a locked folder, so it was not saved without encryption. Reload the page and unlock the folder.");
+		}
+	}
+
+	/// <summary>Moving a file across the border of a locked folder means encrypting or decrypting it, which only the browser can.</summary>
+	private async Task EnsureSameLockAsync(Guid vaultId, VaultEntry entry, string toKey, CancellationToken ct)
+	{
+		var target = await LockOfAsync(vaultId, toKey, ct);
+		if (LockedFolder.IsMarker(entry.PathKey) || LockedFolder.IsMarker(toKey) || await LockOfAsync(vaultId, entry.PathKey, ct) != target)
+		{
+			throw new VaultException(VaultError.BadRequest, "Items cannot be moved into or out of a locked folder this way. Reload the page and try again.");
+		}
+
+		if (target is not null && entry.Kind == EntryKind.Folder
+			&& (await LockedPrefixesAsync(vaultId, ct)).Any(l => l.StartsWith(entry.PathKey + "/", StringComparison.Ordinal)))
+		{
+			throw new VaultException(VaultError.BadRequest, "A locked folder cannot be inside another one.");
+		}
+	}
+
+	private async Task<bool> HasEncryptedFilesAsync(Guid vaultId, string prefix, CancellationToken ct)
+	{
+		var files = db.Entries.AsNoTracking()
+			.Where(e => e.VaultId == vaultId && e.Kind == EntryKind.File && e.PathKey.StartsWith(prefix))
+			.Select(e => new { e.Content, e.BinaryContent })
+			.AsAsyncEnumerable();
+		await foreach (var file in files.WithCancellation(ct))
+		{
+			if (LockedFolder.IsEncrypted(file.Content) || LockedFolder.IsEncrypted(file.BinaryContent))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/// <summary>Removes what still shows a file's text from before it was encrypted: versions, public links, suggested changes.</summary>
+	private async Task ForgetReadableCopiesAsync(VaultEntry entry, CancellationToken ct)
+	{
+		db.Revisions.RemoveRange(await db.Revisions.Where(r => r.EntryId == entry.Id).ToListAsync(ct));
+		db.PublicShares.RemoveRange(await db.PublicShares.Where(s => s.EntryId == entry.Id).ToListAsync(ct));
+		db.EditSuggestions.RemoveRange(await db.EditSuggestions.Where(s => s.EntryId == entry.Id).ToListAsync(ct));
 	}
 
 	// ---------- sync support (GitHub and server sync; the caller has already checked access) ----------
@@ -364,7 +485,7 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 			EnsureIsFile(entry);
 			if (entry.BinaryContent is null)
 			{
-				await MaybeKeepRevisionAsync(entry, ct);
+				await MaybeKeepRevisionAsync(entry, bytes is null ? text ?? "" : null, ct);
 			}
 
 			entry.Version++;
@@ -449,9 +570,26 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 		}
 	}
 
+	/// <param name="next">The text that is about to replace the entry's text; null when it becomes a binary file.</param>
 	/// <param name="always">Keep it even when another one was kept moments ago.</param>
-	internal async Task MaybeKeepRevisionAsync(VaultEntry entry, CancellationToken ct, bool always = false)
+	internal async Task MaybeKeepRevisionAsync(VaultEntry entry, string? next, CancellationToken ct, bool always = false)
 	{
+		var encrypted = LockedFolder.IsEncrypted(entry.Content);
+		if (LockedFolder.IsEncrypted(next) != encrypted)
+		{
+			if (!encrypted)
+			{
+				await ForgetReadableCopiesAsync(entry, ct);
+			}
+			else
+			{
+				// The folder's key goes away with its lock, and nothing could open these any more.
+				db.Revisions.RemoveRange(await db.Revisions.Where(r => r.EntryId == entry.Id).ToListAsync(ct));
+			}
+
+			return;
+		}
+
 		if (string.IsNullOrEmpty(entry.Content) || entry.PathKey.StartsWith(".obsidian/", StringComparison.Ordinal))
 		{
 			return;

@@ -26,6 +26,8 @@
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
     "@mozilla/readability": "^0.6.0",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/hashes": "^2.5.1",
     "codemirror": "^6.0.2",
     "dompurify": "^3.5.2",
     "lucide": "^1.96.0",

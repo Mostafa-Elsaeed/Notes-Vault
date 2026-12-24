@@ -28,6 +28,7 @@ public class SuggestionService(NotesDbContext db, VaultService vaults, TimeProvi
 		string newText, string? reason, CancellationToken ct)
 	{
 		var path = NotePath(rawPath);
+		await vaults.EnsureNotLockedAsync(vaultId, path, ct);
 		if (newText.Length > MaxTextLength || oldText?.Length > MaxTextLength)
 		{
 			throw new VaultException(VaultError.BadRequest, $"The text is longer than {MaxTextLength:N0} characters.");

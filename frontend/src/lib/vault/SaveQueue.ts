@@ -6,6 +6,8 @@ import { key } from "./paths";
  */
 export class SaveQueue {
   private pending = new Map<string, { path: string; content: string | (() => string); timer: ReturnType<typeof setTimeout> }>();
+  /** Files whose last save did not work. */
+  private failed = new Set<string>();
   private chains = new Map<string, Promise<void>>();
 
   constructor(
@@ -27,6 +29,11 @@ export class SaveQueue {
     return path ? this.pending.has(key(path)) : this.pending.size > 0;
   }
 
+  /** Whether something in a folder could not be saved. */
+  hasFailed(folder: string) {
+    return [...this.failed].some((k) => k.startsWith(key(folder) + "/"));
+  }
+
   /** Saves the latest content of `path` (or of every file) right away. */
   async flush(path?: string) {
     const keys = path ? [key(path)] : [...this.pending.keys()];
@@ -44,8 +51,11 @@ export class SaveQueue {
     const next = previous
       .then(() => this.save(item.path, content))
       .then(
-        () => undefined,
-        (error) => this.onError(item.path, error),
+        () => void this.failed.delete(k),
+        (error) => {
+          this.failed.add(k);
+          this.onError(item.path, error);
+        },
       );
     this.chains.set(k, next);
     return next;

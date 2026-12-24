@@ -23,12 +23,13 @@ import { editorViews } from "@/lib/plugins/editors";
 import { Keymap, type Hotkey } from "@/lib/plugins/obsidian";
 import { PluginHost } from "@/lib/plugins/PluginHost";
 import { getSettings, useSettings } from "@/lib/settings";
-import { isMarkdown, join, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
+import { isMarkdown, isSameOrInside, join, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
 import { parseLinktext } from "@/lib/vault/metadata";
 import { BOARD_EXTENSION, isBoard, mergeBoards, parseBoard, writeBoard } from "@/lib/board/file";
 import { SaveQueue } from "@/lib/vault/SaveQueue";
-import { VaultStore } from "@/lib/vault/VaultStore";
+import { safeType, VaultStore } from "@/lib/vault/VaultStore";
 import { FileExplorer } from "./FileExplorer";
+import { FolderLockDialog, useAutoLock } from "./FolderLock";
 import { useVaultSnapshot } from "./hooks";
 import { NoteView } from "./NoteView";
 import { Prompt } from "./Prompt";
@@ -48,6 +49,7 @@ import { RightSidebar, SearchView, TagsView } from "./Sidebars";
 import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeItem, Notices } from "./ui";
 import {
   type Command,
+  type FolderLockRequest,
   type Layout,
   type Leaf,
   type LeftTab,
@@ -113,6 +115,7 @@ export function Workspace({
   const [clipping, setClipping] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [noteTool, setNoteTool] = useState<NoteTool | null>(null);
+  const [folderLock, setFolderLock] = useState<FolderLockRequest | null>(null);
   const [settingsOpen, setSettingsOpen] = useState<false | Section>(false);
   const [settingsVault, setSettingsVault] = useState<string | undefined>(undefined);
   const [searchQuery, setSearchQuery] = useState("");
@@ -206,6 +209,7 @@ export function Workspace({
     return () => {
       cancelled = true;
       host?.dispose();
+      vault.dispose();
     };
   }, [vault, setLayout]);
 
@@ -315,7 +319,7 @@ export function Workspace({
     const renameTo = async (from: string, to: string) => {
       if (from === to) return true;
       try {
-        await saves.flush(from);
+        await saves.flush();
         await vault.rename(from, to);
         const remap = (p: string | null) =>
           p && (p.toLowerCase() === from.toLowerCase() || p.toLowerCase().startsWith(from.toLowerCase() + "/"))
@@ -329,6 +333,17 @@ export function Workspace({
       } catch (error) {
         report(error);
         return false;
+      }
+    };
+
+    const lockFolder = async (folder: string) => {
+      const inFolder = async () => {
+        await saves.flush();
+        return !saves.hasFailed(folder);
+      };
+      // Tried first while everything is still open, so nothing typed is lost when it does not work.
+      if (!(await inFolder()) || !(await vault.lock(folder, inFolder))) {
+        notice(`"${basename(folder)}" stays open: its last changes could not be saved.`);
       }
     };
 
@@ -348,8 +363,8 @@ export function Workspace({
       { id: "workspace:edit-file-title", name: "Rename file", hotkey: "F2", run: () => activePath() && void api.renameEntry(activePath()!) },
       { id: "app:delete-file", name: "Delete current file", run: () => activePath() && void api.deleteEntry(activePath()!) },
       { id: "file-recovery:open", name: "Show version history", run: () => openTool("history"), available: () => hasNote() },
-      { id: "publish:share", name: "Share current note to web", run: () => openTool("share"), available: () => hasNote() },
-      { id: "ai:open", name: "AI: Summarize, rewrite, action items or tags", run: () => openTool("ai"), available: () => hasNote() && !aiOff() },
+      { id: "publish:share", name: "Share current note to web", run: () => openTool("share"), available: () => hasNote() && !isPrivate() },
+      { id: "ai:open", name: "AI: Summarize, rewrite, action items or tags", run: () => openTool("ai"), available: () => hasNote() && !aiOff() && !isPrivate() },
       ...(chatPlace === "hidden"
         ? []
         : [
@@ -362,6 +377,12 @@ export function Workspace({
           ]),
       { id: "clipper:open", name: "Clip web page", run: () => setClipping(true) },
       { id: "ai:review", name: "AI: Review suggested changes", run: () => setReviewing(true) },
+      {
+        id: "folder:lock-all",
+        name: "Lock all open folders",
+        run: () => vault.openFolders().forEach((f) => void lockFolder(f)),
+        available: () => vault.hasOpenFolders(),
+      },
       { id: "app:go-back", name: "Navigate back", hotkey: "Alt + ←", run: () => api.navigate(layoutRef.current.activeId, -1) },
       { id: "app:go-forward", name: "Navigate forward", hotkey: "Alt + →", run: () => api.navigate(layoutRef.current.activeId, 1) },
       { id: "theme:toggle", name: "Toggle light/dark mode", run: () => import("@/lib/settings").then((s) => s.updateSettings({ theme: s.getSettings().theme === "dark" ? "light" : "dark" })) },
@@ -376,7 +397,8 @@ export function Workspace({
       return (l.leaves.find((x) => x.id === l.activeId) ?? l.leaves[0])?.path ?? null;
     };
 
-    const hasNote = () => isMarkdown(activePath() ?? "");
+    const hasNote = () => isMarkdown(activePath() ?? "") && !vault.isClosed(activePath()!);
+    const isPrivate = () => vault.lockOf(activePath() ?? "") !== null;
     const aiOff = () => getAiStatus()?.mode === "off";
     const openTool = (kind: NoteTool["kind"]) => {
       if (hasNote()) setNoteTool({ kind, path: activePath()! });
@@ -462,6 +484,49 @@ export function Workspace({
           report(error);
         }
       },
+      moveEntry: async (path) => {
+        const folders = vault
+          .getVisibleEntries()
+          .filter((e) => e.kind === "folder" && !isSameOrInside(e.path, path) && !vault.isClosed(e.path))
+          .map((e) => e.path)
+          .sort((a, b) => a.localeCompare(b));
+        const folder = await new Promise<string | null>((resolve) =>
+          setDialog({
+            kind: "choose",
+            title: `Move "${basename(path)}" to`,
+            value: parentOf(path),
+            options: [{ value: "", label: "Top of the vault" }, ...folders.map((f) => ({ value: f, label: f }))],
+            confirmText: "Move",
+            resolve: (v) => resolve(typeof v === "string" ? v : null),
+          }),
+        );
+        if (folder !== null && folder.toLowerCase() !== parentOf(path).toLowerCase()) await renameTo(path, join(folder, basename(path)));
+      },
+      copyEntry: async (path) => {
+        try {
+          await saves.flush(path);
+          const copy = vault.getAvailablePath(parentOf(path), `${stem(path)} copy`, extension(path));
+          if (vault.getEntry(path)?.binary) await vault.writeBytes(copy, (await vault.readBytes(path)).slice().buffer);
+          else await vault.create(copy, await vault.read(path));
+        } catch (error) {
+          report(error);
+        }
+      },
+      download: async (path) => {
+        try {
+          await saves.flush(path);
+          const url = URL.createObjectURL(new Blob([(await vault.readBytes(path)).slice()], { type: safeType(path) }));
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = basename(path);
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        } catch (error) {
+          report(error);
+        }
+      },
+      setFolderLock,
+      lockFolder,
       closeLeaf: (id) =>
         setLayout((l) => {
           const index = l.leaves.findIndex((x) => x.id === id);
@@ -510,6 +575,8 @@ export function Workspace({
   useEffect(() => {
     wsRef.current = ws;
   }, [ws]);
+
+  useAutoLock(vault.hasOpenFolders(), () => vault.openFolders().forEach((f) => void ws.lockFolder(f)));
 
   // Tell plugins when another note or mode is shown.
   useEffect(() => {
@@ -765,6 +832,7 @@ export function Workspace({
       {clipping && <ClipDialog onClose={() => setClipping(false)} />}
       {reviewing && <SuggestionsDialog onClose={() => setReviewing(false)} />}
       {noteTool?.kind === "share" && <ShareDialog key={noteTool.path} path={noteTool.path} onClose={() => setNoteTool(null)} />}
+      {folderLock && <FolderLockDialog key={`${folderLock.kind} ${folderLock.folder}`} request={folderLock} onClose={() => setFolderLock(null)} />}
       {dialog && <Dialog request={dialog} onDone={() => setDialog(null)} />}
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
       <Notices notices={notices} dismiss={(id) => setNotices((n) => n.filter((x) => x.id !== id))} />

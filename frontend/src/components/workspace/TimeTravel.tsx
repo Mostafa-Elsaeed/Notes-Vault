@@ -64,7 +64,7 @@ export function TimeTravel({
       const { id } = revisions[i];
       let text = cache.current.get(id);
       if (!text) {
-        text = api.files.revision(vault.id, id).then((r) => r.content);
+        text = vault.readRevision(path, id);
         text.catch(() => cache.current.delete(id));
         cache.current.set(id, text);
       }

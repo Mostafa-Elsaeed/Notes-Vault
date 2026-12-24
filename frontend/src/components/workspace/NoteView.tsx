@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { ArrowLeft, ArrowRight, BookOpen, Copy, FilePlus, Globe, History, MoreHorizontal, Pencil, PencilLine, Search, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Copy, FilePlus, Globe, History, Lock, MoreHorizontal, Pencil, PencilLine, Search, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { type EditorHandle, MarkdownEditor } from "@/components/editor/MarkdownEditor";
 import { api } from "@/lib/api";
@@ -15,6 +15,7 @@ import type { EntryStat } from "@/lib/api";
 import { AiDialog, type AiSource } from "./Ai";
 import { useVaultSnapshot } from "./hooks";
 import { BoardView } from "./BoardView";
+import { LockedView } from "./FolderLock";
 import { PageView } from "./PageView";
 import { pluginMenuItems } from "./plugins";
 import { TimeTravel } from "./TimeTravel";
@@ -52,6 +53,15 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
     );
   }
 
+  if (entry.kind === "file" && vault.isClosed(path)) {
+    return (
+      <div className="workspace-leaf-content" data-type="locked">
+        <ViewHeader leaf={leaf} title={isMarkdown(path) || isBoard(path) ? stem(path) : basename(path)} folder={parentOf(path)} />
+        <LockedView folder={vault.lockOf(path)!} />
+      </div>
+    );
+  }
+
   if (isBoard(path)) {
     return (
       <div className="workspace-leaf-content" data-type="board">
@@ -77,12 +87,16 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
         <div className="view-content file-view">
           {isImage(path) ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={api.files.rawUrl(vault.id, path)} alt={basename(path)} />
+            <img src={vault.fileUrl(path)} alt={basename(path)} />
           ) : (
             <div className="empty-state-title">
+              {vault.lockOf(path) ? (
+                <button onClick={() => void ws.download(path)}>Download {basename(path)}</button>
+              ) : (
               <a href={api.files.rawUrl(vault.id, path)} target="_blank" rel="noreferrer">
                 Open {basename(path)}
               </a>
+              )}
             </div>
           )}
         </div>
@@ -125,7 +139,9 @@ function MarkdownLeaf({
   const editorHandle = useRef<EditorHandle | null>(null);
   /** Text this view saved itself, so the store's echo of it is not taken for an outside change. */
   const ownWrites = useRef(new Set<string>());
-  const plugins = ws.plugins;
+  const locked = vault.lockOf(path) !== null;
+  // Plugins can send what they see anywhere, so they get nothing of a note in a locked folder.
+  const plugins = locked ? null : ws.plugins;
   const pluginVersion = useSyncExternalStore(plugins?.subscribe ?? noSubscribe, plugins?.getSnapshot ?? zero, zero);
 
   // Load the note (from the in-memory cache when possible).
@@ -221,7 +237,7 @@ function MarkdownLeaf({
     await vault.modify(path, content, { keepRevision: true });
   };
 
-  const usingAi = loaded?.path === path && ws.noteTool?.kind === "ai" && key(ws.noteTool.path) === key(path) && ws.activeLeaf.id === leaf.id;
+  const usingAi = !locked && loaded?.path === path && ws.noteTool?.kind === "ai" && key(ws.noteTool.path) === key(path) && ws.activeLeaf.id === leaf.id;
 
   const readAiSource = (): AiSource => {
     const view = leaf.mode === "source" ? editorHandle.current?.view : null;
@@ -367,7 +383,8 @@ const withSeparator = <T extends object>(items: T[]) => (items.length ? [{ separ
 function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; folder?: string; path?: string }) {
   const ws = useWorkspace();
   const shared = useShares(ws.vault.id).some((s) => path && key(s.path) === key(path));
-  const aiOff = useAiStatus()?.mode === "off";
+  const locked = !!path && ws.vault.lockOf(path) !== null;
+  const aiOff = useAiStatus()?.mode === "off" || locked;
   const canBack = leaf.index > 0;
   const canForward = leaf.index < leaf.history.length - 1;
 
@@ -377,11 +394,13 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
       { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(path) },
       ...(aiOff || !isMarkdown(path) ? [] : [{ title: "AI…", icon: <Sparkles size={16} />, onClick: () => ws.setNoteTool({ kind: "ai", path }) }]),
       { title: "Version history", icon: <History size={16} />, onClick: () => ws.setNoteTool({ kind: "history", path }) },
-      { title: shared ? "Sharing options…" : "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path }) },
+      ...(locked
+        ? [{ title: "Lock folder now", icon: <Lock size={16} />, onClick: () => void ws.lockFolder(ws.vault.lockOf(path)!) }]
+        : [{ title: shared ? "Sharing options…" : "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path }) }]),
       { title: "Find in vault", icon: <Search size={16} />, onClick: () => ws.showSearch(stem(path)) },
       { title: "Copy file path", icon: <Copy size={16} />, onClick: () => navigator.clipboard.writeText(path) },
       { title: "New note in this folder", icon: <FilePlus size={16} />, onClick: () => ws.newNote(parentOf(path)) },
-      ...withSeparator(ws.plugins ? pluginMenuItems(ws.plugins.fileMenu(path, "more-options")) : []),
+      ...withSeparator(ws.plugins && !locked ? pluginMenuItems(ws.plugins.fileMenu(path, "more-options")) : []),
       { separator: true },
       { title: "Close", icon: <X size={16} />, onClick: () => ws.closeLeaf(leaf.id) },
       { title: "Delete file", icon: <Trash2 size={16} />, danger: true, onClick: () => ws.deleteEntry(path) },

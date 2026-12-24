@@ -200,6 +200,14 @@ function EditorSettings() {
       <Setting name="Show inline title" description="Display the file name as an editable title at the top of the note.">
         <Toggle value={s.showInlineTitle} onChange={(showInlineTitle) => updateSettings({ showInlineTitle })} />
       </Setting>
+      <Setting name="Lock folders again after" description="For folders with a passphrase, when the app is not used. Closing or reloading the page always locks them.">
+        <select className="dropdown" value={s.lockAfter} onChange={(e) => updateSettings({ lockAfter: Number(e.target.value) })}>
+          <option value={5}>5 minutes</option>
+          <option value={15}>15 minutes</option>
+          <option value={60}>1 hour</option>
+          <option value={0}>Never</option>
+        </select>
+      </Setting>
     </>
   );
 }

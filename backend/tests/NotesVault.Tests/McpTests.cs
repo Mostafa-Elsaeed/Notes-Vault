@@ -59,6 +59,22 @@ public sealed class McpTests(ApiFactory server) : IClassFixture<ApiFactory>
 	}
 
 	[Fact]
+	public async Task Locked_folders_do_not_exist_for_apps()
+	{
+		var mine = await SetUpAsync();
+		await mine.WriteAsync("Private/Diary.md", "Dear diary");
+		await mine.WriteAsync("Open.md", "Hello");
+		await mine.WriteAsync("Private/.locked.json", "{}");
+
+		await using var app = await ConnectAsync(mine.Key);
+		Assert.Equal("Open.md", (await CallAsync(app, "list_notes", new { })).Text);
+		Assert.Equal("No notes found.", (await CallAsync(app, "search_notes", new { query = "diary" })).Text);
+		Assert.True((await CallAsync(app, "read_note", new { path = "Private/Diary.md" })).Failed);
+		Assert.True((await CallAsync(app, "suggest_addition", new { path = "Private/Diary.md", text = "x" })).Failed);
+		Assert.True((await CallAsync(app, "suggest_note", new { path = "Private/New.md", content = "x" })).Failed);
+	}
+
+	[Fact]
 	public async Task An_app_can_find_and_read_notes_of_its_vault_only()
 	{
 		var mine = await SetUpAsync();

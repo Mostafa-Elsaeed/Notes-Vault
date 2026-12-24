@@ -9,6 +9,7 @@ interface Item {
   version: number;
   ctime: number;
   mtime: number;
+  bytes?: Uint8Array;
 }
 
 export class FakeServer {
@@ -36,7 +37,7 @@ export class FakeServer {
 
   stat(path: string) {
     const item = this.items.get(path)!;
-    return { path, kind: item.kind, size: item.content.length, ctime: item.ctime, mtime: item.mtime, version: item.version, binary: false };
+    return { path, kind: item.kind, size: item.content.length, ctime: item.ctime, mtime: item.mtime, version: item.version, binary: !!item.bytes };
   }
 
   install() {
@@ -61,8 +62,20 @@ export class FakeServer {
     }
     if (u.pathname === `${base}/files` && method === "PUT") {
       const body = JSON.parse(String(init!.body));
+      if (body.expectedVersion !== undefined && body.expectedVersion !== (this.items.get(body.path)?.version ?? 0)) {
+        return this.json({ title: "Changed by another client" }, 409);
+      }
       const stat = this.put(body.path, body.content);
       return this.json({ ...stat, content: body.content });
+    }
+    if (u.pathname === `${base}/raw` && method === "GET") {
+      const item = this.items.get(path);
+      return item ? new Response(item.bytes?.slice() ?? item.content) : this.json({ title: "Not found" }, 404);
+    }
+    if (u.pathname === `${base}/raw` && method === "PUT") {
+      this.put(path, "");
+      this.items.get(path)!.bytes = new Uint8Array(init!.body as ArrayBuffer);
+      return this.json(this.stat(path));
     }
     if (u.pathname === `${base}/folders` && method === "POST") {
       const body = JSON.parse(String(init!.body));

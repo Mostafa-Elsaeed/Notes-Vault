@@ -34,6 +34,8 @@ export interface AppSettings {
   clipImages: boolean;
   clipAs: ClipAs;
   board: BoardSettings;
+  /** Minutes without use after which open locked folders are locked again; 0 for never. */
+  lockAfter: number;
 }
 
 const DEFAULTS: AppSettings = {
@@ -48,6 +50,7 @@ const DEFAULTS: AppSettings = {
   clipImages: true,
   clipAs: "article",
   board: { pen: { color: "#1e1e1e", width: 0.8 }, highlighter: { color: "#ffd43b", width: 5 }, fingers: "move", paper: "ruled" },
+  lockAfter: 15,
 };
 
 const STORAGE_KEY = "notesvault.settings";

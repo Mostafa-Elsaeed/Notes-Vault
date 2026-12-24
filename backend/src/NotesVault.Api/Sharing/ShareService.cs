@@ -20,7 +20,7 @@ public record PublicNoteDto(bool Locked, string? Title = null, string? Content =
 	Dictionary<string, string>? Images = null);
 
 /// <summary>Public links to single notes. Nothing but the note and the images it embeds can be reached through one.</summary>
-public class ShareService(NotesDbContext db, ServerSettingsService settings, IDataProtectionProvider protection, TimeProvider time)
+public class ShareService(NotesDbContext db, VaultService vaults, ServerSettingsService settings, IDataProtectionProvider protection, TimeProvider time)
 {
 	public const int MinPasswordLength = 8;
 	public static readonly TimeSpan UnlockLifetime = TimeSpan.FromHours(12);
@@ -70,6 +70,7 @@ public class ShareService(NotesDbContext db, ServerSettingsService settings, IDa
 			throw new VaultException(VaultError.BadRequest, "Only notes can be shared.");
 		}
 
+		await vaults.EnsureNotLockedAsync(vaultId, path, ct);
 		var share = await db.PublicShares.FirstOrDefaultAsync(s => s.EntryId == entry.Id, ct);
 		if (share is null)
 		{
@@ -139,6 +140,11 @@ public class ShareService(NotesDbContext db, ServerSettingsService settings, IDa
 		}
 
 		var image = await db.Entries.AsNoTracking().FirstOrDefaultAsync(e => e.Id == imageId, ct) ?? throw NotShared();
+		if (LockedFolder.IsEncrypted(image.BinaryContent))
+		{
+			throw NotShared();
+		}
+
 		return (VaultService.FileBytes(image), image.Path);
 	}
 

@@ -46,6 +46,9 @@ export interface Command {
 /** Something opened on top of a note: its version slider, the share dialog or the AI dialog. */
 export type NoteTool = { kind: "history" | "share" | "ai"; path: string };
 
+/** Something about a locked folder that needs its passphrase. */
+export type FolderLockRequest = { kind: "add" | "unlock" | "change" | "remove"; folder: string };
+
 export interface Workspace {
   vault: VaultStore;
   vaults: VaultInfo[];
@@ -67,6 +70,13 @@ export interface Workspace {
   renameEntry: (path: string) => Promise<void>;
   renameTo: (path: string, newPath: string) => Promise<boolean>;
   deleteEntry: (path: string) => Promise<void>;
+  /** Asks for a folder to move an item to. */
+  moveEntry: (path: string) => Promise<void>;
+  copyEntry: (path: string) => Promise<void>;
+  download: (path: string) => Promise<void>;
+  setFolderLock: (request: FolderLockRequest) => void;
+  /** Locks an open folder again. */
+  lockFolder: (folder: string) => Promise<void>;
   closeLeaf: (id: string) => void;
   newTab: () => void;
   noteTool: NoteTool | null;

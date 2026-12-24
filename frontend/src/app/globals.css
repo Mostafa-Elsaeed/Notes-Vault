@@ -512,6 +512,34 @@ kbd {
   max-height: 100%;
 }
 
+/* ---------- locked folders ---------- */
+
+.locked-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--text-muted);
+}
+.nav-folder-lock {
+  display: flex;
+  margin-inline-start: 4px;
+  color: var(--text-faint);
+}
+.lock-facts {
+  margin: 0 0 12px;
+  padding-inline-start: 20px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.mod-lock .gh-field {
+  margin-bottom: 10px;
+}
+.lock-understood {
+  align-items: flex-start;
+}
+
 /* ---------- empty tab ---------- */
 
 .empty-state {
@@ -1138,6 +1166,8 @@ body {
   border-radius: var(--radius-m);
   box-shadow: var(--shadow);
   font-size: var(--font-ui-small);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
 }
 .menu-item {
   display: flex;
@@ -1160,6 +1190,20 @@ body {
 }
 .menu-item.is-warning .menu-item-icon {
   color: var(--text-error);
+}
+@media (pointer: coarse) {
+  .menu {
+    min-width: 230px;
+  }
+  .menu-item {
+    padding: 10px 12px;
+  }
+  /* A long press opens the menu, not the browser's text selection or link preview. */
+  .nav-files-container .tree-item-self {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
 }
 .menu-separator {
   height: 1px;
