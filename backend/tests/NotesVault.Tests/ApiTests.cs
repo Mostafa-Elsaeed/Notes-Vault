@@ -177,6 +177,7 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 		var vault = await CreateVaultAsync(client);
 		await client.PutAsJsonAsync($"/api/vaults/{vault.Id}/files", new { path = "Plan.excalidraw", content = """{"type":"excalidraw","elements":[{"type":"text","text":"Water the\nplants","originalText":"Water the plants"},{"type":"text","text":"gone","isDeleted":true},{"type":"freedraw","points":[[0,0]]}]}""" });
 		await client.PutAsJsonAsync($"/api/vaults/{vault.Id}/files", new { path = "Broken.excalidraw", content = "not json: water the plants" });
+		await client.PutAsJsonAsync($"/api/vaults/{vault.Id}/files", new { path = "Water the plants.pdf.ink", content = "water the plants" });
 
 		async Task<List<SearchHitDto>> Search(string q) =>
 			(await client.GetFromJsonAsync<List<SearchHitDto>>($"/api/vaults/{vault.Id}/search?q={q}"))!;

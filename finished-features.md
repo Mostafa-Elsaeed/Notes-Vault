@@ -133,6 +133,7 @@ While looking at a full page you can switch between the saved copy and the live 
   click opens the source beside the note and goes there.
 - Quoted passages are **highlighted in the source**; a click on one goes to its quote. The links in the notes are all that is
   stored, so deleting a quote removes its highlight, and links like `[[Paper.pdf#page=3]]` work as in Obsidian.
+- **Write on PDFs** with a pen: see [Whiteboard and handwriting](#whiteboard-and-handwriting).
 - Arabic and Hebrew are put back in reading order when a PDF stores them the way they are drawn.
 - Quoting from a locked folder into a note outside it asks first.
 - Not possible: quoting from the live view of a page (switch to the saved copy), or from scanned PDFs without text.
@@ -153,6 +154,10 @@ stylus.
   hand moved the page just before the pen landed, the page goes back.
 - Eraser (whole lines), select by drawing around, move, resize, delete, undo and redo.
 - Paper: blank, lines, grid or dots. Full screen.
+- **Write on PDF pages:** the pen button above a PDF opens the same pen, highlighter, eraser, selection and finger settings.
+  The check mark goes back to reading and selecting text. The PDF itself is never changed: the ink is kept next to it in
+  `Paper.pdf.ink`, which the file list doesn't show. It moves, is copied and is deleted with the PDF, is encrypted in locked
+  folders, and what two devices write at the same time is brought together. Other PDF apps don't show the ink.
 - Shapes, arrows, text and images, with the tools of [Excalidraw](https://github.com/excalidraw/excalidraw).
 - Boards are `.excalidraw` files in the vault, which Excalidraw itself can open, too. They are synced like notes. Typed text
   on them is found by search; handwriting is not.

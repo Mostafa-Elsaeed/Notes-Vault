@@ -335,7 +335,8 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 		// which keeps search case-insensitive and portable. Good enough until a full-text index is added.
 		var needle = q.ToLowerInvariant();
 		var searched = db.Entries.AsNoTracking()
-			.Where(e => e.VaultId == vaultId && e.Kind == EntryKind.File && !e.PathKey.StartsWith(".obsidian/"));
+			.Where(e => e.VaultId == vaultId && e.Kind == EntryKind.File && !e.PathKey.StartsWith(".obsidian/")
+				&& !e.PathKey.EndsWith(".pdf.ink")); // handwriting on a PDF: only numbers
 		foreach (var locked in await LockedPrefixesAsync(vaultId, ct))
 		{
 			searched = searched.Where(e => !e.PathKey.StartsWith(locked));

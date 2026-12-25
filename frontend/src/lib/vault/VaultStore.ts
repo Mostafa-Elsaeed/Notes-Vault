@@ -15,6 +15,7 @@ import {
 import { Events } from "./events";
 import { parseLinktext, parseMetadata, type CachedMetadata } from "./metadata";
 import type { SaveQueue } from "./SaveQueue";
+import { inkedPdf, inkPath, isInk } from "@/lib/pdf/files";
 import { basename, extension, isHidden, isMarkdown, isSameOrInside, join, key, parentOf, stem } from "./paths";
 
 export type { EntryStat };
@@ -420,7 +421,9 @@ export class VaultStore extends Events {
   getVisibleEntries() {
     const all = this.getAllEntries();
     const closed = all.filter((e) => basename(e.path) === LOCK_FILE && this.isClosed(e.path)).map((e) => key(parentOf(e.path)) + "/");
-    return all.filter((e) => !isHidden(e.path) && !closed.some((c) => key(e.path).startsWith(c)));
+    // The handwriting on a PDF belongs to it, and is not a file of its own for the user.
+    const partOfPdf = (path: string) => isInk(path) && this.exists(inkedPdf(path) ?? "");
+    return all.filter((e) => !isHidden(e.path) && !partOfPdf(e.path) && !closed.some((c) => key(e.path).startsWith(c)));
   }
 
   getFiles() {
@@ -531,10 +534,11 @@ export class VaultStore extends Events {
 
   // ---------- mutations ----------
 
-  async create(path: string, content = "") {
+  /** `fresh`: fails when another device has made the file in the meantime, instead of writing over it. */
+  async create(path: string, content = "", { fresh = false } = {}) {
     if (this.exists(path)) throw new ApiError(409, `"${path}" already exists.`);
     const folderKey = this.keyFor(path);
-    const file = await this.server.write(this.id, path, folderKey ? encryptText(folderKey, content) : content);
+    const file = await this.server.write(this.id, path, folderKey ? encryptText(folderKey, content) : content, fresh ? 0 : undefined);
     this.ensureFoldersLocally(file.path);
     const stat: EntryStat = { ...file, kind: "file", binary: false };
     this.stats.set(key(file.path), stat);
@@ -606,6 +610,26 @@ export class VaultStore extends Events {
   }
 
   async rename(from: string, to: string) {
+    // What is written on a PDF goes first, so it is there when the PDF opens at its new place.
+    const ink = this.inkOf(from);
+    const target = inkPath(to);
+    const follows = ink !== null && inkedPdf(target) !== null && !this.exists(target);
+    if (follows) await this.renameOne(ink, target);
+    try {
+      return await this.renameOne(from, to);
+    } catch (error) {
+      if (follows) await this.renameOne(target, ink).catch(() => {});
+      throw error;
+    }
+  }
+
+  /** The file with the handwriting on a PDF, when there is one. */
+  private inkOf(path: string) {
+    const ink = inkPath(path);
+    return inkedPdf(ink) !== null && this.getEntry(path)?.kind === "file" && this.exists(ink) ? this.getEntry(ink)!.path : null;
+  }
+
+  private async renameOne(from: string, to: string) {
     // The folder that goes with a lock takes it along; everything else in it is encrypted for that folder only.
     const source = this.lockOf(from);
     const outer = source !== null && key(source) === key(from) ? null : source;
@@ -681,6 +705,12 @@ export class VaultStore extends Events {
   }
 
   async delete(path: string) {
+    const ink = this.inkOf(path);
+    await this.deleteOne(path);
+    if (ink) await this.deleteOne(ink);
+  }
+
+  private async deleteOne(path: string) {
     await this.server.remove(this.id, path);
     const removed = this.getAllEntries().filter((e) => isSameOrInside(e.path, path));
     for (const entry of removed) {

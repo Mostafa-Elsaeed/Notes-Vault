@@ -54,7 +54,7 @@ public partial class GitHubSyncService(
 
 	private static readonly HashSet<string> TextExtensions = new(StringComparer.OrdinalIgnoreCase)
 	{
-		".md", ".markdown", ".txt", ".json", ".css", ".js", ".mjs", ".ts", ".canvas", ".excalidraw", ".csv", ".tsv", ".yml", ".yaml",
+		".md", ".markdown", ".txt", ".json", ".css", ".js", ".mjs", ".ts", ".canvas", ".excalidraw", ".ink", ".csv", ".tsv", ".yml", ".yaml",
 		".xml", ".html", ".htm", ".svg", ".base", ".gitignore", ".gitattributes", ".ini", ".toml", ".sh", ".py",
 	};
 

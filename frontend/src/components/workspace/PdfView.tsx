@@ -1,11 +1,13 @@
 "use client";
 
-import { Download, NotebookPen, ZoomIn, ZoomOut } from "lucide-react";
+import { Download, NotebookPen, PenLine, ZoomIn, ZoomOut } from "lucide-react";
 import type { PDFDocumentProxy, RenderTask, TextLayer } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { EntryStat } from "@/lib/api";
 import { mark, reveal } from "@/lib/cite/passages";
 import type { Place } from "@/lib/cite/place";
+import type { InkDocument } from "@/lib/pdf/ink";
+import { InkLayer, type InkSelection, InkToolbar, type InkTool, useInkSurface, usePdfInk } from "./PdfInk";
 import { QuoteBar, useCited, usePassage } from "./Passages";
 import { type Jump, type Leaf, takeJump, useWorkspace, wasTaken } from "./WorkspaceContext";
 
@@ -29,7 +31,7 @@ const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 /** More makes some phones and tablets show nothing at all. */
 const MOST_PIXELS = 16_000_000;
 
-/** Shows a PDF. Text can be selected and quoted. */
+/** Shows a PDF. Text can be selected and quoted, and the pages can be written on. */
 export function PdfView({ leaf, entry, visible }: { leaf: Leaf; entry: EntryStat; visible: boolean }) {
   const ws = useWorkspace();
   const { vault } = ws;
@@ -98,7 +100,8 @@ export function PdfView({ leaf, entry, visible }: { leaf: Leaf; entry: EntryStat
     };
   }, []);
 
-  const scale = shown && width ? (Math.min(width - 2 * GAP, 1100) / shown.first.width) * zoom : 0;
+  const fit = shown && width ? Math.min(width - 2 * GAP, 1100) / shown.first.width : 0;
+  const scale = fit * zoom;
 
   // Where the reader is, as a page and a part of it, to be there again after a change of size.
   const at = useRef({ page: 1, part: 0 });
@@ -121,7 +124,11 @@ export function PdfView({ leaf, entry, visible }: { leaf: Leaf; entry: EntryStat
     while (pages[current + 1] && pages[current + 1].offsetTop <= middle) current++;
     setPage(current + 1);
   };
+  /** The size on the screen: ahead of `scale` while two fingers zoom, when the pages are only stretched. */
+  const liveScale = useRef(0);
   useLayoutEffect(() => {
+    liveScale.current = scale;
+    scroller.current?.style.setProperty("--pdf-scale", String(scale));
     const target = pageElement(at.current.page);
     if (scale && target) scroller.current!.scrollTop = target.offsetTop + at.current.part * target.offsetHeight;
   }, [scale]);
@@ -129,6 +136,41 @@ export function PdfView({ leaf, entry, visible }: { leaf: Leaf; entry: EntryStat
   const goTo = (n: number) => {
     const target = pageElement(n);
     if (target) scroller.current!.scrollTop = target.offsetTop - GAP / 2;
+  };
+
+  // ---------- writing ----------
+
+  const ink = usePdfInk(path, seen);
+  const [writing, setWriting] = useState(false);
+  const [tool, setTool] = useState<InkTool>("pen");
+  const [selection, setSelection] = useState<InkSelection | null>(null);
+  const layer = useRef<HTMLCanvasElement>(null);
+  const settling = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const getScale = useCallback(() => liveScale.current, []);
+  const latest = useRef(onScroll);
+  useEffect(() => {
+    latest.current = onScroll;
+  });
+  const stretch = useCallback(
+    (next: number) => {
+      const zoomed = next / fit;
+      if (!(zoomed >= ZOOMS[0] && zoomed <= ZOOMS.at(-1)!)) return false;
+      liveScale.current = next;
+      scroller.current?.style.setProperty("--pdf-scale", String(next));
+      clearTimeout(settling.current);
+      settling.current = setTimeout(() => {
+        latest.current();
+        setZoom(zoomed);
+      }, 250);
+      return true;
+    },
+    [fit],
+  );
+  useEffect(() => () => clearTimeout(settling.current), []);
+  useInkSurface({ scroller, canvas: layer, doc: writing && scale ? ink : null, tool, selection, setSelection, getScale, setScale: stretch });
+  const stopWriting = () => {
+    setWriting(false);
+    setSelection(null);
   };
 
   const { cited, jump, open } = useCited(leaf, path);
@@ -152,64 +194,78 @@ export function PdfView({ leaf, entry, visible }: { leaf: Leaf; entry: EntryStat
     if (!layer || !scroller.current?.contains(layer)) return null;
     return { root: layer, page: Number(layer.closest<HTMLElement>("[data-page]")!.dataset.page) };
   };
-  const passage = usePassage(visible && shown !== null, () => document.getSelection(), pageOf);
+  const passage = usePassage(visible && shown !== null && !writing, () => document.getSelection(), pageOf);
   useSteadySelection(scroller);
 
-  const step = (by: 1 | -1) => setZoom((z) => ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(z) + by))]);
+  const step = (by: 1 | -1) => setZoom((z) => (by > 0 ? ZOOMS.find((x) => x > z + 0.01) : ZOOMS.findLast((x) => x < z - 0.01)) ?? z);
   const count = shown?.doc.numPages ?? 0;
 
   return (
     <div className="page-view">
-      <div className="page-bar pdf-bar">
-        {count > 0 && (
-          <label className="pdf-page-number">
-            <input
-              key={page}
-              type="number"
-              min={1}
-              max={count}
-              defaultValue={page}
-              aria-label="Page"
-              onKeyDown={(e) => e.key === "Enter" && goTo(Math.min(count, Math.max(1, Math.round(Number(e.currentTarget.value)) || 1)))}
-            />
-            <span>of {count}</span>
-          </label>
-        )}
-        <span className="workspace-tab-header-spacer" />
-        <button className="clickable-icon" aria-label="Zoom out" title="Zoom out" disabled={zoom === ZOOMS[0]} onClick={() => step(-1)}>
-          <ZoomOut size={16} />
-        </button>
-        <button className="clickable-icon" aria-label="Zoom in" title="Zoom in" disabled={zoom === ZOOMS.at(-1)} onClick={() => step(1)}>
-          <ZoomIn size={16} />
-        </button>
-        {ws.noteBeside(leaf.id) === null && (
-          <button className="clickable-icon" aria-label="Take notes beside" title="Take notes beside" onClick={() => void ws.takeNotes(leaf.id)}>
-            <NotebookPen size={16} />
+      {writing && ink ? (
+        <InkToolbar doc={ink} tool={tool} setTool={setTool} selection={selection} setSelection={setSelection} onZoom={step} onClose={stopWriting} />
+      ) : (
+        <div className="page-bar pdf-bar">
+          {count > 0 && (
+            <label className="pdf-page-number">
+              <input
+                key={page}
+                type="number"
+                min={1}
+                max={count}
+                defaultValue={page}
+                aria-label="Page"
+                onKeyDown={(e) => e.key === "Enter" && goTo(Math.min(count, Math.max(1, Math.round(Number(e.currentTarget.value)) || 1)))}
+              />
+              <span>of {count}</span>
+            </label>
+          )}
+          <span className="workspace-tab-header-spacer" />
+          {shown && ink && (
+            <button className="clickable-icon" aria-label="Write on this PDF" title="Write on this PDF" onClick={() => setWriting(true)}>
+              <PenLine size={16} />
+            </button>
+          )}
+          <button className="clickable-icon" aria-label="Zoom out" title="Zoom out" disabled={zoom <= ZOOMS[0]} onClick={() => step(-1)}>
+            <ZoomOut size={16} />
           </button>
-        )}
-        <button className="clickable-icon" aria-label="Download" title="Download" onClick={() => void ws.download(path)}>
-          <Download size={16} />
-        </button>
-      </div>
-      <div className="pdf-pages" ref={scroller} onScroll={onScroll} onClick={(e) => open(e.target as Element)}>
-        {problem ? (
-          <div className="app-loading">{problem}</div>
-        ) : !shown || !scale ? (
-          <div className="app-loading">Loading…</div>
-        ) : (
-          Array.from({ length: count }, (_, i) => (
-            <PdfPage
-              key={i}
-              shown={shown}
-              number={i + 1}
-              scale={scale}
-              cited={cited}
-              jump={jump?.place?.quote && (jump.place.page ?? 1) === i + 1 ? jump : null}
-              onLost={onLost}
-              scroller={scroller}
-            />
-          ))
-        )}
+          <button className="clickable-icon" aria-label="Zoom in" title="Zoom in" disabled={zoom >= ZOOMS.at(-1)!} onClick={() => step(1)}>
+            <ZoomIn size={16} />
+          </button>
+          {ws.noteBeside(leaf.id) === null && (
+            <button className="clickable-icon" aria-label="Take notes beside" title="Take notes beside" onClick={() => void ws.takeNotes(leaf.id)}>
+              <NotebookPen size={16} />
+            </button>
+          )}
+          <button className="clickable-icon" aria-label="Download" title="Download" onClick={() => void ws.download(path)}>
+            <Download size={16} />
+          </button>
+        </div>
+      )}
+      <div className={`pdf-stage${writing ? " is-writing" : ""}`} data-tool={writing ? tool : undefined}>
+        <div className="pdf-pages" ref={scroller} onScroll={onScroll} onClick={(e) => open(e.target as Element)}>
+          {problem ? (
+            <div className="app-loading">{problem}</div>
+          ) : !shown || !scale ? (
+            <div className="app-loading">Loading…</div>
+          ) : (
+            Array.from({ length: count }, (_, i) => (
+              <PdfPage
+                key={i}
+                shown={shown}
+                number={i + 1}
+                scale={scale}
+                cited={cited}
+                jump={jump?.place?.quote && (jump.place.page ?? 1) === i + 1 ? jump : null}
+                onLost={onLost}
+                scroller={scroller}
+                ink={ink}
+                selection={selection?.page === i + 1 ? selection : null}
+              />
+            ))
+          )}
+        </div>
+        <canvas className="pdf-drawing" ref={layer} />
       </div>
       <QuoteBar leaf={leaf} path={path} passage={passage} places={cited} />
     </div>
@@ -224,6 +280,8 @@ const PdfPage = memo(function PdfPage({
   jump,
   onLost,
   scroller,
+  ink,
+  selection,
 }: {
   shown: Shown;
   number: number;
@@ -232,6 +290,8 @@ const PdfPage = memo(function PdfPage({
   jump: Jump | null;
   onLost: () => void;
   scroller: React.RefObject<HTMLDivElement | null>;
+  ink: InkDocument | null;
+  selection: InkSelection | null;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const paper = useRef<HTMLDivElement>(null);
@@ -311,9 +371,10 @@ const PdfPage = memo(function PdfPage({
   }, [ready, cited, jump, number, onLost]);
 
   return (
-    <div className="pdf-page" ref={host} data-page={number} style={{ width: size.width * scale, height: size.height * scale }}>
+    <div className="pdf-page" ref={host} data-page={number} style={{ width: `calc(var(--pdf-scale) * ${size.width}px)`, height: `calc(var(--pdf-scale) * ${size.height}px)` }}>
       <div ref={paper} />
-      <div className="textLayer" ref={layer} style={{ "--total-scale-factor": scale } as React.CSSProperties} />
+      <div className="textLayer" ref={layer} />
+      {near && <InkLayer doc={ink} page={number} width={size.width} height={size.height} selection={selection} />}
     </div>
   );
 });
