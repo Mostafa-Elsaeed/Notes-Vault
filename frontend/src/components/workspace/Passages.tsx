@@ -26,6 +26,14 @@ export interface PassageTool {
   clear: () => void;
 }
 
+/** What is selected at this moment; null when that is nothing, or somewhere else. */
+function current({ selection, where }: { selection: () => Selection | null; where: (range: Range) => Where }): Selected | null {
+  const now = selection();
+  const range = now && now.rangeCount > 0 && !now.isCollapsed ? now.getRangeAt(0) : null;
+  const text = range && where(range) ? now!.toString() : "";
+  return range && text.trim() ? { range: range.cloneRange(), text } : null;
+}
+
 /** Watches what is selected. By looking again and again: not every browser tells about changes in a frame without scripts. */
 export function usePassage(on: boolean, selection: () => Selection | null, where: (range: Range) => Where): PassageTool {
   const [selected, setSelected] = useState(false);
@@ -39,12 +47,10 @@ export function usePassage(on: boolean, selection: () => Selection | null, where
     if (!on) return;
     let empty = 0;
     const look = () => {
-      const now = latest.current.selection();
-      const range = now && now.rangeCount > 0 && !now.isCollapsed ? now.getRangeAt(0) : null;
-      const text = range && latest.current.where(range) ? now!.toString() : "";
-      if (range && text.trim()) {
+      const now = current(latest.current);
+      if (now) {
         empty = 0;
-        last.current = { range: range.cloneRange(), text };
+        last.current = now;
         setSelected(true);
       } else if (++empty === 2) {
         // Not at once: a tap on the button can take the selection away before the button hears of it.
@@ -63,14 +69,15 @@ export function usePassage(on: boolean, selection: () => Selection | null, where
   return {
     selected,
     read: () => {
-      const current = last.current;
-      const at = current && latest.current.where(current.range);
+      // The selection may have grown since the last look. Without one, the tap on the button has taken it away.
+      const chosen = current(latest.current) ?? last.current;
+      const at = chosen && latest.current.where(chosen.range);
       if (!at) return null;
-      const range = current.range.cloneRange();
+      const range = chosen.range.cloneRange();
       // A selection over several pages is found by its beginning.
       if (!at.root.contains(range.endContainer)) range.setEnd(at.root, at.root.childNodes.length);
       const place = describe(at.root, range, at.page);
-      return place && { text: at.page && hasRtl(current.text) ? readRange(current.range) : current.text, place };
+      return place && { text: at.page && hasRtl(chosen.text) ? readRange(chosen.range) : chosen.text, place };
     },
     clear: () => {
       last.current = null;

@@ -333,8 +333,8 @@ export function Workspace({
       if (to) setJump({ ...to, leafId: leaf.id, path });
     };
 
-    const noteBeside = (from: string) => {
-      const path = otherPane(layoutRef.current, from)?.path;
+    const noteBeside = (from: string, l = layoutRef.current) => {
+      const path = otherPane(l, from)?.path;
       return path && isMarkdown(path) && vault.exists(path) && !vault.isClosed(path) ? path : null;
     };
 
@@ -547,7 +547,8 @@ export function Workspace({
         }),
       panes: shown(layout),
       jump,
-      noteBeside,
+      // For drawing, when the ref still has the layout from before.
+      noteBeside: (from) => noteBeside(from, layout),
       takeNotes: async (from) => {
         const path = layoutRef.current.leaves.find((x) => x.id === from)?.path;
         if (!path) return;
