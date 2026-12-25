@@ -30,6 +30,7 @@ The full lists: [finished features](finished-features.md) and [future features](
 - AI on a note (summarize, rewrite, action items, tags) with Anthropic, OpenAI, Gemini or a local model (Ollama, LM Studio). Changes are reviewed before they are saved.
 - AI chat in the sidebar that answers questions from your notes and links to them.
 - Web clipper: save a web page as a readable note, or complete with its design: as a copy that works offline, or as a live view.
+- Research and cite: open a PDF or saved page next to a note; a selected passage becomes a quote that links back to it.
 - Whiteboard for a stylus: pressure, palm rejection, fingers that only move the page, highlighter, lasso, lined paper and shapes.
 - Live updates: a change on one device shows up on the others at once, and typing on two at the same time is merged.
 - Voice notes: record in the browser and get text, speakers and action items in your note. The speech model runs on your server.

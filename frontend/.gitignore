@@ -40,5 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# copied from node_modules by scripts/copy-board-fonts.mjs
+# copied from node_modules by scripts/copy-assets.mjs
 /public/excalidraw/
+/public/pdfjs/

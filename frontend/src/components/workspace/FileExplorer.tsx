@@ -4,7 +4,7 @@ import {
   AudioLines,
   ChevronDown,
   ChevronRight,
-  ChevronsDownUp,
+  ChevronsDownUp, Columns2,
   Copy,
   Download,
   FilePlus,
@@ -178,7 +178,8 @@ export function FileExplorer() {
     const note = entry?.kind === "file" && isMarkdown(entry.path);
     ws.showMenu(at, [
       ...(entry?.kind === "file"
-        ? [{ title: "Open in new tab", icon: <SquareSplitHorizontal size={16} />, onClick: () => ws.openFile(entry.path, { newLeaf: true }) }]
+        ? [{ title: "Open in new tab", icon: <SquareSplitHorizontal size={16} />, onClick: () => ws.openFile(entry.path, { newLeaf: true }) },
+           { title: "Open beside", icon: <Columns2 size={16} />, onClick: () => ws.openBeside(entry.path, ws.activeLeaf.id) }]
         : []),
       ...(note && !locked
         ? [{ title: "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path: entry.path }) }]

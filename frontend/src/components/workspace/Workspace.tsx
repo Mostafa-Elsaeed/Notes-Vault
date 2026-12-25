@@ -15,6 +15,7 @@ import {
   Terminal,
   X,
   ChevronsUpDown,
+  Columns2,
   PenTool,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -25,6 +26,10 @@ import { PluginHost } from "@/lib/plugins/PluginHost";
 import { getSettings, useSettings } from "@/lib/settings";
 import { isMarkdown, isSameOrInside, join, key, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
 import { parseLinktext } from "@/lib/vault/metadata";
+import { isSource, parsePlace } from "@/lib/cite/place";
+import { placeBlock, quoteBlock } from "@/lib/cite/quote";
+import { otherPane, settle, showBeside, shown } from "@/lib/split";
+import { editNote } from "@/lib/voice/jobs";
 import { BOARD_EXTENSION, isBoard, mergeBoards, parseBoard, writeBoard } from "@/lib/board/file";
 import { followVault, saveNote } from "@/lib/vault/live";
 import { mergeTexts } from "@/lib/merge";
@@ -34,6 +39,7 @@ import { FileExplorer } from "./FileExplorer";
 import { FolderLockDialog, useAutoLock } from "./FolderLock";
 import { useVaultSnapshot } from "./hooks";
 import { NoteView } from "./NoteView";
+import { Panes } from "./Panes";
 import { Prompt } from "./Prompt";
 import { ChatView, useChatPlace } from "./ChatView";
 import { ClipDialog } from "./ClipDialog";
@@ -54,6 +60,7 @@ import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeItem, Noti
 import {
   type Command,
   type FolderLockRequest,
+  type Jump,
   type Layout,
   type Leaf,
   type LeftTab,
@@ -87,7 +94,7 @@ function loadLayout(vaultId: string): Layout {
   };
   try {
     const saved = JSON.parse(localStorage.getItem(layoutKey(vaultId)) ?? "null") as Layout | null;
-    if (saved?.leaves?.length) return { ...defaults, ...saved };
+    if (saved?.leaves?.length) return settle({ ...defaults, ...saved });
   } catch {
     /* ignore corrupt layout */
   }
@@ -120,6 +127,7 @@ export function Workspace({
   const [clipping, setClipping] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [noteTool, setNoteTool] = useState<NoteTool | null>(null);
+  const [jump, setJump] = useState<Jump | null>(null);
   const [folderLock, setFolderLock] = useState<FolderLockRequest | null>(null);
   const [settingsOpen, setSettingsOpen] = useState<false | Section>(false);
   const [settingsVault, setSettingsVault] = useState<string | undefined>(undefined);
@@ -179,7 +187,7 @@ export function Workspace({
     [vault, notice],
   );
 
-  const setLayout = useCallback((update: (l: Layout) => Layout) => setLayoutState(update), []);
+  const setLayout = useCallback((update: (l: Layout) => Layout) => setLayoutState((l) => settle(update(l))), []);
 
   // Load the vault, then the community plugins it has turned on.
   useEffect(() => {
@@ -303,6 +311,68 @@ export function Workspace({
       });
     };
 
+    const openBeside: WorkspaceApi["openBeside"] = (path, from, to) => {
+      const l = layoutRef.current;
+      const has = (x?: Leaf) => !!x?.path && key(x.path) === key(path);
+      const beside = otherPane(l, from);
+      const own = l.leaves.find((x) => x.id === from);
+      const leaf = has(own) ? own! : has(beside) ? beside! : (l.leaves.find((x) => x.id !== from && has(x)) ?? newLeaf(path));
+      if (leaf.id !== from) setLayout((now) => showBeside(now, from, leaf));
+      if (to) setJump({ ...to, leafId: leaf.id, path });
+    };
+
+    const noteBeside = (from: string) => {
+      const path = otherPane(layoutRef.current, from)?.path;
+      return path && isMarkdown(path) && vault.exists(path) && !vault.isClosed(path) ? path : null;
+    };
+
+    /** The note about a page or PDF, next to it. */
+    const notesOn = async (path: string) => {
+      const note = join(parentOf(path), `Notes on ${stem(path)}.md`);
+      if (!vault.exists(note)) await vault.create(note, "");
+      return note;
+    };
+
+    const quote: WorkspaceApi["quote"] = async (from, passage) => {
+      try {
+        const beside = noteBeside(from);
+        const note = beside ?? (await notesOn(passage.path));
+        const lock = vault.lockOf(passage.path);
+        if (lock !== null && vault.lockOf(note) !== lock) {
+          const text = `"${basename(passage.path)}" is in a locked folder, and "${stem(note)}" is not. The quote can be read there without the passphrase.`;
+          if (!(await askConfirm("Copy out of the locked folder?", text, "Copy the quote"))) return false;
+        }
+        const block = quoteBlock(passage, vault.linkText(passage.path, note), stem(passage.path));
+        const leaf = beside ? otherPane(layoutRef.current, from) : undefined;
+        const view = leaf?.mode === "source" ? editorViews.get(leaf.id) : undefined;
+        if (view) {
+          const { at, insert } = placeBlock(view.state.doc.toString(), view.state.selection.main.head, block);
+          view.dispatch({ changes: { from: at, insert }, selection: { anchor: at + insert.length }, scrollIntoView: true, userEvent: "input.paste" });
+          // The highlight in the page comes from the saved note.
+          await saves.flush(note);
+        } else {
+          await editNote(vault, saves, note, (text) => {
+            const { at, insert } = placeBlock(text, 0, block);
+            return text.slice(0, at) + insert + text.slice(at);
+          });
+          if (!beside) openBeside(note, from);
+        }
+        return true;
+      } catch (error) {
+        report(error);
+        return false;
+      }
+    };
+
+    const toggleSplit = () => {
+      const l = layoutRef.current;
+      if (shown(l).side) return setLayout((now) => ({ ...now, sideId: null, mainId: null }));
+      const at = l.leaves.findIndex((x) => x.id === l.activeId);
+      const path = l.leaves[at]?.path;
+      if (path && isSource(path) && l.leaves.length === 1) return void api.takeNotes(l.activeId);
+      setLayout((now) => showBeside(now, now.activeId, l.leaves[at + 1] ?? l.leaves[at - 1] ?? newLeaf()));
+    };
+
     const askText = (title: string, value?: string, message?: string) =>
       new Promise<string | null>((resolve) =>
         setDialog({ kind: "text", title, value, message, resolve: (v) => resolve(typeof v === "string" ? v.trim() : null) }),
@@ -371,6 +441,7 @@ export function Workspace({
       { id: "file-explorer:new-file", name: "Create new note", hotkey: "Ctrl + N", run: () => void createNote(parentOf(activeLeaf.path ?? "")) },
       { id: "board:new", name: "Create new whiteboard", run: () => void createBoard(parentOf(activePath() ?? "")) },
       { id: "workspace:new-tab", name: "New tab", hotkey: "Ctrl + T", run: () => api.newTab() },
+      { id: "workspace:split", name: "Split view: Show two tabs or one", run: () => toggleSplit() },
       { id: "switcher:open", name: "Quick switcher: Open quick switcher", hotkey: "Ctrl + O", run: () => setPrompt("switcher") },
       { id: "global-search:open", name: "Search: Search in all files", hotkey: "Ctrl + Shift + F", run: () => api.showSearch("") },
       { id: "markdown:toggle-preview", name: "Toggle reading view", hotkey: "Ctrl + E", run: () => toggleMode() },
@@ -451,9 +522,35 @@ export function Workspace({
       saves,
       commands: [...commands, ...pluginCommands],
       openFile,
+      openBeside,
+      toggleSplit,
+      showBeside: (id) =>
+        setLayout((l) => {
+          const leaf = l.leaves.find((x) => x.id === id);
+          if (!leaf) return l;
+          if (id !== l.activeId) return showBeside(l, l.activeId, leaf);
+          // The active tab itself goes to the second pane.
+          const other = l.leaves.find((x) => x.id === l.mainId && x.id !== id) ?? l.leaves.find((x) => x.id !== id);
+          return other ? showBeside(l, other.id, leaf) : l;
+        }),
+      panes: shown(layout),
+      jump,
+      noteBeside,
+      takeNotes: async (from) => {
+        const path = layoutRef.current.leaves.find((x) => x.id === from)?.path;
+        if (!path) return;
+        try {
+          openBeside(await notesOn(path), from);
+        } catch (error) {
+          report(error);
+        }
+      },
+      quote,
       openLink: async (linktext, sourcePath, inNewLeaf) => {
         const { path } = parseLinktext(linktext);
         const dest = vault.getFirstLinkpathDest(path, sourcePath);
+        const place = parsePlace(parseLinktext(linktext).subpath);
+        if (dest && place && isSource(dest.path)) return openBeside(dest.path, layoutRef.current.activeId, { place });
         if (dest) return openFile(dest.path, { newLeaf: inNewLeaf });
         if (!path) return;
         // Clicking an unresolved link creates the note, like Obsidian.
@@ -591,7 +688,7 @@ export function Workspace({
     return api;
     // pluginVersion: plugins added or removed commands.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, chatPlace, voiceOn]);
+  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, jump, chatPlace, voiceOn]);
 
   useEffect(() => {
     wsRef.current = ws;
@@ -777,7 +874,14 @@ export function Workspace({
                     {layout.leaves.map((leaf) => (
                       <div
                         key={leaf.id}
-                        className={`workspace-tab-header tappable${leaf.id === activeLeaf.id ? " is-active mod-active" : ""}`}
+                        className={`workspace-tab-header tappable${leaf.id === activeLeaf.id ? " is-active mod-active" : leaf.id === ws.panes.main || leaf.id === ws.panes.side ? " is-beside" : ""}`}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          ws.showMenu(e, [
+                            { title: "Show beside", icon: <Columns2 size={16} />, onClick: () => ws.showBeside(leaf.id) },
+                            { title: "Close", icon: <X size={16} />, onClick: () => ws.closeLeaf(leaf.id) },
+                          ]);
+                        }}
                         onClick={() => ws.setActiveLeaf(leaf.id)}
                         onAuxClick={(e) => e.button === 1 && ws.closeLeaf(leaf.id)}
                         title={leaf.path ?? "New tab"}
@@ -805,6 +909,15 @@ export function Workspace({
                   </div>
                   <div className="workspace-tab-header-spacer" />
                   <button
+                    className={`clickable-icon split-toggle${ws.panes.side ? " is-active" : ""}`}
+                    aria-label={ws.panes.side ? "Show one tab" : "Show two tabs"}
+                    title={ws.panes.side ? "Show one tab" : "Show two tabs"}
+                    aria-pressed={!!ws.panes.side}
+                    onClick={ws.toggleSplit}
+                  >
+                    <Columns2 size={18} />
+                  </button>
+                  <button
                     className="clickable-icon sidebar-toggle-button mod-right"
                     aria-label={layout.rightOpen ? "Collapse" : "Expand"}
                     onClick={() => setLayout((l) => ({ ...l, rightOpen: !l.rightOpen }))}
@@ -812,17 +925,7 @@ export function Workspace({
                     <PanelRight size={18} />
                   </button>
                 </div>
-                <div className="workspace-tab-container">
-                  {layout.leaves.map((leaf) => (
-                    <div
-                      key={leaf.id}
-                      className={`workspace-leaf${leaf.id === activeLeaf.id ? " mod-active" : ""}`}
-                      style={{ display: leaf.id === activeLeaf.id ? undefined : "none" }}
-                    >
-                      {vault.loaded ? <NoteView leaf={leaf} /> : <div className="app-loading">Loading vault…</div>}
-                    </div>
-                  ))}
-                </div>
+                <Panes>{(leaf) => (vault.loaded ? <NoteView leaf={leaf} /> : <div className="app-loading">Loading vault…</div>)}</Panes>
               </div>
             </div>
 

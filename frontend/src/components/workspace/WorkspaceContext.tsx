@@ -2,6 +2,8 @@
 
 import { createContext, useContext } from "react";
 import type { VaultInfo } from "@/lib/api";
+import type { Passage } from "@/lib/cite/quote";
+import type { Place } from "@/lib/cite/place";
 import type { PluginHost } from "@/lib/plugins/PluginHost";
 import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
@@ -25,6 +27,12 @@ export type RightTab = "backlinks" | "outgoing" | "outline" | "chat" | `plugin:$
 export interface Layout {
   leaves: Leaf[];
   activeId: string;
+  /** The tab in the second pane, when two are shown. */
+  sideId?: string | null;
+  /** The tab in the first pane then; the active tab is one of the two. */
+  mainId?: string | null;
+  /** How much of the space the second pane gets, from 0 to 1. */
+  sideShare?: number;
   leftOpen: boolean;
   rightOpen: boolean;
   leftTab: LeftTab;
@@ -46,6 +54,23 @@ export interface Command {
 /** Something opened on top of a note: its version slider, the share dialog or the AI dialog. */
 export type NoteTool = { kind: "history" | "share" | "ai"; path: string };
 
+/** Where a tab has to go to: a passage of a page or PDF, or the place in a note where a link is. A new object each time. */
+export interface Jump {
+  leafId: string;
+  path: string;
+  place?: Place;
+  link?: string;
+}
+
+const handled = new WeakSet<Jump>();
+export const wasTaken = (jump: Jump) => handled.has(jump);
+/** Whether this is the first time to ask for this jump: going back to a tab must not move it again. */
+export function takeJump(jump: Jump) {
+  if (handled.has(jump)) return false;
+  handled.add(jump);
+  return true;
+}
+
 /** Something about a locked folder that needs its passphrase. */
 export type FolderLockRequest = { kind: "add" | "unlock" | "change" | "remove"; folder: string };
 
@@ -63,6 +88,19 @@ export interface Workspace {
   plugins: PluginHost | null;
 
   openFile: (path: string, options?: { newLeaf?: boolean }) => void;
+  /** Opens a file in the pane next to a tab, which stays the active one. */
+  openBeside: (path: string, from: string, to?: Omit<Jump, "leafId" | "path">) => void;
+  /** Shows two tabs next to each other, or only the active one again. */
+  toggleSplit: () => void;
+  showBeside: (id: string) => void;
+  /** The tabs on the screen. */
+  panes: { main: string; side: string | null };
+  jump: Jump | null;
+  /** The note that quotes from a tab go to, when it is open next to it. */
+  noteBeside: (from: string) => string | null;
+  /** Opens a note for quotes from a tab next to it. */
+  takeNotes: (from: string) => Promise<void>;
+  quote: (from: string, passage: Passage) => Promise<boolean>;
   openLink: (linktext: string, sourcePath: string, newLeaf?: boolean) => Promise<void>;
   newNote: (folder?: string, options?: { newLeaf?: boolean }) => Promise<void>;
   newBoard: (folder?: string) => Promise<void>;
