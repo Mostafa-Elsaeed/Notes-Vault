@@ -16,6 +16,8 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<EntryRevision> Revisions => Set<EntryRevision>();
 	public DbSet<PublicShare> PublicShares => Set<PublicShare>();
 	public DbSet<AiConnection> AiConnections => Set<AiConnection>();
+	public DbSet<HandwritingFile> HandwritingFiles => Set<HandwritingFile>();
+	public DbSet<HandwritingPart> HandwritingParts => Set<HandwritingPart>();
 	public DbSet<McpKey> McpKeys => Set<McpKey>();
 	public DbSet<EditSuggestion> EditSuggestions => Set<EditSuggestion>();
 	public DbSet<VoiceJob> VoiceJobs => Set<VoiceJob>();
@@ -130,6 +132,21 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.HasIndex(x => x.Token).IsUnique();
 			e.HasIndex(x => x.EntryId).IsUnique();
 			e.HasOne(x => x.Entry).WithOne().HasForeignKey<PublicShare>(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<HandwritingFile>(e =>
+		{
+			e.ToTable("handwriting_files");
+			e.HasKey(x => x.EntryId);
+			e.HasOne(x => x.Entry).WithOne().HasForeignKey<HandwritingFile>(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
+			e.HasMany(x => x.Parts).WithOne().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<HandwritingPart>(e =>
+		{
+			e.ToTable("handwriting_parts");
+			e.HasKey(x => new { x.EntryId, x.Key });
+			e.Property(x => x.Key).HasMaxLength(64);
 		});
 
 		builder.Entity<AiConnection>(e =>

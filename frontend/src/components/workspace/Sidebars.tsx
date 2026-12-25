@@ -1,8 +1,10 @@
 "use client";
 
-import { ChevronDown, ChevronRight, Link2, ListTree, MessageSquare, Search as SearchIcon, Waypoints } from "lucide-react";
+import { ChevronDown, ChevronRight, Link2, ListTree, MessageSquare, PenLine, Search as SearchIcon, Waypoints } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useAiStatus } from "@/lib/ai";
 import { api, type SearchHit } from "@/lib/api";
+import { readNow, useReading } from "@/lib/handwriting/reader";
 import { parseLinktext } from "@/lib/vault/metadata";
 import { key, parentOf, stem } from "@/lib/vault/paths";
 import { ChatView, useChatPlace } from "./ChatView";
@@ -17,6 +19,7 @@ export function SearchView({ query, setQuery }: { query: string; setQuery: (q: s
   const { vault } = ws;
   const snapshot = useVaultSnapshot(vault);
   const [hits, setHits] = useState<SearchHit[] | null>(null);
+  const { news } = useReading();
   const tagQuery = /^tag:(#?\S+)$/.exec(query.trim());
 
   useEffect(() => {
@@ -26,7 +29,11 @@ export function SearchView({ query, setQuery }: { query: string; setQuery: (q: s
     }, 250);
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, vault.id, snapshot]);
+  }, [query, vault.id, snapshot, news]);
+  const searching = !!query.trim() && !tagQuery;
+  useEffect(() => {
+    if (searching) readNow();
+  }, [searching, query]);
 
   const tagHits = useMemo(() => {
     if (!tagQuery) return null;
@@ -37,7 +44,7 @@ export function SearchView({ query, setQuery }: { query: string; setQuery: (q: s
       .filter((f) =>
         vault.getFileCache(f.path)?.tags.some((t) => key(t.tag) === wanted || key(t.tag).startsWith(wanted + "/")),
       )
-      .map((f) => ({ path: f.path, snippet: null }));
+      .map((f): SearchHit => ({ path: f.path, snippet: null }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tagQuery?.[1], vault, snapshot]);
 
@@ -57,15 +64,47 @@ export function SearchView({ query, setQuery }: { query: string; setQuery: (q: s
         />
       </div>
       {query.trim() && <div className="search-result-count">{results.length} results</div>}
+      {searching && <HandwritingState />}
       <div className="search-results">
         {results.map((hit) => (
-          <div key={hit.path} className="search-result" onClick={(e) => ws.openFile(hit.path, { newLeaf: e.ctrlKey || e.metaKey })}>
+          <div key={hit.path} className="search-result" onClick={(e) => ws.openFile(hit.path, { newLeaf: e.ctrlKey || e.metaKey, to: hit.page ? { place: { page: hit.page } } : undefined })}>
             <div className="search-result-file-title">{stem(hit.path)}</div>
+            {hit.handwriting && (
+              <div className="search-result-handwriting">
+                <PenLine size={12} /> Handwriting{hit.page ? `, page ${hit.page}` : ""}
+              </div>
+            )}
             {parentOf(hit.path) && <div className="search-result-folder">{parentOf(hit.path)}</div>}
             {hit.snippet && <div className="search-result-file-match">{highlight(hit.snippet, query)}</div>}
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Says when handwriting may be missing from the results, and why. */
+function HandwritingState() {
+  const ws = useWorkspace();
+  const status = useAiStatus();
+  const { running, files, waiting, problem } = useReading();
+  if (!status || !files) return null;
+  if (!status.readHandwriting || !status.available) {
+    if (status.mode === "off") return null;
+    return (
+      <div className="search-handwriting-state">
+        Handwriting is not searched.{" "}
+        <button onClick={() => ws.openSettings("ai")}>
+          Turn it on
+        </button>
+      </div>
+    );
+  }
+  if (!waiting) return null;
+  const count = waiting === 1 ? "1 file" : `${waiting} files`;
+  return (
+    <div className="search-handwriting-state">
+      {running ? `Reading handwriting: ${count} left…` : problem ? `The handwriting in ${count} could not be read yet. ${problem}` : `The handwriting in ${count} is not read yet.`}
     </div>
   );
 }

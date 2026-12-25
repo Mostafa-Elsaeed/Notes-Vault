@@ -334,13 +334,14 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 		// ToLower().Contains() translates to LOWER(...) LIKE on both SQLite and PostgreSQL,
 		// which keeps search case-insensitive and portable. Good enough until a full-text index is added.
 		var needle = q.ToLowerInvariant();
-		var searched = db.Entries.AsNoTracking()
-			.Where(e => e.VaultId == vaultId && e.Kind == EntryKind.File && !e.PathKey.StartsWith(".obsidian/")
-				&& !e.PathKey.EndsWith(".pdf.ink")); // handwriting on a PDF: only numbers
+		var files = db.Entries.AsNoTracking()
+			.Where(e => e.VaultId == vaultId && e.Kind == EntryKind.File && !e.PathKey.StartsWith(".obsidian/"));
 		foreach (var locked in await LockedPrefixesAsync(vaultId, ct))
 		{
-			searched = searched.Where(e => !e.PathKey.StartsWith(locked));
+			files = files.Where(e => !e.PathKey.StartsWith(locked));
 		}
+
+		var searched = files.Where(e => !e.PathKey.EndsWith(HandwritingFiles.Ink)); // only numbers
 
 		var hits = await searched
 			.Where(e => (e.PathKey.Contains(needle)
@@ -351,7 +352,7 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 			.ToListAsync(ct);
 
 		var found = hits.ToDictionary(h => h.Path,
-			h => Snippet(Whiteboard.Is(h.Path) ? Whiteboard.Text(h.Content) : h.Content, needle));
+			h => new SearchHitDto(h.Path, Snippet(Whiteboard.Is(h.Path) ? Whiteboard.Text(h.Content) : h.Content, needle)));
 
 		// A whiteboard is mostly numbers and names of fields: only what is written on it counts.
 		var boards = searched
@@ -368,11 +369,37 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 
 			if (Snippet(Whiteboard.Text(board.Content), needle) is { } snippet)
 			{
-				found[board.Path] = snippet;
+				found[board.Path] = new SearchHitDto(board.Path, snippet);
 			}
 		}
 
-		return found.OrderBy(f => VaultPath.Key(f.Key), StringComparer.Ordinal).Select(f => new SearchHitDto(f.Key, f.Value)).ToList();
+		foreach (var hit in await SearchHandwritingAsync(files, needle, ct))
+		{
+			if (found.TryGetValue(hit.Path, out var known) ? known.Snippet is null : found.Count < 100)
+			{
+				found[hit.Path] = hit;
+			}
+		}
+
+		return found.Values.OrderBy(f => VaultPath.Key(f.Path), StringComparer.Ordinal).ToList();
+	}
+
+	/// <summary>The first place in each file. What is written on a PDF is in a file next to it, but the PDF is what to open.</summary>
+	private async Task<List<SearchHitDto>> SearchHandwritingAsync(IQueryable<VaultEntry> files, string needle, CancellationToken ct)
+	{
+		var parts = await files
+			.Join(db.HandwritingParts, e => e.Id, p => p.EntryId, (e, p) => new { e.Path, e.PathKey, e.VaultId, p.Page, p.Text })
+			.Where(x => x.Text.ToLower().Contains(needle))
+			.Where(x => !x.PathKey.EndsWith(HandwritingFiles.Ink)
+				|| db.Entries.Any(pdf => pdf.VaultId == x.VaultId && pdf.PathKey + ".ink" == x.PathKey))
+			.OrderBy(x => x.PathKey).ThenBy(x => x.Page)
+			.Take(1000)
+			.ToListAsync(ct);
+		return parts.GroupBy(x => x.Path).Select(g => g.First())
+			.Select(x => HandwritingFiles.IsInk(x.Path)
+				? new SearchHitDto(x.Path[..^".ink".Length], Snippet(x.Text, needle), x.Page, Handwriting: true)
+				: new SearchHitDto(x.Path, Snippet(x.Text, needle), Handwriting: true))
+			.ToList();
 	}
 
 	// ---------- locked folders ----------
@@ -474,12 +501,13 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 		return false;
 	}
 
-	/// <summary>Removes what still shows a file's text from before it was encrypted: versions, public links, suggested changes.</summary>
+	/// <summary>Removes what still shows a file's text from before it was encrypted: versions, public links, suggested changes, read handwriting.</summary>
 	private async Task ForgetReadableCopiesAsync(VaultEntry entry, CancellationToken ct)
 	{
 		db.Revisions.RemoveRange(await db.Revisions.Where(r => r.EntryId == entry.Id).ToListAsync(ct));
 		db.PublicShares.RemoveRange(await db.PublicShares.Where(s => s.EntryId == entry.Id).ToListAsync(ct));
 		db.EditSuggestions.RemoveRange(await db.EditSuggestions.Where(s => s.EntryId == entry.Id).ToListAsync(ct));
+		db.HandwritingFiles.RemoveRange(await db.HandwritingFiles.Where(h => h.EntryId == entry.Id).ToListAsync(ct));
 	}
 
 	// ---------- sync support (GitHub and server sync; the caller has already checked access) ----------
@@ -529,11 +557,11 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 
 	// ---------- helpers ----------
 
-	private async Task<Vault> GetVaultAsync(Guid userId, Guid vaultId, CancellationToken ct) =>
+	internal async Task<Vault> GetVaultAsync(Guid userId, Guid vaultId, CancellationToken ct) =>
 		await db.Vaults.FirstOrDefaultAsync(v => v.Id == vaultId && v.OwnerId == userId, ct)
 		?? throw new VaultException(VaultError.NotFound, "Vault not found.");
 
-	private async Task<VaultEntry> GetFileAsync(Guid userId, Guid vaultId, string? rawPath, CancellationToken ct)
+	internal async Task<VaultEntry> GetFileAsync(Guid userId, Guid vaultId, string? rawPath, CancellationToken ct)
 	{
 		await GetVaultAsync(userId, vaultId, ct);
 		var path = VaultPath.Normalize(rawPath);
@@ -543,7 +571,7 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 		return entry;
 	}
 
-	private Task<VaultEntry?> FindEntryAsync(Guid vaultId, string path, CancellationToken ct)
+	internal Task<VaultEntry?> FindEntryAsync(Guid vaultId, string path, CancellationToken ct)
 	{
 		var key = VaultPath.Key(path);
 		return db.Entries.FirstOrDefaultAsync(e => e.VaultId == vaultId && e.PathKey == key, ct);

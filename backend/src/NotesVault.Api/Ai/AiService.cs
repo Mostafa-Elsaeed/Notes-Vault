@@ -49,8 +49,16 @@ public class AiService(NotesDbContext db, ServerSettingsService settings, IConfi
 			AiModes.Personal when own is not null && (own.Provider != AiProviders.Custom || allowCustomUrl) => own,
 			_ => null,
 		};
-		return new AiStatusDto(mode, used is not null, used?.Provider, used?.Model, allowCustomUrl, ToDto(own));
+		return new AiStatusDto(mode, used is not null, used?.Provider, used?.Model, allowCustomUrl, ToDto(own),
+			await ReadsHandwritingAsync(userId, ct));
 	}
+
+	public Task<bool> ReadsHandwritingAsync(Guid userId, CancellationToken ct) =>
+		db.Users.Where(u => u.Id == userId).Select(u => u.ReadHandwriting).FirstOrDefaultAsync(ct);
+
+	/// <summary>Not through the change tracker: linked servers have their own setting, so there is nothing to sync.</summary>
+	public Task SetReadHandwritingAsync(Guid userId, bool on, CancellationToken ct) =>
+		db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u.SetProperty(x => x.ReadHandwriting, on), ct);
 
 	/// <summary>The connection a user's requests go through.</summary>
 	public async Task<AiTarget> GetTargetAsync(Guid userId, CancellationToken ct)

@@ -88,7 +88,8 @@ export interface Workspace {
   /** Community plugins, once the vault has loaded. */
   plugins: PluginHost | null;
 
-  openFile: (path: string, options?: { newLeaf?: boolean }) => void;
+  /** @param options.to Where to go in it. */
+  openFile: (path: string, options?: { newLeaf?: boolean; to?: Omit<Jump, "leafId" | "path"> }) => void;
   /** Opens a file in the pane next to a tab, which stays the active one. */
   openBeside: (path: string, from: string, to?: Omit<Jump, "leafId" | "path">) => void;
   /** Shows two tabs next to each other, or only the active one again. */

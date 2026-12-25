@@ -112,6 +112,8 @@ export interface AiStatus {
   model: string | null;
   allowCustomUrl: boolean;
   own: AiConnection | null;
+  /** Whether the AI may read handwriting, for search. */
+  readHandwriting: boolean;
 }
 
 export interface AiAdmin {
@@ -171,6 +173,10 @@ export interface SuggestionReview {
 export interface SearchHit {
   path: string;
   snippet: string | null;
+  /** The page of a PDF that the text is written on. */
+  page?: number | null;
+  /** The snippet is what the AI has read. */
+  handwriting?: boolean;
 }
 
 export interface Me {
@@ -415,11 +421,22 @@ export const api = {
     status: () => request<AiStatus>("/api/ai"),
     save: (body: AiConnectionInput) => request<AiConnection>("/api/ai/connection", { method: "PUT", body: json(body) }),
     remove: () => request<void>("/api/ai/connection", { method: "DELETE" }),
+    readHandwriting: (on: boolean) => request<void>("/api/ai/handwriting", { method: "PUT", body: json({ on }) }),
     models: (body: AiConnectionInput) => request<string[]>("/api/ai/models", { method: "POST", body: json(body) }),
     /** The answer is a stream; see runAi. */
     run: (body: AiRun, signal: AbortSignal) => send("/api/ai/run", { method: "POST", body: json(body), signal }),
     /** The answer is a stream; see ask in lib/chat.ts. */
     chat: (body: AiChatRequest, signal: AbortSignal) => send("/api/ai/chat", { method: "POST", body: json(body), signal }),
+  },
+  handwriting: {
+    /** The files that were read, with the version that was read. */
+    list: (vaultId: string) => request<{ path: string; version: number }[]>(`/api/vaults/${vaultId}/handwriting`),
+    /** Says which parts nobody has read yet. */
+    sync: (vaultId: string, file: { path: string; version: number; parts: { key: string; page: number }[] }) =>
+      request<{ missing: string[] }>(`/api/vaults/${vaultId}/handwriting/sync`, { method: "POST", body: json(file) }),
+    /** The answer is a stream; see readAnswer in lib/ai.ts. */
+    read: (vaultId: string, path: string, part: { key: string; page: number }, picture: Blob, signal: AbortSignal) =>
+      send(`/api/vaults/${vaultId}/handwriting/read?path=${q(path)}&key=${part.key}&page=${part.page}`, { method: "POST", body: picture, signal }),
   },
   voice: {
     status: () => request<VoiceStatus>("/api/voice"),

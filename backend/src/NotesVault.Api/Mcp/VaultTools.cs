@@ -29,7 +29,8 @@ public class VaultTools(VaultService vaults, SuggestionService suggestions)
 			return "No notes found.";
 		}
 
-		var result = string.Join("\n", hits.Take(MaxHits).Select(h => string.IsNullOrWhiteSpace(h.Snippet) ? $"- {h.Path}" : $"- {h.Path}: {h.Snippet}"));
+		var result = string.Join("\n", hits.Take(MaxHits).Select(h => string.IsNullOrWhiteSpace(h.Snippet) ? $"- {h.Path}"
+			: $"- {h.Path}{(h.Handwriting ? h.Page is null ? " (handwriting)" : $" (handwriting, page {h.Page})" : "")}: {h.Snippet}"));
 		return hits.Count > MaxHits ? $"{result}\n(More notes match. Use a more specific text.)" : result;
 	});
 

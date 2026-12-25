@@ -7,13 +7,13 @@ import { api, ApiError, type AiRun, type AiStatus } from "@/lib/api";
 
 let status: AiStatus | null = null;
 const listeners = new Set<() => void>();
-const subscribe = (fn: () => void) => {
+export const subscribeAiStatus = (fn: () => void) => {
   listeners.add(fn);
-  return () => listeners.delete(fn);
+  return () => void listeners.delete(fn);
 };
 
 export const getAiStatus = () => status;
-export const useAiStatus = () => useSyncExternalStore(subscribe, getAiStatus, () => null);
+export const useAiStatus = () => useSyncExternalStore(subscribeAiStatus, getAiStatus, () => null);
 
 export async function refreshAiStatus() {
   status = await api.ai.status();

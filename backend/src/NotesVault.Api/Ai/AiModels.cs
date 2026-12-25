@@ -38,11 +38,14 @@ public record AiConnectionDto(string Provider, string? BaseUrl, string Model, bo
 /// <param name="ApiKey">Null keeps the stored key, as long as the provider and address stay the same.</param>
 public record AiConnectionRequest(string? Provider, string? BaseUrl, string? Model, string? ApiKey);
 
-public record AiStatusDto(string Mode, bool Available, string? Provider, string? Model, bool AllowCustomUrl, AiConnectionDto? Own);
+public record AiStatusDto(string Mode, bool Available, string? Provider, string? Model, bool AllowCustomUrl, AiConnectionDto? Own,
+	bool ReadHandwriting);
 
 public record AiAdminDto(string Mode, bool AllowCustomUrl, AiConnectionDto? Shared);
 
 public record AiAdminRequest(string? Mode, bool AllowCustomUrl);
+
+public record AiHandwritingRequest(bool On);
 
 public record AiRunRequest(string? Action, string? Text, string? Instruction = null, List<string>? KnownTags = null);
 
@@ -56,7 +59,8 @@ public record AiNote(string Path, string Text, string? Modified = null);
 public record AiChatRequest(List<AiMessage>? Messages, List<AiNote>? Notes = null, string? OpenNote = null, string? Today = null);
 
 /// <param name="Thorough">Whether the model should think more; actions on a note need little.</param>
-public record AiPrompt(string System, IReadOnlyList<AiMessage> Messages, bool Thorough = false);
+/// <param name="Picture">A PNG that goes with the last message.</param>
+public record AiPrompt(string System, IReadOnlyList<AiMessage> Messages, bool Thorough = false, byte[]? Picture = null);
 
 /// <summary>One line of the answer stream.</summary>
 public record AiChunk(string? Text = null, string? Error = null, bool? Done = null);
@@ -65,4 +69,8 @@ public record AiChunk(string? Text = null, string? Error = null, bool? Done = nu
 public record AiTarget(string Provider, string BaseUrl, string Model, string? ApiKey);
 
 /// <summary>A provider failure, with a message meant for the user.</summary>
-public class AiException(string message) : Exception(message);
+/// <param name="final">The same request would end the same way again.</param>
+public class AiException(string message, bool final = false) : Exception(message)
+{
+	public bool Final => final;
+}

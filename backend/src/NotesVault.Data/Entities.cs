@@ -28,6 +28,9 @@ public class AppUser : IdentityUser<Guid>, ISyncTracked
 	/// <summary>Set by an admin. A disabled user cannot sign in and their sessions end.</summary>
 	public bool IsDisabled { get; set; }
 
+	/// <summary>Whether the AI may read this user's handwriting, so that search finds it.</summary>
+	public bool ReadHandwriting { get; set; }
+
 	public List<Vault> Vaults { get; set; } = [];
 }
 
@@ -104,6 +107,33 @@ public class EntryRevision
 	public VaultEntry? Entry { get; set; }
 	public required string Content { get; set; }
 	public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>A whiteboard, or the ink on a PDF, whose handwriting was turned into text.</summary>
+public class HandwritingFile
+{
+	public Guid EntryId { get; set; }
+	public VaultEntry? Entry { get; set; }
+
+	/// <summary>The version of the file that was read completely; 0 while the first reading is under way.</summary>
+	public int Version { get; set; }
+
+	public List<HandwritingPart> Parts { get; set; } = [];
+}
+
+/// <summary>What is written on a page of a PDF, or on a part of a whiteboard.</summary>
+public class HandwritingPart
+{
+	public Guid EntryId { get; set; }
+
+	/// <summary>Made from the lines themselves, so what did not change is not read again.</summary>
+	public required string Key { get; set; }
+
+	/// <summary>The page of the PDF; for a whiteboard only the order.</summary>
+	public int Page { get; set; }
+
+	/// <summary>On one line, so that words are found across the ends of lines. Empty when there is nothing to read.</summary>
+	public required string Text { get; set; }
 }
 
 /// <summary>A public, read-only link to one note. It follows the note when it is renamed and goes away with it.</summary>
