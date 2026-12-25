@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Notes Vault</string>
+    <string name="title">Sign in to your server</string>
+    <string name="server">Server address</string>
+    <string name="server_hint">notes.example.com</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="sign_in">Sign in</string>
+    <string name="create_account">Create an account with these details</string>
+    <string name="connecting">Connecting…</string>
+    <string name="cancel">Cancel</string>
+    <string name="go_on">Continue</string>
+    <string name="retry">Try again</string>
+    <string name="change_server">Change server</string>
+
+    <string name="unencrypted_title">This connection is not encrypted</string>
+    <string name="unencrypted">%1$s has no HTTPS. Others in the same network could read your password and your notes. Voice notes and locked folders do not work without it either.\n\nContinue only in a network that you trust.</string>
+    <string name="setup_title">This server is new</string>
+    <string name="setup">It has no admin account yet. You can create it now, with the setup token from the server\'s log.</string>
+    <string name="old_webview">The Android System WebView on this device is old (version %1$d). If something looks wrong, update it.</string>
+
+    <string name="fill_in">Fill in the server address, the email and the password.</string>
+    <string name="problem_address">This is not an address. Enter it as in the browser, like notes.example.com or 192.168.1.20:3000.</string>
+    <string name="problem_unreachable">The server does not answer. Check the address, and that this device is in the same network or online.</string>
+    <string name="problem_certificate">The server\'s certificate is not valid, so the connection would not be safe.</string>
+    <string name="problem_not_notes_vault">Something answers at this address, but it is not Notes Vault.</string>
+    <string name="problem_credentials">Wrong email or password.</string>
+    <string name="problem_locked">Too many tries. Wait a few minutes and try again.</string>
+    <string name="problem_not_allowed">This account is not allowed to sign in.</string>
+    <string name="problem_server">The server could not do this: %1$s</string>
+    <string name="problem_cookie">The server\'s sign-in works only over HTTPS. Use its https:// address.</string>
+    <string name="page_problem">%1$s cannot be reached.\n%2$s</string>
+    <string name="signed_out">You are signed out.</string>
+
+    <string name="download_wait">Getting the file…</string>
+    <string name="download_done">Saved.</string>
+    <string name="download_failed">The file could not be saved.</string>
+    <string name="no_app">No app on this device can open this.</string>
+    <string name="no_microphone">Without the microphone permission, voice notes cannot be recorded.</string>
+</resources>

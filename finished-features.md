@@ -207,6 +207,16 @@ stylus.
 - A note that was deleted elsewhere while it was being changed here is kept.
 - Only the open page listens, to save battery. When you come back to it, it catches up.
 
+## Android app
+
+- An APK whose first screen asks for the server address, email and password. It can also create an account, or start the setup of a new server.
+- It stays signed in and opens the notes straight away the next time. The password is never stored.
+- Finds out by itself whether the server uses HTTPS, and asks before a password goes over an unencrypted connection.
+- Pen pressure, choosing files, saving files to the device, voice notes and full screen work as in the browser.
+- The back button closes what is open, then goes to the note before, then leaves the app.
+- What was just typed is saved when the app goes out of sight.
+- Links to other sites open in the browser.
+
 ## Voice notes
 
 - The microphone button in the ribbon (or the command *Voice note: Start or stop recording*) records while you go on
@@ -332,6 +342,7 @@ stylus.
   - live updates between open apps
 - 183 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
   what a public page shows, how versions are compared and how AI answers are put into a note.
+- 7 tests of the Android app's sign-in, and one that goes through the whole app in an emulator with a real server.
 - GitHub Actions:
   - runs the backend and frontend tests, type-check and lint
   - builds the image

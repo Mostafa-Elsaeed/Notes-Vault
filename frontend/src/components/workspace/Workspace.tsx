@@ -266,8 +266,14 @@ export function Workspace({
         e.preventDefault();
       }
     };
+    // A phone may end an app that is out of sight without asking.
+    const hidden = () => document.visibilityState === "hidden" && saves.hasPending() && void saves.flush().catch(() => {});
     window.addEventListener("beforeunload", beforeUnload);
-    return () => window.removeEventListener("beforeunload", beforeUnload);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      document.removeEventListener("visibilitychange", hidden);
+    };
   }, [saves]);
 
   const activeLeaf = layout.leaves.find((l) => l.id === layout.activeId) ?? layout.leaves[0];
@@ -301,6 +307,20 @@ export function Workspace({
   const drawerOpen = (leftDrawer && layout.leftOpen) || (rightDrawer && layout.rightOpen);
   const closeDrawers = () =>
     setLayout((l) => ({ ...l, leftOpen: leftDrawer ? false : l.leftOpen, rightOpen: rightDrawer ? false : l.rightOpen }));
+
+  // The back button of the Android app: closes what is open, or goes to the note before. If nothing is done, the app closes.
+  useEffect(() => {
+    const back = (e: Event) => {
+      if (document.querySelector(".modal-container, .menu")) {
+        (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      } else if (drawerOpen) closeDrawers();
+      else if (activeLeaf.index > 0) wsRef.current?.navigate(activeLeaf.id, -1);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("notesvault:back", back);
+    return () => window.removeEventListener("notesvault:back", back);
+  });
 
   // ---------- actions ----------
 
