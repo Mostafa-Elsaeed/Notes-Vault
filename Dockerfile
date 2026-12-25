@@ -11,7 +11,9 @@ WORKDIR /src
 COPY backend/ ./
 # Shown in the admin panel; CI passes the date and commit.
 ARG VERSION=dev
+# Only this platform's speech libraries: with those of all platforms the image would be much larger.
 RUN dotnet publish src/NotesVault.Api -c Release -o /out /p:UseAppHost=false \
+    --use-current-runtime --self-contained false \
     /p:InformationalVersion=$VERSION /p:IncludeSourceRevisionInInformationalVersion=false
 
 # ---------- web ----------
@@ -50,6 +52,7 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
     Database__Provider=Sqlite \
     ConnectionStrings__Notes="Data Source=/data/notes.db" \
     DataProtection__KeysPath=/data/keys \
+    Voice__Path=/data/voice \
     Auth__AllowRegistration=true \
     NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

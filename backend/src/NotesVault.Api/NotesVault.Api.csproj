@@ -13,7 +13,9 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="Concentus" Version="2.2.3" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" />
   </ItemGroup>
 
   <PropertyGroup>

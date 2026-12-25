@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AudioLines,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
@@ -24,9 +25,11 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isBoard } from "@/lib/board/file";
-import { basename, extension, isMarkdown, isSameOrInside, join, key, parentOf, stem } from "@/lib/vault/paths";
+import { basename, extension, isMarkdown, isSameOrInside, isSound, join, key, parentOf, stem } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/vault/VaultStore";
+import { useVoiceStatus } from "@/lib/voice/jobs";
 import { pluginMenuItems } from "./plugins";
+import { transcribeFile } from "./Voice";
 import { useWorkspace } from "./WorkspaceContext";
 import { useVaultSnapshot } from "./hooks";
 
@@ -73,6 +76,7 @@ const withSeparator = <T extends object>(items: T[]) => (items.length ? [{ separ
 
 export function FileExplorer() {
   const ws = useWorkspace();
+  const voiceOn = useVoiceStatus()?.enabled;
   const { vault } = ws;
   const snapshot = useVaultSnapshot(vault);
   const [sort, setSort] = useState<SortOrder>("name");
@@ -190,6 +194,9 @@ export function FileExplorer() {
               },
             },
           ]
+        : []),
+      ...(entry?.kind === "file" && isSound(entry.path) && !locked && voiceOn
+        ? [{ title: "Transcribe…", icon: <AudioLines size={16} />, onClick: () => transcribeFile(entry.path) }]
         : []),
       ...(entry?.kind === "file"
         ? [{ title: "Download", icon: <Download size={16} />, onClick: () => void ws.download(entry.path) }]

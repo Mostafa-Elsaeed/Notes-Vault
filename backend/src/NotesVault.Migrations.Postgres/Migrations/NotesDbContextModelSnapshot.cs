@@ -16,7 +16,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224160546_ConnectedApps";
+    public override string LastMigrationId => "20261225105426_VoiceNotes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -712,6 +712,72 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("vault_entries");
             });
 
+        modelBuilder.Entity("NotesVault.Data.VoiceJob", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("AudioPath")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<string>("Message")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<string>("NotePath")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)");
+
+                b.Property<int>("Progress")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("ReadyAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Result")
+                    .HasColumnType("text");
+
+                b.Property<bool>("Speakers")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<bool>("Summarize")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("TranscriptPath")
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("VaultId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("VaultId");
+
+                b.HasIndex("Status", "CreatedAt");
+
+                b.ToTable("voice_jobs");
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
             {
                 b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -866,6 +932,17 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
             {
                 b.HasOne("NotesVault.Data.Vault", "Vault")
                     .WithMany("Entries")
+                    .HasForeignKey("VaultId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Vault");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.VoiceJob", b =>
+            {
+                b.HasOne("NotesVault.Data.Vault", "Vault")
+                    .WithMany()
                     .HasForeignKey("VaultId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();

@@ -186,6 +186,48 @@ public class AiConnection
 	public string? EncryptedKey { get; set; }
 }
 
+/// <summary>A recording that is, or waits to be, turned into text.</summary>
+public class VoiceJob
+{
+	/// <summary>Chosen by the browser, which marks the place for the text in the note with it.</summary>
+	public Guid Id { get; set; }
+
+	public Guid UserId { get; set; }
+	public Guid VaultId { get; set; }
+	public Vault? Vault { get; set; }
+
+	/// <summary>The recording in the vault.</summary>
+	public required string AudioPath { get; set; }
+
+	/// <summary>The note that the text goes into.</summary>
+	public required string NotePath { get; set; }
+
+	/// <summary>Two letters, or empty to find out.</summary>
+	public required string Language { get; set; }
+
+	public bool Speakers { get; set; }
+	public bool Summarize { get; set; }
+
+	public required string Status { get; set; }
+
+	/// <summary>How far the current stage is, from 0 to 100.</summary>
+	public int Progress { get; set; }
+
+	/// <summary>Why it failed, or what is missing although it worked.</summary>
+	public string? Message { get; set; }
+
+	/// <summary>The text for the note, once it is ready.</summary>
+	public string? Result { get; set; }
+
+	/// <summary>The note with the whole transcript, unless it is short enough to be in the note itself.</summary>
+	public string? TranscriptPath { get; set; }
+
+	public DateTime CreatedAt { get; set; }
+
+	/// <summary>When the text became ready.</summary>
+	public DateTime? ReadyAt { get; set; }
+}
+
 /// <summary>A vault's link to a GitHub repository for two-way sync (one link per vault).</summary>
 public class GitHubLink
 {

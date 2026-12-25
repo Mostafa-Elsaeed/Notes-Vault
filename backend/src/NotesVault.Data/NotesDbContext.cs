@@ -18,6 +18,7 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<AiConnection> AiConnections => Set<AiConnection>();
 	public DbSet<McpKey> McpKeys => Set<McpKey>();
 	public DbSet<EditSuggestion> EditSuggestions => Set<EditSuggestion>();
+	public DbSet<VoiceJob> VoiceJobs => Set<VoiceJob>();
 	public DbSet<ServerSetting> ServerSettings => Set<ServerSetting>();
 	public DbSet<GitHubLink> GitHubLinks => Set<GitHubLink>();
 	public DbSet<GitHubSyncedFile> GitHubSyncedFiles => Set<GitHubSyncedFile>();
@@ -158,6 +159,20 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.Property(x => x.App).HasMaxLength(100);
 			e.HasOne(x => x.Vault).WithMany().HasForeignKey(x => x.VaultId).OnDelete(DeleteBehavior.Cascade);
 			e.HasOne(x => x.Entry).WithMany().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<VoiceJob>(e =>
+		{
+			e.ToTable("voice_jobs");
+			e.Property(x => x.Id).ValueGeneratedNever();
+			e.Property(x => x.AudioPath).HasMaxLength(1024);
+			e.Property(x => x.NotePath).HasMaxLength(1024);
+			e.Property(x => x.TranscriptPath).HasMaxLength(1024);
+			e.Property(x => x.Language).HasMaxLength(10);
+			e.Property(x => x.Status).HasMaxLength(20);
+			e.Property(x => x.Message).HasMaxLength(1000);
+			e.HasIndex(x => new { x.Status, x.CreatedAt });
+			e.HasOne(x => x.Vault).WithMany().HasForeignKey(x => x.VaultId).OnDelete(DeleteBehavior.Cascade);
 		});
 
 		builder.Entity<ServerSetting>(e =>

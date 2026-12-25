@@ -9,6 +9,7 @@ import {
   Globe,
   GitBranch,
   LayoutDashboard,
+  Mic,
   Network,
   Palette,
   PenLine,
@@ -30,11 +31,12 @@ import { ConnectedAppsSettings } from "./ConnectedApps";
 import { GitHubSettings, GitHubVaultPanel, VaultStatusRow } from "./GitHubSettings";
 import { SharedNotesSettings } from "./Sharing";
 import { PeerSettings } from "./PeerSettings";
+import { AdminVoiceSettings } from "./Voice";
 import { Modal, Setting, Toggle } from "./ui";
 import { CommunityPluginSettings, PluginSettingTabView, usePluginHost } from "./plugins";
 import { useWorkspace } from "./WorkspaceContext";
 
-export type Section = "editor" | "appearance" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-servers" | `plugin:${string}`;
+export type Section = "editor" | "appearance" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
 
 type SectionInfo = { id: Section; label: string; icon: React.ReactNode };
 
@@ -61,6 +63,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
         { id: "admin-users", label: "Users", icon: <Users size={18} /> },
         { id: "admin-settings", label: "Server settings", icon: <ServerCog size={18} /> },
         { id: "admin-ai", label: "AI", icon: <Sparkles size={18} /> },
+        { id: "admin-voice", label: "Voice notes", icon: <Mic size={18} /> },
         { id: "admin-servers", label: "Linked servers", icon: <Network size={18} /> },
       ]
     : [];
@@ -95,6 +98,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
       {section === "admin-users" && <AdminUsers />}
       {section === "admin-settings" && <AdminServerSettings />}
       {section === "admin-ai" && <AdminAiSettings />}
+      {section === "admin-voice" && <AdminVoiceSettings />}
       {section === "admin-servers" && <PeerSettings />}
     </>
   );

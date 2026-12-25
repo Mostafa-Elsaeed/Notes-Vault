@@ -105,7 +105,7 @@ public static class VaultEndpoints
 		http.Response.Headers.ContentSecurityPolicy = "sandbox allow-popups allow-popups-to-escape-sandbox; "
 			+ "default-src 'none'; img-src 'self' data:; font-src data:; style-src 'unsafe-inline'";
 		http.Response.Headers.XContentTypeOptions = "nosniff";
-		return Results.Bytes(bytes, contentType);
+		return Results.Bytes(bytes, contentType, enableRangeProcessing: true); // players ask for parts of a recording
 	}
 
 	public static Guid UserId(ClaimsPrincipal user) =>

@@ -12,6 +12,17 @@ export type ClipAs = "article" | "saved" | "live";
 
 export type BoardTool = "pen" | "highlighter" | "eraser" | "lasso" | "shapes";
 
+/** Where the text of a recording goes. */
+export type VoiceTarget = "today" | "open" | "new";
+
+export interface VoiceSettings {
+  target: VoiceTarget;
+  /** Two letters, or empty to find out. */
+  language: string;
+  speakers: boolean;
+  summarize: boolean;
+}
+
 /** How whiteboards are written on, with this device. */
 export interface BoardSettings {
   pen: { color: string; width: number };
@@ -34,6 +45,7 @@ export interface AppSettings {
   clipImages: boolean;
   clipAs: ClipAs;
   board: BoardSettings;
+  voice: VoiceSettings;
   /** Minutes without use after which open locked folders are locked again; 0 for never. */
   lockAfter: number;
 }
@@ -50,6 +62,7 @@ const DEFAULTS: AppSettings = {
   clipImages: true,
   clipAs: "article",
   board: { pen: { color: "#1e1e1e", width: 0.8 }, highlighter: { color: "#ffd43b", width: 5 }, fingers: "move", paper: "ruled" },
+  voice: { target: "today", language: "", speakers: false, summarize: true },
   lockAfter: 15,
 };
 

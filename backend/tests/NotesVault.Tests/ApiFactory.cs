@@ -10,6 +10,7 @@ using NotesVault.Api.Clipper;
 using NotesVault.Api.GitHub;
 using NotesVault.Api.Peers;
 using NotesVault.Api.Plugins;
+using NotesVault.Api.Voice;
 
 namespace NotesVault.Tests;
 
@@ -40,6 +41,9 @@ public class ApiFactory : WebApplicationFactory<Program>
 	/// <summary>What the web clipper of this server downloads.</summary>
 	public Func<HttpRequestMessage, HttpResponseMessage> Clipped { get; set; } = _ => new HttpResponseMessage(HttpStatusCode.NotFound);
 
+	/// <summary>What this server hears in recordings.</summary>
+	public FakeSpeech Speech { get; } = new();
+
 	private sealed class ClippedHandler(ApiFactory server) : HttpMessageHandler
 	{
 		protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -54,6 +58,7 @@ public class ApiFactory : WebApplicationFactory<Program>
 	{
 		builder.UseSetting("Database:Provider", "Sqlite");
 		builder.UseSetting("ConnectionStrings:Notes", $"Data Source={_dbPath};Pooling=False");
+		builder.UseSetting("Voice:Path", _dbPath + "-voice");
 		builder.UseSetting("GitHub:BackgroundSync", "false");
 		builder.UseSetting("Peers:BackgroundSync", "false");
 		foreach (var (key, value) in Settings)
@@ -63,6 +68,7 @@ public class ApiFactory : WebApplicationFactory<Program>
 
 		builder.ConfigureTestServices(services =>
 		{
+			services.AddSingleton<ISpeechEngine>(Speech);
 			services.AddHttpClient(GitHubClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => GitHub);
 			services.AddHttpClient(PluginInstaller.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Web);
 			services.AddHttpClient(AiClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Ai);
@@ -138,5 +144,9 @@ public class ApiFactory : WebApplicationFactory<Program>
 	{
 		base.Dispose(disposing);
 		File.Delete(_dbPath);
+		if (Directory.Exists(_dbPath + "-voice"))
+		{
+			Directory.Delete(_dbPath + "-voice", recursive: true);
+		}
 	}
 }

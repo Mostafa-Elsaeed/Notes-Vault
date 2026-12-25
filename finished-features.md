@@ -142,6 +142,25 @@ stylus.
   to the board.
 - "Save as picture" puts a PNG next to the board, to use in notes.
 
+## Voice notes
+
+- The microphone button in the ribbon (or the command *Voice note: Start or stop recording*) records while you go on
+  using your notes. Pause, continue and stop are in a small panel, and the screen stays on.
+- The text goes to today's note, the open note or a new one. Today's note is found by its date (`2026-12-25`), or made
+  with the folder and format in `.obsidian/daily-notes.json`.
+- The recording is saved in `Recordings/` and can be played in the note. A short text goes right under it. A longer one
+  gets its own transcript note with times.
+- Optional speaker labels ("Speaker 1", "Speaker 2"), and 29 languages to choose from, or detected.
+- With AI set up: takeaways and `- [ ]` action items. Only the text goes to the AI, never the sound.
+- *Transcribe…* in the menu of a sound file (mp3, m4a, wav, ogg and others) does the same for recordings made elsewhere.
+- **Local:** the speech model (Whisper) runs on your server, one recording at a time, in its own low-priority process.
+- **Nothing lost:** the sound is put aside in the browser every few seconds, and offered again after a crash. The text
+  is put into the note also when the app is closed.
+- Sound in locked folders is never transcribed.
+- Admins pick the model (Fast, Balanced, Accurate or Best) or turn voice notes off. The model is downloaded with the first
+  recording.
+- Browsers allow the microphone only over HTTPS (or on localhost).
+
 ## AI chat
 
 - Ask questions about your notes in a panel in the **right sidebar**. Settings → AI moves it to the left one or hides it
@@ -234,7 +253,7 @@ stylus.
 
 ## Tests and CI
 
-- 142 backend tests that run the real API against throw-away SQLite databases. They cover:
+- 168 backend tests that run the real API against throw-away SQLite databases. They cover:
   - accounts, vaults, files, revisions and search
   - admin setup and the admin panel
   - GitHub sync, against an in-memory fake GitHub
@@ -243,7 +262,8 @@ stylus.
   - public sharing and the version history
   - AI settings and requests, against a fake provider
   - connected AI apps, with the official MCP client
-- 79 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
+  - voice notes, with a stand-in for the speech model
+- 93 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
   what a public page shows, how versions are compared and how AI answers are put into a note.
 - GitHub Actions:
   - runs the backend and frontend tests, type-check and lint

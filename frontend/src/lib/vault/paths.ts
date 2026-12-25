@@ -35,6 +35,9 @@ export const isMarkdown = (path: string) => extension(path) === "md";
 const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "bmp", "svg", "webp", "avif"]);
 export const isImage = (path: string) => IMAGE_EXTENSIONS.has(extension(path));
 
+const SOUND_EXTENSIONS = new Set(["webm", "m4a", "mp3", "wav", "ogg", "oga", "opus", "aac", "flac", "3gp"]);
+export const isSound = (path: string) => SOUND_EXTENSIONS.has(extension(path));
+
 export const isSameOrInside = (path: string, folder: string) =>
   key(path) === key(folder) || key(path).startsWith(key(folder) + "/");
 

@@ -100,6 +100,17 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 		return ToContentDto(entry);
 	}
 
+	/// <summary>A file's size and its path as it is stored.</summary>
+	public async Task<(long Size, string Path)> FindFileAsync(Guid userId, Guid vaultId, string? rawPath, CancellationToken ct = default)
+	{
+		await GetVaultAsync(userId, vaultId, ct);
+		var key = VaultPath.Key(VaultPath.Normalize(rawPath));
+		var file = await db.Entries.AsNoTracking().Where(e => e.VaultId == vaultId && e.PathKey == key && e.Kind == EntryKind.File)
+			.Select(e => new { e.Size, e.Path }).FirstOrDefaultAsync(ct)
+			?? throw new VaultException(VaultError.NotFound, $"'{rawPath}' does not exist.");
+		return (file.Size, file.Path);
+	}
+
 	public async Task<(byte[] Bytes, string Path)> ReadBinaryAsync(Guid userId, Guid vaultId, string? rawPath,
 		CancellationToken ct = default)
 	{

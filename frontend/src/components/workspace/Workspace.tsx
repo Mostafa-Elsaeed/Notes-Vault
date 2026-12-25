@@ -45,6 +45,8 @@ import { useSuggestionLoader } from "@/lib/suggestions";
 import { useShareLoader } from "@/lib/shares";
 import { useScreen } from "@/lib/screen";
 import { PluginRibbon, PluginStatusBar } from "./plugins";
+import { toggleRecording, VoicePanel, VoiceRibbonButton } from "./Voice";
+import { useVoiceStatus } from "@/lib/voice/jobs";
 import { RightSidebar, SearchView, TagsView } from "./Sidebars";
 import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeItem, Notices } from "./ui";
 import {
@@ -107,6 +109,7 @@ export function Workspace({
   useEffect(() => void refreshAiStatus().catch(() => {}), []);
   const settings = useSettings();
   const chatPlace = useChatPlace();
+  const voiceOn = useVoiceStatus()?.enabled === true;
   const [layout, setLayoutState] = useState<Layout>(() => loadLayout(vaultInfo.id));
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -375,6 +378,7 @@ export function Workspace({
                 setLayout((l) => (chatPlace === "left" ? { ...l, leftOpen: true, leftTab: "chat" } : { ...l, rightOpen: true, rightTab: "chat" })),
             },
           ]),
+      ...(voiceOn ? [{ id: "voice:record", name: "Voice note: Start or stop recording", run: () => void toggleRecording({ vault, notice }) }] : []),
       { id: "clipper:open", name: "Clip web page", run: () => setClipping(true) },
       { id: "ai:review", name: "AI: Review suggested changes", run: () => setReviewing(true) },
       {
@@ -570,7 +574,7 @@ export function Workspace({
     return api;
     // pluginVersion: plugins added or removed commands.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, chatPlace]);
+  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, chatPlace, voiceOn]);
 
   useEffect(() => {
     wsRef.current = ws;
@@ -685,6 +689,7 @@ export function Workspace({
                 <button className="clickable-icon side-dock-ribbon-action" aria-label="Create new whiteboard" title="Create new whiteboard" onClick={() => ws.newBoard()}>
                   <PenTool size={18} />
                 </button>
+                <VoiceRibbonButton />
                 <button className="clickable-icon side-dock-ribbon-action" aria-label="Open command palette" title="Open command palette" onClick={() => setPrompt("commands")}>
                   <Terminal size={18} />
                 </button>
@@ -818,6 +823,7 @@ export function Workspace({
         <StatusBar />
       </div>
 
+      <VoicePanel />
       {prompt && <Prompt kind={prompt} onClose={() => setPrompt(null)} />}
       {settingsOpen && (
         <SettingsModal
