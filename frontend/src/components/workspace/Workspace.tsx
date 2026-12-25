@@ -18,14 +18,16 @@ import {
   PenTool,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ApiError, type VaultInfo } from "@/lib/api";
+import { ApiError, type EntryStat, type VaultInfo } from "@/lib/api";
 import { editorViews } from "@/lib/plugins/editors";
 import { Keymap, type Hotkey } from "@/lib/plugins/obsidian";
 import { PluginHost } from "@/lib/plugins/PluginHost";
 import { getSettings, useSettings } from "@/lib/settings";
-import { isMarkdown, isSameOrInside, join, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
+import { isMarkdown, isSameOrInside, join, key, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
 import { parseLinktext } from "@/lib/vault/metadata";
 import { BOARD_EXTENSION, isBoard, mergeBoards, parseBoard, writeBoard } from "@/lib/board/file";
+import { followVault, saveNote } from "@/lib/vault/live";
+import { mergeTexts } from "@/lib/merge";
 import { SaveQueue } from "@/lib/vault/SaveQueue";
 import { safeType, VaultStore } from "@/lib/vault/VaultStore";
 import { FileExplorer } from "./FileExplorer";
@@ -156,10 +158,11 @@ export function Workspace({
     () =>
       new SaveQueue(
         async (path, content) => {
+          if (!isBoard(path)) return saveNote(vault, path, content, mergeTexts);
           try {
             return await vault.modify(path, content);
           } catch (error) {
-            if (!(error instanceof ApiError && error.status === 409 && isBoard(path) && vault.exists(path))) throw error;
+            if (!(error instanceof ApiError && error.status === 409 && vault.exists(path))) throw error;
             // Two devices wrote on the same whiteboard: keep the lines of both.
             const base = parseBoard(vault.cachedRead(path) ?? "");
             const theirs = parseBoard(await vault.refresh(path));
@@ -215,6 +218,20 @@ export function Workspace({
       vault.dispose();
     };
   }, [vault, setLayout]);
+
+  // Take over what other devices change, as it happens.
+  const vaultLoaded = vault.loaded;
+  useEffect(() => (vaultLoaded ? followVault(vault, saves) : undefined), [vaultLoaded, vault, saves]);
+
+  // Tabs follow their files, whoever moves them.
+  useEffect(() => {
+    const ref = vault.on("rename", (entry: EntryStat, from: string) => {
+      saves.move(from, entry.path);
+      const moved = (path: string | null) => (path && key(path) === key(from) ? entry.path : path);
+      setLayout((l) => ({ ...l, leaves: l.leaves.map((leaf) => ({ ...leaf, path: moved(leaf.path), history: leaf.history.map(moved) })) }));
+    });
+    return () => vault.offref(ref);
+  }, [vault, saves, setLayout]);
 
   // Don't lose the last keystrokes when the tab is closed.
   useEffect(() => {

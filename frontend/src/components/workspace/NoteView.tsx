@@ -3,9 +3,11 @@
 import { ArrowLeft, ArrowRight, BookOpen, Copy, FilePlus, Globe, History, Lock, MoreHorizontal, Pencil, PencilLine, Search, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { type EditorHandle, MarkdownEditor } from "@/components/editor/MarkdownEditor";
+import { Transaction } from "@codemirror/state";
 import { api } from "@/lib/api";
 import { isBoard } from "@/lib/board/file";
 import { renderMarkdown } from "@/lib/markdown";
+import { editsBetween, mergeTexts } from "@/lib/merge";
 import { Component } from "@/lib/plugins/obsidian";
 import { useAiStatus } from "@/lib/ai";
 import { useShares } from "@/lib/shares";
@@ -137,6 +139,8 @@ function MarkdownLeaf({
   const snapshot = useVaultSnapshot(vault);
   const [loaded, setLoaded] = useState<{ path: string; content: string } | null>(null);
   const draft = useRef<string | null>(null);
+  /** The text that the server has, as far as this view knows: what has changed here is told from it. */
+  const known = useRef("");
   const previewRef = useRef<HTMLDivElement>(null);
   const renderedRef = useRef<HTMLDivElement>(null);
   const editorHandle = useRef<EditorHandle | null>(null);
@@ -153,8 +157,11 @@ function MarkdownLeaf({
     vault.read(path).then(
       (content) => {
         if (cancelled) return;
-        draft.current = content;
-        setLoaded({ path, content });
+        // Typed in another tab, or just before the note was moved, and not saved yet.
+        const text = saves.peek(path) ?? content;
+        known.current = content;
+        draft.current = text;
+        setLoaded({ path, content: text });
       },
       (error) => ws.notice(`Could not open ${path}: ${error.message}`),
     );
@@ -165,21 +172,37 @@ function MarkdownLeaf({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
 
-  // Follow changes made to this note from elsewhere (a plugin, another tab), keeping what is being typed.
+  // Follow changes made to this note from elsewhere (another device, a plugin, another tab), keeping what is being typed.
   useEffect(() => {
+    const release = vault.watchEditor(path);
     const ref = vault.on("modify", (e: EntryStat, fromServer?: boolean) => {
       if (key(e.path) !== key(path)) return;
       const content = vault.cachedRead(path);
-      if (content === undefined || content === draft.current || (!fromServer && ownWrites.current.has(content))) return;
-      draft.current = content;
-      setLoaded({ path, content });
+      const before = draft.current;
+      if (content === undefined || before === null) return;
+      const base = known.current;
+      known.current = content;
+      if (content === before || (!fromServer && ownWrites.current.has(content))) return;
+      const merged = mergeTexts(base, before, content);
+      // What waits to be saved was written without this change, and would undo it.
+      const waiting = saves.peek(path) === before;
+      draft.current = merged;
+      setLoaded({ path, content: merged });
       const view = editorHandle.current?.view;
-      if (view && view.state.doc.toString() !== content) {
-        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: content } });
+      if (view) {
+        // Only what is different, so the cursor stays where it is. Undo is for what was typed here.
+        view.dispatch({
+          changes: editsBetween(view.state.doc.toString(), merged.replace(/\r\n?/g, "\n")),
+          annotations: fromServer ? [Transaction.addToHistory.of(false), Transaction.remote.of(true)] : [],
+        });
       }
+      if (waiting || merged !== content) saves.schedule(path, merged);
     });
-    return () => vault.offref(ref);
-  }, [vault, path]);
+    return () => {
+      vault.offref(ref);
+      release();
+    };
+  }, [vault, saves, path]);
 
   // The editor is re-created when switching back from reading view: give it the latest text.
   useEffect(() => {
@@ -287,7 +310,7 @@ function MarkdownLeaf({
                 handle={editorHandle}
                 pluginExtensions={plugins?.extensions}
                 onChange={(text) => {
-                  if (text === draft.current) return;
+                  if (text === draft.current?.replace(/\r\n?/g, "\n")) return;
                   draft.current = text;
                   if (ownWrites.current.size > 50) ownWrites.current.clear();
                   ownWrites.current.add(text);
