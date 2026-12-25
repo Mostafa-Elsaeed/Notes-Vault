@@ -65,8 +65,8 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
   if (isBoard(path)) {
     return (
       <div className="workspace-leaf-content" data-type="board">
-        <ViewHeader leaf={leaf} title={stem(path)} />
-        <BoardView key={path} entry={entry} active={leaf.id === ws.activeLeaf.id} />
+        {/* No title row: the tab has the name, and the page gets the space. */}
+        <BoardView key={path} entry={entry} active={leaf.id === ws.activeLeaf.id} nav={<NavButtons leaf={leaf} />} />
       </div>
     );
   }
@@ -380,13 +380,30 @@ const zero = () => 0;
 
 const withSeparator = <T extends object>(items: T[]) => (items.length ? [{ separator: true }, ...items] : []);
 
+function NavButtons({ leaf }: { leaf: Leaf }) {
+  const ws = useWorkspace();
+  return (
+    <div className="view-header-nav-buttons">
+      <button className="clickable-icon" aria-label="Navigate back" disabled={leaf.index <= 0} onClick={() => ws.navigate(leaf.id, -1)}>
+        <ArrowLeft size={18} />
+      </button>
+      <button
+        className="clickable-icon"
+        aria-label="Navigate forward"
+        disabled={leaf.index >= leaf.history.length - 1}
+        onClick={() => ws.navigate(leaf.id, 1)}
+      >
+        <ArrowRight size={18} />
+      </button>
+    </div>
+  );
+}
+
 function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; folder?: string; path?: string }) {
   const ws = useWorkspace();
   const shared = useShares(ws.vault.id).some((s) => path && key(s.path) === key(path));
   const locked = !!path && ws.vault.lockOf(path) !== null;
   const aiOff = useAiStatus()?.mode === "off" || locked;
-  const canBack = leaf.index > 0;
-  const canForward = leaf.index < leaf.history.length - 1;
 
   const more = (e: React.MouseEvent) => {
     if (!path) return;
@@ -409,14 +426,7 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
 
   return (
     <div className="view-header">
-      <div className="view-header-nav-buttons">
-        <button className="clickable-icon" aria-label="Navigate back" disabled={!canBack} onClick={() => ws.navigate(leaf.id, -1)}>
-          <ArrowLeft size={18} />
-        </button>
-        <button className="clickable-icon" aria-label="Navigate forward" disabled={!canForward} onClick={() => ws.navigate(leaf.id, 1)}>
-          <ArrowRight size={18} />
-        </button>
-      </div>
+      <NavButtons leaf={leaf} />
       <div className="view-header-title-container">
         {folder &&
           folder.split("/").map((part, i) => (

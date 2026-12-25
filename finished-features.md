@@ -126,6 +126,8 @@ While looking at a full page you can switch between the saved copy and the live 
 Press the pen icon (or run *Create new whiteboard*) for an endless page to write and draw on, made for tablets with a
 stylus.
 
+- All tools, widths and colors are in one row at the top, so the page gets the rest of the screen. On a narrow screen the
+  widths and colors float over the page.
 - **Pen**: every position the pen reports is used, with its pressure. Three widths, any color, and a highlighter.
 - **Fingers never write.** They move and zoom the page, or do nothing at all; choose with the hand button. A tap with two
   fingers undoes. Fingers can be allowed to write, for phones and tablets without a pen.

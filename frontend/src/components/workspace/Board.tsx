@@ -66,7 +66,7 @@ const newId = () => Array.from({ length: 2 }, () => Math.random().toString(36).s
  * on a layer of its own: with every position the pen reports, its pressure, and nothing to wait for. Fingers and the
  * writing hand never reach Excalidraw unless the user wants to write with them.
  */
-export function Board({ path, file, active }: { path: string; file: BoardFile; active: boolean }) {
+export function Board({ path, file, active, nav }: { path: string; file: BoardFile; active: boolean; nav: React.ReactNode }) {
   const ws = useWorkspace();
   const { vault, saves, notice } = ws;
   const settings = useSettings();
@@ -658,57 +658,60 @@ export function Board({ path, file, active }: { path: string; file: BoardFile; a
 
   return (
     <div className={`board${full ? " is-full" : ""}${tool === "shapes" ? "" : " is-writing"}`} data-tool={tool}>
-      <div className="board-bar" role="toolbar" aria-label="Whiteboard">
-        <div className="board-group">
-          {TOOLS.map(({ id, name, icon }) => (
-            <span key={id}>{button(name, icon, () => setTool(id), tool === id)}</span>
-          ))}
-        </div>
-        <div className="board-group board-end">
-          {button("Undo", <Undo2 size={20} />, () => press("undo"))}
-          {button("Redo", <Redo2 size={20} />, () => press("redo"))}
-          {button(`Paper: ${PAPER_NAMES[paper]}`, <FileText size={20} />, (e) => choose(e, PAPERS, PAPER_NAMES, paper, changePaper))}
-          {button(FINGER_NAMES[board.fingers], <Hand size={20} />, (e) =>
-            choose(e, ["move", "ignore", "draw"], FINGER_NAMES, board.fingers, (fingers) => updateSettings({ board: { ...getSettings().board, fingers } })),
+      {/* All in one row. Where that is too narrow, the widths and colors float over the page, which never moves. */}
+      <div className="board-head">
+        <div className="board-bar" role="toolbar" aria-label="Whiteboard">
+          {nav}
+          <div className="board-group">
+            {TOOLS.map(({ id, name, icon }) => (
+              <span key={id}>{button(name, icon, () => setTool(id), tool === id)}</span>
+            ))}
+          </div>
+          {inkTool && (
+            <div className="board-options">
+              {INKS[inkTool].widths.map((width, i) => (
+                <span key={width}>
+                  {button(
+                    WIDTH_NAMES[i],
+                    <span className="board-width" style={{ height: 2 + i * 3 }} />,
+                    () => setInk({ width }),
+                    board[inkTool].width === width,
+                  )}
+                </span>
+              ))}
+              {INKS[inkTool].colors.map((color) => (
+                <button
+                  key={color}
+                  className={`board-color${board[inkTool].color === color ? " is-active" : ""}`}
+                  aria-label={`Color ${color}`}
+                  aria-pressed={board[inkTool].color === color}
+                  onClick={() => setInk({ color })}
+                >
+                  <span style={{ background: color }} />
+                </button>
+              ))}
+              <label className={`board-color${INKS[inkTool].colors.includes(board[inkTool].color) ? "" : " is-active"}`} title="Another color">
+                <span className="board-any-color" />
+                <input type="color" aria-label="Another color" value={board[inkTool].color} onChange={(e) => setInk({ color: e.target.value })} />
+              </label>
+            </div>
           )}
-          {button("Save as picture", <ImageDown size={20} />, () => void savePicture())}
-          {button(full ? "Leave full screen" : "Full screen", full ? <Minimize size={20} /> : <Maximize size={20} />, toggleFull, full)}
+          {hasSelection && tool === "lasso" && <div className="board-options">{button("Delete selected", <Trash2 size={20} />, removeSelected)}</div>}
+          <div className="board-group board-end">
+            {button("Undo", <Undo2 size={20} />, () => press("undo"))}
+            {button("Redo", <Redo2 size={20} />, () => press("redo"))}
+            {button(`Paper: ${PAPER_NAMES[paper]}`, <FileText size={20} />, (e) => choose(e, PAPERS, PAPER_NAMES, paper, changePaper))}
+            {button(FINGER_NAMES[board.fingers], <Hand size={20} />, (e) =>
+              choose(e, ["move", "ignore", "draw"], FINGER_NAMES, board.fingers, (fingers) => updateSettings({ board: { ...getSettings().board, fingers } })),
+            )}
+            {button("Save as picture", <ImageDown size={20} />, () => void savePicture())}
+            {button(full ? "Leave full screen" : "Full screen", full ? <Minimize size={20} /> : <Maximize size={20} />, toggleFull, full)}
+          </div>
         </div>
       </div>
       <div className={`board-stage theme-${settings.theme}`} data-paper={paper} ref={stage}>
         {editor}
         <canvas className="board-ink" ref={ink} />
-        {/* Over the page, so that the page never moves when the tool changes. */}
-        {inkTool && (
-          <div className="board-options">
-            {INKS[inkTool].widths.map((width, i) => (
-              <span key={width}>
-                {button(
-                  WIDTH_NAMES[i],
-                  <span className="board-width" style={{ height: 2 + i * 3 }} />,
-                  () => setInk({ width }),
-                  board[inkTool].width === width,
-                )}
-              </span>
-            ))}
-            {INKS[inkTool].colors.map((color) => (
-              <button
-                key={color}
-                className={`board-color${board[inkTool].color === color ? " is-active" : ""}`}
-                aria-label={`Color ${color}`}
-                aria-pressed={board[inkTool].color === color}
-                onClick={() => setInk({ color })}
-              >
-                <span style={{ background: color }} />
-              </button>
-            ))}
-            <label className={`board-color${INKS[inkTool].colors.includes(board[inkTool].color) ? "" : " is-active"}`} title="Another color">
-              <span className="board-any-color" />
-              <input type="color" aria-label="Another color" value={board[inkTool].color} onChange={(e) => setInk({ color: e.target.value })} />
-            </label>
-          </div>
-        )}
-        {hasSelection && tool === "lasso" && <div className="board-options">{button("Delete selected", <Trash2 size={20} />, removeSelected)}</div>}
       </div>
     </div>
   );
