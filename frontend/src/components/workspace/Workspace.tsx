@@ -55,6 +55,7 @@ import { SettingsModal, type Section } from "./SettingsModal";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { ShareDialog } from "./Sharing";
 import { getAiStatus, refreshAiStatus } from "@/lib/ai";
+import { followHandwriting } from "@/lib/handwriting/reader";
 import { useSuggestionLoader } from "@/lib/suggestions";
 import { useShareLoader } from "@/lib/shares";
 import { useScreen } from "@/lib/screen";
@@ -237,6 +238,7 @@ export function Workspace({
   // Take over what other devices change, as it happens.
   const vaultLoaded = vault.loaded;
   useEffect(() => (vaultLoaded ? followVault(vault, saves) : undefined), [vaultLoaded, vault, saves]);
+  useEffect(() => (vaultLoaded ? followHandwriting(vault, saves) : undefined), [vaultLoaded, vault, saves]);
 
   // Tabs follow their files, whoever moves them.
   useEffect(() => {
@@ -301,8 +303,10 @@ export function Workspace({
     const openFile: WorkspaceApi["openFile"] = (path, options) => {
       const current = layoutRef.current;
       const active = current.leaves.find((l) => l.id === current.activeId) ?? current.leaves[0];
+      const jumpIn = (leafId: string) => options?.to && setJump({ ...options.to, leafId, path });
       if (options?.newLeaf || !active) {
         const leaf = newLeaf(path);
+        jumpIn(leaf.id);
         setLayout((l) => {
           const at = l.leaves.findIndex((x) => x.id === l.activeId) + 1;
           const leaves = [...l.leaves];
@@ -311,6 +315,7 @@ export function Workspace({
         });
         return;
       }
+      jumpIn(active.id);
       if (active.path === path) return;
       updateLeaf(active.id, (leaf) => {
         const history = [...leaf.history.slice(0, leaf.index + 1), path];

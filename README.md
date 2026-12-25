@@ -31,7 +31,7 @@ The full lists: [finished features](finished-features.md) and [future features](
 - AI chat in the sidebar that answers questions from your notes and links to them.
 - Web clipper: save a web page as a readable note, or complete with its design: as a copy that works offline, or as a live view.
 - Research and cite: open a PDF or saved page next to a note; a selected passage becomes a quote that links back to it.
-- Whiteboard for a stylus: pressure, palm rejection, fingers that only move the page, highlighter, lasso, lined paper and shapes. The same pen writes on PDFs, and both can be saved as normal PDFs.
+- Whiteboard for a stylus: pressure, palm rejection, fingers that only move the page, highlighter, lasso, lined paper and shapes. The same pen writes on PDFs, and both can be saved as normal PDFs. Search finds handwriting once the AI may read it.
 - Live updates: a change on one device shows up on the others at once, and typing on two at the same time is merged.
 - Voice notes: record in the browser and get text, speakers and action items in your note. The speech model runs on your server.
 - Connected AI apps: Claude, Claude Code, Cursor and other MCP apps can search and read a vault and suggest edits, with your own subscription there.
@@ -312,6 +312,14 @@ hides it. The browser picks the open note, the notes that fit a question and a f
 custom server. A local model needs a context window that holds this: about 8,000 tokens, more for a long chat (in Ollama, raise
 `OLLAMA_CONTEXT_LENGTH`). The chat is kept in the browser tab only.
 
+### Search in handwriting
+
+**Settings → AI → Search in handwriting** lets the same connection read what is written with a pen on whiteboards and PDFs.
+It is off until a user turns it on. The browser draws the pen's lines, without the PDF behind them, and the server sends these
+pictures to the provider and keeps the text in its database, for search only. The model has to be able to see pictures; for a
+local one, choose a vision model. Locked folders are never read. The text is not part of the vault's files, so GitHub sync and
+linked servers don't get it.
+
 ## Voice notes
 
 An admin chooses the speech model under **Settings → Voice notes** (in the *Server (admin)* group). It is downloaded once,
@@ -337,6 +345,7 @@ Apps cannot change notes. What they suggest waits for a review, behind the robot
 ```
 AspNetUsers (Identity) 1─* vaults 1─* vault_entries 1─* entry_revisions
                                       vault_entries 1─0..1 public_shares
+                                      vault_entries 1─0..1 handwriting_files 1─* handwriting_parts
                            vaults 1─0..1 github_links 1─* github_synced_files
                            vaults 1─* mcp_keys · edit_suggestions (connected AI apps)
 AspNetUsers 1─0..1 ai_connections (plus one row shared by all users)

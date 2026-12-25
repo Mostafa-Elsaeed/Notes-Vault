@@ -733,6 +733,29 @@ kbd {
   color: var(--text-faint);
   font-size: var(--font-ui-smaller);
 }
+.search-handwriting-state {
+  padding: 4px 4px 0;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+.search-handwriting-state button {
+  padding: 0;
+  color: var(--text-accent);
+  font-size: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.search-handwriting-state button:hover {
+  text-decoration: underline;
+}
+.search-result-handwriting {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
 .search-results {
   padding: 4px 0;
 }

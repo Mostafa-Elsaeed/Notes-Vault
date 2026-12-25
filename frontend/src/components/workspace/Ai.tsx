@@ -16,6 +16,7 @@ import {
   unavailableText,
   useAiStatus,
 } from "@/lib/ai";
+import { useReading } from "@/lib/handwriting/reader";
 import { parseMetadata } from "@/lib/vault/metadata";
 import { stem } from "@/lib/vault/paths";
 import { useLoad } from "./AdminSettings";
@@ -291,6 +292,7 @@ export function AiSettings() {
       {status?.mode === "personal" && (
         <ConnectionForm key={JSON.stringify(status.own)} current={status.own} allowCustomUrl={status.allowCustomUrl} client={api.ai} onChanged={refreshAiStatus} />
       )}
+      {status?.available && <HandwritingSetting on={status.readHandwriting} provider={status.provider === "custom" ? "your AI server" : AI_PROVIDERS[status.provider!].name} />}
       {status && status.mode !== "off" && (
         <Setting name="Chat panel" description="Where the chat about your notes is, on this device. Its tab has a speech bubble icon.">
           <select className="dropdown" value={chatPlace} onChange={(e) => updateSettings({ chatPlace: e.target.value as ChatPlace })}>
@@ -300,6 +302,41 @@ export function AiSettings() {
           </select>
         </Setting>
       )}
+    </>
+  );
+}
+
+function HandwritingSetting({ on, provider }: { on: boolean; provider: string }) {
+  const ws = useWorkspace();
+  const { files, waiting, running, problem } = useReading();
+  const change = async (next: boolean) => {
+    try {
+      await api.ai.readHandwriting(next);
+      await refreshAiStatus();
+    } catch (e) {
+      ws.notice((e as Error).message);
+    }
+  };
+  const some = (n: number) => (n === 1 ? "1 file" : `${n} files`);
+  const progress = !files
+    ? "This vault has no handwriting yet."
+    : !on
+      ? `This vault has ${some(files)} with handwriting.`
+      : !waiting
+        ? "All handwriting in this vault can be found."
+        : `${some(waiting)} of ${files} still to read${running ? ", working on it…" : "."}`;
+  return (
+    <>
+      <Setting
+        name="Search in handwriting"
+        description={`The AI reads what you write with a pen on whiteboards and PDFs, so that search finds it. Pictures of the pen's lines are sent to ${provider}, without the PDF itself. Locked folders are left out. It takes about one request for each written page, and again after you change a page. The model has to be able to see pictures.`}
+      >
+        <Toggle value={on} onChange={change} />
+      </Setting>
+      <p className="setting-item-description" role="status">
+        {progress} {on && problem && <span className="setting-error">{problem}</span>}
+        {!on && "What was read before stays searchable."}
+      </p>
     </>
   );
 }

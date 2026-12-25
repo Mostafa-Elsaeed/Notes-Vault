@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
@@ -54,6 +55,12 @@ public static class AiEndpoints
 			return Results.NoContent();
 		});
 
+		ai.MapPut("/handwriting", async (AiHandwritingRequest body, ClaimsPrincipal user, AiService svc, CancellationToken ct) =>
+		{
+			await svc.SetReadHandwritingAsync(VaultEndpoints.UserId(user), body.On, ct);
+			return Results.NoContent();
+		});
+
 		ai.MapPost("/models", (AiConnectionRequest body, ClaimsPrincipal user, AiService svc, AiClient client, CancellationToken ct) =>
 			ModelsAsync(VaultEndpoints.UserId(user), body, svc, client, ct));
 
@@ -98,7 +105,9 @@ public static class AiEndpoints
 	}
 
 	/// <summary>Answers with one JSON object per line: pieces of text, then "done" or an error.</summary>
-	private static async Task StreamAsync(AiPrompt prompt, HttpContext http, AiService svc, AiClient client, ILogger<AiClient> log)
+	/// <param name="finish">Gets the whole answer before "done" is sent; null when the AI will never answer this.</param>
+	public static async Task StreamAsync(AiPrompt prompt, HttpContext http, AiService svc, AiClient client, ILogger<AiClient> log,
+		Func<string?, Task>? finish = null)
 	{
 		var ct = http.RequestAborted;
 		var target = await svc.GetTargetAsync(VaultEndpoints.UserId(http.User), ct);
@@ -115,9 +124,20 @@ public static class AiEndpoints
 
 		try
 		{
-			await foreach (var text in WithKeepAliveAsync(client.StreamAsync(target, prompt, ct), ct))
+			var answer = new StringBuilder();
+			try
 			{
-				await WriteAsync(text is null ? null : new AiChunk(Text: text));
+				await foreach (var text in WithKeepAliveAsync(client.StreamAsync(target, prompt, ct), ct))
+				{
+					answer.Append(text);
+					await WriteAsync(text is null ? null : new AiChunk(Text: text));
+				}
+
+				await (finish?.Invoke(answer.ToString()) ?? Task.CompletedTask);
+			}
+			catch (AiException e) when (e.Final && finish is not null)
+			{
+				await finish(null);
 			}
 
 			await WriteAsync(new AiChunk(Done: true));
@@ -128,7 +148,7 @@ public static class AiEndpoints
 		}
 		catch (Exception e)
 		{
-			var message = AiClient.Describe(e);
+			var message = AiClient.Describe(e) ?? (e as VaultException)?.Message;
 			if (message is null)
 			{
 				log.LogError(e, "AI request failed");

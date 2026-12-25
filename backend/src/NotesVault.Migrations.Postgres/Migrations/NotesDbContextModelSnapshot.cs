@@ -16,7 +16,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225105426_VoiceNotes";
+    public override string LastMigrationId => "20261225195923_Handwriting";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -242,6 +242,9 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("PhoneNumberConfirmed")
                     .HasColumnType("boolean");
 
+                b.Property<bool>("ReadHandwriting")
+                    .HasColumnType("boolean");
+
                 b.Property<string>("SecurityStamp")
                     .HasColumnType("text");
 
@@ -406,6 +409,40 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("VaultId", "PathKey");
 
                 b.ToTable("github_synced_files");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.HandwritingFile", b =>
+            {
+                b.Property<Guid>("EntryId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer");
+
+                b.HasKey("EntryId");
+
+                b.ToTable("handwriting_files");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.HandwritingPart", b =>
+            {
+                b.Property<Guid>("EntryId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Key")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<int>("Page")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("EntryId", "Key");
+
+                b.ToTable("handwriting_parts");
             });
 
         modelBuilder.Entity("NotesVault.Data.McpKey", b =>
@@ -886,6 +923,26 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("NotesVault.Data.HandwritingFile", b =>
+            {
+                b.HasOne("NotesVault.Data.VaultEntry", "Entry")
+                    .WithOne()
+                    .HasForeignKey("NotesVault.Data.HandwritingFile", "EntryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Entry");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.HandwritingPart", b =>
+            {
+                b.HasOne("NotesVault.Data.HandwritingFile", null)
+                    .WithMany("Parts")
+                    .HasForeignKey("EntryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("NotesVault.Data.McpKey", b =>
             {
                 b.HasOne("NotesVault.Data.Vault", "Vault")
@@ -953,6 +1010,11 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("NotesVault.Data.AppUser", b =>
             {
                 b.Navigation("Vaults");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.HandwritingFile", b =>
+            {
+                b.Navigation("Parts");
             });
 
         modelBuilder.Entity("NotesVault.Data.Vault", b =>

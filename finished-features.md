@@ -165,7 +165,13 @@ stylus.
   of a PDF with a password keeps the password.
 - Shapes, arrows, text and images, with the tools of [Excalidraw](https://github.com/excalidraw/excalidraw).
 - Boards are `.excalidraw` files in the vault, which Excalidraw itself can open, too. They are synced like notes. Typed text
-  on them is found by search; handwriting is not.
+  on them is found by search, and handwriting, too, once that is turned on:
+- **Search in handwriting** *(off until you turn it on in Settings → AI)*: the AI reads what you write on whiteboards and PDFs,
+  in any language it knows, and search finds it. A result on a PDF opens at the page. Needs an AI connection with a model that sees pictures.
+  - Only pictures of the pen's lines are sent, not the PDF or the highlighter. Locked folders are left out, and locking a
+    folder deletes what was read in it.
+  - Only what changed is read again, three minutes after the last change, or right away when you search.
+  - The search panel says when something is not read yet, and why. Connected AI apps find handwriting as well.
 - When two devices change the same board, the lines of both are kept. Changes from another device show when you come back
   to the board.
 - "Save as picture" puts a PNG next to the board, to use in notes.
@@ -293,7 +299,7 @@ stylus.
 
 ## Tests and CI
 
-- 172 backend tests that run the real API against throw-away SQLite databases. They cover:
+- 178 backend tests that run the real API against throw-away SQLite databases. They cover:
   - accounts, vaults, files, revisions and search
   - admin setup and the admin panel
   - GitHub sync, against an in-memory fake GitHub
@@ -302,6 +308,7 @@ stylus.
   - public sharing and the version history
   - AI settings and requests, against a fake provider
   - connected AI apps, with the official MCP client
+  - reading handwriting, against a fake provider
   - voice notes, with a stand-in for the speech model
   - live updates between open apps
 - 108 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check

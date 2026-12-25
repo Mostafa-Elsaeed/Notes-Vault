@@ -90,9 +90,10 @@ public class AiClient(IHttpClientFactory http)
 			MaxTokens = MaxOutputTokens,
 			System = prompt.System,
 			Messages = prompt.Messages
-				.Select(m => m.Role == "user"
-					? (BetaMessageParam)new BetaUserMessageParam { Content = m.Content }
-					: new BetaAssistantMessageParam { Content = m.Content })
+				.Select((m, i) => m.Role != "user" ? new BetaAssistantMessageParam { Content = m.Content }
+					: prompt.Picture is null || i < prompt.Messages.Count - 1
+						? (BetaMessageParam)new BetaUserMessageParam { Content = m.Content }
+						: new BetaUserMessageParam { Content = WithPicture(prompt.Picture, m.Content) })
 				.ToList(),
 		};
 		if (HasFallback(target.Model))
@@ -121,6 +122,12 @@ public class AiClient(IHttpClientFactory http)
 		EnsureComplete(stop, complete: "end_turn", cutOff: ["max_tokens", "model_context_window_exceeded"], declined: "refusal");
 	}
 
+	private static List<BetaContentBlockParam> WithPicture(byte[] png, string text) =>
+	[
+		new BetaImageBlockParam { Source = new BetaBase64ImageSource { MediaType = MediaType.ImagePng, Data = Convert.ToBase64String(png) } },
+		new BetaTextBlockParam { Text = text },
+	];
+
 	// ---------- the OpenAI protocol ----------
 
 	private async IAsyncEnumerable<string> StreamOpenAiAsync(AiTarget target, AiPrompt prompt,
@@ -131,8 +138,17 @@ public class AiClient(IHttpClientFactory http)
 		{
 			model = target.Model,
 			stream = true,
-			messages = prompt.Messages.Select(m => new { role = m.Role, content = m.Content })
-				.Prepend(new { role = "system", content = prompt.System }),
+			messages = prompt.Messages
+				.Select((m, i) => new
+				{
+					role = m.Role,
+					content = prompt.Picture is null || i < prompt.Messages.Count - 1 ? (object)m.Content : new object[]
+					{
+						new { type = "image_url", image_url = new { url = $"data:image/png;base64,{Convert.ToBase64String(prompt.Picture)}" } },
+						new { type = "text", text = m.Content },
+					},
+				})
+				.Prepend(new { role = "system", content = (object)prompt.System }),
 		});
 		using var response = await http.CreateClient(HttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
 		await EnsureOkAsync(response, ct);
@@ -230,7 +246,7 @@ public class AiClient(IHttpClientFactory http)
 		{
 			throw new AiException(cutOff.Contains(stop) ? CutOff
 				: stop == declined ? Declined
-				: "The AI provider stopped in the middle of the answer. Try again.");
+				: "The AI provider stopped in the middle of the answer. Try again.", final: cutOff.Contains(stop) || stop == declined);
 		}
 	}
 

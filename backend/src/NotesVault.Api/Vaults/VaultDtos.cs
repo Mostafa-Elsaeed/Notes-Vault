@@ -20,4 +20,6 @@ public record RevisionDto(Guid Id, long CreatedAt, long Size);
 
 public record RevisionContentDto(Guid Id, long CreatedAt, string Content);
 
-public record SearchHitDto(string Path, string? Snippet);
+/// <param name="Page">The page of a PDF that the text is written on.</param>
+/// <param name="Handwriting">The snippet is from handwriting, as the AI has read it.</param>
+public record SearchHitDto(string Path, string? Snippet, int? Page = null, bool Handwriting = false);
