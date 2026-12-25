@@ -209,7 +209,8 @@ stylus.
 
 ## Android app
 
-- An APK whose first screen asks for the server address, email and password. It can also create an account, or start the setup of a new server.
+- An APK ([`android/notes-vault.apk`](android/notes-vault.apk)) whose first screen asks for the server address, email and password. It can also create an account, or start the setup of a new server.
+- **Test connection** says whether a Notes Vault server answers at the address, and whether the connection is encrypted.
 - It stays signed in and opens the notes straight away the next time. The password is never stored.
 - Finds out by itself whether the server uses HTTPS, and asks before a password goes over an unencrypted connection.
 - Pen pressure, choosing files, saving files to the device, voice notes and full screen work as in the browser.
@@ -343,7 +344,7 @@ stylus.
   - live updates between open apps
 - 183 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
   what a public page shows, how versions are compared and how AI answers are put into a note.
-- 7 tests of the Android app's sign-in, and one that goes through the whole app in an emulator with a real server.
+- 7 tests of the Android app's sign-in.
 - GitHub Actions:
   - runs the backend and frontend tests, type-check and lint
   - builds the image

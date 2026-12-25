@@ -6,5 +6,6 @@
     <color name="text">#DADADA</color>
     <color name="muted">#A6A6A6</color>
     <color name="link">#A78BFA</color>
+    <color name="good">#6FD08C</color>
     <color name="error">#FF7B7B</color>
 </resources>

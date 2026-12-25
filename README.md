@@ -184,16 +184,19 @@ compose, set `NOTES_VAULT_IMAGE=<username>/notes-vault:latest` in `.env`.
 `android/` is a small app around the web app, for Android 8 and newer (and Huawei tablets that can install APK files). Its first
 screen asks for the server's address, your email and your password; after that it opens your notes straight away.
 
+**[Download notes-vault.apk](https://github.com/Mostafa-Elsaeed/Notes-Vault/raw/main/android/notes-vault.apk)**, open it on the device and allow the
+installation. Install a newer one over the old one to update.
+
 - Without `http://` or `https://` in front of the address, the app tries HTTPS first and asks before it uses an unencrypted connection.
+- **Test connection** checks the address without signing in.
 - The password is not stored. The session is the same as in a browser: it ends after 14 days without use.
 - Signing out in the app brings the first screen back, where another server can be chosen.
 - The device needs a connection to the server; notes are not kept offline.
 - Pages are shown by the device's own *Android System WebView* (on Huawei, *HUAWEI WebView*), which should be version 111 or newer.
 
-To build it, with JDK 21, the Android SDK and Gradle 9.9: `cd android && gradle assembleDebug`. All versions of an app have to be
-signed with the same key. For the *Android app* workflow to publish `notes-vault.apk` under the release *Android app*, add
-two repository secrets: `ANDROID_KEYSTORE_BASE64` (a keystore with the key `notesvault`, from `base64 -w0 notes-vault.jks`) and
-`ANDROID_KEYSTORE_PASSWORD`. Keep a copy of both: without them, updates cannot be installed over the old app.
+To build it, with JDK 21, the Android SDK and Gradle 9.9: `cd android && gradle assembleDebug`. Android installs an
+update only if it is signed with the same key as the old version. `ANDROID_KEYSTORE_FILE` and `ANDROID_KEYSTORE_PASSWORD` give
+`gradle assembleRelease` a keystore with the key `notesvault`.
 
 ## GitHub sync
 

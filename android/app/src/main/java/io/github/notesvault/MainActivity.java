@@ -62,6 +62,8 @@ public final class MainActivity extends Activity {
     private EditText email;
     private EditText password;
     private TextView error;
+    private Button test;
+    private TextView testResult;
     private Button signIn;
     private Button create;
 
@@ -87,11 +89,14 @@ public final class MainActivity extends Activity {
         email = findViewById(R.id.email);
         password = findViewById(R.id.password);
         error = findViewById(R.id.error);
+        test = findViewById(R.id.test);
+        testResult = findViewById(R.id.test_result);
         signIn = findViewById(R.id.sign_in);
         create = findViewById(R.id.create);
 
         findViewById(R.id.root).setOnApplyWindowInsetsListener((view, insets) -> keepClear(view, insets));
         fitForm();
+        test.setOnClickListener(v -> testServer());
         signIn.setOnClickListener(v -> connect(false));
         create.setOnClickListener(v -> connect(true));
         password.setOnEditorActionListener((v, action, event) -> {
@@ -141,11 +146,51 @@ public final class MainActivity extends Activity {
         problem.setVisibility(View.GONE);
         login.setVisibility(View.VISIBLE);
         password.setText("");
+        testResult.setVisibility(View.GONE);
         paint(getColor(R.color.background));
         busy(false);
         say(message);
         View first = server.length() == 0 ? server : email.length() == 0 ? email : password;
         first.requestFocus();
+    }
+
+    /** Only asks whether a Notes Vault server answers. Nothing but the address is used, and nothing is kept. */
+    private void testServer() {
+        String address = server.getText().toString().trim();
+        say(null);
+        if (address.isEmpty()) {
+            tested(getString(R.string.test_no_address), false);
+            return;
+        }
+        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(server.getWindowToken(), 0);
+        testResult.setVisibility(View.GONE);
+        busy(true);
+        signIn.setText(R.string.sign_in);
+        test.setText(R.string.testing);
+        background.execute(() -> {
+            String message;
+            boolean good = false;
+            try {
+                ServerClient.Server found = ServerClient.find(address);
+                message = getString(found.needsSetup ? R.string.test_new : found.isEncrypted() ? R.string.test_encrypted : R.string.test_unencrypted, found.origin);
+                good = true;
+            } catch (ServerClient.Problem e) {
+                message = explain(e);
+            }
+            String result = message;
+            boolean connected = good;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                busy(false);
+                tested(result, connected);
+            });
+        });
+    }
+
+    private void tested(String message, boolean good) {
+        testResult.setText(message);
+        testResult.setTextColor(getColor(good ? R.color.good : R.color.error));
+        testResult.setVisibility(View.VISIBLE);
     }
 
     private void say(String message) {
@@ -154,9 +199,10 @@ public final class MainActivity extends Activity {
     }
 
     private void busy(boolean busy) {
-        for (View v : new View[] {server, email, password, signIn, create}) v.setEnabled(!busy);
+        for (View v : new View[] {server, test, email, password, signIn, create}) v.setEnabled(!busy);
         signIn.setAlpha(busy ? 0.6f : 1);
         signIn.setText(busy ? R.string.connecting : R.string.sign_in);
+        test.setText(R.string.test);
     }
 
     private void connect(boolean newAccount) {
@@ -169,6 +215,7 @@ public final class MainActivity extends Activity {
         }
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(password.getWindowToken(), 0);
         say(null);
+        testResult.setVisibility(View.GONE);
         busy(true);
         work(() -> {
             ServerClient.Server found = ServerClient.find(address);

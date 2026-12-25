@@ -129,6 +129,15 @@ public class AppTest {
         launch();
         assertTrue("starts with the sign-in screen", onScreen(() -> isShown(R.id.login)));
 
+        // The test button finds the server, and keeps nothing.
+        device.runOnMainSync(() -> {
+            ((EditText) activity.findViewById(R.id.server)).setText(argument("server"));
+            activity.findViewById(R.id.test).performClick();
+        });
+        waitFor("the result of the test", () -> isShown(R.id.test_result));
+        assertEquals(app.getString(R.string.test_unencrypted, argument("server")), onScreen(() -> text(R.id.test_result)));
+        assertEquals("", app.getSharedPreferences("app", Context.MODE_PRIVATE).getString("server", ""));
+
         // Without HTTPS it asks first, once.
         signIn("wrong");
         waitFor("the question about encryption", () -> activity.question != null && activity.question.isShowing());
