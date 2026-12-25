@@ -1560,41 +1560,44 @@ body {
   z-index: 40;
   background: var(--background-primary);
 }
+.board-head {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  container: board / inline-size;
+}
 .board-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
-  padding: 4px 10px;
+  gap: 2px 10px;
+  min-height: 43px;
+  padding: 2px 8px;
   border-bottom: 1px solid var(--background-modifier-border);
   background: var(--background-secondary);
 }
-.board-group {
+.board-head .clickable-icon {
+  min-width: 0;
+  flex: none;
+}
+.board-head .board-color {
+  flex: none;
+}
+.board.is-full .view-header-nav-buttons {
+  display: none;
+}
+.board-group,
+.board-options {
   display: flex;
   align-items: center;
   gap: 2px;
+}
+.board-options {
+  padding-left: 10px;
+  border-left: 1px solid var(--background-modifier-border);
 }
 .board-end {
   margin-left: auto;
-}
-.board-options {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 4;
-  width: max-content;
-  max-width: calc(100% - 16px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 2px 8px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 12px;
-  background: var(--background-secondary);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
 }
 .board .clickable-icon,
 .board-color {
@@ -1648,6 +1651,59 @@ body {
   height: 100%;
   opacity: 0;
   cursor: pointer;
+}
+/* One row, whatever the tool: a second one would move the page. */
+@container board (min-width: 750.01px) {
+  .board-bar {
+    flex-wrap: nowrap;
+  }
+}
+/* A tablet with a sidebar open. */
+@container board (max-width: 960px) {
+  .board-bar {
+    column-gap: 6px;
+  }
+  .board-head .clickable-icon {
+    width: 34px;
+  }
+  .board-head .board-color {
+    width: 28px;
+  }
+  .board-options {
+    gap: 0;
+    padding-left: 6px;
+  }
+}
+@container board (max-width: 820px) {
+  .board-head .clickable-icon {
+    width: 32px;
+  }
+  .board-head .board-color {
+    width: 25px;
+  }
+}
+@container board (max-width: 750px) {
+  .board-head .clickable-icon {
+    width: 38px;
+  }
+  .board-head .board-color {
+    width: 32px;
+  }
+  .board-options {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 16px);
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 2px 8px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 12px;
+    background: var(--background-secondary);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  }
 }
 .board-stage {
   position: relative;

@@ -17,7 +17,7 @@ const Board = dynamic(
 );
 
 /** Opens an .excalidraw file as a whiteboard to write and draw on. */
-export function BoardView({ entry, active }: { entry: EntryStat; active: boolean }) {
+export function BoardView({ entry, active, nav }: { entry: EntryStat; active: boolean; nav: React.ReactNode }) {
   const { vault, saves } = useWorkspace();
   const [file, setFile] = useState<BoardFile | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -43,7 +43,14 @@ export function BoardView({ entry, active }: { entry: EntryStat; active: boolean
     };
   }, [vault, saves, path, seen]);
 
-  if (problem) return <div className="app-loading">{problem}</div>;
-  if (!file) return <div className="app-loading">Loading…</div>;
-  return <Board path={path} file={file} active={active} />;
+  if (problem || !file)
+    return (
+      <div className="board">
+        <div className="board-head">
+          <div className="board-bar">{nav}</div>
+        </div>
+        <div className="app-loading">{problem ?? "Loading…"}</div>
+      </div>
+    );
+  return <Board path={path} file={file} active={active} nav={nav} />;
 }
