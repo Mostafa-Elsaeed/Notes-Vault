@@ -18,7 +18,7 @@ import { ArrowLeft, ArrowRight, Eraser, FileText, Hand, Highlighter, ImageDown, 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { EntryStat } from "@/lib/api";
-import { type BoardFile, mergeBoards, type Paper, PAPERS, parseBoard, sameElements, writeBoard } from "@/lib/board/file";
+import { type BoardElement, type BoardFile, mergeBoards, type Paper, PAPER_LINE, PAPERS, parseBoard, sameElements, writeBoard } from "@/lib/board/file";
 import { FingerGestures, type View } from "@/lib/board/fingers";
 import { isCaught, type Point, Stroke } from "@/lib/board/ink";
 import { type BoardSettings, type BoardTool, getSettings, updateSettings, useSettings } from "@/lib/settings";
@@ -34,8 +34,6 @@ const TOOLS: { id: BoardTool; name: string; icon: React.ReactNode }[] = [
   { id: "shapes", name: "Shapes, text and images", icon: <Shapes size={20} /> },
 ];
 const PAPER_NAMES: Record<Paper, string> = { blank: "Blank", ruled: "Lines", grid: "Grid", dots: "Dots" };
-/** Distance between the lines of the paper. */
-const LINE = 32;
 /** Boards are large files, so they are saved after a longer break than notes. */
 const SAVE_DELAY = 1500;
 
@@ -201,7 +199,7 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
       views.set(key(path), { x, y, zoom: zoom.value });
       const el = stage.current;
       if (!el) return;
-      let line = LINE * zoom.value;
+      let line = PAPER_LINE * zoom.value;
       while (line < 14) line *= 2;
       el.style.setProperty("--paper-line", `${line}px`);
       el.style.setProperty("--paper-x", `${(x * zoom.value) % line}px`);
@@ -593,6 +591,15 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
     }
   };
 
+  const chooseSave = (at: { clientX: number; clientY: number }) => {
+    const pdf = ws.pdfItems(path, () => {
+      settle.current();
+      const elements = (excalidraw?.getSceneElements() ?? []) as readonly BoardElement[];
+      return { elements: [...elements], appState: {}, files: excalidraw?.getFiles() ?? {}, paper };
+    });
+    ws.showMenu(at, [{ title: "Save as picture", icon: <ImageDown size={16} />, onClick: () => void savePicture() }, ...pdf]);
+  };
+
   const below = (e: React.MouseEvent) => {
     const { left, bottom } = e.currentTarget.getBoundingClientRect();
     return { clientX: left, clientY: bottom + 4 };
@@ -629,7 +636,7 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
     ws.showMenu(at, [
       { title: `Paper: ${PAPER_NAMES[paper]}`, icon: <FileText size={16} />, onClick: () => choosePaper(at) },
       { title: FINGER_NAMES[board.fingers], icon: <Hand size={16} />, onClick: () => chooseFingers(at) },
-      { title: "Save as picture", icon: <ImageDown size={16} />, onClick: () => void savePicture() },
+      { title: "Save as picture or PDF", icon: <ImageDown size={16} />, onClick: () => chooseSave(at) },
       { title: full ? "Leave full screen" : "Full screen", icon: full ? <Minimize size={16} /> : <Maximize size={16} />, onClick: toggleFull },
       ...(leaf.index > 0 ? [{ title: "Navigate back", icon: <ArrowLeft size={16} />, onClick: () => ws.navigate(leaf.id, -1) }] : []),
       ...(leaf.index < leaf.history.length - 1 ? [{ title: "Navigate forward", icon: <ArrowRight size={16} />, onClick: () => ws.navigate(leaf.id, 1) }] : []),
@@ -689,7 +696,7 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
             {button("Redo", <Redo2 size={20} />, () => press("redo"))}
             {button(`Paper: ${PAPER_NAMES[paper]}`, <FileText size={20} />, (e) => choosePaper(below(e)))}
             {button(FINGER_NAMES[board.fingers], <Hand size={20} />, (e) => chooseFingers(below(e)))}
-            {button("Save as picture", <ImageDown size={20} />, () => void savePicture())}
+            {button("Save as picture or PDF", <ImageDown size={20} />, (e) => chooseSave(below(e)))}
             {button(full ? "Leave full screen" : "Full screen", full ? <Minimize size={20} /> : <Maximize size={20} />, toggleFull, full)}
           </div>
           <div className="board-group board-short-end">

@@ -4,13 +4,13 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import type { EntryStat } from "@/lib/api";
 import { type BoardFile, parseBoard } from "@/lib/board/file";
+import { serveFonts } from "@/lib/board/load";
 import { useWorkspace } from "./WorkspaceContext";
 
 // Loaded with the first whiteboard: it is much larger than the rest of the app.
 const Board = dynamic(
   () => {
-    // Must be set before Excalidraw loads, or its fonts come from a public server.
-    (window as { EXCALIDRAW_ASSET_PATH?: string }).EXCALIDRAW_ASSET_PATH = "/excalidraw/";
+    serveFonts();
     return import("./Board").then((m) => m.Board);
   },
   { ssr: false, loading: () => <div className="app-loading">Loading…</div> },

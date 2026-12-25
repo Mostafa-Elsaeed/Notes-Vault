@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isBoard } from "@/lib/board/file";
+import { isPdf } from "@/lib/cite/place";
+import { inkPath } from "@/lib/pdf/files";
 import { basename, extension, isMarkdown, isSameOrInside, isSound, join, key, parentOf, stem } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/vault/VaultStore";
 import { useVoiceStatus } from "@/lib/voice/jobs";
@@ -149,6 +151,9 @@ export function FileExplorer() {
     onTouchEnd: (e: React.TouchEvent) => pressed.current && e.cancelable && e.preventDefault(),
   });
 
+  /** Whiteboards, and PDFs that are written on, can be saved as a PDF. */
+  const asPdf = (path: string) => !vault.isClosed(path) && (isBoard(path) || (isPdf(path) && vault.exists(inkPath(path))));
+
   const contextMenu = (e: React.MouseEvent, entry: EntryStat | null) => {
     e.preventDefault();
     e.stopPropagation();
@@ -200,7 +205,7 @@ export function FileExplorer() {
         ? [{ title: "Transcribe…", icon: <AudioLines size={16} />, onClick: () => transcribeFile(entry.path) }]
         : []),
       ...(entry?.kind === "file"
-        ? [{ title: "Download", icon: <Download size={16} />, onClick: () => void ws.download(entry.path) }]
+        ? [{ title: "Download", icon: <Download size={16} />, onClick: () => void ws.download(entry.path) }, ...(asPdf(entry.path) ? ws.pdfItems(entry.path) : [])]
         : closed
           ? []
           : [

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Eraser, Hand, Highlighter, Lasso, MoreVertical, PenLine, Redo2, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Check, Download, Eraser, Hand, Highlighter, Lasso, MoreVertical, PenLine, Redo2, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import type { EntryStat } from "@/lib/api";
@@ -508,20 +508,25 @@ let fingerHintShown = false;
 // ---------- the toolbar ----------
 
 export function InkToolbar({
+  pdf,
   doc,
   tool,
   setTool,
   selection,
   setSelection,
   onZoom,
+  onSave,
   onClose,
 }: {
+  /** Path of the PDF */
+  pdf: string;
   doc: InkDocument;
   tool: InkTool;
   setTool: (tool: InkTool) => void;
   selection: InkSelection | null;
   setSelection: (selection: InkSelection | null) => void;
   onZoom: (by: 1 | -1) => void;
+  onSave: (e: React.MouseEvent) => void;
   onClose: () => void;
 }) {
   const ws = useWorkspace();
@@ -570,6 +575,7 @@ export function InkToolbar({
       { title: FINGER_NAMES[board.fingers], icon: <Hand size={16} />, onClick: () => chooseFingers(at) },
       { title: "Zoom in", icon: <ZoomIn size={16} />, onClick: () => onZoom(1) },
       { title: "Zoom out", icon: <ZoomOut size={16} />, onClick: () => onZoom(-1) },
+      ...ws.pdfItems(pdf),
     ]);
   };
 
@@ -591,6 +597,7 @@ export function InkToolbar({
             {button("Zoom out", <ZoomOut size={20} />, () => onZoom(-1))}
             {button("Zoom in", <ZoomIn size={20} />, () => onZoom(1))}
             {button(FINGER_NAMES[board.fingers], <Hand size={20} />, (e) => chooseFingers(below(e)))}
+            {button("Download", <Download size={20} />, onSave)}
           </div>
           <div className="board-group board-short-end">
             {button("Undo", <Undo2 size={20} />, () => doc.undo())}

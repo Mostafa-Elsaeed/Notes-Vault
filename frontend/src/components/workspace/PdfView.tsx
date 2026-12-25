@@ -198,12 +198,19 @@ export function PdfView({ leaf, entry, visible }: { leaf: Leaf; entry: EntryStat
   useSteadySelection(scroller);
 
   const step = (by: 1 | -1) => setZoom((z) => (by > 0 ? ZOOMS.find((x) => x > z + 0.01) : ZOOMS.findLast((x) => x < z - 0.01)) ?? z);
+  const chooseDownload = (e: React.MouseEvent) => {
+    const { left, bottom } = e.currentTarget.getBoundingClientRect();
+    ws.showMenu({ clientX: left, clientY: bottom + 4 }, [
+      ...ws.pdfItems(path),
+      { title: "Download the original", icon: <Download size={16} />, onClick: () => void ws.download(path) },
+    ]);
+  };
   const count = shown?.doc.numPages ?? 0;
 
   return (
     <div className="page-view">
       {writing && ink ? (
-        <InkToolbar doc={ink} tool={tool} setTool={setTool} selection={selection} setSelection={setSelection} onZoom={step} onClose={stopWriting} />
+        <InkToolbar pdf={path} doc={ink} tool={tool} setTool={setTool} selection={selection} setSelection={setSelection} onZoom={step} onSave={chooseDownload} onClose={stopWriting} />
       ) : (
         <div className="page-bar pdf-bar">
           {count > 0 && (
@@ -237,7 +244,7 @@ export function PdfView({ leaf, entry, visible }: { leaf: Leaf; entry: EntryStat
               <NotebookPen size={16} />
             </button>
           )}
-          <button className="clickable-icon" aria-label="Download" title="Download" onClick={() => void ws.download(path)}>
+          <button className="clickable-icon" aria-label="Download" title="Download" onClick={(e) => (ink?.all().length ? chooseDownload(e) : void ws.download(path))}>
             <Download size={16} />
           </button>
         </div>
