@@ -3481,3 +3481,608 @@ body {
 .sidebar-account-signout:hover {
   color: var(--text-error, #e5484d);
 }
+
+/* ---------- supertags ---------- */
+
+.tag-pane-new {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.tag-pane-new:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+.tag-pane-tag {
+  gap: 6px;
+}
+.tag-pane-tag .tree-item-inner {
+  flex: 1;
+}
+.tag-pane-super {
+  flex: none;
+  color: var(--text-accent);
+}
+
+.field-stars {
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  color: var(--text-faint);
+}
+.field-stars button {
+  display: flex;
+  align-items: center;
+  padding: 3px 2px;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.field-stars .is-on {
+  color: var(--color-orange);
+  fill: currentColor;
+}
+.field-stars .is-on svg {
+  fill: currentColor;
+}
+
+/* Values look like text until they are pointed at. */
+:is(.note-field, .tag-table td) :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 2px 8px;
+  color: var(--text-normal);
+  font: inherit;
+  font-size: var(--font-ui-medium);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+}
+:is(.note-field, .tag-table td) :is(input, select):hover {
+  background: var(--background-modifier-hover);
+}
+:is(.note-field, .tag-table td) :is(input, select):focus-visible {
+  background: var(--background-modifier-form-field);
+  border-color: var(--interactive-accent);
+  outline: none;
+}
+:is(.note-field, .tag-table td) option {
+  background: var(--background-primary);
+}
+:is(.note-field, .tag-table td) .is-empty,
+:is(.note-field, .tag-table td) input::placeholder {
+  color: var(--text-faint);
+}
+.field-check {
+  width: 18px;
+  height: 18px;
+  margin: 6px 8px;
+  accent-color: var(--interactive-accent);
+}
+
+.note-fields {
+  margin: 0 0 16px;
+  font-family: var(--font-interface);
+}
+.markdown-source-view-container > .note-fields {
+  width: 100%;
+  padding: 0 32px;
+}
+.note-fields section {
+  padding: 6px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.note-fields section + section {
+  margin-top: 8px;
+}
+.note-fields-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.note-fields-tag:hover {
+  background: var(--background-modifier-hover);
+}
+.note-field {
+  display: grid;
+  grid-template-columns: minmax(80px, 30%) minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+}
+.note-field-name {
+  max-width: 100%;
+  padding: 0 8px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-field .field-stars {
+  padding: 0 6px;
+}
+
+.supertag-dialog .modal-message {
+  margin-top: 0;
+}
+.supertag-templates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.supertag-line {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  align-items: center;
+  margin: 10px 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-medium);
+}
+.supertag-dialog :is(input, .dropdown) {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 4px 10px;
+  color: var(--text-normal);
+  font: inherit;
+  background: var(--background-modifier-form-field);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+}
+.supertag-rows {
+  display: grid;
+  gap: 8px;
+}
+.supertag-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px auto auto auto;
+  gap: 6px;
+  align-items: center;
+}
+.supertag-options {
+  grid-column: 1 / -1;
+}
+.supertag-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+}
+.supertag-remove {
+  margin-inline-end: auto;
+  order: -1;
+}
+
+.tag-view {
+  container-type: inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.tag-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.tag-view-kinds {
+  display: flex;
+  padding: 2px;
+  background: var(--background-modifier-hover);
+  border-radius: var(--radius-m);
+}
+.tag-view-kinds button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+  cursor: pointer;
+}
+.tag-view-kinds .is-active {
+  color: var(--text-normal);
+  background: var(--background-primary);
+}
+.tag-view-bar input {
+  width: 150px;
+  height: 32px;
+  padding: 4px 10px;
+  color: var(--text-normal);
+  background: var(--background-modifier-form-field);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+}
+.tag-view-pick {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 190px;
+  font-size: var(--font-ui-small);
+}
+.tag-view-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+/* With a sidebar on each side, or on a phone, the icons have to do. */
+@container (max-width: 860px) {
+  .tag-view-kinds span {
+    display: none;
+  }
+}
+.tag-view-new {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tag-view-hint {
+  display: grid;
+  gap: 8px;
+  place-content: center;
+  justify-items: center;
+  flex: 1;
+  padding: 24px;
+  color: var(--text-muted);
+  text-align: center;
+}
+.tag-view-more {
+  margin: 8px;
+}
+
+.tag-table-area {
+  flex: 1;
+  overflow: auto;
+}
+.tag-table {
+  min-width: 100%;
+  font-size: var(--font-ui-medium);
+  border-collapse: collapse;
+}
+.tag-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0;
+  text-align: start;
+  background: var(--background-primary);
+  box-shadow: 0 1px var(--background-modifier-border);
+}
+.tag-table th button {
+  padding: 8px 12px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+.tag-table td {
+  min-width: 110px;
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.tag-table td:last-child {
+  width: 40px;
+  min-width: 0;
+}
+.tag-table td:first-child {
+  min-width: 180px;
+}
+.tag-table-title {
+  max-width: 340px;
+  padding: 6px 8px;
+  overflow: hidden;
+  color: var(--text-normal);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+.tag-table-title:hover {
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+
+.tag-card {
+  padding: 8px 6px 10px 12px;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.tag-card:hover {
+  border-color: var(--text-faint);
+}
+.tag-card-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.tag-card-title > span {
+  flex: 1;
+  padding-top: 3px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tag-card-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.field-chip {
+  padding: 1px 8px;
+  background: var(--background-modifier-hover);
+  border-radius: 10px;
+}
+.is-moving {
+  opacity: 0.35;
+}
+.is-ghost {
+  position: fixed;
+  z-index: 1000;
+  margin: 0;
+  pointer-events: none;
+  box-shadow: var(--shadow);
+}
+body.is-dragging-card,
+body.is-dragging-card * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.tag-board {
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px;
+  overflow-x: auto;
+}
+.tag-column {
+  display: flex;
+  flex: 1 0 min(260px, 80vw);
+  flex-direction: column;
+  max-width: 360px;
+  min-height: 0;
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+}
+.tag-column header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 4px 12px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+}
+.tag-column header button {
+  margin-inline-start: auto;
+}
+.tag-column-cards {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 60px;
+  padding: 4px 8px 12px;
+  overflow-y: auto;
+}
+.is-over {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.tag-calendar {
+  flex: 1;
+  padding: 12px;
+  overflow-y: auto;
+}
+.tag-calendar-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.tag-calendar-bar h2 {
+  min-width: 160px;
+  margin: 0;
+  font-size: 17px;
+  text-align: center;
+}
+.tag-calendar-bar button:last-child {
+  margin-inline-start: 8px;
+}
+.tag-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  background: var(--background-modifier-border);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.tag-weekday {
+  padding: 4px 8px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  background: var(--background-secondary);
+}
+.tag-day {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 92px;
+  padding: 4px;
+  background: var(--background-primary);
+}
+.tag-day.is-outside {
+  background: var(--background-secondary);
+}
+.tag-day.is-outside > * {
+  opacity: 0.6;
+}
+.tag-day-number {
+  align-self: flex-start;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  background: none;
+  border: 0;
+  border-radius: 13px;
+  box-shadow: none;
+  cursor: pointer;
+}
+.tag-day-number:hover {
+  background: var(--background-modifier-hover);
+}
+.is-today .tag-day-number {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+.tag-event {
+  padding: 3px 6px;
+  overflow: hidden;
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--background-modifier-active-hover);
+  border-inline-start: 3px solid var(--interactive-accent);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.tag-event.is-ghost {
+  background: var(--background-secondary);
+}
+.tag-undated {
+  margin-top: 12px;
+  padding: 8px 12px 12px;
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.tag-undated h3 {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.tag-undated > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tag-undated .tag-event {
+  max-width: 220px;
+}
+
+.tag-gallery {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  align-content: start;
+  gap: 12px;
+  padding: 12px;
+  overflow-y: auto;
+}
+.tag-gallery .tag-card {
+  overflow: hidden;
+}
+.tag-card-picture {
+  display: grid;
+  place-items: center;
+  height: 150px;
+  margin: -8px -6px 6px -12px;
+  color: var(--text-faint);
+  background: var(--background-secondary);
+}
+.tag-card-picture img {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+}
+
+@media (max-width: 700px) {
+  .tag-view-bar > :is(input, select) {
+    flex: 1 1 80px;
+    order: 1;
+    width: 80px;
+  }
+  .tag-day {
+    min-height: 64px;
+    padding: 2px;
+  }
+  .tag-event {
+    padding: 2px 3px;
+    font-size: 11px;
+    text-overflow: clip;
+  }
+  .supertag-row {
+    grid-template-columns: minmax(0, 1fr) 96px auto auto auto;
+    gap: 2px;
+  }
+  .markdown-source-view-container > .note-fields {
+    padding: 0 16px;
+  }
+}
+
+.markdown-source-view .cm-line.cm-properties-line {
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  line-height: 1.6;
+}
+.cm-properties-line * {
+  color: inherit !important;
+  font-size: inherit !important;
+  font-weight: inherit !important;
+}

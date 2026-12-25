@@ -59,12 +59,12 @@ function parseFrontmatter(lines: string[]): { data?: Record<string, unknown>; en
   const data: Record<string, unknown> = {};
   let listKey: string | null = null;
   for (const raw of lines.slice(1, end)) {
-    const item = raw.match(/^\s+-\s+(.*)$/);
+    const item = raw.match(/^\s*-\s+(.*?)\s*$/);
     if (item && listKey) {
       (data[listKey] as unknown[]).push(unquote(item[1]));
       continue;
     }
-    const pair = raw.match(/^([\w-]+)\s*:\s*(.*)$/);
+    const pair = raw.match(/^([\p{L}\p{N}_][\p{L}\p{M}\p{N}_ -]*?)\s*:\s*(.*?)\s*$/u);
     if (!pair) continue;
     const [, name, value] = pair;
     if (value === "") {
@@ -81,7 +81,15 @@ function parseFrontmatter(lines: string[]): { data?: Record<string, unknown>; en
   return { data, end: end + 1 };
 }
 
-const unquote = (v: string) => v.replace(/^["'](.*)["']$/, "$1");
+function unquote(v: string) {
+  if (/^'.*'$/.test(v)) return v.slice(1, -1).replace(/''/g, "'");
+  if (!/^".*"$/.test(v)) return v;
+  try {
+    return String(JSON.parse(v));
+  } catch {
+    return v.slice(1, -1);
+  }
+}
 
 export function parseMetadata(content: string): CachedMetadata {
   const lines = content.split(/\r?\n/);

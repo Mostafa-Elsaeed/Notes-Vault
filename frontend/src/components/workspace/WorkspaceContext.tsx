@@ -125,6 +125,10 @@ export interface Workspace {
   setMode: (id: string, mode: ViewMode) => void;
   navigate: (id: string, delta: -1 | 1) => void;
   showSearch: (query: string) => void;
+  /** Opens the view of all notes with a tag (without "#"). */
+  openTag: (tag: string, options?: { newLeaf?: boolean }) => void;
+  /** Opens the dialog for the fields of a tag; null for a new supertag. */
+  editSupertag: (tag: string | null) => void;
 
   notice: (message: string) => void;
   /** To save a whiteboard, or a PDF with what is written on it, as a PDF. `getBoard` gives what is on the screen. */
