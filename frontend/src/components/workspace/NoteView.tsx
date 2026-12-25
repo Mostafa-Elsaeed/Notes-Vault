@@ -4,7 +4,9 @@ import { ArrowLeft, ArrowRight, BookOpen, Copy, FilePlus, Globe, History, Lock, 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { type EditorHandle, MarkdownEditor } from "@/components/editor/MarkdownEditor";
 import { Transaction } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import { api } from "@/lib/api";
+import { isPdf } from "@/lib/cite/place";
 import { isBoard } from "@/lib/board/file";
 import { renderMarkdown } from "@/lib/markdown";
 import { editsBetween, mergeTexts } from "@/lib/merge";
@@ -19,10 +21,11 @@ import { useVaultSnapshot } from "./hooks";
 import { BoardView } from "./BoardView";
 import { LockedView } from "./FolderLock";
 import { PageView } from "./PageView";
+import { PdfView } from "./PdfView";
 import { pluginMenuItems } from "./plugins";
 import { TimeTravel } from "./TimeTravel";
 import { SoundView } from "./Voice";
-import { type Leaf, useWorkspace } from "./WorkspaceContext";
+import { type Leaf, takeJump, useWorkspace } from "./WorkspaceContext";
 
 export function NoteView({ leaf }: { leaf: Leaf }) {
   const ws = useWorkspace();
@@ -31,6 +34,7 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
   const settings = useSettings();
   const path = leaf.path;
   const entry = path ? vault.getEntry(path) : undefined;
+  const visible = leaf.id === ws.panes.main || leaf.id === ws.panes.side;
 
   if (!path || !entry) {
     return (
@@ -69,7 +73,7 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
     return (
       <div className="workspace-leaf-content" data-type="board">
         {/* No title row: the tab has the name, and the page gets the space. */}
-        <BoardView key={path} entry={entry} active={leaf.id === ws.activeLeaf.id} nav={<NavButtons leaf={leaf} />} />
+        <BoardView key={path} entry={entry} active={visible} nav={<NavButtons leaf={leaf} />} />
       </div>
     );
   }
@@ -78,7 +82,16 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
     return (
       <div className="workspace-leaf-content" data-type="page">
         <ViewHeader leaf={leaf} title={basename(path)} />
-        <PageView key={path} entry={entry} active={leaf.id === ws.activeLeaf.id} />
+        <PageView key={path} leaf={leaf} entry={entry} visible={visible} />
+      </div>
+    );
+  }
+
+  if (isPdf(path)) {
+    return (
+      <div className="workspace-leaf-content" data-type="pdf">
+        <ViewHeader leaf={leaf} title={basename(path)} />
+        <PdfView key={path} leaf={leaf} entry={entry} visible={visible} />
       </div>
     );
   }
@@ -226,6 +239,21 @@ function MarkdownLeaf({
     void plugins.app.plugins.postProcess(el, path, loaded.content, component);
     return () => component.unload();
   }, [html, plugins, pluginVersion, path, loaded]);
+
+  // Go to a link in this note: the one that a highlight in a page belongs to.
+  const jump = ws.jump?.leafId === leaf.id && ws.jump.link && key(ws.jump.path) === key(path) ? ws.jump : null;
+  useEffect(() => {
+    if (!jump || loaded?.path !== path || !takeJump(jump)) return;
+    const view = leaf.mode === "source" ? editorHandle.current?.view : null;
+    if (view) {
+      const at = view.state.doc.toString().indexOf(`[[${jump.link}`);
+      if (at < 0) return;
+      view.dispatch({ selection: { anchor: view.state.doc.lineAt(at).to }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
+    } else {
+      const links = [...(renderedRef.current?.querySelectorAll<HTMLElement>("a.internal-link") ?? [])];
+      links.find((a) => a.dataset.href === jump.link)?.scrollIntoView({ block: "center" });
+    }
+  }, [jump, loaded, path, leaf.mode]);
 
   const onPreviewClick = (event: React.MouseEvent) => {
     const target = event.target as HTMLElement;

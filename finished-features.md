@@ -121,6 +121,23 @@ While looking at a full page you can switch between the saved copy and the live 
   need a sign-in cannot be saved.
 - Your choices are remembered (per device). The admin can turn the clipper off.
 
+## Research and cite
+
+- **Two tabs at once:** the button at the right end of the tab row, *Show beside* in a tab's menu, or *Open beside* in a
+  file's menu. Next to each other, or above each other where it is narrow (phones). The divider can be moved.
+- **PDFs open in the app** ([PDF.js](https://mozilla.github.io/pdf.js/), served by this app): page number, zoom, and text
+  that can be selected. Also from locked folders, decrypted in the browser.
+- Select text in a PDF or in the saved copy of a web page and press **Quote in …**: the passage goes into the note beside
+  it as a blockquote, after the paragraph with the cursor. With no note there, *Notes on (name)* opens for it.
+- Below the quote is a **link back to the exact passage**, with the page number of a PDF or the address of a web page. A
+  click opens the source beside the note and goes there.
+- Quoted passages are **highlighted in the source**; a click on one goes to its quote. The links in the notes are all that is
+  stored, so deleting a quote removes its highlight, and links like `[[Paper.pdf#page=3]]` work as in Obsidian.
+- Arabic and Hebrew are put back in reading order when a PDF stores them the way they are drawn.
+- Quoting from a locked folder into a note outside it asks first.
+- Not possible: quoting from the live view of a page (switch to the saved copy), or from scanned PDFs without text.
+  Renaming a source does not change the links to it, as with all links.
+
 ## Whiteboard and handwriting
 
 Press the pen icon (or run *Create new whiteboard*) for an endless page to write and draw on, made for tablets with a

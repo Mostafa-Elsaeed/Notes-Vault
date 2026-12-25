@@ -218,7 +218,7 @@ function lineMentioning(content: string | undefined, target: string, vault: Retu
   for (const line of content.split("\n")) {
     for (const m of line.matchAll(/\[\[([^\]\n]+?)\]\]/g)) {
       const dest = vault.getFirstLinkpathDest(parseLinktext(m[1]).path, target);
-      if (dest && key(dest.path) === key(target)) return line.trim().slice(0, 200);
+      if (dest && key(dest.path) === key(target)) return line.trim().replace(/(\[\[[^\]|#]*)#(?:page|quote)=[^\]|]*/g, "$1").slice(0, 200);
     }
   }
   return null;

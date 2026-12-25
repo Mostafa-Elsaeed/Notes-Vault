@@ -1,42 +1,41 @@
 "use client";
 
-import { ExternalLink, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ExternalLink, NotebookPen, RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { api, type EntryStat, type PageMode } from "@/lib/api";
 import { type PageInfo, parsePageInfo, readPageInfo } from "@/lib/clip/save";
-import { useWorkspace } from "./WorkspaceContext";
+import { decodePage, safePage } from "@/lib/cite/safePage";
+import { QuoteBar, usePassage, usePlaces } from "./Passages";
+import { type Leaf, useWorkspace } from "./WorkspaceContext";
 
 /** A page's own links open in a new tab; it can do nothing else. */
 const NO_SCRIPTS = "allow-popups allow-popups-to-escape-sandbox";
+/** Still no scripts, but this app can see what is selected. Only for pages that went through safePage. */
+const READABLE = `${NO_SCRIPTS} allow-same-origin`;
 /** For the real site: its scripts run in its own origin. It cannot take over the app's window. */
 const SITE = `${NO_SCRIPTS} allow-scripts allow-same-origin allow-forms`;
 
 type Live = { state: "loading" } | { state: "site"; url: string } | { state: "copy"; html: string } | { state: "failed"; reason: string };
 
-/** Gives a page the limits that the server's answer has for one that is not encrypted: nothing is loaded from elsewhere. */
-function confine(html: string) {
-  const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'">`;
-  // After the doctype, without which the page would be laid out differently. Nothing before it can load anything.
-  const start = /^(?:\s|<!--[\s\S]*?-->)*<!doctype[^>]*>/i.exec(html)?.[0] ?? "";
-  return start + policy + html.slice(start.length);
-}
-
 /** Shows an HTML file. One saved by the web clipper can also be shown live. */
-export function PageView({ entry, active }: { entry: EntryStat; active: boolean }) {
+export function PageView({ leaf, entry, visible }: { leaf: Leaf; entry: EntryStat; visible: boolean }) {
   const ws = useWorkspace();
   const { vault } = ws;
   const file = `${api.files.rawUrl(vault.id, entry.path)}&v=${entry.version}`;
   const locked = vault.lockOf(entry.path) !== null;
-  /** The decrypted page, for one in a locked folder. */
-  const [decrypted, setDecrypted] = useState("");
+  /** The saved page, ready to be shown. */
+  const [copy, setCopy] = useState<{ file: string; html: string } | null>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  /** Counts up when the saved copy is there to be read. */
+  const [ready, setReady] = useState(0);
   const [info, setInfo] = useState<PageInfo | null | undefined>(undefined);
   const [chosen, setChosen] = useState<PageMode | null>(null);
   const [live, setLive] = useState<Live>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   // Tabs in the background are part of the page, too: theirs load when they are first looked at.
-  const [seen, setSeen] = useState(active);
-  if (active && !seen) setSeen(true);
+  const [seen, setSeen] = useState(visible);
+  if (visible && !seen) setSeen(true);
 
   useEffect(() => {
     if (!seen) return;
@@ -45,8 +44,8 @@ export function PageView({ entry, active }: { entry: EntryStat; active: boolean 
       vault.readBytes(entry.path).then(
         (bytes) => {
           if (controller.signal.aborted) return;
-          const html = new TextDecoder().decode(bytes);
-          setDecrypted(confine(html));
+          const html = decodePage(bytes);
+          setCopy({ file, html: safePage(html) });
           setInfo(parsePageInfo(html.slice(0, 8192)));
         },
         (e: Error) => !controller.signal.aborted && ws.notice(e.message),
@@ -76,6 +75,49 @@ export function PageView({ entry, active }: { entry: EntryStat; active: boolean 
       cancelled = true;
     };
   }, [mode, url, attempt]);
+
+  const showsCopy = info !== undefined && (mode === "saved" || live.state === "failed");
+  const loaded = copy?.file === file;
+  useEffect(() => {
+    // One in a locked folder came with its information.
+    if (!showsCopy || loaded || locked) return;
+    const controller = new AbortController();
+    fetch(file, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Could not read "${entry.path}".`);
+        setCopy({ file, html: safePage(decodePage(new Uint8Array(await response.arrayBuffer()))) });
+      })
+      .catch((e: Error) => !controller.signal.aborted && ws.notice(e.message));
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showsCopy, loaded, locked, file]);
+
+  const body = () => (showsCopy ? (frame.current?.contentDocument?.body ?? null) : null);
+  const jump = ws.jump?.leafId === leaf.id && ws.jump.place && ws.jump.path === entry.path ? ws.jump : null;
+  // A passage is in the saved copy; the live page can have changed since.
+  const [jumped, setJumped] = useState<object | null>(null);
+  if (jump && jumped !== jump) {
+    setJumped(jump);
+    if (mode === "live") setChosen("saved");
+  }
+  const { cited, open } = usePlaces(leaf, entry.path, body, showsCopy ? ready : 0);
+  const passage = usePassage(visible && showsCopy, () => frame.current?.contentDocument?.getSelection() ?? null, () => {
+    const root = body();
+    return root && { root };
+  });
+
+  // The frame is listened to once, when it has loaded, and the quotes change after that.
+  const latest = useRef(open);
+  useEffect(() => {
+    latest.current = open;
+  });
+  const onFrame = () => {
+    const doc = frame.current?.contentDocument;
+    if (!doc) return;
+    setReady((n) => n + 1);
+    doc.addEventListener("pointerdown", () => ws.setActiveLeaf(leaf.id));
+    doc.addEventListener("click", (e) => latest.current(e.target as Element | null));
+  };
 
   const show = (next: PageMode) => {
     setLive({ state: "loading" });
@@ -122,6 +164,11 @@ export function PageView({ entry, active }: { entry: EntryStat; active: boolean 
             </button>
           </div>
           <span className="page-bar-text">{text}</span>
+          {showsCopy && ws.noteBeside(leaf.id) === null && (
+            <button className="clickable-icon" aria-label="Take notes beside" title="Take notes beside" onClick={() => void ws.takeNotes(leaf.id)}>
+              <NotebookPen size={16} />
+            </button>
+          )}
           {/* The server makes the copy, and it cannot write to a locked folder. */}
           {!locked && (
             <button className="clickable-icon" aria-label="Save new copy" title="Save new copy" disabled={saving} onClick={update}>
@@ -139,11 +186,12 @@ export function PageView({ entry, active }: { entry: EntryStat; active: boolean 
         <iframe key={`copy${attempt}`} className="page-frame" title={title} srcDoc={live.html} sandbox={NO_SCRIPTS} />
       ) : mode === "live" && live.state === "loading" ? (
         <div className="app-loading">Loading…</div>
-      ) : locked ? (
-        <iframe key={file} className="page-frame" title={title} srcDoc={decrypted} sandbox={NO_SCRIPTS} />
+      ) : loaded ? (
+        <iframe key={file} ref={frame} className="page-frame" title={title} srcDoc={copy.html} sandbox={READABLE} onLoad={onFrame} />
       ) : (
-        <iframe key={file} className="page-frame" title={title} src={file} sandbox={NO_SCRIPTS} />
+        <div className="app-loading">Loading…</div>
       )}
+      <QuoteBar leaf={leaf} path={entry.path} url={info?.url} passage={passage} places={cited} />
     </div>
   );
 }
