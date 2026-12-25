@@ -23,7 +23,7 @@ The full lists: [finished features](finished-features.md) and [future features](
 - Reading view: wikilinks, `![[embeds]]` (images and notes), `#tags`, `==highlights==`, `> [!callouts]`, tasks.
 - Clicking an unresolved link creates the note. Links resolve the way Obsidian does (shortest unambiguous path).
 - Backlinks (linked and unlinked mentions), outgoing links, outline, tag pane, full-text search (server side).
-- Quick switcher (Ctrl+O), command palette (Ctrl+P), hotkeys (Ctrl+N, Ctrl+E, Ctrl+W, Ctrl+T, F2, Alt+←/→).
+- Quick switcher (Ctrl+O), command palette (Ctrl+P, or pull a note down from its top on a touch screen), hotkeys (Ctrl+N, Ctrl+E, Ctrl+W, Ctrl+T, F2, Alt+←/→).
 - Drag and drop in the file explorer, context menus, rename and move of folders with everything inside.
 - Version history: a slider scrubs through a note's past versions, shows what changed and restores any of them.
 - Public sharing: one note as a read-only web page, as an open or a password-protected link.

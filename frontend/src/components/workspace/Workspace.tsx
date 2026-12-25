@@ -54,6 +54,7 @@ import { GitHubRibbonButton, runGitHubSync } from "./GitHubSettings";
 import { SettingsModal, type Section } from "./SettingsModal";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { ShareDialog } from "./Sharing";
+import { usePullDown } from "./usePullDown";
 import { SupertagDialog } from "./SupertagDialog";
 import { useSupertagLoader, useSupertags } from "@/lib/supertags/store";
 import { tabTag, tagTab } from "@/lib/supertags/tab";
@@ -134,6 +135,8 @@ export function Workspace({
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
   const [prompt, setPrompt] = useState<"switcher" | "commands" | null>(null);
+  const pullHint = useRef<HTMLDivElement>(null);
+  usePullDown(".mod-root", pullHint, () => setPrompt("commands"));
   const [clipping, setClipping] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [noteTool, setNoteTool] = useState<NoteTool | null>(null);
@@ -1034,6 +1037,9 @@ export function Workspace({
       </div>
 
       <VoicePanel />
+      <div className="pull-hint" ref={pullHint} aria-hidden="true">
+        <Terminal size={16} /> Commands
+      </div>
       {prompt && <Prompt kind={prompt} onClose={() => setPrompt(null)} />}
       {settingsOpen && (
         <SettingsModal

@@ -214,6 +214,7 @@ stylus.
 - Finds out by itself whether the server uses HTTPS, and asks before a password goes over an unencrypted connection.
 - Pen pressure, choosing files, saving files to the device, voice notes and full screen work as in the browser.
 - The back button closes what is open, then goes to the note before, then leaves the app.
+- Pulling a note down from its top with a finger opens the command palette, here and in the browser of a phone or tablet.
 - What was just typed is saved when the app goes out of sight.
 - Links to other sites open in the browser.
 
