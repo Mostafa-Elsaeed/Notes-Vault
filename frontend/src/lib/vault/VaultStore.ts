@@ -1,4 +1,4 @@
-import { api, ApiError, type EntryStat, type FileContent } from "@/lib/api";
+import { api, ApiError, type EntryStat, type FileContent, type VaultChange } from "@/lib/api";
 import {
   decryptBytes,
   decryptText,
@@ -14,6 +14,7 @@ import {
 } from "./crypto";
 import { Events } from "./events";
 import { parseLinktext, parseMetadata, type CachedMetadata } from "./metadata";
+import type { SaveQueue } from "./SaveQueue";
 import { basename, extension, isHidden, isMarkdown, isSameOrInside, join, key, parentOf, stem } from "./paths";
 
 export type { EntryStat };
@@ -50,12 +51,36 @@ export class VaultStore extends Events {
   private closing = new Set<string>();
   /** Decrypted pictures, as addresses the browser can show. "" while one is being loaded. */
   private pictures = new Map<string, string>();
+  /** Notes that are open in an editor, and in how many. */
+  private editors = new Map<string, number>();
+  /** Writes that this app has started, and those the server has not answered yet. */
+  private writes = 0;
+  private unanswered = 0;
+  private server = {
+    write: this.counted(api.files.write),
+    writeRaw: this.counted(api.files.writeRaw),
+    createFolder: this.counted(api.files.createFolder),
+    rename: this.counted(api.files.rename),
+    remove: this.counted(api.files.remove),
+  };
 
   constructor(
     public readonly id: string,
     public name: string,
   ) {
     super();
+  }
+
+  private counted<A extends unknown[], R>(call: (...args: A) => Promise<R>) {
+    return async (...args: A) => {
+      this.writes++;
+      this.unanswered++;
+      try {
+        return await call(...args);
+      } finally {
+        this.unanswered--;
+      }
+    };
   }
 
   // ---------- React integration ----------
@@ -144,7 +169,7 @@ export class VaultStore extends Events {
     if (!this.canLock(folder)) throw new Error("A locked folder cannot be inside another one.");
     const { key: folderKey, file } = await makeLock(passphrase);
     // Version 0: only if there is no such file, in case another device is locking this folder too.
-    const stat = await api.files.write(this.id, join(folder, LOCK_FILE), file, 0);
+    const stat = await this.server.write(this.id, join(folder, LOCK_FILE), file, 0);
     this.keys.set(key(folder), folderKey);
     this.stats.set(key(stat.path), { ...stat, kind: "file", binary: false });
     // From here on the server takes only encrypted files. If this is interrupted, opening the folder goes on with it.
@@ -161,7 +186,7 @@ export class VaultStore extends Events {
     const folderKey = await openLock(lockFile.content, passphrase);
     // Taking the lock off was interrupted: the folder is still locked, so what was decrypted is encrypted again.
     if (isBeingRemoved(lockFile.content)) {
-      await api.files.write(this.id, lockFile.path, markRemoving(lockFile.content, false), lockFile.version);
+      await this.server.write(this.id, lockFile.path, markRemoving(lockFile.content, false), lockFile.version);
     }
     this.keys.set(key(folder), folderKey);
     this.closing.delete(key(folder));
@@ -203,7 +228,7 @@ export class VaultStore extends Events {
     const path = join(folder, LOCK_FILE);
     const lockFile = await api.files.read(this.id, path);
     const { file } = await makeLock(next, await openLock(lockFile.content, current));
-    await api.files.write(this.id, path, file, lockFile.version);
+    await this.server.write(this.id, path, file, lockFile.version);
   }
 
   /** Decrypts everything in a folder for good. */
@@ -211,7 +236,7 @@ export class VaultStore extends Events {
     const path = join(folder, LOCK_FILE);
     const lockFile = await api.files.read(this.id, path);
     const folderKey = await openLock(lockFile.content, passphrase);
-    await api.files.write(this.id, path, markRemoving(lockFile.content, true), lockFile.version);
+    await this.server.write(this.id, path, markRemoving(lockFile.content, true), lockFile.version);
     this.keys.set(key(folder), folderKey);
     try {
       await this.relist(folder);
@@ -222,7 +247,7 @@ export class VaultStore extends Events {
         onProgress,
       );
       // Last: the server refuses this while anything is still encrypted.
-      await api.files.remove(this.id, path);
+      await this.server.remove(this.id, path);
       this.stats.delete(key(path));
       this.keys.delete(key(folder));
       for (const e of this.inside(folder)) this.dropPicture(e.path);
@@ -289,7 +314,7 @@ export class VaultStore extends Events {
   private async convertFile(e: EntryStat, text: (t: string) => string | null, bytes: (b: Uint8Array) => Uint8Array | null) {
     if (e.binary) {
       const next = bytes(await this.fetchRaw(e.path));
-      if (next) this.stats.set(key(e.path), await api.files.writeRaw(this.id, e.path, next.slice().buffer));
+      if (next) this.stats.set(key(e.path), await this.server.writeRaw(this.id, e.path, next.slice().buffer));
       return;
     }
     for (let attempt = 0; ; attempt++) {
@@ -297,7 +322,7 @@ export class VaultStore extends Events {
       const next = text(file.content);
       if (next === null) return;
       try {
-        const saved = await api.files.write(this.id, e.path, next, file.version);
+        const saved = await this.server.write(this.id, e.path, next, file.version);
         this.stats.set(key(e.path), { ...saved, kind: "file", binary: false });
         return;
       } catch (error) {
@@ -353,7 +378,11 @@ export class VaultStore extends Events {
    * picture, and then the views are told to look again.
    */
   fileUrl(path: string) {
-    if (!this.lockOf(path)) return api.files.rawUrl(this.id, path);
+    if (!this.lockOf(path)) {
+      // Another address for another picture: the browser would go on showing the old one.
+      const version = this.getEntry(path)?.version ?? 1;
+      return api.files.rawUrl(this.id, path) + (version > 1 ? `&v=${version}` : "");
+    }
     const k = key(path);
     if (this.isClosed(path)) return EMPTY_PICTURE;
     const known = this.pictures.get(k);
@@ -505,7 +534,7 @@ export class VaultStore extends Events {
   async create(path: string, content = "") {
     if (this.exists(path)) throw new ApiError(409, `"${path}" already exists.`);
     const folderKey = this.keyFor(path);
-    const file = await api.files.write(this.id, path, folderKey ? encryptText(folderKey, content) : content);
+    const file = await this.server.write(this.id, path, folderKey ? encryptText(folderKey, content) : content);
     this.ensureFoldersLocally(file.path);
     const stat: EntryStat = { ...file, kind: "file", binary: false };
     this.stats.set(key(file.path), stat);
@@ -521,7 +550,7 @@ export class VaultStore extends Events {
     const folderKey = this.keyFor(path);
     // The server cannot see that nothing has changed: encrypting the same text gives a different result every time.
     if (folderKey && stat && !keepRevision && this.contents.get(key(path)) === content) return stat;
-    const file = await api.files.write(this.id, path, folderKey ? encryptText(folderKey, content) : content, stat?.version, keepRevision);
+    const file = await this.server.write(this.id, path, folderKey ? encryptText(folderKey, content) : content, stat?.version, keepRevision);
     const updated: EntryStat = { ...file, kind: "file", binary: false };
     this.stats.set(key(file.path), updated);
     this.indexContent(file.path, content);
@@ -553,7 +582,7 @@ export class VaultStore extends Events {
       data = encryptBytes(folderKey, new Uint8Array(data instanceof Blob ? await data.arrayBuffer() : data)).buffer as ArrayBuffer;
     }
     this.dropPicture(path);
-    return this.receiveFile(await api.files.writeRaw(this.id, path, data));
+    return this.receiveFile(await this.server.writeRaw(this.id, path, data));
   }
 
   /** Takes over an attachment that is on the server already. */
@@ -568,7 +597,7 @@ export class VaultStore extends Events {
 
   async createFolder(path: string) {
     this.keyFor(path);
-    const stat = await api.files.createFolder(this.id, path);
+    const stat = await this.server.createFolder(this.id, path);
     this.ensureFoldersLocally(stat.path);
     this.stats.set(key(stat.path), stat);
     this.trigger("create", stat);
@@ -583,13 +612,21 @@ export class VaultStore extends Events {
     const target = parentOf(to) ? this.lockOf(parentOf(to)) : null;
     if (key(outer ?? "") !== key(target ?? "")) return this.moveAcross(from, to);
     this.renameLocks(from, to);
-    const stat = await api.files.rename(this.id, from, to);
-    this.ensureFoldersLocally(stat.path);
+    const stat = await this.server.rename(this.id, from, to);
+    this.moveEntries(from, stat.path, stat);
+    this.afterChange();
+    return stat;
+  }
+
+  /** Moves a file or a folder with everything in it, after the server has done so. */
+  private moveEntries(from: string, to: string, stat?: EntryStat) {
+    if (stat === undefined) this.renameLocks(from, to);
+    this.ensureFoldersLocally(to);
 
     const moved: [string, string][] = [];
     for (const entry of this.getAllEntries()) {
       if (!isSameOrInside(entry.path, from)) continue;
-      const newPath = stat.path + entry.path.slice(from.length);
+      const newPath = to + entry.path.slice(from.length);
       moved.push([entry.path, newPath]);
     }
     for (const [oldPath, newPath] of moved) {
@@ -605,8 +642,6 @@ export class VaultStore extends Events {
       }
     }
     for (const [oldPath, newPath] of moved) this.trigger("rename", this.getEntry(newPath), oldPath);
-    this.afterChange();
-    return stat;
   }
 
   /** Moves into or out of a locked folder: every file is encrypted or decrypted on the way, and starts a new history. */
@@ -646,7 +681,7 @@ export class VaultStore extends Events {
   }
 
   async delete(path: string) {
-    await api.files.remove(this.id, path);
+    await this.server.remove(this.id, path);
     const removed = this.getAllEntries().filter((e) => isSameOrInside(e.path, path));
     for (const entry of removed) {
       this.stats.delete(key(entry.path));
@@ -665,6 +700,140 @@ export class VaultStore extends Events {
     } else {
       for (const k of [...this.stats.keys()]) if (k === key(path) || k.startsWith(key(path) + "/")) this.stats.delete(k);
     }
+  }
+
+  // ---------- changes from other devices ----------
+
+  /** An editor for this note is open, and merges changes from outside with what is being typed. Call the result when it closes. */
+  watchEditor(path: string) {
+    const k = key(path);
+    this.editors.set(k, (this.editors.get(k) ?? 0) + 1);
+    return () => {
+      const left = this.editors.get(k)! - 1;
+      if (left) this.editors.set(k, left);
+      else this.editors.delete(k);
+    };
+  }
+
+  isEdited(path: string) {
+    return this.editors.has(key(path));
+  }
+
+  /** Writes a note again that was deleted on another device. */
+  recreate(path: string, content: string) {
+    this.stats.delete(key(path));
+    return this.create(path, content);
+  }
+
+  /**
+   * Waits until the server has answered every write from here. Before that, a change made here looks like one from
+   * somewhere else. A timer, not a promise: whoever did the write must have taken over the answer, too.
+   */
+  private async settled() {
+    do await new Promise((resolve) => setTimeout(resolve, 0));
+    while (this.unanswered > 0);
+  }
+
+  /** Takes over what others have changed. Rejects when it could not get everything; then the list must be loaded again. */
+  async receiveChanges({ changed, renamed, relist }: VaultChange, saves: Pick<SaveQueue, "flush" | "hasPending">) {
+    await this.settled();
+    let touched = false;
+
+    // A folder comes with everything in it.
+    for (const { from, to } of [...renamed].sort((a, b) => a.from.length - b.from.length)) {
+      if (!this.exists(from) || (this.exists(to) && key(from) !== key(to))) continue;
+      this.moveEntries(from, to);
+      touched = true;
+    }
+
+    if (relist) {
+      let now: EntryStat[];
+      for (let attempt = 0; ; attempt++) {
+        await this.settled();
+        const writes = this.writes;
+        now = await api.files.list(this.id);
+        // Written here in the meantime: the list may be from before it.
+        if (this.writes === writes) break;
+        if (attempt === 5) throw new Error("The list of files keeps changing.");
+      }
+      const there = new Set(now.map((e) => key(e.path)));
+      const gone = this.getAllEntries().filter((e) => !there.has(key(e.path)));
+      for (const entry of gone) {
+        this.stats.delete(key(entry.path));
+        this.forget(entry.path);
+        if (basename(entry.path) === LOCK_FILE) this.keys.delete(key(parentOf(entry.path)));
+      }
+      for (const entry of gone) this.trigger("delete", entry);
+      touched ||= gone.length > 0;
+      changed = now;
+    }
+
+    const isNews = (e: EntryStat) => {
+      const known = this.getEntry(e.path);
+      if (!known || known.kind !== e.kind) return true;
+      if (e.kind === "folder" || (known.version === e.version && known.mtime === e.mtime)) return false;
+      return relist || e.version >= known.version;
+    };
+    const news = changed.filter(isNews);
+
+    // Locks first: they decide which files can be read.
+    for (const e of news.filter((x) => basename(x.path) === LOCK_FILE)) {
+      const folder = parentOf(e.path);
+      const isNew = !this.exists(e.path);
+      this.stats.set(key(e.path), e);
+      touched = true;
+      if (isNew && !this.keys.has(key(folder))) for (const file of this.inside(folder)) this.forget(file.path);
+    }
+
+    const texts: EntryStat[] = [];
+    for (const e of news.filter((x) => basename(x.path) !== LOCK_FILE)) {
+      const isText = e.kind === "file" && !e.binary && !isHidden(e.path) && (isMarkdown(e.path) || this.contents.has(key(e.path)));
+      if (isText && !this.isClosed(e.path)) {
+        texts.push(e);
+        continue;
+      }
+      const isNew = !this.exists(e.path);
+      this.dropPicture(e.path);
+      this.stats.set(key(e.path), e);
+      touched = true;
+      if (!isHidden(e.path)) this.trigger(isNew ? "create" : "modify", e, true);
+    }
+    // The lock of a folder was taken off: its notes can be read now.
+    const listed = new Set(texts.map((e) => key(e.path)));
+    if (this.loaded) texts.push(...this.getMarkdownFiles().filter((e) => !this.contents.has(key(e.path)) && !listed.has(key(e.path))));
+
+    let problem: unknown = null;
+    await runLimited(texts, 6, async (e) => {
+      try {
+        if (await this.receiveText(e, isNews, saves)) touched = true;
+      } catch (error) {
+        // Removed since then: that comes as the next change.
+        if (error instanceof ApiError && error.status === 404) return;
+        // Encrypted with a key that this page does not have. It stays as it was here.
+        if (this.lockOf(e.path) && !(error instanceof ApiError)) console.error("Could not open", e.path, error);
+        else problem ??= error;
+      }
+    });
+    if (touched) this.afterChange();
+    if (problem) throw problem;
+  }
+
+  private async receiveText(e: EntryStat, isNews: (e: EntryStat) => boolean, saves: Pick<SaveQueue, "flush" | "hasPending">) {
+    // Something typed here waits: saving it brings both texts together.
+    if (saves.hasPending(e.path)) await saves.flush(e.path);
+    await this.settled();
+    const missing = !this.contents.has(key(e.path));
+    if (!isNews(e) && !missing) return false;
+    const before = this.getEntry(e.path);
+    const file = await this.fetchText(e.path);
+    const known = this.getEntry(e.path);
+    // Saved, renamed or deleted here while it was loading.
+    if (known !== before || this.isClosed(e.path)) return false;
+    const stat: EntryStat = { ...file, kind: "file", binary: false };
+    this.stats.set(key(file.path), stat);
+    this.indexContent(file.path, file.content);
+    this.trigger(known ? "modify" : "create", stat, true);
+    return true;
   }
 
   // ---------- internals ----------

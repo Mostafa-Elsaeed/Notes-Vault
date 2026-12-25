@@ -142,6 +142,18 @@ stylus.
   to the board.
 - "Save as picture" puts a PNG next to the board, to use in notes.
 
+## Live updates between devices
+
+- A note, whiteboard or folder that changes on one device changes on the others within about a second, in the editor and
+  in reading view. The same goes for changes by GitHub sync, linked servers, AI apps and voice notes.
+- **Typing on two devices at once:** both texts are brought together, word by word. The cursor stays where it is, and
+  undo only takes back what was typed on that device. There is no "reload the page" any more.
+- Tabs follow a note that was moved or renamed elsewhere. A folder locked on one device closes on the others.
+- **Without a connection:** what could not be saved is saved and merged when the connection is back, as long as the page
+  stays open.
+- A note that was deleted elsewhere while it was being changed here is kept.
+- Only the open page listens, to save battery. When you come back to it, it catches up.
+
 ## Voice notes
 
 - The microphone button in the ribbon (or the command *Voice note: Start or stop recording*) records while you go on
@@ -253,7 +265,7 @@ stylus.
 
 ## Tests and CI
 
-- 168 backend tests that run the real API against throw-away SQLite databases. They cover:
+- 172 backend tests that run the real API against throw-away SQLite databases. They cover:
   - accounts, vaults, files, revisions and search
   - admin setup and the admin panel
   - GitHub sync, against an in-memory fake GitHub
@@ -263,7 +275,8 @@ stylus.
   - AI settings and requests, against a fake provider
   - connected AI apps, with the official MCP client
   - voice notes, with a stand-in for the speech model
-- 93 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
+  - live updates between open apps
+- 108 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
   what a public page shows, how versions are compared and how AI answers are put into a note.
 - GitHub Actions:
   - runs the backend and frontend tests, type-check and lint

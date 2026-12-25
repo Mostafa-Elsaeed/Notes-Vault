@@ -74,6 +74,9 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 		await SaveAsync(ct);
 	}
 
+	/// <summary>Throws unless the vault exists and belongs to the user.</summary>
+	public Task EnsureVaultAsync(Guid userId, Guid vaultId, CancellationToken ct = default) => GetVaultAsync(userId, vaultId, ct);
+
 	// ---------- entries ----------
 
 	public async Task<List<EntryStatDto>> ListEntriesAsync(Guid userId, Guid vaultId, CancellationToken ct = default)
@@ -735,6 +738,6 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 	private static FileContentDto ToContentDto(VaultEntry e) =>
 		new(e.Path, e.Content ?? "", e.Size, Ms(e.CreatedAt), Ms(e.ModifiedAt), e.Version);
 
-	private static EntryStatDto ToStatDto(VaultEntry e) =>
+	internal static EntryStatDto ToStatDto(VaultEntry e) =>
 		new(e.Path, KindName(e.Kind), e.Size, Ms(e.CreatedAt), Ms(e.ModifiedAt), e.Version, e.BinaryContent is not null);
 }

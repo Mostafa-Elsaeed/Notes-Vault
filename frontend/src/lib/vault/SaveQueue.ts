@@ -6,8 +6,8 @@ import { key } from "./paths";
  */
 export class SaveQueue {
   private pending = new Map<string, { path: string; content: string | (() => string); timer: ReturnType<typeof setTimeout> }>();
-  /** Files whose last save did not work. */
-  private failed = new Set<string>();
+  /** Files whose last save did not work, with the text that is still to be saved. */
+  private failed = new Map<string, { path: string; content: string; error: unknown }>();
   private chains = new Map<string, Promise<void>>();
 
   constructor(
@@ -29,9 +29,34 @@ export class SaveQueue {
     return path ? this.pending.has(key(path)) : this.pending.size > 0;
   }
 
+  /** The text that waits to be saved. */
+  peek(path: string) {
+    const content = this.pending.get(key(path))?.content;
+    return typeof content === "string" ? content : undefined;
+  }
+
+  /** A file was moved: what waits for it goes to the new place. */
+  move(from: string, to: string) {
+    const item = this.pending.get(key(from));
+    if (!item || key(from) === key(to)) return;
+    clearTimeout(item.timer);
+    this.pending.delete(key(from));
+    this.schedule(to, item.content);
+  }
+
+  /** Tries again what failed because of the connection. What the server has refused would only be refused again. */
+  async retry() {
+    for (const [k, { path, content, error }] of [...this.failed]) {
+      const status = (error as { status?: unknown } | null)?.status;
+      if (typeof status === "number" && status >= 400 && status < 500) continue;
+      if (!this.pending.has(k)) this.schedule(path, content);
+      await this.flushOne(k);
+    }
+  }
+
   /** Whether something in a folder could not be saved. */
   hasFailed(folder: string) {
-    return [...this.failed].some((k) => k.startsWith(key(folder) + "/"));
+    return [...this.failed.keys()].some((k) => k.startsWith(key(folder) + "/"));
   }
 
   /** Saves the latest content of `path` (or of every file) right away. */
@@ -53,7 +78,7 @@ export class SaveQueue {
       .then(
         () => void this.failed.delete(k),
         (error) => {
-          this.failed.add(k);
+          this.failed.set(k, { path: item.path, content, error });
           this.onError(item.path, error);
         },
       );

@@ -31,6 +31,7 @@ The full lists: [finished features](finished-features.md) and [future features](
 - AI chat in the sidebar that answers questions from your notes and links to them.
 - Web clipper: save a web page as a readable note, or complete with its design: as a copy that works offline, or as a live view.
 - Whiteboard for a stylus: pressure, palm rejection, fingers that only move the page, highlighter, lasso, lined paper and shapes.
+- Live updates: a change on one device shows up on the others at once, and typing on two at the same time is merged.
 - Voice notes: record in the browser and get text, speakers and action items in your note. The speech model runs on your server.
 - Connected AI apps: Claude, Claude Code, Cursor and other MCP apps can search and read a vault and suggest edits, with your own subscription there.
 - Optimistic concurrency: every write carries the version it was based on, and a stale write gets 409
@@ -357,6 +358,7 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | GET/POST | `/api/vaults` | List / create vaults |
 | PATCH/DELETE | `/api/vaults/{id}` | Rename / delete a vault |
 | GET | `/api/vaults/{id}/entries` | All files and folders (stat only) |
+| GET | `/api/vaults/{id}/changes?since=` | Stays open and reports every change (one JSON object per line) |
 | GET/PUT | `/api/vaults/{id}/files` | Read / write a text file (`expectedVersion` for concurrency) |
 | GET/PUT | `/api/vaults/{id}/raw?path=` | Read / upload an attachment (served with a sandbox CSP) |
 | POST | `/api/vaults/{id}/folders` · `/api/vaults/{id}/rename` | Create folder / rename or move |

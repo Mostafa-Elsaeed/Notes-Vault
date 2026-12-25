@@ -1,3 +1,4 @@
+using NotesVault.Api.Live;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -33,8 +34,9 @@ public static class DatabaseSetup
 		var provider = ParseProvider(config["Database:Provider"]);
 		var connection = config.GetConnectionString("Notes");
 
-		services.AddDbContext<NotesDbContext>(options =>
+		services.AddDbContext<NotesDbContext>((provided, options) =>
 		{
+			options.AddInterceptors(provided.GetRequiredService<VaultFeedInterceptor>());
 			switch (provider)
 			{
 				case DatabaseProvider.Sqlite:

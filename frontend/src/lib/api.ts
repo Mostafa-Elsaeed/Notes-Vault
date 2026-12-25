@@ -31,6 +31,16 @@ export interface RevisionInfo {
   size: number;
 }
 
+/** What another device, sync or an AI app has changed in a vault. */
+export interface VaultChange {
+  /** The state of the vault after it. */
+  at: string;
+  changed: EntryStat[];
+  renamed: { from: string; to: string }[];
+  /** The list of files has to be loaded again. */
+  relist: boolean;
+}
+
 export interface VoiceStatus {
   enabled: boolean;
   model: string;
