@@ -14,7 +14,7 @@ import {
 } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawFreeDrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
-import { Eraser, FileText, Hand, Highlighter, ImageDown, Lasso, Maximize, Minimize, PenLine, Redo2, Shapes, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eraser, FileText, Hand, Highlighter, ImageDown, Lasso, Maximize, Minimize, MoreVertical, PenLine, Redo2, Shapes, Trash2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { EntryStat } from "@/lib/api";
@@ -76,6 +76,8 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
   const [paper, setPaper] = useState(file.paper);
   const [hasSelection, setHasSelection] = useState(false);
   const [full, setFull] = useState(false);
+  /** On narrow screens the widths and colors only show when asked for. */
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const ink = useRef<HTMLCanvasElement>(null);
 
@@ -606,10 +608,13 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
     }
   };
 
-  const choose = <T extends string>(e: React.MouseEvent, all: readonly T[], names: Record<T, string>, current: T, set: (value: T) => void) => {
+  const below = (e: React.MouseEvent) => {
     const { left, bottom } = e.currentTarget.getBoundingClientRect();
+    return { clientX: left, clientY: bottom + 4 };
+  };
+  const choose = <T extends string>(at: ReturnType<typeof below>, all: readonly T[], names: Record<T, string>, current: T, set: (value: T) => void) => {
     ws.showMenu(
-      { clientX: left, clientY: bottom + 4 },
+      at,
       all.map((id) => ({ title: names[id], icon: id === current ? "✓" : null, onClick: () => set(id) })),
     );
   };
@@ -626,6 +631,31 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
     document.addEventListener("fullscreenchange", changed);
     return () => document.removeEventListener("fullscreenchange", changed);
   }, []);
+
+  const choosePaper = (at: ReturnType<typeof below>) => choose(at, PAPERS, PAPER_NAMES, paper, changePaper);
+  const chooseFingers = (at: ReturnType<typeof below>) =>
+    choose(at, ["move", "ignore", "draw"], FINGER_NAMES, board.fingers, (fingers) => updateSettings({ board: { ...getSettings().board, fingers } }));
+
+  /** What has no place in the row of a phone. */
+  const showMore = (e: React.MouseEvent) => {
+    const at = below(e);
+    const leaf = ws.activeLeaf;
+    setOptionsOpen(false);
+    ws.showMenu(at, [
+      { title: `Paper: ${PAPER_NAMES[paper]}`, icon: <FileText size={16} />, onClick: () => choosePaper(at) },
+      { title: FINGER_NAMES[board.fingers], icon: <Hand size={16} />, onClick: () => chooseFingers(at) },
+      { title: "Save as picture", icon: <ImageDown size={16} />, onClick: () => void savePicture() },
+      { title: full ? "Leave full screen" : "Full screen", icon: full ? <Minimize size={16} /> : <Maximize size={16} />, onClick: toggleFull },
+      ...(leaf.index > 0 ? [{ title: "Navigate back", icon: <ArrowLeft size={16} />, onClick: () => ws.navigate(leaf.id, -1) }] : []),
+      ...(leaf.index < leaf.history.length - 1 ? [{ title: "Navigate forward", icon: <ArrowRight size={16} />, onClick: () => ws.navigate(leaf.id, 1) }] : []),
+    ]);
+  };
+
+  const pickTool = (id: BoardTool) => {
+    // A second tap on the pen opens its widths and colors.
+    setOptionsOpen(id === tool && !optionsOpen);
+    setTool(id);
+  };
 
   const inkTool = tool === "pen" || tool === "highlighter" ? tool : null;
   const button = (name: string, icon: React.ReactNode, onClick: (e: React.MouseEvent) => void, on?: boolean) => (
@@ -658,17 +688,28 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
 
   return (
     <div className={`board${full ? " is-full" : ""}${tool === "shapes" ? "" : " is-writing"}`} data-tool={tool}>
-      {/* All in one row. Where that is too narrow, the widths and colors float over the page, which never moves. */}
+      {/* All in one row. Where that is too narrow, the widths and colors open over the page, and phones get the rest in a menu. */}
       <div className="board-head">
         <div className="board-bar" role="toolbar" aria-label="Whiteboard">
           {nav}
           <div className="board-group">
             {TOOLS.map(({ id, name, icon }) => (
-              <span key={id}>{button(name, icon, () => setTool(id), tool === id)}</span>
+              <span key={id}>{button(name, icon, () => pickTool(id), tool === id)}</span>
             ))}
           </div>
           {inkTool && (
-            <div className="board-options">
+            <button
+              className="clickable-icon board-ink-button"
+              aria-label="Width and color"
+              title="Width and color"
+              aria-expanded={optionsOpen}
+              onClick={() => setOptionsOpen(!optionsOpen)}
+            >
+              <span style={{ background: board[inkTool].color, height: 8 + 6 * Math.max(0, INKS[inkTool].widths.indexOf(board[inkTool].width)) }} />
+            </button>
+          )}
+          {inkTool && (
+            <div className={`board-options is-ink${optionsOpen ? " is-open" : ""}`}>
               {INKS[inkTool].widths.map((width, i) => (
                 <span key={width}>
                   {button(
@@ -700,16 +741,19 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
           <div className="board-group board-end">
             {button("Undo", <Undo2 size={20} />, () => press("undo"))}
             {button("Redo", <Redo2 size={20} />, () => press("redo"))}
-            {button(`Paper: ${PAPER_NAMES[paper]}`, <FileText size={20} />, (e) => choose(e, PAPERS, PAPER_NAMES, paper, changePaper))}
-            {button(FINGER_NAMES[board.fingers], <Hand size={20} />, (e) =>
-              choose(e, ["move", "ignore", "draw"], FINGER_NAMES, board.fingers, (fingers) => updateSettings({ board: { ...getSettings().board, fingers } })),
-            )}
+            {button(`Paper: ${PAPER_NAMES[paper]}`, <FileText size={20} />, (e) => choosePaper(below(e)))}
+            {button(FINGER_NAMES[board.fingers], <Hand size={20} />, (e) => chooseFingers(below(e)))}
             {button("Save as picture", <ImageDown size={20} />, () => void savePicture())}
             {button(full ? "Leave full screen" : "Full screen", full ? <Minimize size={20} /> : <Maximize size={20} />, toggleFull, full)}
           </div>
+          <div className="board-group board-short-end">
+            {button("Undo", <Undo2 size={20} />, () => press("undo"))}
+            {button("Redo", <Redo2 size={20} />, () => press("redo"))}
+            {button("More tools", <MoreVertical size={20} />, showMore)}
+          </div>
         </div>
       </div>
-      <div className={`board-stage theme-${settings.theme}`} data-paper={paper} ref={stage}>
+      <div className={`board-stage theme-${settings.theme}`} data-paper={paper} ref={stage} onPointerDownCapture={() => setOptionsOpen(false)}>
         {editor}
         <canvas className="board-ink" ref={ink} />
       </div>

@@ -1568,7 +1568,8 @@ body {
 }
 .board-bar {
   display: flex;
-  flex-wrap: wrap;
+  /* One row, whatever the tool: a second one would move the page. */
+  flex-wrap: nowrap;
   align-items: center;
   gap: 2px 10px;
   min-height: 43px;
@@ -1596,8 +1597,21 @@ body {
   padding-left: 10px;
   border-left: 1px solid var(--background-modifier-border);
 }
-.board-end {
+.board-end,
+.board-short-end {
   margin-left: auto;
+}
+.board-ink-button,
+.board-short-end {
+  display: none;
+}
+.board-ink-button span {
+  width: 20px;
+  border-radius: 10px;
+  border: 1px solid rgba(128, 128, 128, 0.5);
+}
+.theme-dark .board-ink-button span {
+  filter: invert(93%) hue-rotate(180deg);
 }
 .board .clickable-icon,
 .board-color {
@@ -1652,14 +1666,8 @@ body {
   opacity: 0;
   cursor: pointer;
 }
-/* One row, whatever the tool: a second one would move the page. */
-@container board (min-width: 750.01px) {
-  .board-bar {
-    flex-wrap: nowrap;
-  }
-}
 /* A tablet with a sidebar open. */
-@container board (max-width: 960px) {
+@container board (max-width: 1000px) {
   .board-bar {
     column-gap: 6px;
   }
@@ -1674,7 +1682,7 @@ body {
     padding-left: 6px;
   }
 }
-@container board (max-width: 820px) {
+@container board (max-width: 850px) {
   .board-head .clickable-icon {
     width: 32px;
   }
@@ -1682,14 +1690,21 @@ body {
     width: 25px;
   }
 }
-@container board (max-width: 750px) {
+@container board (max-width: 785px) {
   .board-head .clickable-icon {
     width: 38px;
   }
   .board-head .board-color {
     width: 32px;
   }
-  .board-options {
+  .board-head .board-ink-button {
+    display: inline-flex;
+  }
+  .board-options.is-ink {
+    display: none;
+  }
+  .board-options.is-ink.is-open {
+    display: flex;
     position: absolute;
     top: calc(100% + 8px);
     left: 50%;
@@ -1703,6 +1718,39 @@ body {
     border-radius: 12px;
     background: var(--background-secondary);
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  }
+}
+/* A phone: nine buttons, whatever its width. */
+@container board (max-width: 620px) {
+  .board-bar {
+    gap: 0;
+    padding: 2px 6px;
+  }
+  .board-bar .view-header-nav-buttons,
+  .board-end {
+    display: none;
+  }
+  .board-short-end {
+    display: flex;
+  }
+  .board-group,
+  .board-options {
+    gap: 0;
+  }
+  .board-options:not(.is-ink) {
+    padding: 0;
+    border: 0;
+  }
+  .board-head .clickable-icon {
+    width: min(42px, calc((100cqw - 14px) / 9));
+  }
+  .board-options.is-ink.is-open {
+    flex-wrap: nowrap;
+    padding: 2px 6px;
+  }
+  .board-head .board-options.is-ink .clickable-icon,
+  .board-head .board-color {
+    width: min(36px, calc((100cqw - 32px) / 10));
   }
 }
 .board-stage {
