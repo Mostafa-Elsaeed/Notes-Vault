@@ -127,7 +127,8 @@ Press the pen icon (or run *Create new whiteboard*) for an endless page to write
 stylus.
 
 - All tools, widths and colors are in one row at the top, so the page gets the rest of the screen. On a narrow screen the
-  widths and colors float over the page.
+  widths and colors open with a tap on the color button (or a second tap on the pen) and close when you write. On a
+  phone, paper, fingers, picture and full screen are in the *More tools* menu.
 - **Pen**: every position the pen reports is used, with its pressure. Three widths, any color, and a highlighter.
 - **Fingers never write.** They move and zoom the page, or do nothing at all; choose with the hand button. A tap with two
   fingers undoes. Fingers can be allowed to write, for phones and tablets without a pen.
