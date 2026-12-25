@@ -1983,9 +1983,60 @@ body {
   overflow: auto;
   background: var(--background-secondary);
 }
+.pdf-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  isolation: isolate;
+}
+.pdf-stage.is-writing .pdf-pages {
+  /* Fingers are taken care of by the app, so the writing hand can be told apart. */
+  touch-action: none;
+  overscroll-behavior: contain;
+  cursor: crosshair;
+}
+.pdf-stage.is-writing .pdf-pages * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: inherit;
+}
+.pdf-drawing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pdf-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+  mix-blend-mode: multiply;
+}
+.pdf-ink-chosen rect {
+  fill: rgba(105, 101, 219, 0.08);
+  stroke: #6965db;
+  stroke-width: 1.5px;
+  stroke-dasharray: 5 4;
+}
+.board.pdf-ink-tools {
+  flex: none;
+}
+/* The page stays white in the dark theme, and so does its ink. */
+.theme-dark .pdf-ink-tools :is(.board-ink-button, .board-color) span {
+  filter: none;
+}
 .pdf-page {
   position: relative;
-  margin: 12px auto;
+  isolation: isolate;
+  /* Grows with the pages: then everything between two fingers stays between them. */
+  margin: calc(var(--pdf-scale) * 10px) auto;
   background: #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
@@ -1998,6 +2049,7 @@ body {
 }
 /* Invisible text over the picture of the page, from the styles of PDF.js. */
 .textLayer {
+  --total-scale-factor: var(--pdf-scale);
   --min-font-size: 1;
   --scale-round-x: 1px;
   --scale-round-y: 1px;

@@ -26,13 +26,15 @@ import { PluginHost } from "@/lib/plugins/PluginHost";
 import { getSettings, useSettings } from "@/lib/settings";
 import { isMarkdown, isSameOrInside, join, key, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
 import { parseLinktext } from "@/lib/vault/metadata";
-import { isSource, parsePlace } from "@/lib/cite/place";
+import { isPdf, isSource, parsePlace } from "@/lib/cite/place";
 import { placeBlock, quoteBlock } from "@/lib/cite/quote";
 import { otherPane, settle, showBeside, shown } from "@/lib/split";
 import { editNote } from "@/lib/voice/jobs";
 import { BOARD_EXTENSION, isBoard, mergeBoards, parseBoard, writeBoard } from "@/lib/board/file";
 import { followVault, saveNote } from "@/lib/vault/live";
 import { mergeTexts } from "@/lib/merge";
+import { inkPath, isInk } from "@/lib/pdf/files";
+import { saveInk } from "@/lib/pdf/save";
 import { SaveQueue } from "@/lib/vault/SaveQueue";
 import { safeType, VaultStore } from "@/lib/vault/VaultStore";
 import { FileExplorer } from "./FileExplorer";
@@ -166,6 +168,7 @@ export function Workspace({
     () =>
       new SaveQueue(
         async (path, content) => {
+          if (isInk(path)) return saveInk(vault, path, content);
           if (!isBoard(path)) return saveNote(vault, path, content, mergeTexts);
           try {
             return await vault.modify(path, content);
@@ -622,10 +625,12 @@ export function Workspace({
       },
       copyEntry: async (path) => {
         try {
-          await saves.flush(path);
+          await Promise.all([saves.flush(path), saves.flush(inkPath(path))]);
           const copy = vault.getAvailablePath(parentOf(path), `${stem(path)} copy`, extension(path));
           if (vault.getEntry(path)?.binary) await vault.writeBytes(copy, (await vault.readBytes(path)).slice().buffer);
           else await vault.create(copy, await vault.read(path));
+          const ink = inkPath(path);
+          if (isPdf(path) && vault.exists(ink)) await vault.create(inkPath(copy), await vault.read(ink));
         } catch (error) {
           report(error);
         }

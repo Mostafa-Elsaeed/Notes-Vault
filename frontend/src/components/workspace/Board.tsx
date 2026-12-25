@@ -19,10 +19,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { EntryStat } from "@/lib/api";
 import { type BoardFile, mergeBoards, type Paper, PAPERS, parseBoard, sameElements, writeBoard } from "@/lib/board/file";
-import { FingerGestures, type FingerMode, type View } from "@/lib/board/fingers";
+import { FingerGestures, type View } from "@/lib/board/fingers";
 import { isCaught, type Point, Stroke } from "@/lib/board/ink";
 import { type BoardSettings, type BoardTool, getSettings, updateSettings, useSettings } from "@/lib/settings";
 import { key, parentOf, stem } from "@/lib/vault/paths";
+import { FINGER_NAMES, InkOptions, INKS } from "./InkTools";
 import { useWorkspace } from "./WorkspaceContext";
 
 const TOOLS: { id: BoardTool; name: string; icon: React.ReactNode }[] = [
@@ -32,17 +33,7 @@ const TOOLS: { id: BoardTool; name: string; icon: React.ReactNode }[] = [
   { id: "lasso", name: "Select by drawing around", icon: <Lasso size={20} /> },
   { id: "shapes", name: "Shapes, text and images", icon: <Shapes size={20} /> },
 ];
-const INKS = {
-  pen: { colors: ["#1e1e1e", "#1971c2", "#e03131", "#2f9e44", "#f08c00", "#9c36b5"], widths: [0.4, 0.8, 1.6], opacity: 100 },
-  highlighter: { colors: ["#ffd43b", "#69db7c", "#74c0fc", "#faa2c1", "#ffa94d"], widths: [3, 5, 8], opacity: 40 },
-};
-const WIDTH_NAMES = ["Thin", "Medium", "Thick"];
 const PAPER_NAMES: Record<Paper, string> = { blank: "Blank", ruled: "Lines", grid: "Grid", dots: "Dots" };
-const FINGER_NAMES: Record<FingerMode, string> = {
-  move: "Fingers move and zoom the page",
-  ignore: "Ignore fingers completely",
-  draw: "Fingers write, too",
-};
 /** Distance between the lines of the paper. */
 const LINE = 32;
 /** Boards are large files, so they are saved after a longer break than notes. */
@@ -569,12 +560,6 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
 
   // ---------- actions ----------
 
-  const setInk = (patch: Partial<{ color: string; width: number }>) => {
-    if (tool !== "pen" && tool !== "highlighter") return;
-    const current = getSettings().board;
-    updateSettings({ board: { ...current, [tool]: { ...current[tool], ...patch } } });
-  };
-
   const removeSelected = () => {
     if (!excalidraw) return;
     const { selectedElementIds } = excalidraw.getAppState();
@@ -697,46 +682,7 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
               <span key={id}>{button(name, icon, () => pickTool(id), tool === id)}</span>
             ))}
           </div>
-          {inkTool && (
-            <button
-              className="clickable-icon board-ink-button"
-              aria-label="Width and color"
-              title="Width and color"
-              aria-expanded={optionsOpen}
-              onClick={() => setOptionsOpen(!optionsOpen)}
-            >
-              <span style={{ background: board[inkTool].color, height: 8 + 6 * Math.max(0, INKS[inkTool].widths.indexOf(board[inkTool].width)) }} />
-            </button>
-          )}
-          {inkTool && (
-            <div className={`board-options is-ink${optionsOpen ? " is-open" : ""}`}>
-              {INKS[inkTool].widths.map((width, i) => (
-                <span key={width}>
-                  {button(
-                    WIDTH_NAMES[i],
-                    <span className="board-width" style={{ height: 2 + i * 3 }} />,
-                    () => setInk({ width }),
-                    board[inkTool].width === width,
-                  )}
-                </span>
-              ))}
-              {INKS[inkTool].colors.map((color) => (
-                <button
-                  key={color}
-                  className={`board-color${board[inkTool].color === color ? " is-active" : ""}`}
-                  aria-label={`Color ${color}`}
-                  aria-pressed={board[inkTool].color === color}
-                  onClick={() => setInk({ color })}
-                >
-                  <span style={{ background: color }} />
-                </button>
-              ))}
-              <label className={`board-color${INKS[inkTool].colors.includes(board[inkTool].color) ? "" : " is-active"}`} title="Another color">
-                <span className="board-any-color" />
-                <input type="color" aria-label="Another color" value={board[inkTool].color} onChange={(e) => setInk({ color: e.target.value })} />
-              </label>
-            </div>
-          )}
+          {inkTool && <InkOptions tool={inkTool} open={optionsOpen} setOpen={setOptionsOpen} />}
           {hasSelection && tool === "lasso" && <div className="board-options">{button("Delete selected", <Trash2 size={20} />, removeSelected)}</div>}
           <div className="board-group board-end">
             {button("Undo", <Undo2 size={20} />, () => press("undo"))}
