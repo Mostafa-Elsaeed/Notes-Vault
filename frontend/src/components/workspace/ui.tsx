@@ -30,8 +30,8 @@ export function Menu({ menu, onClose }: { menu: MenuState; onClose: () => void }
     if (!el) return;
     const { width, height } = el.getBoundingClientRect();
     setPos({
-      x: Math.min(menu.x, window.innerWidth - width - 8),
-      y: Math.min(menu.y, window.innerHeight - height - 8),
+      x: Math.max(8, Math.min(menu.x, window.innerWidth - width - 8)),
+      y: Math.max(8, Math.min(menu.y, window.innerHeight - height - 8)),
     });
   }, [menu]);
 
@@ -128,7 +128,9 @@ export function Modal({
 }
 
 export interface DialogRequest {
-  kind: "text" | "confirm";
+  kind: "text" | "confirm" | "choose";
+  /** For "choose". */
+  options?: { value: string; label: string }[];
   title: string;
   message?: string;
   value?: string;
@@ -160,12 +162,21 @@ export function Dialog({ request, onDone }: { request: DialogRequest; onDone: ()
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          finish(request.kind === "text" ? value : true);
+          finish(request.kind === "confirm" ? true : value);
         }}
       >
         {request.message && <p className="modal-message">{request.message}</p>}
         {request.kind === "text" && (
           <input ref={input} className="modal-input" value={value} onChange={(e) => setValue(e.target.value)} />
+        )}
+        {request.kind === "choose" && (
+          <select className="dropdown modal-input" autoFocus aria-label={request.title} value={value} onChange={(e) => setValue(e.target.value)}>
+            {request.options?.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
         )}
         <div className="modal-button-container">
           <button type="submit" className={request.danger ? "mod-warning" : "mod-cta"} autoFocus={request.kind === "confirm"}>

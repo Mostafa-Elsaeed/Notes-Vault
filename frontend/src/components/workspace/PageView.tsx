@@ -3,7 +3,7 @@
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type EntryStat, type PageMode } from "@/lib/api";
-import { type PageInfo, readPageInfo } from "@/lib/clip/save";
+import { type PageInfo, parsePageInfo, readPageInfo } from "@/lib/clip/save";
 import { useWorkspace } from "./WorkspaceContext";
 
 /** A page's own links open in a new tab; it can do nothing else. */
@@ -13,11 +13,22 @@ const SITE = `${NO_SCRIPTS} allow-scripts allow-same-origin allow-forms`;
 
 type Live = { state: "loading" } | { state: "site"; url: string } | { state: "copy"; html: string } | { state: "failed"; reason: string };
 
+/** Gives a page the limits that the server's answer has for one that is not encrypted: nothing is loaded from elsewhere. */
+function confine(html: string) {
+  const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'">`;
+  // After the doctype, without which the page would be laid out differently. Nothing before it can load anything.
+  const start = /^(?:\s|<!--[\s\S]*?-->)*<!doctype[^>]*>/i.exec(html)?.[0] ?? "";
+  return start + policy + html.slice(start.length);
+}
+
 /** Shows an HTML file. One saved by the web clipper can also be shown live. */
 export function PageView({ entry, active }: { entry: EntryStat; active: boolean }) {
   const ws = useWorkspace();
   const { vault } = ws;
   const file = `${api.files.rawUrl(vault.id, entry.path)}&v=${entry.version}`;
+  const locked = vault.lockOf(entry.path) !== null;
+  /** The decrypted page, for one in a locked folder. */
+  const [decrypted, setDecrypted] = useState("");
   const [info, setInfo] = useState<PageInfo | null | undefined>(undefined);
   const [chosen, setChosen] = useState<PageMode | null>(null);
   const [live, setLive] = useState<Live>({ state: "loading" });
@@ -30,9 +41,22 @@ export function PageView({ entry, active }: { entry: EntryStat; active: boolean 
   useEffect(() => {
     if (!seen) return;
     const controller = new AbortController();
+    if (locked) {
+      vault.readBytes(entry.path).then(
+        (bytes) => {
+          if (controller.signal.aborted) return;
+          const html = new TextDecoder().decode(bytes);
+          setDecrypted(confine(html));
+          setInfo(parsePageInfo(html.slice(0, 8192)));
+        },
+        (e: Error) => !controller.signal.aborted && ws.notice(e.message),
+      );
+      return () => controller.abort();
+    }
     readPageInfo(file, controller.signal).then(setInfo, () => !controller.signal.aborted && setInfo(null));
     return () => controller.abort();
-  }, [file, seen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file, seen, locked, vault]);
 
   const mode = info ? (chosen ?? info.view) : "saved";
   const url = info?.url;
@@ -98,9 +122,12 @@ export function PageView({ entry, active }: { entry: EntryStat; active: boolean 
             </button>
           </div>
           <span className="page-bar-text">{text}</span>
-          <button className="clickable-icon" aria-label="Save new copy" title="Save new copy" disabled={saving} onClick={update}>
-            <RefreshCw size={16} />
-          </button>
+          {/* The server makes the copy, and it cannot write to a locked folder. */}
+          {!locked && (
+            <button className="clickable-icon" aria-label="Save new copy" title="Save new copy" disabled={saving} onClick={update}>
+              <RefreshCw size={16} />
+            </button>
+          )}
           <a className="clickable-icon" aria-label="Open the original" title="Open the original" href={info.url} target="_blank" rel="noopener noreferrer">
             <ExternalLink size={16} />
           </a>
@@ -112,6 +139,8 @@ export function PageView({ entry, active }: { entry: EntryStat; active: boolean 
         <iframe key={`copy${attempt}`} className="page-frame" title={title} srcDoc={live.html} sandbox={NO_SCRIPTS} />
       ) : mode === "live" && live.state === "loading" ? (
         <div className="app-loading">Loading…</div>
+      ) : locked ? (
+        <iframe key={file} className="page-frame" title={title} srcDoc={decrypted} sandbox={NO_SCRIPTS} />
       ) : (
         <iframe key={file} className="page-frame" title={title} src={file} sandbox={NO_SCRIPTS} />
       )}

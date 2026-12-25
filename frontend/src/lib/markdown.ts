@@ -9,13 +9,16 @@ export interface RenderVault {
   id?: string;
   getFirstLinkpathDest(linkpath: string, sourcePath: string): { path: string } | undefined;
   cachedRead(path: string): string | undefined;
-  /** Where to load an image from; by default the signed-in user's vault. */
+  /** Where to load an image from. */
   fileUrl?(path: string): string;
   /** Links into the vault, tags and tasks cannot be used (public pages). */
   readOnly?: boolean;
 }
 
 const fileUrl = (vault: RenderVault, path: string) => vault.fileUrl?.(path) ?? api.files.rawUrl(vault.id ?? "", path);
+
+/** DOMPurify's own list, and blob: for pictures from locked folders, which are decrypted in the browser. */
+const ALLOWED_ADDRESSES = /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|matrix|blob):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i;
 
 const escape = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -138,7 +141,10 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
 
   const body = stripFrontmatter(source);
   const html = marked.parse(body, { async: false }) as string;
-  return DOMPurify.sanitize(html, { ADD_ATTR: ["target", "data-href", "data-tag", "data-heading", "data-callout", "data-task"] });
+  return DOMPurify.sanitize(html, {
+    ADD_ATTR: ["target", "data-href", "data-tag", "data-heading", "data-callout", "data-task"],
+    ALLOWED_URI_REGEXP: ALLOWED_ADDRESSES,
+  });
 }
 
 /**

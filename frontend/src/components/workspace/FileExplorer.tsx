@@ -4,7 +4,15 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
+  Copy,
+  Download,
   FilePlus,
+  FolderInput,
+  Globe,
+  History,
+  KeyRound,
+  Lock,
+  LockOpen,
   PenTool,
   FolderOpen,
   FolderPlus,
@@ -14,7 +22,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { isBoard } from "@/lib/board/file";
 import { basename, extension, isMarkdown, isSameOrInside, join, key, parentOf, stem } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/vault/VaultStore";
@@ -59,6 +67,8 @@ function buildTree(entries: EntryStat[], sort: SortOrder): TreeNode[] {
   return roots;
 }
 
+const LONG_PRESS = 450;
+
 const withSeparator = <T extends object>(items: T[]) => (items.length ? [{ separator: true }, ...items] : []);
 
 export function FileExplorer() {
@@ -95,33 +105,122 @@ export function FileExplorer() {
     if (folder) toggle(folder, true);
   };
 
+  // ---------- long press: the same menu for fingers and pens ----------
+
+  const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
+  /** The press has opened the menu, so letting go must not also open the file. */
+  const pressed = useRef(false);
+  const endPress = () => {
+    if (press.current) clearTimeout(press.current.timer);
+    press.current = null;
+  };
+  useEffect(() => endPress, []);
+
+  const longPress = (entry: EntryStat) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      const touch = e.pointerType !== "mouse";
+      // Some browsers start dragging on a long press, others show the menu: with a finger it is always the menu.
+      e.currentTarget.draggable = !touch;
+      endPress();
+      pressed.current = false;
+      if (!touch || !e.isPrimary) return;
+      const { clientX: x, clientY: y } = e;
+      press.current = {
+        x,
+        y,
+        timer: setTimeout(() => {
+          press.current = null;
+          pressed.current = true;
+          navigator.vibrate?.(10);
+          openMenu({ clientX: x, clientY: y }, entry);
+        }, LONG_PRESS),
+      };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 10) endPress();
+    },
+    onPointerUp: endPress,
+    onPointerCancel: endPress,
+    // Otherwise the browser follows up with a click, which would close the menu again.
+    onTouchEnd: (e: React.TouchEvent) => pressed.current && e.cancelable && e.preventDefault(),
+  });
+
   const contextMenu = (e: React.MouseEvent, entry: EntryStat | null) => {
     e.preventDefault();
     e.stopPropagation();
+    if (pressed.current) return; // open already
+    if (press.current) pressed.current = true;
+    endPress();
+    openMenu(e, entry);
+  };
+
+  const lockItems = (folder: string) => {
+    const icon = { add: <Lock size={16} />, unlock: <LockOpen size={16} />, change: <KeyRound size={16} />, remove: <LockOpen size={16} /> };
+    const ask = (kind: keyof typeof icon, title: string) => ({ title, icon: icon[kind], onClick: () => ws.setFolderLock({ kind, folder }) });
+    if (vault.canLock(folder)) return [ask("add", "Lock with passphrase…")];
+    if (vault.lockOf(folder) !== folder) return [];
+    if (vault.isClosed(folder)) return [ask("unlock", "Unlock…")];
+    return [
+      { title: "Lock now", icon: <Lock size={16} />, onClick: () => void ws.lockFolder(folder) },
+      ask("change", "Change passphrase…"),
+      ask("remove", "Remove lock…"),
+    ];
+  };
+
+  const openMenu = (at: { clientX: number; clientY: number }, entry: EntryStat | null) => {
     const folder = entry ? (entry.kind === "folder" ? entry.path : parentOf(entry.path)) : "";
-    ws.showMenu(e, [
+    const closed = entry !== null && vault.isClosed(entry.path);
+    const locked = entry !== null && vault.lockOf(entry.path) !== null;
+    const note = entry?.kind === "file" && isMarkdown(entry.path);
+    ws.showMenu(at, [
       ...(entry?.kind === "file"
         ? [{ title: "Open in new tab", icon: <SquareSplitHorizontal size={16} />, onClick: () => ws.openFile(entry.path, { newLeaf: true }) }]
         : []),
-      { title: "New note", icon: <FilePlus size={16} />, onClick: () => ws.newNote(folder) },
-      { title: "New whiteboard", icon: <PenTool size={16} />, onClick: () => ws.newBoard(folder) },
-      { title: "New folder", icon: <FolderPlus size={16} />, onClick: () => ws.newFolder(folder) },
-      { title: "Upload attachment", icon: <Upload size={16} />, onClick: () => startUpload(folder) },
+      ...(note && !locked
+        ? [{ title: "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path: entry.path }) }]
+        : []),
+      ...(note
+        ? [
+            {
+              title: "Version history",
+              icon: <History size={16} />,
+              onClick: () => {
+                ws.openFile(entry.path);
+                ws.setNoteTool({ kind: "history", path: entry.path });
+              },
+            },
+          ]
+        : []),
+      ...(entry?.kind === "file"
+        ? [{ title: "Download", icon: <Download size={16} />, onClick: () => void ws.download(entry.path) }]
+        : closed
+          ? []
+          : [
+              { title: "New note", icon: <FilePlus size={16} />, onClick: () => ws.newNote(folder) },
+              { title: "New whiteboard", icon: <PenTool size={16} />, onClick: () => ws.newBoard(folder) },
+              { title: "New folder", icon: <FolderPlus size={16} />, onClick: () => ws.newFolder(folder) },
+              { title: "Upload attachment", icon: <Upload size={16} />, onClick: () => startUpload(folder) },
+            ]),
+      ...(entry?.kind === "folder" ? withSeparator(lockItems(entry.path)) : []),
       ...(entry
         ? [
             { separator: true },
             { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(entry.path) },
+            ...(entry.kind === "file" ? [{ title: "Make a copy", icon: <Copy size={16} />, onClick: () => void ws.copyEntry(entry.path) }] : []),
+            { title: "Move to…", icon: <FolderInput size={16} />, onClick: () => void ws.moveEntry(entry.path) },
             { title: "Delete", icon: <Trash2 size={16} />, danger: true, onClick: () => ws.deleteEntry(entry.path) },
           ]
         : []),
-      ...(entry && ws.plugins ? withSeparator(pluginMenuItems(ws.plugins.fileMenu(entry.path, "file-explorer-context-menu"))) : []),
+      ...(entry && !locked && ws.plugins ? withSeparator(pluginMenuItems(ws.plugins.fileMenu(entry.path, "file-explorer-context-menu"))) : []),
     ]);
   };
 
   const renderNode = (node: TreeNode, depth: number) => {
     const { entry } = node;
     const isFolder = entry.kind === "folder";
-    const isOpen = expanded.has(key(entry.path));
+    const closed = isFolder && vault.isClosed(entry.path);
+    const isLock = isFolder && vault.lockOf(entry.path) === entry.path;
+    const isOpen = expanded.has(key(entry.path)) && !closed;
     const isActive = activePath !== null && key(activePath) === key(entry.path);
     const name = !isFolder && (isMarkdown(entry.path) || isBoard(entry.path)) ? stem(entry.path) : basename(entry.path);
     const ext = !isFolder && !isMarkdown(entry.path) ? (isBoard(entry.path) ? "board" : extension(entry.path)) : "";
@@ -132,6 +231,7 @@ export function FileExplorer() {
           className={`tree-item-self ${isFolder ? "nav-folder-title" : "nav-file-title"}${isActive ? " is-active" : ""}${dropTarget === entry.path ? " is-being-dragged-over" : ""}`}
           style={{ paddingInlineStart: 8 + depth * 17 }}
           draggable
+          {...longPress(entry)}
           data-path={entry.path}
           onDragStart={(e) => {
             e.dataTransfer.setData("text/x-vault-path", entry.path);
@@ -152,7 +252,14 @@ export function FileExplorer() {
               void move(from, entry.path);
             }
           }}
-          onClick={(e) => (isFolder ? toggle(entry.path) : ws.openFile(entry.path, { newLeaf: e.ctrlKey || e.metaKey }))}
+          onClick={(e) => {
+            if (pressed.current) return void (pressed.current = false);
+            if (closed) {
+              toggle(entry.path, true);
+              return ws.setFolderLock({ kind: "unlock", folder: entry.path });
+            }
+            return isFolder ? toggle(entry.path) : ws.openFile(entry.path, { newLeaf: e.ctrlKey || e.metaKey });
+          }}
           onAuxClick={(e) => e.button === 1 && !isFolder && ws.openFile(entry.path, { newLeaf: true })}
           onContextMenu={(e) => contextMenu(e, entry)}
         >
@@ -162,6 +269,11 @@ export function FileExplorer() {
             </span>
           )}
           <span className="tree-item-inner">{name}</span>
+          {isLock && (
+            <span className="nav-folder-lock" title={closed ? "Locked" : "Encrypted, open now"}>
+              {closed ? <Lock size={13} /> : <LockOpen size={13} />}
+            </span>
+          )}
           {ext && <span className="nav-file-tag">{ext.toUpperCase()}</span>}
         </div>
         {isFolder && isOpen && <div className="tree-item-children">{node.children.map((c) => renderNode(c, depth + 1))}</div>}

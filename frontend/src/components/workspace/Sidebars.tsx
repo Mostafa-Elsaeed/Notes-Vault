@@ -33,6 +33,7 @@ export function SearchView({ query, setQuery }: { query: string; setQuery: (q: s
     const wanted = key(tagQuery[1].startsWith("#") ? tagQuery[1] : `#${tagQuery[1]}`);
     return vault
       .getMarkdownFiles()
+      .filter((f) => !vault.lockOf(f.path))
       .filter((f) =>
         vault.getFileCache(f.path)?.tags.some((t) => key(t.tag) === wanted || key(t.tag).startsWith(wanted + "/")),
       )

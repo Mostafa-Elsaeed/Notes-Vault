@@ -113,7 +113,8 @@ export async function ask(vault: VaultStore, question: string, openPath: string 
   const before = getChat(id);
   if (before.running) return;
 
-  const files = vault.getMarkdownFiles();
+  // Locked folders are private: not even while they are open does anything in them go to an AI.
+  const files = vault.getMarkdownFiles().filter((f) => !vault.lockOf(f.path));
   const open = openPath ? (files.find((f) => f.path === openPath) ?? null) : null;
   const inScope = before.scope === "note" ? files.filter((f) => f === open) : files;
   const search = searches.get(id) ?? new NoteSearch();

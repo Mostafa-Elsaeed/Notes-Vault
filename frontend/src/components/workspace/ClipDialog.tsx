@@ -65,6 +65,10 @@ export function ClipDialog({ onClose }: { onClose: () => void }) {
       setError(`Folder: ${problem || "Hidden folders cannot be used."}`);
       return;
     }
+    if (target && vault.lockOf(target)) {
+      setError("Web pages are saved by the server, so they cannot go into a locked folder. Save it elsewhere, then move it there.");
+      return;
+    }
     setError(null);
     setBusy(as === "article" ? "Saving…" : "Saving the page with its design. This can take up to 30 seconds…");
     updateSettings({ clipFolder: target, clipImages: images, clipAs: as });

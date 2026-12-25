@@ -57,7 +57,7 @@ export async function saveClip(
 export function clipFolders(vault: VaultStore) {
   return vault
     .getVisibleEntries()
-    .filter((e) => e.kind === "folder" && !/(^|\/)attachments$/i.test(e.path))
+    .filter((e) => e.kind === "folder" && !vault.lockOf(e.path) && !/(^|\/)attachments$/i.test(e.path))
     .map((e) => e.path)
     .sort((a, b) => parentOf(a).localeCompare(parentOf(b)) || a.localeCompare(b));
 }

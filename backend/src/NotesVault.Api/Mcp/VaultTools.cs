@@ -39,8 +39,11 @@ public class VaultTools(VaultService vaults, SuggestionService suggestions)
 		CancellationToken ct = default) => RunAsync(async () =>
 	{
 		var prefix = string.IsNullOrWhiteSpace(folder?.Trim('/')) ? "" : VaultPath.Key(VaultPath.Normalize(folder)) + "/";
-		var files = (await vaults.ListEntriesAsync(UserId(user), VaultId(user), ct))
-			.Where(e => e.Kind == "file" && !SuggestionService.IsHidden(e.Path) && VaultPath.Key(e.Path).StartsWith(prefix, StringComparison.Ordinal))
+		var entries = await vaults.ListEntriesAsync(UserId(user), VaultId(user), ct);
+		var locked = await vaults.LockedPrefixesAsync(VaultId(user), ct);
+		var files = entries
+			.Where(e => !locked.Any(l => VaultPath.Key(e.Path).StartsWith(l, StringComparison.Ordinal))
+				&& e.Kind == "file" && !SuggestionService.IsHidden(e.Path) && VaultPath.Key(e.Path).StartsWith(prefix, StringComparison.Ordinal))
 			.ToList();
 		if (files.Count == 0)
 		{
@@ -56,7 +59,9 @@ public class VaultTools(VaultService vaults, SuggestionService suggestions)
 	public Task<string> ReadAsync(ClaimsPrincipal user, [Description(PathHelp)] string path,
 		[Description("Where to start, in characters. Leave out to start at the beginning.")] int offset = 0, CancellationToken ct = default) => RunAsync(async () =>
 	{
-		var text = (await vaults.ReadTextAsync(UserId(user), VaultId(user), SuggestionService.NotePath(path), ct)).Content;
+		path = SuggestionService.NotePath(path);
+		await vaults.EnsureNotLockedAsync(VaultId(user), path, ct);
+		var text = (await vaults.ReadTextAsync(UserId(user), VaultId(user), path, ct)).Content;
 		offset = Math.Clamp(offset, 0, text.Length);
 		var end = Math.Min(text.Length, offset + PageLength);
 		if (offset == 0 && end == text.Length)

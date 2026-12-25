@@ -119,6 +119,13 @@ export class DataAdapter {
     return this.store.name;
   }
 
+  /** Nothing in a locked folder is for plugins. */
+  private allowed(path: string) {
+    const p = normalizePath(path);
+    if (this.store.lockOf(p)) throw new Error(`"${p}" is in a locked folder, which plugins cannot use.`);
+    return p;
+  }
+
   async exists(path: string, _sensitive?: boolean) {
     return this.store.exists(normalizePath(path));
   }
@@ -134,6 +141,7 @@ export class DataAdapter {
     const files: string[] = [];
     const folders: string[] = [];
     for (const e of this.store.getAllEntries()) {
+      if (this.store.lockOf(e.path)) continue;
       const k = key(e.path);
       if (!k.startsWith(prefix) || k.slice(prefix.length).includes("/") || k === key(folder)) continue;
       (e.kind === "folder" ? folders : files).push(e.path);
@@ -142,19 +150,19 @@ export class DataAdapter {
   }
 
   async read(path: string) {
-    const p = normalizePath(path);
+    const p = this.allowed(path);
     if (!isHidden(p)) return this.store.read(p);
     return (await api.files.read(this.store.id, p)).content;
   }
 
   async readBinary(path: string) {
-    const response = await fetch(api.files.rawUrl(this.store.id, normalizePath(path)), { credentials: "same-origin" });
+    const response = await fetch(api.files.rawUrl(this.store.id, this.allowed(path)), { credentials: "same-origin" });
     if (!response.ok) throw new Error(`Could not read ${path}`);
     return response.arrayBuffer();
   }
 
   async write(path: string, data: string, _options?: DataWriteOptions) {
-    const p = normalizePath(path);
+    const p = this.allowed(path);
     if (!isHidden(p)) {
       if (this.store.exists(p)) await this.store.modify(p, data);
       else await this.store.create(p, data);
@@ -177,7 +185,7 @@ export class DataAdapter {
   }
 
   async writeBinary(path: string, data: ArrayBuffer) {
-    const p = normalizePath(path);
+    const p = this.allowed(path);
     const stat = await api.files.writeRaw(this.store.id, p, data);
     this.store.noteHiddenEntry(p, stat);
   }
@@ -194,7 +202,7 @@ export class DataAdapter {
   }
 
   async remove(path: string) {
-    const p = normalizePath(path);
+    const p = this.allowed(path);
     if (!isHidden(p)) return this.store.delete(p);
     await api.files.remove(this.store.id, p);
     this.store.noteHiddenEntry(p, null);
@@ -214,8 +222,8 @@ export class DataAdapter {
   }
 
   async rename(from: string, to: string) {
-    const a = normalizePath(from);
-    const b = normalizePath(to);
+    const a = this.allowed(from);
+    const b = this.allowed(to);
     if (!isHidden(a) && !isHidden(b)) return this.store.rename(a, b);
     const stat = await api.files.rename(this.store.id, a, b);
     this.store.noteHiddenEntry(a, null);
@@ -260,6 +268,11 @@ export class Vault extends Events {
       this.sync();
       if (f) this.trigger("delete", f);
     });
+    store.on("lock", () => {
+      const before = [...this.files.values()];
+      this.sync();
+      for (const f of before) if (!this.files.has(key(f.path))) this.trigger("delete", f);
+    });
     store.on("rename", (e: EntryStat | undefined, oldPath: string) => {
       const f = this.files.get(key(oldPath));
       if (f && e) {
@@ -274,7 +287,8 @@ export class Vault extends Events {
   /** Brings the TFile / TFolder objects in line with the store, keeping each object's identity. */
   sync() {
     const seen = new Set<string>();
-    const entries = this.store.getVisibleEntries().sort((a, b) => a.path.length - b.path.length);
+    // Without locked folders, open or not: plugins can send what they see anywhere.
+    const entries = this.store.getVisibleEntries().filter((e) => !this.store.lockOf(e.path)).sort((a, b) => a.path.length - b.path.length);
     for (const e of entries) {
       const k = key(e.path);
       seen.add(k);
@@ -507,6 +521,7 @@ export class MetadataCache extends Events {
   }
 
   getCache(path: string): CachedMetadata | null {
+    if (this.vault.store.lockOf(path)) return null;
     return convertMetadata(this.vault.store.getFileCache(path), this.vault.store.cachedRead(path));
   }
 

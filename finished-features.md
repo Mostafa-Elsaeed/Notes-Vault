@@ -30,6 +30,8 @@ What is still to come is in [future-features.md](future-features.md).
 - Ribbon, file explorer, tabs with back/forward history, resizable left and right sidebars, status bar.
 - Dark and light themes and an accent colour.
 - File explorer: drag and drop, context menus, rename and move folders with everything inside them.
+- **Long-press menu** for fingers and pens on files and folders (right-click with a mouse): open in a new tab, share,
+  version history, download, rename, copy, move to another folder, delete.
 - Quick switcher (Ctrl+O) and command palette (Ctrl+P).
 - Hotkeys: Ctrl+N, Ctrl+E, Ctrl+W, Ctrl+T, Ctrl+, , F2, Alt+←/→.
 
@@ -47,6 +49,23 @@ What is still to come is in [future-features.md](future-features.md).
 
 - Backlinks (linked and unlinked mentions), outgoing links, outline and a tag pane.
 - Full-text search across file names and content, done on the server.
+
+## Encrypted locked folders
+
+- Right-click or long-press a folder and choose **Lock with passphrase**. Its notes, whiteboards and attachments are
+  encrypted **in the browser** (XChaCha20-Poly1305, key from the passphrase with scrypt). The server, its database, a
+  linked GitHub repository and linked servers only get the encrypted files, and never the passphrase.
+- **Nobody can recover the files when the passphrase is forgotten**, and the file `.locked.json` in the folder is needed
+  to open it (it holds the folder's key, encrypted with the passphrase). Include it in backups.
+- Unlocked for the current page only: closing or reloading it locks the folder, and so does not using the app for
+  15 minutes (Settings → Editor), or **Lock now**.
+- Always left out of search, AI chat and actions, connected AI apps, plugins and public links, also while it is open.
+- Locking deletes the older readable versions and public links of its notes, on linked servers too. The server then
+  refuses readable text in the folder, for example from a page that is still open on another device.
+- Moving files in or out encrypts or decrypts them. The passphrase can be changed, and the lock removed.
+- Not hidden: names, sizes and dates of the files. Backups from before, and the history of a linked GitHub repository,
+  still have the old text. As with any web app, the server's admin could change the app itself to catch a passphrase.
+- Web pages cannot be clipped straight into a locked folder, because the server downloads them; move them in afterwards.
 
 ## Data safety
 

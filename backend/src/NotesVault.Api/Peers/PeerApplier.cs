@@ -317,7 +317,7 @@ public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider ti
 		{
 			if (local.BinaryContent is null)
 			{
-				await vaults.MaybeKeepRevisionAsync(local, ct);
+				await vaults.MaybeKeepRevisionAsync(local, item.Bytes is null ? item.Text ?? "" : null, ct);
 			}
 
 			SetContent(local, item);

@@ -99,6 +99,30 @@ public sealed class PeerSyncTests : IAsyncLifetime
 	}
 
 	[Fact]
+	public async Task Locking_a_folder_deletes_its_readable_versions_on_the_other_server_too()
+	{
+		var email = $"eve-{Guid.NewGuid():N}@example.test";
+		var a = await _a.UserClientAsync(email);
+		var vault = await VaultAsync(a);
+		await Write(a, vault.Id, "Private/Diary.md", "one");
+		await SyncAsync();
+		await Write(a, vault.Id, "Private/Diary.md", "two");
+		await SyncAsync();
+		var b = await _b.SignInAsync(email);
+		var revisions = $"/api/vaults/{vault.Id}/revisions?path=Private/Diary.md";
+		Assert.NotEmpty((await b.GetFromJsonAsync<List<RevisionDto>>(revisions))!);
+
+		var secret = "nvlock1:" + Convert.ToBase64String(new byte[60]);
+		await Write(a, vault.Id, "Private/.locked.json", "{}");
+		await Write(a, vault.Id, "Private/Diary.md", secret);
+		await SyncAsync();
+		Assert.Equal(secret, await Read(b, vault.Id, "Private/Diary.md"));
+		Assert.Empty((await b.GetFromJsonAsync<List<RevisionDto>>(revisions))!);
+		await Write(b, vault.Id, "Private/Diary.md", "readable");
+		Assert.Equal(secret, await Read(b, vault.Id, "Private/Diary.md"));
+	}
+
+	[Fact]
 	public async Task Accounts_vaults_and_notes_flow_both_ways()
 	{
 		var email = $"ann-{Guid.NewGuid():N}@example.test";

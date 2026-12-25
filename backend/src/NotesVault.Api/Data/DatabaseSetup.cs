@@ -1,4 +1,6 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using NotesVault.Data;
 
 namespace NotesVault.Api.Data;
@@ -38,6 +40,7 @@ public static class DatabaseSetup
 				case DatabaseProvider.Sqlite:
 					options.UseSqlite(connection ?? "Data Source=notes.db",
 						o => o.MigrationsAssembly("NotesVault.Migrations.Sqlite"));
+					options.AddInterceptors(SecureDelete.Instance);
 					break;
 				case DatabaseProvider.Postgres:
 					if (string.IsNullOrWhiteSpace(connection))
@@ -64,5 +67,34 @@ public static class DatabaseSetup
 		await using var scope = app.Services.CreateAsyncScope();
 		var db = scope.ServiceProvider.GetRequiredService<NotesDbContext>();
 		await db.Database.MigrateAsync();
+	}
+}
+
+/// <summary>
+/// SQLite normally leaves deleted text in its file until the space is used again. Overwriting it at once matters for
+/// locked folders: the readable versions of a note go away when it is encrypted.
+/// </summary>
+internal sealed class SecureDelete : DbConnectionInterceptor
+{
+	public static readonly SecureDelete Instance = new();
+
+	public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
+	{
+		using var command = Command(connection);
+		command.ExecuteNonQuery();
+	}
+
+	public override async Task ConnectionOpenedAsync(DbConnection connection, ConnectionEndEventData eventData,
+		CancellationToken cancellationToken = default)
+	{
+		await using var command = Command(connection);
+		await command.ExecuteNonQueryAsync(cancellationToken);
+	}
+
+	private static DbCommand Command(DbConnection connection)
+	{
+		var command = connection.CreateCommand();
+		command.CommandText = "PRAGMA secure_delete = ON";
+		return command;
 	}
 }
