@@ -950,6 +950,8 @@ export function saveToDevice(name: string, data: Blob) {
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
+  // The Android app cannot see the name that a link gives to a file.
+  (window as { notesVaultFileName?: string }).notesVaultFileName = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

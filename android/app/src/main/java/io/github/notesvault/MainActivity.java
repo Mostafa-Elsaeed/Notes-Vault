@@ -1,0 +1,623 @@
+package io.github.notesvault;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.webkit.CookieManager;
+import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * The sign-in screen, and behind it the web app of the chosen server. Kept on the device: the server, the email, and the
+ * session's cookie. Never the password.
+ */
+public final class MainActivity extends Activity {
+    private static final int FILES = 1;
+    private static final int MICROPHONE = 2;
+    /** The oldest browser engine that the web app is made for */
+    private static final int WEBVIEW_WANTED = 111;
+
+    private final ExecutorService background = Executors.newSingleThreadExecutor();
+    private SharedPreferences settings;
+    private Downloads downloads;
+
+    private View login;
+    private View problem;
+    private FrameLayout webArea;
+    private EditText server;
+    private EditText email;
+    private EditText password;
+    private TextView error;
+    private Button test;
+    private TextView testResult;
+    private Button signIn;
+    private Button create;
+
+    WebView web;
+    AlertDialog question;
+    private View fullScreen;
+    private WebChromeClient.CustomViewCallback fullScreenEnd;
+    private ValueCallback<Uri[]> files;
+    private PermissionRequest microphone;
+    /** The server whose pages are shown; null while the sign-in screen is. */
+    private String origin;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        settings = getSharedPreferences("app", MODE_PRIVATE);
+        downloads = new Downloads(this, background, state);
+        setContentView(R.layout.main);
+        login = findViewById(R.id.login);
+        problem = findViewById(R.id.problem);
+        webArea = findViewById(R.id.web);
+        server = findViewById(R.id.server);
+        email = findViewById(R.id.email);
+        password = findViewById(R.id.password);
+        error = findViewById(R.id.error);
+        test = findViewById(R.id.test);
+        testResult = findViewById(R.id.test_result);
+        signIn = findViewById(R.id.sign_in);
+        create = findViewById(R.id.create);
+
+        findViewById(R.id.root).setOnApplyWindowInsetsListener((view, insets) -> keepClear(view, insets));
+        fitForm();
+        test.setOnClickListener(v -> testServer());
+        signIn.setOnClickListener(v -> connect(false));
+        create.setOnClickListener(v -> connect(true));
+        password.setOnEditorActionListener((v, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_GO && (event == null || event.getAction() != KeyEvent.ACTION_DOWN)) return false;
+            connect(false);
+            return true;
+        });
+        findViewById(R.id.retry).setOnClickListener(v -> open(origin, "/"));
+        findViewById(R.id.change_server).setOnClickListener(v -> showLogin(null));
+
+        server.setText(settings.getString("server", ""));
+        email.setText(settings.getString("email", ""));
+        if (settings.getBoolean("signedIn", false)) open(settings.getString("server", ""), "/");
+        else showLogin(null);
+    }
+
+    /** The bars of the system and the keyboard must not cover anything. */
+    private WindowInsets keepClear(View view, WindowInsets insets) {
+        if (fullScreen != null) {
+            view.setPadding(0, 0, 0, 0);
+        } else if (Build.VERSION.SDK_INT >= 30) {
+            Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            view.setPadding(i.left, i.top, i.right, i.bottom);
+        } else {
+            view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(), insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+        }
+        // Done here: the page must not make room for them a second time.
+        return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : insets.consumeSystemWindowInsets();
+    }
+
+    /** On a tablet, the form does not get wider than it is easy to read. */
+    private void fitForm() {
+        View form = findViewById(R.id.form);
+        login.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            float dp = getResources().getDisplayMetrics().density;
+            int side = Math.max((int) (24 * dp), (int) (r - l - 420 * dp) / 2);
+            if (form.getPaddingLeft() != side) form.post(() -> form.setPadding(side, form.getPaddingTop(), side, form.getPaddingBottom()));
+        });
+    }
+
+    // ---------- signing in ----------
+
+    private void showLogin(String message) {
+        origin = null;
+        settings.edit().putBoolean("signedIn", false).apply();
+        closeWeb();
+        problem.setVisibility(View.GONE);
+        login.setVisibility(View.VISIBLE);
+        password.setText("");
+        testResult.setVisibility(View.GONE);
+        paint(getColor(R.color.background));
+        busy(false);
+        say(message);
+        View first = server.length() == 0 ? server : email.length() == 0 ? email : password;
+        first.requestFocus();
+    }
+
+    /** Only asks whether a Notes Vault server answers. Nothing but the address is used, and nothing is kept. */
+    private void testServer() {
+        String address = server.getText().toString().trim();
+        say(null);
+        if (address.isEmpty()) {
+            tested(getString(R.string.test_no_address), false);
+            return;
+        }
+        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(server.getWindowToken(), 0);
+        testResult.setVisibility(View.GONE);
+        busy(true);
+        signIn.setText(R.string.sign_in);
+        test.setText(R.string.testing);
+        background.execute(() -> {
+            String message;
+            boolean good = false;
+            try {
+                ServerClient.Server found = ServerClient.find(address);
+                message = getString(found.needsSetup ? R.string.test_new : found.isEncrypted() ? R.string.test_encrypted : R.string.test_unencrypted, found.origin);
+                good = true;
+            } catch (ServerClient.Problem e) {
+                message = explain(e);
+            }
+            String result = message;
+            boolean connected = good;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                busy(false);
+                tested(result, connected);
+            });
+        });
+    }
+
+    private void tested(String message, boolean good) {
+        testResult.setText(message);
+        testResult.setTextColor(getColor(good ? R.color.good : R.color.error));
+        testResult.setVisibility(View.VISIBLE);
+    }
+
+    private void say(String message) {
+        error.setText(message);
+        error.setVisibility(message == null ? View.GONE : View.VISIBLE);
+    }
+
+    private void busy(boolean busy) {
+        for (View v : new View[] {server, test, email, password, signIn, create}) v.setEnabled(!busy);
+        signIn.setAlpha(busy ? 0.6f : 1);
+        signIn.setText(busy ? R.string.connecting : R.string.sign_in);
+        test.setText(R.string.test);
+    }
+
+    private void connect(boolean newAccount) {
+        String address = server.getText().toString().trim();
+        String who = email.getText().toString().trim();
+        String secret = password.getText().toString();
+        if (address.isEmpty()) {
+            say(getString(R.string.fill_in));
+            return;
+        }
+        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(password.getWindowToken(), 0);
+        say(null);
+        testResult.setVisibility(View.GONE);
+        busy(true);
+        work(() -> {
+            ServerClient.Server found = ServerClient.find(address);
+            runOnUiThread(() -> found(found, who, secret, newAccount));
+        });
+    }
+
+    private void found(ServerClient.Server found, String who, String secret, boolean newAccount) {
+        if (isDestroyed()) return;
+        // Asked once for each server.
+        if (!found.isEncrypted() && !found.origin.equals(settings.getString("unencrypted", null))) {
+            ask(R.string.unencrypted_title, getString(R.string.unencrypted, found.origin), () -> {
+                settings.edit().putString("unencrypted", found.origin).apply();
+                found(found, who, secret, newAccount);
+            });
+            return;
+        }
+        if (found.needsSetup) {
+            ask(R.string.setup_title, getString(R.string.setup), () -> {
+                remember(found.origin, who, false);
+                open(found.origin, "/setup");
+            });
+            return;
+        }
+        if (who.isEmpty() || secret.isEmpty()) {
+            busy(false);
+            say(getString(R.string.fill_in));
+            return;
+        }
+        work(() -> {
+            if (newAccount) ServerClient.register(found.origin, who, secret);
+            List<String> cookies = ServerClient.signIn(found.origin, who, secret);
+            runOnUiThread(() -> signedIn(found.origin, who, cookies));
+        });
+    }
+
+    private void signedIn(String from, String who, List<String> cookies) {
+        if (isDestroyed()) return;
+        CookieManager jar = CookieManager.getInstance();
+        jar.setAcceptCookie(true);
+        for (String cookie : cookies) jar.setCookie(from, cookie);
+        jar.flush();
+        // A cookie for HTTPS only is thrown away when there is none.
+        if (jar.getCookie(from) == null) {
+            busy(false);
+            say(getString(R.string.problem_cookie));
+            return;
+        }
+        remember(from, who, true);
+        open(from, "/");
+    }
+
+    private void remember(String from, String who, boolean signedIn) {
+        settings.edit().putString("server", from).putString("email", who).putBoolean("signedIn", signedIn).apply();
+        server.setText(from);
+        email.setText(who);
+    }
+
+    private interface Task {
+        void run() throws ServerClient.Problem;
+    }
+
+    private void work(Task task) {
+        background.execute(() -> {
+            try {
+                task.run();
+            } catch (ServerClient.Problem e) {
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    busy(false);
+                    say(explain(e));
+                });
+            }
+        });
+    }
+
+    private String explain(ServerClient.Problem e) {
+        switch (e.kind) {
+            case ADDRESS: return getString(R.string.problem_address);
+            case UNREACHABLE: return getString(R.string.problem_unreachable);
+            case CERTIFICATE: return getString(R.string.problem_certificate);
+            case NOT_NOTES_VAULT: return getString(R.string.problem_not_notes_vault);
+            case CREDENTIALS: return getString(R.string.problem_credentials);
+            case LOCKED: return getString(R.string.problem_locked);
+            case NOT_ALLOWED: return getString(R.string.problem_not_allowed);
+            default: return getString(R.string.problem_server, e.getMessage());
+        }
+    }
+
+    private void ask(int title, String message, Runnable yes) {
+        question = new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton(R.string.go_on, (d, w) -> yes.run())
+                .setNegativeButton(R.string.cancel, (d, w) -> busy(false))
+                .setOnCancelListener(d -> busy(false))
+                .show();
+    }
+
+    // ---------- the web app ----------
+
+    private void open(String at, String path) {
+        origin = at;
+        login.setVisibility(View.GONE);
+        problem.setVisibility(View.GONE);
+        webArea.setVisibility(View.VISIBLE);
+        if (web == null) web = newWeb();
+        web.loadUrl(at + path);
+    }
+
+    private void closeWeb() {
+        webArea.setVisibility(View.GONE);
+        leaveFullScreen();
+        if (web == null) return;
+        webArea.removeView(web);
+        web.destroy();
+        web = null;
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private WebView newWeb() {
+        WebView view = new WebView(this);
+        view.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        view.setBackgroundColor(getColor(R.color.background));
+        view.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        WebSettings s = view.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        // The size of the text is a setting of Notes Vault, and a larger one here would break its bars.
+        s.setTextZoom(100);
+        view.setWebViewClient(new Pages());
+        view.setWebChromeClient(new Chrome());
+        view.setDownloadListener((url, agent, disposition, type, length) -> {
+            if (url.startsWith("blob:") && isOurs(url.substring(5))) downloads.fromPage(view, url, type);
+            else if (isOurs(url)) downloads.fromServer(url, disposition, type);
+            else openOutside(Uri.parse(url));
+        });
+        webArea.addView(view);
+        PackageInfo engine = WebView.getCurrentWebViewPackage();
+        int version = engine == null ? 0 : major(engine.versionName);
+        if (version > 0 && version < WEBVIEW_WANTED) Toast.makeText(this, getString(R.string.old_webview, version), Toast.LENGTH_LONG).show();
+        return view;
+    }
+
+    private static int major(String version) {
+        try {
+            return Integer.parseInt(version.split("\\.")[0]);
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    private boolean isOurs(String url) {
+        return origin != null && origin.equals(ServerClient.originOf(url));
+    }
+
+    private void openOutside(Uri uri) {
+        String scheme = String.valueOf(uri.getScheme());
+        if (!scheme.matches("(?i)https?|mailto|tel")) return;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.no_app, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private final class Pages extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            String url = uri.toString();
+            // A web page shown inside a note goes where it wants, but not into other apps.
+            if (!request.isForMainFrame()) return !String.valueOf(uri.getScheme()).matches("(?i)https?|about|data|blob");
+            String path = String.valueOf(uri.getPath());
+            if (!isOurs(url) || path.startsWith("/s/")) {
+                openOutside(uri);
+                return true;
+            }
+            if (path.startsWith("/api/")) {
+                downloads.fromServer(url, null, null);
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+            // Signed out, or the session is over: this app has a sign-in screen of its own.
+            if (view != web || !isOurs(url)) return;
+            String path = Uri.parse(url).getPath();
+            // Also after the setup of a new server, which signs its admin in.
+            if ("/".equals(path)) settings.edit().putBoolean("signedIn", true).apply();
+            if ("/login".equals(path)) {
+                view.post(() -> {
+                    if (view == web) showLogin(getString(R.string.signed_out));
+                });
+            }
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            matchBars();
+            view.postDelayed(MainActivity.this::matchBars, 1500);
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError e) {
+            if (!request.isForMainFrame() || view != web) return;
+            ((TextView) findViewById(R.id.problem_text)).setText(getString(R.string.page_problem, origin, e.getDescription()));
+            paint(getColor(R.color.background));
+            problem.setVisibility(View.VISIBLE);
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            if (view != web) return true;
+            String at = origin;
+            closeWeb();
+            open(at, "/");
+            return true;
+        }
+    }
+
+    private final class Chrome extends WebChromeClient {
+        @Override
+        public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+            if (files != null) files.onReceiveValue(null);
+            files = callback;
+            Intent intent = new Intent(Intent.ACTION_GET_CONTENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+            try {
+                startActivityForResult(intent, FILES);
+            } catch (ActivityNotFoundException e) {
+                files = null;
+                return false;
+            }
+            return true;
+        }
+
+        @Override
+        public void onPermissionRequest(PermissionRequest request) {
+            boolean sound = java.util.Arrays.equals(request.getResources(), new String[] {PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            if (!sound || !isOurs(request.getOrigin().toString())) {
+                request.deny();
+            } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                request.grant(request.getResources());
+            } else {
+                if (microphone != null) microphone.deny();
+                microphone = request;
+                requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, MICROPHONE);
+            }
+        }
+
+        @Override
+        public void onShowCustomView(View view, CustomViewCallback callback) {
+            if (fullScreen != null) {
+                callback.onCustomViewHidden();
+                return;
+            }
+            fullScreen = view;
+            fullScreenEnd = callback;
+            ((ViewGroup) findViewById(R.id.root)).addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            showBars(false);
+        }
+
+        @Override
+        public void onHideCustomView() {
+            leaveFullScreen();
+        }
+    }
+
+    // ---------- bars and full screen ----------
+
+    private void leaveFullScreen() {
+        if (fullScreen == null) return;
+        View view = fullScreen;
+        fullScreen = null;
+        ((ViewGroup) view.getParent()).removeView(view);
+        fullScreenEnd.onCustomViewHidden();
+        showBars(true);
+    }
+
+    private void showBars(boolean show) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController bars = getWindow().getInsetsController();
+            if (bars == null) return;
+            bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            if (show) bars.show(WindowInsets.Type.systemBars());
+            else bars.hide(WindowInsets.Type.systemBars());
+        } else if (show) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            getWindow().getDecorView().setSystemUiVisibility(0);
+        } else {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN);
+        }
+        findViewById(R.id.root).requestApplyInsets();
+        if (show) matchBars();
+    }
+
+    /** Gives the system's bars the colour of the theme that is chosen in the web app. */
+    private void matchBars() {
+        if (web == null || origin == null || problem.getVisibility() == View.VISIBLE) return;
+        web.evaluateJavascript("(function(){var c=getComputedStyle(document.body).backgroundColor.match(/[\\d.]+/g);"
+                + "return c&&c.length==3?c.map(Number).map(Math.round).join():''})()", answer -> {
+            String[] rgb = Downloads.text(answer).split(",");
+            if (rgb.length == 3 && origin != null) paint(Color.rgb(Integer.parseInt(rgb[0]), Integer.parseInt(rgb[1]), Integer.parseInt(rgb[2])));
+        });
+    }
+
+    private void paint(int color) {
+        findViewById(R.id.root).setBackgroundColor(color);
+        getWindow().setStatusBarColor(color);
+        getWindow().setNavigationBarColor(color);
+        boolean light = Color.luminance(color) > 0.4;
+        View decor = getWindow().getDecorView();
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController bars = getWindow().getInsetsController();
+            int both = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if (bars != null) bars.setSystemBarsAppearance(light ? both : 0, both);
+        } else if (fullScreen == null) {
+            decor.setSystemUiVisibility(light ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+        }
+    }
+
+    // ---------- the rest of the device ----------
+
+    @Override
+    public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) matchBars();
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == Downloads.REQUEST) downloads.chosen(result == RESULT_OK && data != null ? data.getData() : null);
+        if (request != FILES || files == null) return;
+        Uri[] chosen = null;
+        if (result == RESULT_OK && data != null) {
+            if (data.getClipData() != null) {
+                chosen = new Uri[data.getClipData().getItemCount()];
+                for (int i = 0; i < chosen.length; i++) chosen[i] = data.getClipData().getItemAt(i).getUri();
+            } else if (data.getData() != null) {
+                chosen = new Uri[] {data.getData()};
+            }
+        }
+        files.onReceiveValue(chosen);
+        files = null;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        if (request != MICROPHONE || microphone == null) return;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            microphone.grant(microphone.getResources());
+        } else {
+            microphone.deny();
+            Toast.makeText(this, R.string.no_microphone, Toast.LENGTH_LONG).show();
+        }
+        microphone = null;
+    }
+
+    @Override
+    @SuppressLint("GestureBackNavigation")
+    public void onBackPressed() {
+        if (fullScreen != null) {
+            leaveFullScreen();
+        } else if (web == null || problem.getVisibility() == View.VISIBLE) {
+            moveTaskToBack(true);
+        } else {
+            // The page closes what is open, or goes to the note before. When there is nothing to go back to, the app does.
+            web.evaluateJavascript("window.dispatchEvent(new CustomEvent('notesvault:back',{cancelable:true}))", unhandled -> {
+                if (!"false".equals(unhandled)) moveTaskToBack(true);
+            });
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        downloads.save(state);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // The session is renewed while the app is used.
+        CookieManager.getInstance().flush();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (question != null) question.dismiss();
+        closeWeb();
+        background.shutdown();
+        super.onDestroy();
+    }
+}

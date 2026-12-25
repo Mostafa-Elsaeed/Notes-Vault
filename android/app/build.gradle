@@ -1,0 +1,63 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Every merge makes the number larger, as Android asks of an update.
+def commits = providers.exec { commandLine 'git', 'rev-list', '--count', 'HEAD' }.standardOutput.asText.map { it.trim().toInteger() }
+def day = providers.exec { commandLine 'git', 'log', '-1', '--format=%cd', '--date=format:%Y.%m.%d' }.standardOutput.asText.map { it.trim() }
+
+// All versions have to be signed with the same key, or Android refuses the update. It is not in the repository.
+def keystore = providers.environmentVariable('ANDROID_KEYSTORE_FILE')
+def keystorePassword = providers.environmentVariable('ANDROID_KEYSTORE_PASSWORD')
+
+android {
+    namespace = 'io.github.notesvault'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'io.github.notesvault'
+        minSdk = 26
+        targetSdk = 35
+        versionCode = commits.get()
+        versionName = "${day.get()}.${commits.get()}"
+        testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    signingConfigs {
+        if (keystore.present) {
+            release {
+                storeFile = file(keystore.get())
+                storePassword = keystorePassword.get()
+                keyAlias = 'notesvault'
+                keyPassword = keystorePassword.get()
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            signingConfig = keystore.present ? signingConfigs.release : null
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    lint {
+        // It is installed from a file, and not from the Play Store with its yearly target.
+        disable 'ExpiredTargetSdkVersion', 'OldTargetApi', 'GradleDependency', 'AndroidGradlePluginVersion', 'NewerVersionAvailable'
+        warningsAsErrors = false
+    }
+}
+
+// The app itself needs no libraries.
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
+    testImplementation 'org.json:json:20250517'
+    androidTestImplementation 'androidx.test:runner:1.7.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
+}

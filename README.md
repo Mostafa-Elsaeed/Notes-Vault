@@ -23,7 +23,7 @@ The full lists: [finished features](finished-features.md) and [future features](
 - Reading view: wikilinks, `![[embeds]]` (images and notes), `#tags`, `==highlights==`, `> [!callouts]`, tasks.
 - Clicking an unresolved link creates the note. Links resolve the way Obsidian does (shortest unambiguous path).
 - Backlinks (linked and unlinked mentions), outgoing links, outline, tag pane, full-text search (server side).
-- Quick switcher (Ctrl+O), command palette (Ctrl+P), hotkeys (Ctrl+N, Ctrl+E, Ctrl+W, Ctrl+T, F2, Alt+←/→).
+- Quick switcher (Ctrl+O), command palette (Ctrl+P, or pull a note down from its top on a touch screen), hotkeys (Ctrl+N, Ctrl+E, Ctrl+W, Ctrl+T, F2, Alt+←/→).
 - Drag and drop in the file explorer, context menus, rename and move of folders with everything inside.
 - Version history: a slider scrubs through a note's past versions, shows what changed and restores any of them.
 - Public sharing: one note as a read-only web page, as an open or a password-protected link.
@@ -33,6 +33,7 @@ The full lists: [finished features](finished-features.md) and [future features](
 - Research and cite: open a PDF or saved page next to a note; a selected passage becomes a quote that links back to it.
 - Whiteboard for a stylus: pressure, palm rejection, fingers that only move the page, highlighter, lasso, lined paper and shapes. The same pen writes on PDFs, and both can be saved as normal PDFs. Search finds handwriting once the AI may read it.
 - Supertags: give a tag like `#book` or `#project` its own fields, and see its notes as a table, a board, a calendar or a gallery. Everything stays plain Markdown.
+- Android app: enter your server and sign in, and it opens like any other app.
 - Live updates: a change on one device shows up on the others at once, and typing on two at the same time is merged.
 - Voice notes: record in the browser and get text, speakers and action items in your note. The speech model runs on your server.
 - Connected AI apps: Claude, Claude Code, Cursor and other MCP apps can search and read a vault and suggest edits, with your own subscription there.
@@ -177,6 +178,25 @@ Add two repository secrets under GitHub → Settings → Secrets and variables �
 From then on every build also pushes `<username>/notes-vault` to Docker Hub with the same tags, and pushes to
 `main` update the Docker Hub page from [`docker/DOCKERHUB.md`](docker/DOCKERHUB.md). To use that image with
 compose, set `NOTES_VAULT_IMAGE=<username>/notes-vault:latest` in `.env`.
+
+## Android app
+
+`android/` is a small app around the web app, for Android 8 and newer (and Huawei tablets that can install APK files). Its first
+screen asks for the server's address, your email and your password; after that it opens your notes straight away.
+
+**[Download notes-vault.apk](https://github.com/Mostafa-Elsaeed/Notes-Vault/raw/main/android/notes-vault.apk)**, open it on the device and allow the
+installation. Install a newer one over the old one to update.
+
+- Without `http://` or `https://` in front of the address, the app tries HTTPS first and asks before it uses an unencrypted connection.
+- **Test connection** checks the address without signing in.
+- The password is not stored. The session is the same as in a browser: it ends after 14 days without use.
+- Signing out in the app brings the first screen back, where another server can be chosen.
+- The device needs a connection to the server; notes are not kept offline.
+- Pages are shown by the device's own *Android System WebView* (on Huawei, *HUAWEI WebView*), which should be version 111 or newer.
+
+To build it, with JDK 21, the Android SDK and Gradle 9.9: `cd android && gradle assembleDebug`. Android installs an
+update only if it is signed with the same key as the old version. `ANDROID_KEYSTORE_FILE` and `ANDROID_KEYSTORE_PASSWORD` give
+`gradle assembleRelease` a keystore with the key `notesvault`.
 
 ## GitHub sync
 
