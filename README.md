@@ -31,6 +31,7 @@ The full lists: [finished features](finished-features.md) and [future features](
 - AI chat in the sidebar that answers questions from your notes and links to them.
 - Web clipper: save a web page as a readable note, or complete with its design: as a copy that works offline, or as a live view.
 - Whiteboard for a stylus: pressure, palm rejection, fingers that only move the page, highlighter, lasso, lined paper and shapes.
+- Voice notes: record in the browser and get text, speakers and action items in your note. The speech model runs on your server.
 - Connected AI apps: Claude, Claude Code, Cursor and other MCP apps can search and read a vault and suggest edits, with your own subscription there.
 - Optimistic concurrency: every write carries the version it was based on, and a stale write gets 409
   instead of overwriting another device's change.
@@ -143,6 +144,7 @@ The database tables are created and upgraded automatically when the container st
 | `Clipper__Enabled` | `true` | Default for the admin's "Web clipper" switch |
 | `Clipper__AllowPrivateAddresses` | `false` | Let users clip pages from the server's own network, such as a local wiki. Every user can then read web pages on that network |
 | `Mcp__Enabled` | `true` | Default for the admin's "Connected AI apps" switch |
+| `Voice__Path` | `/data/voice` in the image | Where the speech models are kept |
 | `Ai__Mode` | `personal` | Default for who provides the AI key: `shared` (one key for all), `personal` (each user's own) or `off` |
 
 To update: `docker compose pull && docker compose up -d`.
@@ -308,6 +310,15 @@ hides it. The browser picks the open note, the notes that fit a question and a f
 custom server. A local model needs a context window that holds this: about 8,000 tokens, more for a long chat (in Ollama, raise
 `OLLAMA_CONTEXT_LENGTH`). The chat is kept in the browser tab only.
 
+## Voice notes
+
+An admin chooses the speech model under **Settings → Voice notes** (in the *Server (admin)* group). It is downloaded once,
+with the first recording, from huggingface.co and github.com, and its checksum is verified. After that, transcribing needs
+no internet connection. The default model, *Balanced*, needs about 1.2 GB of free memory while it works.
+
+Browsers only allow the microphone on `https://` addresses and on `localhost`, so put the server behind an HTTPS reverse
+proxy to record from a phone. The proxy must allow uploads of 50 MB, the limit for one file.
+
 ## Connected AI apps
 
 Create a key in **Settings → Connected AI apps**. The page shows the address (`https://<your server>/api/mcp`) and the key.
@@ -354,6 +365,10 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | GET/PUT/DELETE | `/api/vaults/{id}/shares` | Public links: list / share a note or change its password / stop |
 | GET | `/api/public/shares/{token}` · `/images/{imageId}` | A shared note and its images, for visitors |
 | POST | `/api/public/shares/{token}/unlock` | Open a password-protected note |
+| POST | `/api/vaults/{id}/voice/jobs` | Turn a recording into text in a note |
+| GET | `/api/voice` · `/api/voice/jobs` | Whether it is on · the user's recordings in progress (POST `/{id}/retry`, DELETE `/{id}`) |
+| PUT | `/api/voice/converted/{id}` | A WAV copy of a format that the server cannot read |
+| GET/PUT | `/api/admin/voice` | Speech model, on or off |
 | POST | `/api/ai/chat` | Answer a question from the notes sent with it (streamed as JSON lines) |
 | GET | `/api/ai` | Whether AI is available, and the user's own connection (without its key) |
 | PUT/DELETE | `/api/ai/connection` | The user's own provider, key and model |

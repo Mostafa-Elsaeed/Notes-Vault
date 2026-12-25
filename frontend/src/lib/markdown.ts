@@ -2,7 +2,7 @@ import DOMPurify from "dompurify";
 import { Marked, type Tokens } from "marked";
 import { api } from "@/lib/api";
 import { parseLinktext, slugifyHeading } from "@/lib/vault/metadata";
-import { isImage, isMarkdown, stem } from "@/lib/vault/paths";
+import { isImage, isMarkdown, isSound, stem } from "@/lib/vault/paths";
 
 /** What rendering needs to know about the vault around a note. `VaultStore` is one; public pages use a small stand-in. */
 export interface RenderVault {
@@ -56,6 +56,9 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
           if (embed && dest && isImage(dest.path)) {
             const width = alias && /^\d+(x\d+)?$/.test(alias) ? ` width="${alias.split("x")[0]}"` : "";
             return `<span class="internal-embed image-embed"><img src="${escape(fileUrl(vault, dest.path))}" alt="${escape(stem(dest.path))}"${width}></span>`;
+          }
+          if (embed && dest && isSound(dest.path)) {
+            return `<audio class="internal-embed audio-embed" controls preload="metadata" src="${escape(fileUrl(vault, dest.path))}" title="${escape(stem(dest.path))}"></audio>`;
           }
           if (embed && dest && isMarkdown(dest.path)) {
             const text = vault.cachedRead(dest.path) ?? "";

@@ -737,6 +737,11 @@ const TYPES: Record<string, string> = {
   svg: "image/svg+xml",
   pdf: "application/pdf",
   mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  opus: "audio/ogg",
+  webm: "audio/webm",
   mp4: "video/mp4",
 };
 

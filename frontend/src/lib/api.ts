@@ -31,6 +31,33 @@ export interface RevisionInfo {
   size: number;
 }
 
+export interface VoiceStatus {
+  enabled: boolean;
+  model: string;
+}
+
+/** A recording on its way to text. */
+export interface VoiceJob {
+  id: string;
+  vaultId: string;
+  audioPath: string;
+  notePath: string;
+  status: "queued" | "downloading" | "transcribing" | "summarizing" | "ready" | "failed";
+  /** Percent of the current stage. */
+  progress: number;
+  /** Why it failed, or what is missing although it worked. */
+  message: string | null;
+  result: string | null;
+  transcriptPath: string | null;
+  createdAt: number;
+}
+
+export interface VoiceAdmin {
+  enabled: boolean;
+  model: string;
+  models: { id: string; name: string; description: string; bytes: number; downloaded: boolean }[];
+}
+
 /** A public link to one note. */
 export interface NoteShare {
   path: string;
@@ -340,6 +367,10 @@ export const api = {
       remove: () => request<void>("/api/admin/ai/connection", { method: "DELETE" }),
       models: (body: AiConnectionInput) => request<string[]>("/api/admin/ai/models", { method: "POST", body: json(body) }),
     },
+    voice: {
+      get: () => request<VoiceAdmin>("/api/admin/voice"),
+      save: (body: { enabled: boolean; model: string }) => request<VoiceAdmin>("/api/admin/voice", { method: "PUT", body: json(body) }),
+    },
     peers: () => request<PeerOverview>("/api/admin/peers"),
     renameServer: (name: string) => request<PeerOverview>("/api/admin/peers/name", { method: "PUT", body: json({ name }) }),
     createPeerKey: (name: string) =>
@@ -379,6 +410,23 @@ export const api = {
     run: (body: AiRun, signal: AbortSignal) => send("/api/ai/run", { method: "POST", body: json(body), signal }),
     /** The answer is a stream; see ask in lib/chat.ts. */
     chat: (body: AiChatRequest, signal: AbortSignal) => send("/api/ai/chat", { method: "POST", body: json(body), signal }),
+  },
+  voice: {
+    status: () => request<VoiceStatus>("/api/voice"),
+    jobs: () => request<VoiceJob[]>("/api/voice/jobs"),
+    add: (
+      vaultId: string,
+      body: { id: string; audioPath: string; notePath: string; language: string; speakers: boolean; summarize: boolean; converted: boolean },
+    ) => request<VoiceJob>(`/api/vaults/${vaultId}/voice/jobs`, { method: "POST", body: json(body) }),
+    /** A copy that the server can read, before the job is added. In parts, as proxies limit the size of a request. */
+    sendConverted: async (id: string, sound: Blob) => {
+      const size = 8 * 1024 * 1024;
+      for (let from = 0; from < sound.size; from += size) {
+        await request<void>(`/api/voice/converted/${id}?from=${from}`, { method: "PUT", body: sound.slice(from, from + size) });
+      }
+    },
+    retry: (id: string) => request<void>(`/api/voice/jobs/${id}/retry`, { method: "POST" }),
+    remove: (id: string) => request<void>(`/api/voice/jobs/${id}`, { method: "DELETE" }),
   },
   clip: {
     page: (url: string) => request<{ url: string; html: string }>("/api/clip/page", { method: "POST", body: json({ url }) }),

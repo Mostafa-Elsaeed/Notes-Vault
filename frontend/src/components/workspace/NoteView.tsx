@@ -10,7 +10,7 @@ import { Component } from "@/lib/plugins/obsidian";
 import { useAiStatus } from "@/lib/ai";
 import { useShares } from "@/lib/shares";
 import { useSettings } from "@/lib/settings";
-import { basename, extension, isImage, isMarkdown, join, key, parentOf, stem, validateName } from "@/lib/vault/paths";
+import { basename, extension, isImage, isMarkdown, isSound, join, key, parentOf, stem, validateName } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/api";
 import { AiDialog, type AiSource } from "./Ai";
 import { useVaultSnapshot } from "./hooks";
@@ -19,6 +19,7 @@ import { LockedView } from "./FolderLock";
 import { PageView } from "./PageView";
 import { pluginMenuItems } from "./plugins";
 import { TimeTravel } from "./TimeTravel";
+import { SoundView } from "./Voice";
 import { type Leaf, useWorkspace } from "./WorkspaceContext";
 
 export function NoteView({ leaf }: { leaf: Leaf }) {
@@ -88,6 +89,8 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
           {isImage(path) ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={vault.fileUrl(path)} alt={basename(path)} />
+          ) : isSound(path) ? (
+            <SoundView path={path} />
           ) : (
             <div className="empty-state-title">
               {vault.lockOf(path) ? (

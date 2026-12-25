@@ -11,8 +11,18 @@ using NotesVault.Api.Peers;
 using NotesVault.Api.Plugins;
 using NotesVault.Api.Sharing;
 using NotesVault.Api.Vaults;
+using NotesVault.Api.Voice;
+
+// The server starts itself like this to transcribe a recording.
+if (args is [Transcriber.Command, var task])
+{
+	return Transcriber.Run(task);
+}
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Kestrel's own limit is lower than what the upload of an attachment allows.
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = VaultEndpoints.MaxUploadBytes + 1024 * 1024);
 
 builder.Services.AddNotesDatabase(builder.Configuration);
 builder.Services.AddNotesAuth();
@@ -28,6 +38,7 @@ builder.Services.AddSharing();
 builder.Services.AddAi();
 builder.Services.AddVaultMcp();
 builder.Services.AddWebClipper();
+builder.Services.AddVoiceNotes();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<VaultExceptionHandler>();
 
@@ -62,9 +73,11 @@ app.MapShareEndpoints();
 app.MapAiEndpoints();
 app.MapVaultMcp();
 app.MapWebClipper();
+app.MapVoiceNotes();
 
 await app.MigrateNotesDatabaseAsync();
 await app.InitializeSetupAsync();
 await app.RunAsync();
+return 0;
 
 public partial class Program;
