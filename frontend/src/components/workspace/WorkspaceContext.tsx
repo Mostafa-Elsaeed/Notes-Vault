@@ -8,6 +8,7 @@ import type { PluginHost } from "@/lib/plugins/PluginHost";
 import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import type { Section } from "./SettingsModal";
+import type { BoardFile } from "@/lib/board/file";
 import type { MenuItem } from "./ui";
 
 export type ViewMode = "source" | "preview";
@@ -125,6 +126,8 @@ export interface Workspace {
   showSearch: (query: string) => void;
 
   notice: (message: string) => void;
+  /** To save a whiteboard, or a PDF with what is written on it, as a PDF. `getBoard` gives what is on the screen. */
+  pdfItems: (path: string, getBoard?: () => BoardFile) => MenuItem[];
   showMenu: (event: { clientX: number; clientY: number }, items: MenuItem[]) => void;
   askText: (title: string, value?: string, message?: string) => Promise<string | null>;
   askConfirm: (title: string, message: string, confirmText?: string) => Promise<boolean>;

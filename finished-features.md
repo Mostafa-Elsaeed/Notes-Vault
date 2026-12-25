@@ -157,7 +157,12 @@ stylus.
 - **Write on PDF pages:** the pen button above a PDF opens the same pen, highlighter, eraser, selection and finger settings.
   The check mark goes back to reading and selecting text. The PDF itself is never changed: the ink is kept next to it in
   `Paper.pdf.ink`, which the file list doesn't show. It moves, is copied and is deleted with the PDF, is encrypted in locked
-  folders, and what two devices write at the same time is brought together. Other PDF apps don't show the ink.
+  folders, and what two devices write at the same time is brought together. Other PDF apps don't show the ink; for them, save it as a PDF:
+- **Save as PDF:** a PDF with its handwriting on the pages, or a whiteboard, as a normal PDF for any app, to send or print.
+  Download it or keep it in the vault, from the download or picture button, or from the menu in the file list. Handwriting
+  stays sharp at every size. A whiteboard goes on A4 pages with its paper lines, divided between two lines of writing; a very
+  wide one becomes a single large page. Shapes and typed text on it become pictures, so that text can't be selected. A copy
+  of a PDF with a password keeps the password.
 - Shapes, arrows, text and images, with the tools of [Excalidraw](https://github.com/excalidraw/excalidraw).
 - Boards are `.excalidraw` files in the vault, which Excalidraw itself can open, too. They are synced like notes. Typed text
   on them is found by search; handwriting is not.

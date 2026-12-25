@@ -5,6 +5,8 @@ export const isBoard = (path: string) => extension(path) === BOARD_EXTENSION;
 
 /** What is printed on the page behind the ink. */
 export type Paper = "blank" | "ruled" | "grid" | "dots";
+/** Distance between its lines. */
+export const PAPER_LINE = 32;
 export const PAPERS: Paper[] = ["blank", "ruled", "grid", "dots"];
 
 export interface BoardElement {

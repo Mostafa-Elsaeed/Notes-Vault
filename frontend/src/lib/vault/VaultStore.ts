@@ -945,6 +945,15 @@ const TYPES: Record<string, string> = {
 };
 
 /** The type of a decrypted file. Not for .html and the like: opened from memory, it would run as a part of this app. */
+export function saveToDevice(name: string, data: Blob) {
+  const url = URL.createObjectURL(data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 export const safeType = (path: string) => TYPES[extension(path)] ?? "application/octet-stream";
 
 async function runLimited<T>(items: T[], limit: number, fn: (item: T) => Promise<void>) {
