@@ -54,6 +54,9 @@ import { GitHubRibbonButton, runGitHubSync } from "./GitHubSettings";
 import { SettingsModal, type Section } from "./SettingsModal";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { ShareDialog } from "./Sharing";
+import { SupertagDialog } from "./SupertagDialog";
+import { useSupertagLoader, useSupertags } from "@/lib/supertags/store";
+import { tabTag, tagTab } from "@/lib/supertags/tab";
 import { getAiStatus, refreshAiStatus } from "@/lib/ai";
 import { followHandwriting } from "@/lib/handwriting/reader";
 import { useSuggestionLoader } from "@/lib/suggestions";
@@ -156,6 +159,11 @@ export function Workspace({
     setTimeout(() => setNotices((n) => n.filter((x) => x.id !== id)), 5000);
   }, []);
 
+  useSupertagLoader(vault, notice);
+  const supertags = useSupertags(vault);
+  /** The tag whose fields are being changed; null for a new one, false for none. */
+  const [supertagOpen, setSupertagOpen] = useState<string | null | false>(false);
+
   useSuggestionLoader(
     vault.id,
     useCallback(
@@ -210,7 +218,7 @@ export function Workspace({
         if (cancelled) return;
         host = new PluginHost({
           vault,
-          activePath: () => current()?.path ?? null,
+          activePath: () => (tabTag(current()?.path) === null ? (current()?.path ?? null) : null),
           activeLeafId: () => layoutRef.current.activeId,
           activeMode: () => current()?.mode ?? "source",
           activeEditorView: () => (current()?.mode === "source" ? (editorViews.get(layoutRef.current.activeId) ?? null) : null),
@@ -492,6 +500,8 @@ export function Workspace({
       { id: "theme:toggle", name: "Toggle light/dark mode", run: () => import("@/lib/settings").then((s) => s.updateSettings({ theme: s.getSettings().theme === "dark" ? "light" : "dark" })) },
       { id: "outline:open", name: "Outline: Show outline", run: () => setLayout((l) => ({ ...l, rightOpen: true, rightTab: "outline" })) },
       { id: "backlink:open", name: "Backlinks: Show backlinks", run: () => setLayout((l) => ({ ...l, rightOpen: true, rightTab: "backlinks" })) },
+      { id: "supertag:new", name: "Supertags: New supertag", run: () => setSupertagOpen(null) },
+      ...supertags.map((s) => ({ id: `supertag:open:${s.tag}`, name: `Supertags: Open #${s.tag}`, run: () => api.openTag(s.tag) })),
       { id: "tag-pane:open", name: "Tags view: Show tags", run: () => setLayout((l) => ({ ...l, leftOpen: true, leftTab: "tags" })) },
       { id: "file-explorer:open", name: "Files: Show file explorer", run: () => setLayout((l) => ({ ...l, leftOpen: true, leftTab: "files" })) },
     ];
@@ -725,6 +735,8 @@ export function Workspace({
           if (index < 0 || index >= leaf.history.length) return leaf;
           return { ...leaf, index, path: leaf.history[index] };
         }),
+      openTag: (tag, options) => openFile(tagTab(tag), options),
+      editSupertag: setSupertagOpen,
       showSearch: (query) => {
         setSearchQuery(query);
         setLayout((l) => ({ ...l, leftOpen: true, leftTab: "search" }));
@@ -746,7 +758,7 @@ export function Workspace({
     return api;
     // pluginVersion: plugins added or removed commands.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, jump, chatPlace, voiceOn]);
+  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, jump, chatPlace, voiceOn, supertags]);
 
   useEffect(() => {
     wsRef.current = ws;
@@ -942,11 +954,11 @@ export function Workspace({
                         }}
                         onClick={() => ws.setActiveLeaf(leaf.id)}
                         onAuxClick={(e) => e.button === 1 && ws.closeLeaf(leaf.id)}
-                        title={leaf.path ?? "New tab"}
+                        title={tabTag(leaf.path) !== null ? `#${tabTag(leaf.path)}` : (leaf.path ?? "New tab")}
                       >
                         <div className="workspace-tab-header-inner">
                           <div className="workspace-tab-header-inner-title">
-                            {leaf.path ? (isMarkdown(leaf.path) || isBoard(leaf.path) ? stem(leaf.path) : basename(leaf.path)) : "New tab"}
+                            {tabTag(leaf.path) !== null ? `#${tabTag(leaf.path)}` : leaf.path ? (isMarkdown(leaf.path) || isBoard(leaf.path) ? stem(leaf.path) : basename(leaf.path)) : "New tab"}
                           </div>
                           <div
                             className="workspace-tab-header-inner-close-button"
@@ -1016,6 +1028,7 @@ export function Workspace({
       {clipping && <ClipDialog onClose={() => setClipping(false)} />}
       {reviewing && <SuggestionsDialog onClose={() => setReviewing(false)} />}
       {noteTool?.kind === "share" && <ShareDialog key={noteTool.path} path={noteTool.path} onClose={() => setNoteTool(null)} />}
+      {supertagOpen !== false && <SupertagDialog key={supertagOpen} tag={supertagOpen} onClose={() => setSupertagOpen(false)} />}
       {folderLock && <FolderLockDialog key={`${folderLock.kind} ${folderLock.folder}`} request={folderLock} onClose={() => setFolderLock(null)} />}
       {dialog && <Dialog request={dialog} onDone={() => setDialog(null)} />}
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}

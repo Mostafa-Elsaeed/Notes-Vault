@@ -50,6 +50,25 @@ What is still to come is in [future-features.md](future-features.md).
 - Backlinks (linked and unlinked mentions), outgoing links, outline and a tag pane.
 - Full-text search across file names and content, done on the server.
 
+## Supertags and views
+
+- A tag can get **fields**, like author, status, rating and due date for `#book` or `#project`. There are ready-made ones for
+  books, meetings, projects and people. Kinds of fields: text, number, date, yes or no, choice, rating, list and picture.
+- Every note with the tag shows these fields under its title, where they can be filled in. A note can have several supertags,
+  and `#book/novel` counts as a `#book`.
+- A click on the supertag in the tag pane opens all of its notes together, in a tab, as:
+  - a **table** where every field can be changed and sorted by
+  - a **board** with a column for each choice, like *To read, Reading, Read*
+  - a **calendar** for a date field, with the notes that have no date below it
+  - a **gallery** with the picture field, or else the first picture in the note
+- Cards move to another column or day with a mouse, a pen or a finger (hold the card for a moment first), or from their menu.
+- *New* makes a note with the tag, in the folder chosen for it, and with the column or day where it was pressed.
+- Any other tag can be opened as a view too, from its menu.
+- Everything stays plain Markdown: values are properties at the top of each note, and a change touches only its own property.
+  Which fields a tag has is in `.obsidian/supertags.json`, so it syncs like the rest of the vault.
+- Notes in locked folders are left out, as in the tag pane.
+- The editor shows the properties of a note as small, quiet text instead of as a heading.
+
 ## Encrypted locked folders
 
 - Right-click or long-press a folder and choose **Lock with passphrase**. Its notes, whiteboards and attachments are
@@ -311,7 +330,7 @@ stylus.
   - reading handwriting, against a fake provider
   - voice notes, with a stand-in for the speech model
   - live updates between open apps
-- 108 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
+- 183 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
   what a public page shows, how versions are compared and how AI answers are put into a note.
 - GitHub Actions:
   - runs the backend and frontend tests, type-check and lint

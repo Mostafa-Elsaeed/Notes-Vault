@@ -32,6 +32,7 @@ The full lists: [finished features](finished-features.md) and [future features](
 - Web clipper: save a web page as a readable note, or complete with its design: as a copy that works offline, or as a live view.
 - Research and cite: open a PDF or saved page next to a note; a selected passage becomes a quote that links back to it.
 - Whiteboard for a stylus: pressure, palm rejection, fingers that only move the page, highlighter, lasso, lined paper and shapes. The same pen writes on PDFs, and both can be saved as normal PDFs. Search finds handwriting once the AI may read it.
+- Supertags: give a tag like `#book` or `#project` its own fields, and see its notes as a table, a board, a calendar or a gallery. Everything stays plain Markdown.
 - Live updates: a change on one device shows up on the others at once, and typing on two at the same time is merged.
 - Voice notes: record in the browser and get text, speakers and action items in your note. The speech model runs on your server.
 - Connected AI apps: Claude, Claude Code, Cursor and other MCP apps can search and read a vault and suggest edits, with your own subscription there.
@@ -355,6 +356,7 @@ peer_links 1─* peer_entry_bases · sync_tombstones · peer_user_aliases (serve
 
 `vault_entries` holds both files and folders, addressed by vault-relative path ("Projects/Idea.md"), which is
 how Obsidian's `Vault` API addresses them too. Text files keep `Content`, attachments keep `BinaryContent`.
+The fields of supertags are in `.obsidian/supertags.json`; their values are properties in the notes.
 Community plugins, their settings and data live in the same table under `.obsidian/`, exactly where Obsidian keeps them.
 
 ## API

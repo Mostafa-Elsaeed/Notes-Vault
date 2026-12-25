@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronDown, ChevronRight, Link2, ListTree, MessageSquare, PenLine, Search as SearchIcon, Waypoints } from "lucide-react";
+import { ChevronDown, ChevronRight, LayoutList, Link2, ListPlus, ListTree, MessageSquare, MoreVertical, PenLine, Plus, Search as SearchIcon, Waypoints } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAiStatus } from "@/lib/ai";
 import { api, type SearchHit } from "@/lib/api";
 import { readNow, useReading } from "@/lib/handwriting/reader";
+import { useSupertags } from "@/lib/supertags/store";
 import { parseLinktext } from "@/lib/vault/metadata";
 import { key, parentOf, stem } from "@/lib/vault/paths";
 import { ChatView, useChatPlace } from "./ChatView";
@@ -127,14 +128,42 @@ function highlight(text: string, query: string) {
 export function TagsView() {
   const ws = useWorkspace();
   useVaultSnapshot(ws.vault);
-  const tags = ws.vault.getTags();
+  const supertags = useSupertags(ws.vault);
+  const isSuper = (tag: string) => supertags.some((s) => key(s.tag) === key(tag));
+  const counts = ws.vault.getTags().map(([tag, count]): [string, number] => [tag.slice(1), count]);
+  const unused = supertags.filter((s) => !counts.some(([tag]) => key(tag) === key(s.tag))).map((s): [string, number] => [s.tag, 0]);
+  const tags = [...counts, ...unused].sort((a, b) => a[0].localeCompare(b[0]));
+
+  const menu = (e: React.MouseEvent, tag: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    ws.showMenu(e, [
+      { title: "Open as a view", icon: <LayoutList size={16} />, onClick: () => ws.openTag(tag) },
+      { title: "Search for the tag", icon: <SearchIcon size={16} />, onClick: () => ws.showSearch(`tag:#${tag}`) },
+      { title: isSuper(tag) ? "Change fields…" : "Add fields (supertag)…", icon: <ListPlus size={16} />, onClick: () => ws.editSupertag(tag) },
+    ]);
+  };
+
   return (
     <div className="tag-pane">
+      <button className="tag-pane-new" onClick={() => ws.editSupertag(null)}>
+        <Plus size={16} /> New supertag
+      </button>
       {tags.length === 0 && <div className="pane-empty">No tags found. Add #tags to your notes.</div>}
       {tags.map(([tag, count]) => (
-        <div key={tag} className="tree-item-self tag-pane-tag" onClick={() => ws.showSearch(`tag:${tag}`)}>
-          <span className="tree-item-inner">{tag}</span>
+        <div
+          key={tag}
+          className="tree-item-self tag-pane-tag"
+          title={isSuper(tag) ? "Open the view of these notes" : undefined}
+          onClick={() => (isSuper(tag) ? ws.openTag(tag) : ws.showSearch(`tag:#${tag}`))}
+          onContextMenu={(e) => menu(e, tag)}
+        >
+          {isSuper(tag) && <LayoutList size={14} className="tag-pane-super" />}
+          <span className="tree-item-inner">#{tag}</span>
           <span className="tree-item-flair">{count}</span>
+          <button className="clickable-icon" aria-label={`Menu of #${tag}`} onClick={(e) => menu(e, tag)}>
+            <MoreVertical size={14} />
+          </button>
         </div>
       ))}
     </div>

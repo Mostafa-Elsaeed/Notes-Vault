@@ -73,7 +73,7 @@ export interface Range {
   to: number;
 }
 
-const FRONTMATTER = /^---[ \t]*\r?\n([\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/;
+export const FRONTMATTER = /^---[ \t]*\r?\n([\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/;
 
 /** The note without its properties: what an action works on when nothing is selected. */
 export function bodyRange(note: string): Range {

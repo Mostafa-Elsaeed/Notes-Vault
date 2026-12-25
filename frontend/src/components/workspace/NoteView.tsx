@@ -23,6 +23,9 @@ import { LockedView } from "./FolderLock";
 import { PageView } from "./PageView";
 import { PdfView } from "./PdfView";
 import { pluginMenuItems } from "./plugins";
+import { TagView } from "./TagView";
+import { NoteFields } from "./Fields";
+import { tabTag } from "@/lib/supertags/tab";
 import { TimeTravel } from "./TimeTravel";
 import { SoundView } from "./Voice";
 import { type Leaf, takeJump, useWorkspace } from "./WorkspaceContext";
@@ -35,6 +38,16 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
   const path = leaf.path;
   const entry = path ? vault.getEntry(path) : undefined;
   const visible = leaf.id === ws.panes.main || leaf.id === ws.panes.side;
+
+  const tag = tabTag(path);
+  if (tag !== null) {
+    return (
+      <div className="workspace-leaf-content" data-type="tag">
+        <ViewHeader leaf={leaf} title={`#${tag}`} />
+        <TagView key={tag} tag={tag} />
+      </div>
+    );
+  }
 
   if (!path || !entry) {
     return (
@@ -196,6 +209,8 @@ function MarkdownLeaf({
       const base = known.current;
       known.current = content;
       if (content === before || (!fromServer && ownWrites.current.has(content))) return;
+      // Changed by something else here, like a field above the text. It can change it back to what was typed before.
+      if (!fromServer) ownWrites.current.clear();
       const merged = mergeTexts(base, before, content);
       // What waits to be saved was written without this change, and would undo it.
       const waiting = saves.peek(path) === before;
@@ -329,6 +344,7 @@ function MarkdownLeaf({
         {leaf.mode === "source" ? (
           <div className="markdown-source-view-container">
             {inlineTitle && <InlineTitle path={path} />}
+            <NoteFields path={path} />
             {loaded && (
               <MarkdownEditor
                 path={loaded.path}
@@ -374,6 +390,7 @@ function MarkdownLeaf({
           <div className="markdown-reading-view">
             <div className="markdown-preview-view markdown-rendered" ref={previewRef} onClick={onPreviewClick}>
               {inlineTitle && <div className="inline-title">{title}</div>}
+              <NoteFields path={path} />
               <div key={pluginVersion} ref={renderedRef} dangerouslySetInnerHTML={{ __html: html }} />
             </div>
           </div>

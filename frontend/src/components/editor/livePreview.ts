@@ -2,6 +2,7 @@ import { syntaxTree } from "@codemirror/language";
 import type { Range } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import type { SyntaxNodeRef } from "@lezer/common";
+import { FRONTMATTER } from "@/lib/ai";
 
 /**
  * "Live preview": markdown syntax is hidden and rendered in place, except around the cursor,
@@ -86,12 +87,21 @@ function build(view: EditorView, options: LivePreviewOptions): DecorationSet {
     return marks;
   };
 
+  // The properties at the top. To the Markdown parser they are a line and a heading.
+  const properties = FRONTMATTER.exec(state.sliceDoc(0, 20_000))?.[0].trimEnd().length ?? 0;
+  for (let pos = 0; pos < properties; ) {
+    const line = state.doc.lineAt(pos);
+    decorations.push(Decoration.line({ class: "cm-properties-line" }).range(line.from));
+    pos = line.to + 1;
+  }
+
   for (const { from, to } of view.visibleRanges) {
     syntaxTree(state).iterate({
       from,
       to,
       enter: (node) => {
         const name = node.name;
+        if (node.from < properties && name !== "Document") return false;
         const heading = /^ATXHeading(\d)$/.exec(name);
         if (heading) {
           const line = state.doc.lineAt(node.from);
