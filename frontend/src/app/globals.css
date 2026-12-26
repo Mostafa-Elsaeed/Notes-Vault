@@ -191,7 +191,7 @@ kbd {
 }
 
 .app-loading {
-  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -202,8 +202,9 @@ kbd {
 
 /* ---------- layout ---------- */
 
+/* dvh: what is left between the browser's own bars. With vh, tablets cut off the bottom of the sidebar. */
 .app-container {
-  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -1301,7 +1302,7 @@ body {
   position: relative;
   width: 560px;
   max-width: calc(100vw - 40px);
-  max-height: 85vh;
+  max-height: 85dvh;
   overflow: auto;
   padding: 24px;
   background: var(--background-primary);
@@ -1342,7 +1343,7 @@ body {
 
 .modal.mod-settings {
   width: 900px;
-  height: 80vh;
+  height: 80dvh;
   padding: 0;
   overflow: hidden;
 }
@@ -2615,7 +2616,7 @@ body {
 /* ---------- login ---------- */
 
 .login-screen {
-  height: 100vh;
+  height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3140,11 +3141,6 @@ body {
 
 /* Phones */
 @media (max-width: 700px) {
-  .app-container,
-  .login-screen {
-    height: 100dvh;
-  }
-
   /* Ribbon and file sidebar together form the left drawer. */
   .workspace.is-phone .workspace-ribbon {
     display: none;

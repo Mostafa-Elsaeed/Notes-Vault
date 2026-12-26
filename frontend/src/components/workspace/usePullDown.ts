@@ -5,7 +5,7 @@ const FAR = 90;
 /** From here on, the hint shows. */
 const START = 16;
 /** A finger that rests first selects text or picks up a card. */
-const REST_MS = 280;
+const REST_MS = 450;
 /** These have their own use for a finger. */
 const BUSY = ".board, .tag-column-cards > .is-moving, input, select, textarea, .modal-container, .menu";
 
