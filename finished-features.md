@@ -1,4 +1,4 @@
-# Notes Vault: finished features
+# Quanta: finished features
 
 A self-hosted, multi-user note-taking app with an Obsidian-style interface. The frontend is Next.js and the backend
 is ASP.NET Core with EF Core. It ships as one Docker image.
@@ -34,6 +34,14 @@ What is still to come is in [future-features.md](future-features.md).
   version history, download, rename, copy, move to another folder, delete.
 - Quick switcher (Ctrl+O) and command palette (Ctrl+P).
 - Hotkeys: Ctrl+N, Ctrl+E, Ctrl+W, Ctrl+T, Ctrl+, , F2, Alt+←/→.
+
+## Name and look
+
+- The app is called **Quanta**, with its own logo: on the sign-in, loading and empty screens, next to the vault's name, at
+  the end of public notes, in the browser tab and as the icon of the Android app.
+- Dark and light theme in the colours of the logo. The accent colour can still be chosen in the settings.
+- "Add to home screen" in a browser gives the app its icon and opens it without the address bar.
+- Colours and rules are in [docs/brand.md](docs/brand.md).
 
 ## Editor and reading view
 
@@ -118,7 +126,7 @@ What is still to come is in [future-features.md](future-features.md).
 - The admin chooses who provides the key: **one key for all users**, **every user adds their own**, or AI off.
 - Keys are stored encrypted, never returned by the API, and only sent to the provider they were entered for.
 - Users can only connect their own server addresses when the admin allows it, because the requests come from the
-  Notes Vault server. Each user can make 20 requests a minute.
+  Quanta server. Each user can make 20 requests a minute.
 
 ## Web clipper
 
@@ -209,8 +217,8 @@ stylus.
 
 ## Android app
 
-- An APK ([`android/notes-vault.apk`](android/notes-vault.apk)) whose first screen asks for the server address, email and password. It can also create an account, or start the setup of a new server.
-- **Test connection** says whether a Notes Vault server answers at the address, and whether the connection is encrypted.
+- An APK ([`android/quanta.apk`](android/quanta.apk)) whose first screen asks for the server address, email and password. It can also create an account, or start the setup of a new server.
+- **Test connection** says whether a Quanta server answers at the address, and whether the connection is encrypted.
 - It stays signed in and opens the notes straight away the next time. The password is never stored.
 - Finds out by itself whether the server uses HTTPS, and asks before a password goes over an unencrypted connection.
 - Pen pressure, choosing files, saving files to the device, voice notes and full screen work as in the browser.
@@ -252,7 +260,7 @@ stylus.
 ## Connected AI apps (MCP server)
 
 - Connect **Claude** (web, desktop, phone), **Claude Code**, **Cursor** or another app that supports the Model Context
-  Protocol. You use your own subscription in that app; Notes Vault needs no AI key for it.
+  Protocol. You use your own subscription in that app; Quanta needs no AI key for it.
 - Create a key under Settings → Connected AI apps. Each key opens **one vault** and is either read-only or may also
   suggest changes. Keys are shown once, stored as a hash, and stop working at once when removed.
 - Apps can search, list and read notes. They can **suggest** edits, additions and new notes, but never change anything:
@@ -294,7 +302,7 @@ stylus.
 
 ## Linked servers (server-to-server sync)
 
-- An admin links two or more Notes Vault servers:
+- An admin links two or more Quanta servers:
   1. Create a key on one server.
   2. Enter that server's address and the key on the other.
 - The server holding the key pulls the other server's changes, then pushes its own, so only it needs to reach the

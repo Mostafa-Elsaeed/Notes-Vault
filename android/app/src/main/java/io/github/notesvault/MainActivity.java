@@ -154,7 +154,7 @@ public final class MainActivity extends Activity {
         first.requestFocus();
     }
 
-    /** Only asks whether a Notes Vault server answers. Nothing but the address is used, and nothing is kept. */
+    /** Only asks whether a Quanta server answers. Nothing but the address is used, and nothing is kept. */
     private void testServer() {
         String address = server.getText().toString().trim();
         say(null);
@@ -348,7 +348,7 @@ public final class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        // The size of the text is a setting of Notes Vault, and a larger one here would break its bars.
+        // The size of the text is a setting of Quanta, and a larger one here would break its bars.
         s.setTextZoom(100);
         view.setWebViewClient(new Pages());
         view.setWebChromeClient(new Chrome());

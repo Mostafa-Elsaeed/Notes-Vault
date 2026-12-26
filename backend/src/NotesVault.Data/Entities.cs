@@ -326,7 +326,7 @@ public enum PeerDirection
 	Incoming = 1,
 }
 
-/// <summary>A link to another Notes Vault server.</summary>
+/// <summary>A link to another Quanta server.</summary>
 public class PeerLink
 {
 	public Guid Id { get; set; }

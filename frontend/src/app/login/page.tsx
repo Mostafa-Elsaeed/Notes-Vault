@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Logo } from "@/components/Logo";
 import { api } from "@/lib/api";
 
 export default function LoginPage() {
@@ -43,7 +44,7 @@ export default function LoginPage() {
   return (
     <div className="login-screen">
       <form className="login-card" onSubmit={submit}>
-        <div className="login-logo">◆</div>
+        <Logo />
         <h1>{mode === "login" ? "Sign in to your vaults" : "Create an account"}</h1>
         <label>
           Email

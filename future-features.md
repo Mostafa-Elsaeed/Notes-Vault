@@ -1,4 +1,4 @@
-# Notes Vault: future features
+# Quanta: future features
 
 Not built yet, in the suggested order. Each one gets its own milestone. When one is done, it moves to
 [finished-features.md](finished-features.md).

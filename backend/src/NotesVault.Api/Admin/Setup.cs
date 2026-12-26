@@ -86,7 +86,7 @@ public static class SetupStartup
 			"""
 
 			==================================================================
-			 Notes Vault has no admin account yet.
+			 Quanta has no admin account yet.
 			 Open the app in your browser and enter this setup token:
 
 			     {SetupToken}

@@ -70,8 +70,10 @@
             android:padding="24dp">
 
             <ImageView
-                android:layout_width="96dp"
-                android:layout_height="96dp"
+                android:layout_width="144dp"
+                android:layout_height="144dp"
+                android:layout_marginTop="-24dp"
+                android:layout_marginBottom="-16dp"
                 android:contentDescription="@null"
                 android:importantForAccessibility="no"
                 android:src="@drawable/logo" />
@@ -79,11 +81,21 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.18"
+                android:text="@string/brand"
+                android:textColor="@color/text"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
                 android:accessibilityHeading="true"
                 android:text="@string/title"
-                android:textColor="@color/text"
-                android:textSize="22sp"
-                android:textStyle="bold" />
+                android:textColor="@color/muted"
+                android:textSize="15sp" />
 
             <TextView
                 android:layout_width="match_parent"

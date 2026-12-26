@@ -77,7 +77,7 @@ public class VaultTools(VaultService vaults, SuggestionService suggestions)
 
 	[Authorize(Policy = McpEndpoints.SuggestPolicy)]
 	[McpServerTool(Name = "suggest_edit", Title = "Suggest an edit", Destructive = false, OpenWorld = false)]
-	[Description("Suggests replacing a piece of a note with new text. The note does not change until the user accepts the suggestion in Notes Vault, so do not say that it has changed. Read the note first. Use one call for each place to change.")]
+	[Description("Suggests replacing a piece of a note with new text. The note does not change until the user accepts the suggestion in Quanta, so do not say that it has changed. Read the note first. Use one call for each place to change.")]
 	public Task<string> SuggestEditAsync(ClaimsPrincipal user, [Description(PathHelp)] string path,
 		[Description("The exact text to replace, copied from the note. It must occur exactly once.")] string old_text,
 		[Description("The text to put there. Empty to remove the old text.")] string new_text,
@@ -86,14 +86,14 @@ public class VaultTools(VaultService vaults, SuggestionService suggestions)
 
 	[Authorize(Policy = McpEndpoints.SuggestPolicy)]
 	[McpServerTool(Name = "suggest_addition", Title = "Suggest an addition", Destructive = false, OpenWorld = false)]
-	[Description("Suggests adding text to the end of a note. The note does not change until the user accepts the suggestion in Notes Vault.")]
+	[Description("Suggests adding text to the end of a note. The note does not change until the user accepts the suggestion in Quanta.")]
 	public Task<string> SuggestAdditionAsync(ClaimsPrincipal user, [Description(PathHelp)] string path,
 		[Description("The Markdown text to add.")] string text, [Description(ReasonHelp)] string? reason = null, CancellationToken ct = default) =>
 		SuggestAsync(user, path, isNew: false, null, text, reason, ct);
 
 	[Authorize(Policy = McpEndpoints.SuggestPolicy)]
 	[McpServerTool(Name = "suggest_note", Title = "Suggest a new note", Destructive = false, OpenWorld = false)]
-	[Description("Suggests a new note. It is not created until the user accepts the suggestion in Notes Vault. Link to other notes with [[Note name]].")]
+	[Description("Suggests a new note. It is not created until the user accepts the suggestion in Quanta. Link to other notes with [[Note name]].")]
 	public Task<string> SuggestNoteAsync(ClaimsPrincipal user, [Description(PathHelp + " Missing folders are created.")] string path,
 		[Description("The Markdown text of the note.")] string content, [Description(ReasonHelp)] string? reason = null, CancellationToken ct = default) =>
 		SuggestAsync(user, path, isNew: true, null, content, reason, ct);
@@ -103,7 +103,7 @@ public class VaultTools(VaultService vaults, SuggestionService suggestions)
 	{
 		var saved = await suggestions.SuggestAsync(UserId(user), VaultId(user), Guid.Parse(user.FindFirstValue(McpKeyHandler.KeyClaim)!),
 			path, isNew, oldText, newText, reason, ct);
-		return $"Suggested for {saved}. It waits for the user to accept or reject it in Notes Vault.";
+		return $"Suggested for {saved}. It waits for the user to accept or reject it in Quanta.";
 	});
 
 	private static Guid UserId(ClaimsPrincipal user) => VaultEndpoints.UserId(user);

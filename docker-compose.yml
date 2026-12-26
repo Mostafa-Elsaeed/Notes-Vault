@@ -1,4 +1,4 @@
-# Notes Vault: one container for the app, plus an optional PostgreSQL container.
+# Quanta: one container for the app, plus an optional PostgreSQL container.
 #
 #   SQLite (default):   docker compose up -d
 #   PostgreSQL:         set DB_PROVIDER=Postgres in .env, then

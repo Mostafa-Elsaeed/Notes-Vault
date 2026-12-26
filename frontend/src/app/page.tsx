@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Workspace } from "@/components/workspace/Workspace";
 import { api, ApiError, type VaultInfo } from "@/lib/api";
 
-const WELCOME = `# Welcome
+const WELCOME = `# Welcome to Quanta
 
 This is your new vault. Notes are stored in the server's database, one vault per user.
 

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Notes Vault</string>
+    <string name="app_name">Quanta</string>
+    <string name="brand" translatable="false">QUANTA</string>
     <string name="title">Sign in to your server</string>
     <string name="server">Server address</string>
     <string name="server_hint">notes.example.com</string>
@@ -11,9 +12,9 @@
     <string name="test">Test connection</string>
     <string name="testing">Testing…</string>
     <string name="test_no_address">Enter the server address first.</string>
-    <string name="test_encrypted">Connected. %1$s is a Notes Vault server, and the connection is encrypted.</string>
-    <string name="test_unencrypted">Connected. %1$s is a Notes Vault server, but the connection is not encrypted.</string>
-    <string name="test_new">Connected. %1$s is a new Notes Vault server that is not set up yet. Press Sign in to set it up.</string>
+    <string name="test_encrypted">Connected. %1$s is a Quanta server, and the connection is encrypted.</string>
+    <string name="test_unencrypted">Connected. %1$s is a Quanta server, but the connection is not encrypted.</string>
+    <string name="test_new">Connected. %1$s is a new Quanta server that is not set up yet. Press Sign in to set it up.</string>
     <string name="connecting">Connecting…</string>
     <string name="cancel">Cancel</string>
     <string name="go_on">Continue</string>
@@ -30,7 +31,7 @@
     <string name="problem_address">This is not an address. Enter it as in the browser, like notes.example.com or 192.168.1.20:3000.</string>
     <string name="problem_unreachable">The server does not answer. Check the address, and that this device is in the same network or online.</string>
     <string name="problem_certificate">The server\'s certificate is not valid, so the connection would not be safe.</string>
-    <string name="problem_not_notes_vault">Something answers at this address, but it is not Notes Vault.</string>
+    <string name="problem_not_notes_vault">Something answers at this address, but it is not Quanta.</string>
     <string name="problem_credentials">Wrong email or password.</string>
     <string name="problem_locked">Too many tries. Wait a few minutes and try again.</string>
     <string name="problem_not_allowed">This account is not allowed to sign in.</string>

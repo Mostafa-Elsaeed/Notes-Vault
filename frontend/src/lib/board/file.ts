@@ -53,7 +53,7 @@ export function writeBoard({ elements, appState, files, paper }: { elements: rea
   return `{
 "type": "excalidraw",
 "version": 2,
-"source": "Notes Vault",
+"source": "Quanta",
 "notesVault": ${JSON.stringify({ paper })},
 "elements": [
 ${shown.map((e) => JSON.stringify(e)).join(",\n")}

@@ -1,6 +1,6 @@
 "use client";
 
-// Admin → "Linked servers": two-way sync of all accounts, vaults and notes with other Notes Vault servers.
+// Admin → "Linked servers": two-way sync of all accounts, vaults and notes with other Quanta servers.
 
 import { ArrowDownLeft, ArrowUpRight, KeyRound, Link2, MoreVertical, RefreshCw, Server, Unlink } from "lucide-react";
 import { useState } from "react";
@@ -112,7 +112,7 @@ export function PeerSettings() {
     <>
       <h2>Linked servers</h2>
       <p className="setting-item-description">
-        Keep several Notes Vault servers in step, for example one at home and one in the cloud. Linked servers copy every
+        Keep several Quanta servers in step, for example one at home and one in the cloud. Linked servers copy every
         account, vault and note to each other, both ways. If a note changed on both servers, both versions are kept. Admin
         rights, GitHub links and server settings stay on each server.
       </p>

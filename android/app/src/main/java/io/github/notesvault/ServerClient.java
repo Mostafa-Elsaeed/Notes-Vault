@@ -21,7 +21,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Finds a Notes Vault server and signs in to it. Everything here waits for the network. */
+/** Finds a Quanta server and signs in to it. Everything here waits for the network. */
 final class ServerClient {
     enum Kind { ADDRESS, UNREACHABLE, CERTIFICATE, NOT_NOTES_VAULT, CREDENTIALS, LOCKED, NOT_ALLOWED, SERVER }
 
@@ -190,7 +190,7 @@ final class ServerClient {
             String text = body.optString("detail", body.optString("title", ""));
             if (!text.isEmpty()) return text;
         } catch (JSONException e) {
-            // Not from Notes Vault, but from something in front of it.
+            // Not from Quanta, but from something in front of it.
         }
         return "HTTP " + answer.status;
     }
