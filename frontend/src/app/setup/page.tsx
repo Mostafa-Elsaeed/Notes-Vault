@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Logo } from "@/components/Logo";
 import { api } from "@/lib/api";
 
 /** First run: the admin pastes the token the server printed in its log and creates the admin account. */
@@ -39,8 +40,8 @@ export default function SetupPage() {
   return (
     <div className="login-screen">
       <form className="login-card" onSubmit={submit}>
-        <div className="login-logo">◆</div>
-        <h1>Set up Notes Vault</h1>
+        <Logo />
+        <h1>Set up Quanta</h1>
         <p className="login-hint">
           This server has no admin yet. Copy the setup token from the server&apos;s log (for example{" "}
           <code>docker compose logs notes-vault</code>) and create the admin account. To make an existing account the admin, enter

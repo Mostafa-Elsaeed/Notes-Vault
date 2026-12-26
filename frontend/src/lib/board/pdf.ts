@@ -25,7 +25,7 @@ export async function boardToPdf(board: BoardFile, title: string) {
 
   const doc = await PDFDocument.create();
   doc.setTitle(title);
-  doc.setCreator("Notes Vault");
+  doc.setCreator("Quanta");
   for (const { top, bottom } of sheets.pages) {
     const page = doc.addPage([sheets.width, sheets.height]);
     const pen = new Pen(page);

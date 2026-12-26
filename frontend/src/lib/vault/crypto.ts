@@ -153,7 +153,7 @@ function parse(text: string): LockFile {
   }
   // The limits keep a changed file from using up all of this device's memory.
   if (file.version !== 1 || kdf.name !== "scrypt" || !(kdf.N <= 2 ** 20) || !(kdf.r <= 16) || !(kdf.p <= 4)) {
-    throw new Error("This folder was locked by a newer version of Notes Vault. Update the app to open it.");
+    throw new Error("This folder was locked by a newer version of Quanta. Update the app to open it.");
   }
   return file as LockFile;
 }

@@ -63,7 +63,7 @@ public class PeerSyncService(
 			await db.SaveChangesAsync(ct);
 		}
 
-		var name = await settings.GetValueAsync("server.name", ct) ?? "Notes Vault";
+		var name = await settings.GetValueAsync("server.name", ct) ?? "Quanta";
 		var version = typeof(PeerSyncService).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
 		return new PeerHello(serverId, name, version);
 	}
@@ -77,7 +77,7 @@ public class PeerSyncService(
 
 	public async Task<PeerOverviewDto> RenameServerAsync(string? name, CancellationToken ct)
 	{
-		await settings.SetAsync("server.name", CleanName(name, "Notes Vault"), ct);
+		await settings.SetAsync("server.name", CleanName(name, "Quanta"), ct);
 		await db.SaveChangesAsync(ct);
 		return await OverviewAsync(ct);
 	}
@@ -448,7 +448,7 @@ public class PeerSyncService(
 
 		if (response.StatusCode == HttpStatusCode.NotFound)
 		{
-			throw new PeerException("No Notes Vault server with server sync answered at that address.");
+			throw new PeerException("No Quanta server with server sync answered at that address.");
 		}
 
 		if (!response.IsSuccessStatusCode)
@@ -465,7 +465,7 @@ public class PeerSyncService(
 		}
 		catch (JsonException)
 		{
-			throw new PeerException("The other server's answer was not understood. Is that the address of a Notes Vault server?");
+			throw new PeerException("The other server's answer was not understood. Is that the address of a Quanta server?");
 		}
 	}
 

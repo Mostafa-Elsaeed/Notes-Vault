@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# One image with both parts of Notes Vault:
+# One image with both parts of Quanta:
 #   - the ASP.NET Core API, listening only inside the container on 127.0.0.1:5213
 #   - the Next.js server on port 3000, which serves the UI and proxies /api to the API
 # Data (SQLite database, login cookie keys) lives in /data.

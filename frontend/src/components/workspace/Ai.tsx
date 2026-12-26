@@ -486,7 +486,7 @@ function ConnectionForm({
           <input type="url" required value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
           <small>
             Any server with an OpenAI-compatible API. Ollama: http://localhost:11434/v1, LM Studio: http://localhost:1234/v1. The address is used
-            from the Notes Vault server; in Docker, use http://host.docker.internal instead of localhost.
+            from the Quanta server; in Docker, use http://host.docker.internal instead of localhost.
           </small>
         </label>
       )}

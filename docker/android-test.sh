@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs the Android app in a started emulator against a new Notes Vault server in Docker.
+# Runs the Android app in a started emulator against a new Quanta server in Docker.
 # Usage: docker/android-test.sh <image>
 set -euo pipefail
 base=http://localhost:3000

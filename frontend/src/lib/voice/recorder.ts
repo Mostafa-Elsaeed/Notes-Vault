@@ -62,7 +62,7 @@ export async function startRecording(vaultId: string, onEnd: () => void) {
   if (state.status !== "off") return;
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
     throw new Error(
-      window.isSecureContext ? "This browser cannot record sound." : "Browsers only allow the microphone on a secure address. Open Notes Vault with https://.",
+      window.isSecureContext ? "This browser cannot record sound." : "Browsers only allow the microphone on a secure address. Open Quanta with https://.",
     );
   }
   set({ status: "starting" });

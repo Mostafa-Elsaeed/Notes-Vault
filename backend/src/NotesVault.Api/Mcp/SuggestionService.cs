@@ -37,7 +37,7 @@ public class SuggestionService(NotesDbContext db, VaultService vaults, TimeProvi
 		if (await db.EditSuggestions.CountAsync(s => s.VaultId == vaultId, ct) >= MaxPending)
 		{
 			throw new VaultException(VaultError.BadRequest,
-				"Too many suggestions are waiting. Ask the user to review them in Notes Vault first.");
+				"Too many suggestions are waiting. Ask the user to review them in Quanta first.");
 		}
 
 		Guid? entryId = null;

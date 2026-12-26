@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by docs/logo.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+<group android:scaleX="0.058" android:scaleY="0.058" android:translateX="24.304" android:translateY="23.724">
+<path android:pathData="M409.0,79.5A130,130 0 0 1 539.0,79.5L824.7,244.5A130,130 0 0 1 889.7,357.1L889.7,686.9A130,130 0 0 1 824.7,799.5L539.0,964.5A130,130 0 0 1 409.0,964.5L123.3,799.5A130,130 0 0 1 58.3,686.9L58.3,357.1A130,130 0 0 1 123.3,244.5ZM257.2,362.2A60,60 0 0 0 227.2,414.1L227.2,629.9A60,60 0 0 0 257.2,681.8L444.0,789.7A60,60 0 0 0 504.0,789.7L690.8,681.8A60,60 0 0 0 720.8,629.9L720.8,414.1A60,60 0 0 0 690.8,362.2L504.0,254.3A60,60 0 0 0 444.0,254.3Z" android:fillColor="#FFFFFF" />
+<path android:pathData="M329,722L486,628Q552,585 618,628L980,858L866,924Q826,948 780,920L531,760Q440,690 362,744Z" android:fillColor="#FFFFFF" />
+</group>
+</vector>

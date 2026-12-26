@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Logo } from "@/components/Logo";
 import { api, ApiError, type PublicNote } from "@/lib/api";
 import { renderMarkdown } from "@/lib/markdown";
 import { publicVault } from "@/lib/publicVault";
@@ -55,6 +56,10 @@ export function SharedNote() {
         <h1 className="inline-title">{note.title}</h1>
         <div dangerouslySetInnerHTML={{ __html: html }} />
         {note.modifiedAt && <footer className="shared-note-footer">Last changed {new Date(note.modifiedAt).toLocaleString()}</footer>}
+        <div className="shared-note-footer shared-note-brand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/quanta.svg" alt="" width={20} height={20} /> Shared with Quanta
+        </div>
       </article>
     </main>
   );
@@ -82,7 +87,7 @@ function UnlockForm({ token, onUnlocked }: { token: string; onUnlocked: () => Pr
   return (
     <div className="login-screen">
       <form className="login-card" onSubmit={submit}>
-        <div className="login-logo">◆</div>
+        <Logo />
         <h1>This note is protected</h1>
         <label>
           Password

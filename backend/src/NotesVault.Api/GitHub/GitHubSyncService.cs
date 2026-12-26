@@ -231,7 +231,7 @@ public partial class GitHubSyncService(
 			}
 
 			head = await client.CreateFirstFileAsync(link.Branch, first.Path, VaultService.FileBytes(first),
-				"Notes Vault: first sync", ct);
+				"Quanta: first sync", ct);
 		}
 
 		var remote = new Dictionary<string, GitHubTreeItem>();
@@ -358,7 +358,7 @@ public partial class GitHubSyncService(
 			}
 
 			var tree = await client.CreateTreeAsync(remoteTree, changes, ct);
-			var message = $"Notes Vault sync: {Summary(pulled, pushed, deletedLocally, deletedRemote, conflicts)}";
+			var message = $"Quanta sync: {Summary(pulled, pushed, deletedLocally, deletedRemote, conflicts)}";
 			newHead = await client.CreateCommitAsync(message, tree, head, ct);
 			if (head is null)
 			{

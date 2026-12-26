@@ -1,9 +1,12 @@
-# Notes Vault
+<h1 align="center"><img src="docs/quanta.svg" alt="Quanta: the networked note architecture" width="720"></h1>
 
-A self-hosted, multi-user markdown knowledge base with an Obsidian-style interface.
+**Quanta** is a self-hosted, multi-user markdown knowledge base with an Obsidian-style interface.
 Notes live in a database (SQLite or PostgreSQL, chosen at deploy time) instead of a folder on disk.
 The server-side structure takes ideas from [Trilium](https://github.com/TriliumNext/trilium): notes in a
 database, revisions, one server for many devices.
+
+Quanta was called *Notes Vault* before. The Docker image, the repository and the names in the settings are still `notes-vault`, so
+existing servers update as usual.
 
 | Part | Stack |
 | --- | --- |
@@ -12,7 +15,7 @@ database, revisions, one server for many devices.
 
 ## What works
 
-The full lists: [finished features](finished-features.md) and [future features](future-features.md).
+The full lists: [finished features](finished-features.md) and [future features](future-features.md). The logo and colours: [docs/brand.md](docs/brand.md).
 
 - Accounts: register, sign in (HttpOnly, SameSite=Strict cookie), sign out. Registration can be closed.
 - Several vaults per user. Every query is scoped to the signed-in owner, so another user's vault answers 404.
@@ -184,7 +187,7 @@ compose, set `NOTES_VAULT_IMAGE=<username>/notes-vault:latest` in `.env`.
 `android/` is a small app around the web app, for Android 8 and newer (and Huawei tablets that can install APK files). Its first
 screen asks for the server's address, your email and your password; after that it opens your notes straight away.
 
-**[Download notes-vault.apk](https://github.com/Mostafa-Elsaeed/Notes-Vault/raw/main/android/notes-vault.apk)**, open it on the device and allow the
+**[Download quanta.apk](https://github.com/Mostafa-Elsaeed/Notes-Vault/raw/main/android/quanta.apk)**, open it on the device and allow the
 installation. Install a newer one over the old one to update.
 
 - Without `http://` or `https://` in front of the address, the app tries HTTPS first and asks before it uses an unencrypted connection.
@@ -222,7 +225,7 @@ off for the whole server.
 
 ## Linking servers (server sync)
 
-Two or more Notes Vault servers can be kept in step, for example one at home and one on a VPS. The admin does it in
+Two or more Quanta servers can be kept in step, for example one at home and one on a VPS. The admin does it in
 **Settings → Server (admin) → Linked servers**:
 
 1. On server **A**: *Create key*. Copy the key; it is shown once and only its hash is stored.
@@ -317,9 +320,9 @@ views, editor suggestions, post-processors and that turning a plugin off removes
 An admin chooses under **Settings → AI** (in the *Server (admin)* group) whether one key serves all users or every user
 adds their own. Supported are Anthropic, OpenAI, Gemini and any server with an OpenAI-compatible API.
 
-For a local model, choose **Local or other server** and enter the address as the Notes Vault server sees it:
+For a local model, choose **Local or other server** and enter the address as the Quanta server sees it:
 
-| | Notes Vault without Docker | Notes Vault in Docker |
+| | Quanta without Docker | Quanta in Docker |
 | --- | --- | --- |
 | Ollama | `http://localhost:11434/v1` | `http://host.docker.internal:11434/v1` |
 | LM Studio | `http://localhost:1234/v1` | `http://host.docker.internal:1234/v1` |
