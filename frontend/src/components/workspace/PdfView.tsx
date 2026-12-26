@@ -4,6 +4,7 @@ import { Download, NotebookPen, PenLine, ZoomIn, ZoomOut } from "lucide-react";
 import type { PDFDocumentProxy, RenderTask, TextLayer } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { EntryStat } from "@/lib/api";
+import { useFeature } from "@/lib/features";
 import { mark, reveal } from "@/lib/cite/passages";
 import type { Place } from "@/lib/cite/place";
 import type { InkDocument } from "@/lib/pdf/ink";
@@ -141,7 +142,10 @@ export function PdfView({ leaf, entry, visible }: { leaf: Leaf; entry: EntryStat
   // ---------- writing ----------
 
   const ink = usePdfInk(path, seen);
-  const [writing, setWriting] = useState(false);
+  const inkOn = useFeature("pdfInk");
+  const citingOn = useFeature("citing");
+  const [wantsToWrite, setWriting] = useState(false);
+  const writing = wantsToWrite && inkOn;
   const [tool, setTool] = useState<InkTool>("pen");
   const [selection, setSelection] = useState<InkSelection | null>(null);
   const layer = useRef<HTMLCanvasElement>(null);
@@ -228,7 +232,7 @@ export function PdfView({ leaf, entry, visible }: { leaf: Leaf; entry: EntryStat
             </label>
           )}
           <span className="workspace-tab-header-spacer" />
-          {shown && ink && (
+          {shown && ink && inkOn && (
             <button className="clickable-icon" aria-label="Write on this PDF" title="Write on this PDF" onClick={() => setWriting(true)}>
               <PenLine size={16} />
             </button>
@@ -239,7 +243,7 @@ export function PdfView({ leaf, entry, visible }: { leaf: Leaf; entry: EntryStat
           <button className="clickable-icon" aria-label="Zoom in" title="Zoom in" disabled={zoom >= ZOOMS.at(-1)!} onClick={() => step(1)}>
             <ZoomIn size={16} />
           </button>
-          {ws.noteBeside(leaf.id) === null && (
+          {citingOn && ws.noteBeside(leaf.id) === null && (
             <button className="clickable-icon" aria-label="Take notes beside" title="Take notes beside" onClick={() => void ws.takeNotes(leaf.id)}>
               <NotebookPen size={16} />
             </button>

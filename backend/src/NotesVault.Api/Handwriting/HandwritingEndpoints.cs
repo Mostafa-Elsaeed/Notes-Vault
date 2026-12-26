@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using NotesVault.Api.Admin;
 using NotesVault.Api.Ai;
 using NotesVault.Api.Vaults;
 
@@ -26,7 +27,8 @@ public static class HandwritingEndpoints
 
 	public static IEndpointRouteBuilder MapHandwriting(this IEndpointRouteBuilder app)
 	{
-		var group = app.MapGroup("/api/vaults/{vaultId:guid}/handwriting").RequireAuthorization().WithTags("Handwriting");
+		var group = app.MapGroup("/api/vaults/{vaultId:guid}/handwriting").RequireAuthorization().WithTags("Handwriting")
+			.RequireFeature(Features.HandwritingSearch);
 
 		group.MapGet("/", (Guid vaultId, ClaimsPrincipal user, HandwritingService svc, CancellationToken ct) =>
 			svc.ListAsync(VaultEndpoints.UserId(user), vaultId, ct));

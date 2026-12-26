@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using NotesVault.Api.Admin;
 using NotesVault.Api.Vaults;
 
 namespace NotesVault.Api.Live;
@@ -23,14 +24,14 @@ public static class LiveEndpoints
 
 	public static IEndpointRouteBuilder MapLiveUpdates(this IEndpointRouteBuilder app)
 	{
-		app.MapGet("/api/vaults/{vaultId:guid}/changes", StreamAsync).RequireAuthorization().WithTags("Vaults");
+		app.MapGet("/api/vaults/{vaultId:guid}/changes", StreamAsync).RequireAuthorization().WithTags("Vaults").RequireFeature(Features.Live);
 		return app;
 	}
 
 	/// <summary>One JSON object per line for as long as the app listens. The first one says whether it has missed something.</summary>
 	/// <param name="since">The last state that the app knows.</param>
 	private static async Task StreamAsync(Guid vaultId, string? since, ClaimsPrincipal user, HttpContext http, VaultService vaults,
-		VaultFeed feed, IHostApplicationLifetime lifetime)
+		VaultFeed feed, ServerSettingsService settings, IHostApplicationLifetime lifetime)
 	{
 		await vaults.EnsureVaultAsync(VaultEndpoints.UserId(user), vaultId, http.RequestAborted);
 
@@ -59,6 +60,11 @@ public static class LiveEndpoints
 				if (await Task.WhenAny(more, Task.Delay(KeepAlive, ct)) != more)
 				{
 					ct.ThrowIfCancellationRequested();
+					if (!await settings.IsOnAsync(Features.Live, ct))
+					{
+						return;
+					}
+
 					await WriteAsync(null);
 					continue;
 				}

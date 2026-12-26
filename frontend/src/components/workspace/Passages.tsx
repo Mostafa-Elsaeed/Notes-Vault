@@ -6,6 +6,7 @@ import { describe, mark, reveal } from "@/lib/cite/passages";
 import { type Citation, citations, type Place } from "@/lib/cite/place";
 import { type Passage, quoteBlock } from "@/lib/cite/quote";
 import { hasRtl, readRange } from "@/lib/cite/rtl";
+import { useFeature } from "@/lib/features";
 import { key, stem } from "@/lib/vault/paths";
 import { useVaultSnapshot } from "./hooks";
 import { type Leaf, takeJump, useWorkspace, wasTaken } from "./WorkspaceContext";
@@ -35,7 +36,9 @@ function current({ selection, where }: { selection: () => Selection | null; wher
 }
 
 /** Watches what is selected. By looking again and again: not every browser tells about changes in a frame without scripts. */
-export function usePassage(on: boolean, selection: () => Selection | null, where: (range: Range) => Where): PassageTool {
+export function usePassage(wanted: boolean, selection: () => Selection | null, where: (range: Range) => Where): PassageTool {
+  const allowed = useFeature("citing");
+  const on = wanted && allowed;
   const [selected, setSelected] = useState(false);
   const last = useRef<Selected | null>(null);
   const latest = useRef({ selection, where });
@@ -95,7 +98,8 @@ export function useCited(leaf: Leaf, path: string) {
   const all = useMemo(() => citations(ws.vault, path), [ws.vault, path, snapshot]);
   const text = JSON.stringify(all);
   // The same list as long as nothing in it is different, however often the vault changes.
-  const cited = useMemo(() => JSON.parse(text) as Citation[], [text]);
+  const on = useFeature("citing");
+  const cited = useMemo(() => (on ? (JSON.parse(text) as Citation[]) : []), [on, text]);
   const jump = ws.jump?.leafId === leaf.id && ws.jump.place && key(ws.jump.path) === key(path) ? ws.jump : null;
   /** Opens the note that a highlight belongs to. */
   const open = (target: Element | null) => {

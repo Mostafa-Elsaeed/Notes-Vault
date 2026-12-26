@@ -24,6 +24,7 @@ import { useState } from "react";
 import { useScreen } from "@/lib/screen";
 import { api } from "@/lib/api";
 import { forgetChats } from "@/lib/chat";
+import { type FeatureId, isOn, useFeatures } from "@/lib/features";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { AdminAiSettings, AiSettings } from "./Ai";
 import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
@@ -46,7 +47,9 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
   const phone = useScreen() === "phone";
   // On phones, plain "open settings" starts at the list of sections; a link to a section opens it directly.
   const [listOpen, setListOpen] = useState(initial === "editor");
-  const sections: SectionInfo[] = [
+  const features = useFeatures();
+  const needs: Partial<Record<Section, FeatureId>> = { github: "github", shares: "sharing", ai: "ai", apps: "mcp", plugins: "plugins" };
+  const allSections: SectionInfo[] = [
     { id: "editor", label: "Editor", icon: <PenLine size={18} /> },
     { id: "appearance", label: "Appearance", icon: <Palette size={18} /> },
     { id: "vaults", label: "Vaults", icon: <FolderOpen size={18} /> },
@@ -57,6 +60,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
     { id: "plugins", label: "Community plugins", icon: <Puzzle size={18} /> },
     { id: "account", label: "Account", icon: <UserRound size={18} /> },
   ];
+  const sections = allSections.filter((s) => !needs[s.id] || isOn(needs[s.id]!, features));
   const adminSections: SectionInfo[] = ws.isAdmin
     ? [
         { id: "admin-overview", label: "Overview", icon: <LayoutDashboard size={18} /> },

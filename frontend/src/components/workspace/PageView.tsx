@@ -4,6 +4,7 @@ import { ExternalLink, NotebookPen, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, type EntryStat, type PageMode } from "@/lib/api";
 import { type PageInfo, parsePageInfo, readPageInfo } from "@/lib/clip/save";
+import { useFeature } from "@/lib/features";
 import { decodePage, safePage } from "@/lib/cite/safePage";
 import { QuoteBar, usePassage, usePlaces } from "./Passages";
 import { type Leaf, useWorkspace } from "./WorkspaceContext";
@@ -57,7 +58,9 @@ export function PageView({ leaf, entry, visible }: { leaf: Leaf; entry: EntrySta
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file, seen, locked, vault]);
 
-  const mode = info ? (chosen ?? info.view) : "saved";
+  const clipperOn = useFeature("clipper");
+  const citingOn = useFeature("citing");
+  const mode = info && clipperOn ? (chosen ?? info.view) : "saved";
   const url = info?.url;
   useEffect(() => {
     if (mode !== "live" || !url) return;
@@ -155,22 +158,22 @@ export function PageView({ leaf, entry, visible }: { leaf: Leaf; entry: EntrySta
     <div className="page-view">
       {info && (
         <div className="page-bar">
-          <div className="page-switch" role="group" aria-label="Which version to show">
+          {clipperOn && <div className="page-switch" role="group" aria-label="Which version to show">
             <button className={mode === "saved" ? "is-active" : ""} aria-pressed={mode === "saved"} onClick={() => show("saved")}>
               Saved copy
             </button>
             <button className={mode === "live" ? "is-active" : ""} aria-pressed={mode === "live"} onClick={() => show("live")}>
               Live
             </button>
-          </div>
+          </div>}
           <span className="page-bar-text">{text}</span>
-          {showsCopy && ws.noteBeside(leaf.id) === null && (
+          {citingOn && showsCopy && ws.noteBeside(leaf.id) === null && (
             <button className="clickable-icon" aria-label="Take notes beside" title="Take notes beside" onClick={() => void ws.takeNotes(leaf.id)}>
               <NotebookPen size={16} />
             </button>
           )}
           {/* The server makes the copy, and it cannot write to a locked folder. */}
-          {!locked && (
+          {!locked && clipperOn && (
             <button className="clickable-icon" aria-label="Save new copy" title="Save new copy" disabled={saving} onClick={update}>
               <RefreshCw size={16} />
             </button>

@@ -63,9 +63,10 @@ import { followHandwriting } from "@/lib/handwriting/reader";
 import { useSuggestionLoader } from "@/lib/suggestions";
 import { useShareLoader } from "@/lib/shares";
 import { useScreen } from "@/lib/screen";
+import { isOn, useFeatureLoader, useFeatures } from "@/lib/features";
 import { PluginRibbon, PluginStatusBar } from "./plugins";
 import { toggleRecording, VoicePanel, VoiceRibbonButton } from "./Voice";
-import { useVoiceStatus } from "@/lib/voice/jobs";
+import { refreshVoiceStatus, useVoiceStatus } from "@/lib/voice/jobs";
 import { RightSidebar, SearchView, TagsView } from "./Sidebars";
 import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeItem, Notices } from "./ui";
 import {
@@ -126,7 +127,11 @@ export function Workspace({
   const vault = useMemo(() => new VaultStore(vaultInfo.id, vaultInfo.name), [vaultInfo.id, vaultInfo.name]);
   useVaultSnapshot(vault);
   useShareLoader(vault);
-  useEffect(() => void refreshAiStatus().catch(() => {}), []);
+  useFeatureLoader();
+  const features = useFeatures();
+  const splitOn = isOn("split", features);
+  useEffect(() => void refreshAiStatus().catch(() => {}), [features.ai]);
+  useEffect(() => void refreshVoiceStatus().catch(() => {}), [features.voice]);
   const settings = useSettings();
   const chatPlace = useChatPlace();
   const voiceOn = useVoiceStatus()?.enabled === true;
@@ -136,7 +141,7 @@ export function Workspace({
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
   const [prompt, setPrompt] = useState<"switcher" | "commands" | null>(null);
   const pullHint = useRef<HTMLDivElement>(null);
-  usePullDown(".mod-root", pullHint, () => setPrompt("commands"));
+  usePullDown(".mod-root", pullHint, isOn("pullDown", features), () => setPrompt("commands"));
   const [clipping, setClipping] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [noteTool, setNoteTool] = useState<NoteTool | null>(null);
@@ -235,7 +240,7 @@ export function Workspace({
             setLayout((l) => ({ ...l, rightOpen: true, rightTab: leafId ? `plugin:${leafId}` : l.rightTab })),
         });
         setPlugins(host);
-        host.start().catch((e) => console.error("Community plugins failed to start", e));
+        if (isOn("plugins")) host.start().catch((e) => console.error("Community plugins failed to start", e));
       },
       (e) => setLoadError(e.message),
     );
@@ -248,8 +253,12 @@ export function Workspace({
 
   // Take over what other devices change, as it happens.
   const vaultLoaded = vault.loaded;
-  useEffect(() => (vaultLoaded ? followVault(vault, saves) : undefined), [vaultLoaded, vault, saves]);
-  useEffect(() => (vaultLoaded ? followHandwriting(vault, saves) : undefined), [vaultLoaded, vault, saves]);
+  const liveOn = isOn("live", features);
+  const readingOn = isOn("handwritingSearch", features);
+  useEffect(() => (vaultLoaded && liveOn ? followVault(vault, saves) : undefined), [vaultLoaded, liveOn, vault, saves]);
+  useEffect(() => (vaultLoaded && readingOn ? followHandwriting(vault, saves) : undefined), [vaultLoaded, readingOn, vault, saves]);
+
+  if (!splitOn && layout.sideId) setLayoutState((l) => ({ ...l, sideId: null, mainId: null }));
 
   // Tabs follow their files, whoever moves them.
   useEffect(() => {
@@ -360,7 +369,11 @@ export function Workspace({
       const beside = otherPane(l, from);
       const own = l.leaves.find((x) => x.id === from);
       const leaf = has(own) ? own! : has(beside) ? beside! : (l.leaves.find((x) => x.id !== from && has(x)) ?? newLeaf(path));
-      if (leaf.id !== from) setLayout((now) => showBeside(now, from, leaf));
+      if (leaf.id !== from)
+        setLayout((now) => {
+          const beside = showBeside(now, from, leaf);
+          return isOn("split") ? beside : { ...beside, activeId: leaf.id, sideId: null, mainId: null };
+        });
       if (to) setJump({ ...to, leafId: leaf.id, path });
     };
 
@@ -482,9 +495,9 @@ export function Workspace({
 
     const commands: Command[] = [
       { id: "file-explorer:new-file", name: "Create new note", hotkey: "Ctrl + N", run: () => void createNote(parentOf(activeLeaf.path ?? "")) },
-      { id: "board:new", name: "Create new whiteboard", run: () => void createBoard(parentOf(activePath() ?? "")) },
+      { id: "board:new", name: "Create new whiteboard", run: () => void createBoard(parentOf(activePath() ?? "")), available: () => isOn("whiteboards", features) },
       { id: "workspace:new-tab", name: "New tab", hotkey: "Ctrl + T", run: () => api.newTab() },
-      { id: "workspace:split", name: "Split view: Show two tabs or one", run: () => toggleSplit() },
+      { id: "workspace:split", name: "Split view: Show two tabs or one", run: () => toggleSplit(), available: () => isOn("split", features) },
       { id: "switcher:open", name: "Quick switcher: Open quick switcher", hotkey: "Ctrl + O", run: () => setPrompt("switcher") },
       { id: "global-search:open", name: "Search: Search in all files", hotkey: "Ctrl + Shift + F", run: () => api.showSearch("") },
       { id: "markdown:toggle-preview", name: "Toggle reading view", hotkey: "Ctrl + E", run: () => toggleMode() },
@@ -492,12 +505,12 @@ export function Workspace({
       { id: "app:toggle-left-sidebar", name: "Toggle left sidebar", run: () => setLayout((l) => ({ ...l, leftOpen: !l.leftOpen })) },
       { id: "app:toggle-right-sidebar", name: "Toggle right sidebar", run: () => setLayout((l) => ({ ...l, rightOpen: !l.rightOpen })) },
       { id: "app:open-settings", name: "Open settings", hotkey: "Ctrl + ,", run: () => setSettingsOpen("editor") },
-      { id: "github:sync", name: "GitHub: Sync now", run: () => void runGitHubSync(api) },
-      { id: "github:settings", name: "GitHub: Open sync settings", run: () => setSettingsOpen("github") },
+      { id: "github:sync", name: "GitHub: Sync now", run: () => void runGitHubSync(api), available: () => isOn("github", features) },
+      { id: "github:settings", name: "GitHub: Open sync settings", run: () => setSettingsOpen("github"), available: () => isOn("github", features) },
       { id: "workspace:edit-file-title", name: "Rename file", hotkey: "F2", run: () => activePath() && void api.renameEntry(activePath()!) },
       { id: "app:delete-file", name: "Delete current file", run: () => activePath() && void api.deleteEntry(activePath()!) },
-      { id: "file-recovery:open", name: "Show version history", run: () => openTool("history"), available: () => hasNote() },
-      { id: "publish:share", name: "Share current note to web", run: () => openTool("share"), available: () => hasNote() && !isPrivate() },
+      { id: "file-recovery:open", name: "Show version history", run: () => openTool("history"), available: () => isOn("history", features) && hasNote() },
+      { id: "publish:share", name: "Share current note to web", run: () => openTool("share"), available: () => isOn("sharing", features) && hasNote() && !isPrivate() },
       { id: "ai:open", name: "AI: Summarize, rewrite, action items or tags", run: () => openTool("ai"), available: () => hasNote() && !aiOff() && !isPrivate() },
       ...(chatPlace === "hidden"
         ? []
@@ -510,8 +523,8 @@ export function Workspace({
             },
           ]),
       ...(voiceOn ? [{ id: "voice:record", name: "Voice note: Start or stop recording", run: () => void toggleRecording({ vault, notice }) }] : []),
-      { id: "clipper:open", name: "Clip web page", run: () => setClipping(true) },
-      { id: "ai:review", name: "AI: Review suggested changes", run: () => setReviewing(true) },
+      { id: "clipper:open", name: "Clip web page", run: () => setClipping(true), available: () => isOn("clipper", features) },
+      { id: "ai:review", name: "AI: Review suggested changes", run: () => setReviewing(true), available: () => isOn("mcp", features) },
       {
         id: "folder:lock-all",
         name: "Lock all open folders",
@@ -523,7 +536,7 @@ export function Workspace({
       { id: "theme:toggle", name: "Toggle light/dark mode", run: () => import("@/lib/settings").then((s) => s.updateSettings({ theme: s.getSettings().theme === "dark" ? "light" : "dark" })) },
       { id: "outline:open", name: "Outline: Show outline", run: () => setLayout((l) => ({ ...l, rightOpen: true, rightTab: "outline" })) },
       { id: "backlink:open", name: "Backlinks: Show backlinks", run: () => setLayout((l) => ({ ...l, rightOpen: true, rightTab: "backlinks" })) },
-      { id: "supertag:new", name: "Supertags: New supertag", run: () => setSupertagOpen(null) },
+      { id: "supertag:new", name: "Supertags: New supertag", run: () => setSupertagOpen(null), available: () => isOn("supertags", features) },
       ...supertags.map((s) => ({ id: `supertag:open:${s.tag}`, name: `Supertags: Open #${s.tag}`, run: () => api.openTag(s.tag) })),
       { id: "tag-pane:open", name: "Tags view: Show tags", run: () => setLayout((l) => ({ ...l, leftOpen: true, leftTab: "tags" })) },
       { id: "file-explorer:open", name: "Files: Show file explorer", run: () => setLayout((l) => ({ ...l, leftOpen: true, leftTab: "files" })) },
@@ -687,6 +700,7 @@ export function Workspace({
         }
       },
       pdfItems: (path, getBoard) => {
+        if (!isOn("pdfExport", features)) return [];
         const make = async (): Promise<File | null> => {
           let bytes: Uint8Array | null;
           let name = stem(path);
@@ -781,7 +795,7 @@ export function Workspace({
     return api;
     // pluginVersion: plugins added or removed commands.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, jump, chatPlace, voiceOn, supertags]);
+  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, jump, chatPlace, voiceOn, supertags, features]);
 
   useEffect(() => {
     wsRef.current = ws;
@@ -893,18 +907,22 @@ export function Workspace({
                 <button className="clickable-icon side-dock-ribbon-action" aria-label="Create new note" title="Create new note" onClick={() => ws.newNote()}>
                   <FilePlus size={18} />
                 </button>
-                <button className="clickable-icon side-dock-ribbon-action" aria-label="Create new whiteboard" title="Create new whiteboard" onClick={() => ws.newBoard()}>
-                  <PenTool size={18} />
-                </button>
+                {isOn("whiteboards", features) && (
+                  <button className="clickable-icon side-dock-ribbon-action" aria-label="Create new whiteboard" title="Create new whiteboard" onClick={() => ws.newBoard()}>
+                    <PenTool size={18} />
+                  </button>
+                )}
                 <VoiceRibbonButton />
                 <button className="clickable-icon side-dock-ribbon-action" aria-label="Open command palette" title="Open command palette" onClick={() => setPrompt("commands")}>
                   <Terminal size={18} />
                 </button>
-                <button className="clickable-icon side-dock-ribbon-action" aria-label="Clip web page" title="Clip web page" onClick={() => setClipping(true)}>
-                  <Globe size={18} />
-                </button>
-                <GitHubRibbonButton onSetup={() => setSettingsOpen("github")} />
-                <SuggestionsRibbonButton onOpen={() => setReviewing(true)} />
+                {isOn("clipper", features) && (
+                  <button className="clickable-icon side-dock-ribbon-action" aria-label="Clip web page" title="Clip web page" onClick={() => setClipping(true)}>
+                    <Globe size={18} />
+                  </button>
+                )}
+                {isOn("github", features) && <GitHubRibbonButton onSetup={() => setSettingsOpen("github")} />}
+                {isOn("mcp", features) && <SuggestionsRibbonButton onOpen={() => setReviewing(true)} />}
                 <PluginRibbon />
               </div>
               <div className="side-dock-settings">
@@ -971,7 +989,7 @@ export function Workspace({
                         onContextMenu={(e) => {
                           e.preventDefault();
                           ws.showMenu(e, [
-                            { title: "Show beside", icon: <Columns2 size={16} />, onClick: () => ws.showBeside(leaf.id) },
+                            ...(splitOn ? [{ title: "Show beside", icon: <Columns2 size={16} />, onClick: () => ws.showBeside(leaf.id) }] : []),
                             { title: "Close", icon: <X size={16} />, onClick: () => ws.closeLeaf(leaf.id) },
                           ]);
                         }}
@@ -1001,15 +1019,7 @@ export function Workspace({
                     </button>
                   </div>
                   <div className="workspace-tab-header-spacer" />
-                  <button
-                    className={`clickable-icon split-toggle${ws.panes.side ? " is-active" : ""}`}
-                    aria-label={ws.panes.side ? "Show one tab" : "Show two tabs"}
-                    title={ws.panes.side ? "Show one tab" : "Show two tabs"}
-                    aria-pressed={!!ws.panes.side}
-                    onClick={ws.toggleSplit}
-                  >
-                    <Columns2 size={18} />
-                  </button>
+                  {splitOn && <SplitButton />}
                   <button
                     className="clickable-icon sidebar-toggle-button mod-right"
                     aria-label={layout.rightOpen ? "Collapse" : "Expand"}
@@ -1070,6 +1080,16 @@ function formatHotkey(hotkey?: Hotkey) {
   if (!hotkey) return undefined;
   const mods = hotkey.modifiers.map((m) => (m === "Mod" ? "Ctrl" : m));
   return [...mods, hotkey.key.length === 1 ? hotkey.key.toUpperCase() : hotkey.key].join(" + ");
+}
+
+function SplitButton() {
+  const { panes, toggleSplit } = useWorkspace();
+  const label = panes.side ? "Show one tab" : "Show two tabs";
+  return (
+    <button className={`clickable-icon split-toggle${panes.side ? " is-active" : ""}`} aria-label={label} title={label} aria-pressed={!!panes.side} onClick={toggleSplit}>
+      <Columns2 size={18} />
+    </button>
+  );
 }
 
 function StatusBar() {

@@ -5,6 +5,7 @@
 import { ArrowDownLeft, ArrowUpRight, KeyRound, Link2, MoreVertical, RefreshCw, Server, Unlink } from "lucide-react";
 import { useState } from "react";
 import { api, type PeerLink } from "@/lib/api";
+import { setFeatures } from "@/lib/features";
 import { formatAgo, useLoad } from "./AdminSettings";
 import { type MenuItem, Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
@@ -43,7 +44,7 @@ export function PeerSettings() {
 
   const setEnabled = async (peerSyncEnabled: boolean) => {
     if (!settings) return;
-    await run("switch", () => api.admin.saveSettings({ ...settings, peerSyncEnabled }));
+    await run("switch", () => api.admin.setFeature("peers", peerSyncEnabled).then(setFeatures));
     reloadSettings();
   };
 

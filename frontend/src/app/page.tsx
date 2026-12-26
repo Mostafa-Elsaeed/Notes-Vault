@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Workspace } from "@/components/workspace/Workspace";
 import { api, ApiError, type VaultInfo } from "@/lib/api";
+import { setFeatures } from "@/lib/features";
 
 const WELCOME = `# Welcome to Quanta
 
@@ -53,6 +54,7 @@ export default function Home() {
     (async () => {
       try {
         const me = await api.auth.me();
+        setFeatures(me.features);
         const vaults = await loadVaults();
         const last = localStorage.getItem("notesvault.lastVault");
         const current = vaults.find((v) => v.id === last) ?? vaults[0];

@@ -42,6 +42,9 @@ public static class AdminEndpoints
 		admin.MapPut("/settings", (ServerSettingsDto body, ServerSettingsService svc, CancellationToken ct) =>
 			svc.UpdateAsync(body, ct));
 
+		admin.MapPut("/features/{id}", (string id, FeatureSwitch body, ServerSettingsService svc, CancellationToken ct) =>
+			svc.SetFeatureAsync(id, body.On, ct));
+
 		return app;
 	}
 }

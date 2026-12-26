@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using NotesVault.Api.Ai;
+using NotesVault.Api.Vaults;
 using NotesVault.Data;
 
 namespace NotesVault.Api.Admin;
@@ -10,38 +12,87 @@ public record ServerSettingsDto(bool AllowRegistration, bool GitHubSyncEnabled =
 public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 {
 	private const string AllowRegistrationKey = "auth.allowRegistration";
-	private const string GitHubSyncKey = "github.enabled";
-	private const string PeerSyncKey = "peers.enabled";
-	private const string PluginsKey = "plugins.enabled";
-	private const string SharingKey = "sharing.enabled";
-	private const string McpKey = "mcp.enabled";
-	private const string ClipperKey = "clipper.enabled";
+	private const string AiModeKey = "ai.mode";
 
 	public async Task<ServerSettingsDto> GetAsync(CancellationToken ct = default)
 	{
-		var values = await db.ServerSettings.AsNoTracking().ToDictionaryAsync(s => s.Key, s => s.Value, ct);
+		var values = await ValuesAsync(ct);
 		return new ServerSettingsDto(
 			AllowRegistration: Bool(values, AllowRegistrationKey, config.GetValue("Auth:AllowRegistration", true)),
-			GitHubSyncEnabled: Bool(values, GitHubSyncKey, config.GetValue("GitHub:Enabled", true)),
-			PeerSyncEnabled: Bool(values, PeerSyncKey, config.GetValue("Peers:Enabled", true)),
-			PluginsEnabled: Bool(values, PluginsKey, config.GetValue("Plugins:Enabled", true)),
-			SharingEnabled: Bool(values, SharingKey, config.GetValue("Sharing:Enabled", true)),
-			McpEnabled: Bool(values, McpKey, config.GetValue("Mcp:Enabled", true)),
-			ClipperEnabled: Bool(values, ClipperKey, config.GetValue("Clipper:Enabled", true)));
+			GitHubSyncEnabled: IsOn(values, Features.GitHub),
+			PeerSyncEnabled: IsOn(values, Features.Peers),
+			PluginsEnabled: IsOn(values, Features.Plugins),
+			SharingEnabled: IsOn(values, Features.Sharing),
+			McpEnabled: IsOn(values, Features.Mcp),
+			ClipperEnabled: IsOn(values, Features.Clipper));
 	}
 
 	public async Task<ServerSettingsDto> UpdateAsync(ServerSettingsDto settings, CancellationToken ct = default)
 	{
-		await SetAsync(AllowRegistrationKey, settings.AllowRegistration ? "true" : "false", ct);
-		await SetAsync(GitHubSyncKey, settings.GitHubSyncEnabled ? "true" : "false", ct);
-		await SetAsync(PeerSyncKey, settings.PeerSyncEnabled ? "true" : "false", ct);
-		await SetAsync(PluginsKey, settings.PluginsEnabled ? "true" : "false", ct);
-		await SetAsync(SharingKey, settings.SharingEnabled ? "true" : "false", ct);
-		await SetAsync(McpKey, settings.McpEnabled ? "true" : "false", ct);
-		await SetAsync(ClipperKey, settings.ClipperEnabled ? "true" : "false", ct);
+		await SetAsync(AllowRegistrationKey, Text(settings.AllowRegistration), ct);
+		await SetAsync(Features.GitHub.Key, Text(settings.GitHubSyncEnabled), ct);
+		await SetAsync(Features.Peers.Key, Text(settings.PeerSyncEnabled), ct);
+		await SetAsync(Features.Plugins.Key, Text(settings.PluginsEnabled), ct);
+		await SetAsync(Features.Sharing.Key, Text(settings.SharingEnabled), ct);
+		await SetAsync(Features.Mcp.Key, Text(settings.McpEnabled), ct);
+		await SetAsync(Features.Clipper.Key, Text(settings.ClipperEnabled), ct);
 		await db.SaveChangesAsync(ct);
 		return await GetAsync(ct);
 	}
+
+	// ---------- features ----------
+
+	/// <summary>Every feature by its id, and whether it is on.</summary>
+	public async Task<Dictionary<string, bool>> GetFeaturesAsync(CancellationToken ct = default)
+	{
+		var values = await ValuesAsync(ct);
+		return Features.All.ToDictionary(f => f.Id, f => IsOn(values, f));
+	}
+
+	public async Task<bool> IsOnAsync(Feature feature, CancellationToken ct = default) => IsOn(await ValuesAsync(ct), feature);
+
+	/// <summary>One at a time, so two admins do not undo each other's choices.</summary>
+	public async Task<Dictionary<string, bool>> SetFeatureAsync(string id, bool on, CancellationToken ct = default)
+	{
+		var feature = Features.All.FirstOrDefault(f => f.Id == id) ?? throw new VaultException(VaultError.NotFound, "There is no such feature.");
+		await SetAsync(feature.Key, Text(on), ct);
+		if (on && feature == Features.Ai && AiMode(await ValuesAsync(ct)) == AiModes.Off)
+		{
+			await SetAsync(AiModeKey, AiModes.Personal, ct);
+		}
+
+		await db.SaveChangesAsync(ct);
+		return await GetFeaturesAsync(ct);
+	}
+
+	/// <summary>Who brings the AI key. "Off" when AI is turned off.</summary>
+	public async Task<string> GetAiModeAsync(CancellationToken ct = default)
+	{
+		var values = await ValuesAsync(ct);
+		return IsOn(values, Features.Ai) ? AiMode(values) : AiModes.Off;
+	}
+
+	/// <summary>Stages the mode; the caller saves. Turning AI off keeps the mode for when it is turned on again.</summary>
+	public async Task SetAiModeAsync(string mode, CancellationToken ct = default)
+	{
+		await SetAsync(Features.Ai.Key, Text(mode != AiModes.Off), ct);
+		if (mode != AiModes.Off)
+		{
+			await SetAsync(AiModeKey, mode, ct);
+		}
+	}
+
+	private bool IsOn(Dictionary<string, string> values, Feature feature) =>
+		Bool(values, feature.Key, config.GetValue(feature.ConfigKey, true)) && (feature != Features.Ai || AiMode(values) != AiModes.Off);
+
+	private string AiMode(Dictionary<string, string> values)
+	{
+		var mode = values.GetValueOrDefault(AiModeKey) ?? config["Ai:Mode"]?.ToLowerInvariant();
+		return AiModes.All.Contains(mode) ? mode! : AiModes.Personal;
+	}
+
+	private Task<Dictionary<string, string>> ValuesAsync(CancellationToken ct) =>
+		db.ServerSettings.AsNoTracking().ToDictionaryAsync(s => s.Key, s => s.Value, ct);
 
 	public async Task<string?> GetValueAsync(string key, CancellationToken ct = default) =>
 		(await db.ServerSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Key == key, ct))?.Value;
@@ -59,6 +110,8 @@ public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 			row.Value = value;
 		}
 	}
+
+	private static string Text(bool value) => value ? "true" : "false";
 
 	private static bool Bool(Dictionary<string, string> values, string key, bool fallback) =>
 		values.TryGetValue(key, out var raw) && bool.TryParse(raw, out var parsed) ? parsed : fallback;

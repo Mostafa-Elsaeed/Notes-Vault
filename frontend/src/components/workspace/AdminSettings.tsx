@@ -6,6 +6,7 @@
 import { Ban, CircleCheck, KeyRound, MoreVertical, ShieldCheck, ShieldOff, Trash2, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, type AdminStats, type AdminUser, type ServerSettings } from "@/lib/api";
+import { FEATURE_GROUPS, type FeatureId, setFeatures, useFeatures } from "@/lib/features";
 import { type MenuItem, Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -292,7 +293,8 @@ export function AdminServerSettings() {
   const save = async (update: Partial<ServerSettings>) => {
     if (!data) return;
     try {
-      await api.admin.saveSettings({ ...data, ...update });
+      // As they are now: the switches below may have changed some of them.
+      await api.admin.saveSettings({ ...(await api.admin.settings()), ...update });
     } catch (e) {
       ws.notice((e as Error).message);
     }
@@ -325,32 +327,39 @@ export function AdminServerSettings() {
           <Setting name="Allow sign-ups" description="Let new people create an account on the sign-in page. Admins can always manage existing users.">
             <Toggle value={data.allowRegistration} onChange={(allowRegistration) => save({ allowRegistration })} />
           </Setting>
-          <Setting name="GitHub sync" description="Let users link their vaults to GitHub repositories. Turning it off stops all syncing; links are kept.">
-            <Toggle value={data.gitHubSyncEnabled} onChange={(gitHubSyncEnabled) => save({ gitHubSyncEnabled })} />
-          </Setting>
-          <Setting
-            name="Community plugins"
-            description="Let users install Obsidian community plugins from the official directory into their vaults. Turning it off stops new installs; plugins already in a vault stay, and each person decides in their own browser whether they run."
-          >
-            <Toggle value={data.pluginsEnabled} onChange={(pluginsEnabled) => save({ pluginsEnabled })} />
-          </Setting>
-          <Setting
-            name="Public sharing"
-            description="Let users share single notes as public web pages. Turning it off stops every public link at once; the links are kept and work again when it is turned back on."
-          >
-            <Toggle value={data.sharingEnabled} onChange={(sharingEnabled) => save({ sharingEnabled })} />
-          </Setting>
-          <Setting
-            name="Connected AI apps"
-            description="Let users connect Claude, Claude Code and other MCP apps to their own vaults with a key. Turning it off blocks every key at once; the keys are kept."
-          >
-            <Toggle value={data.mcpEnabled} onChange={(mcpEnabled) => save({ mcpEnabled })} />
-          </Setting>
-          <Setting name="Web clipper" description="Let users save web pages as notes. This server downloads the pages, from the public internet only.">
-            <Toggle value={data.clipperEnabled} onChange={(clipperEnabled) => save({ clipperEnabled })} />
-          </Setting>
+          <h3>Features</h3>
+          <p className="setting-item-description">
+            For everyone on this server. Turning one off hides it and never deletes anything. Other open devices follow when they are looked at again.
+          </p>
+          <FeatureSwitches />
         </>
       )}
     </>
   );
+}
+
+function FeatureSwitches() {
+  const ws = useWorkspace();
+  const states = useFeatures();
+  const [busy, setBusy] = useState(false);
+  const change = async (id: FeatureId, on: boolean) => {
+    setBusy(true);
+    try {
+      setFeatures(await api.admin.setFeature(id, on));
+      if (id === "plugins") ws.notice("Reload the app to apply this to installed plugins.");
+    } catch (e) {
+      ws.notice((e as Error).message);
+    }
+    setBusy(false);
+  };
+  return FEATURE_GROUPS.map((group) => (
+    <section key={group.title} aria-label={group.title}>
+      <h4 className="feature-group">{group.title}</h4>
+      {group.features.map((f) => (
+        <Setting key={f.id} name={f.name} description={f.description}>
+          <Toggle value={states[f.id] !== false} label={f.name} onChange={(on) => !busy && void change(f.id, on)} />
+        </Setting>
+      ))}
+    </section>
+  ));
 }

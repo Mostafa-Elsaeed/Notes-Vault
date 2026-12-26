@@ -12,6 +12,7 @@ import { renderMarkdown } from "@/lib/markdown";
 import { editsBetween, mergeTexts } from "@/lib/merge";
 import { Component } from "@/lib/plugins/obsidian";
 import { useAiStatus } from "@/lib/ai";
+import { type FeatureId, isOn, useFeature, useFeatures } from "@/lib/features";
 import { useShares } from "@/lib/shares";
 import { useSettings } from "@/lib/settings";
 import { basename, extension, isImage, isMarkdown, isSound, join, key, parentOf, stem, validateName } from "@/lib/vault/paths";
@@ -38,13 +39,14 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
   const path = leaf.path;
   const entry = path ? vault.getEntry(path) : undefined;
   const visible = leaf.id === ws.panes.main || leaf.id === ws.panes.side;
+  const features = useFeatures();
 
   const tag = tabTag(path);
   if (tag !== null) {
     return (
       <div className="workspace-leaf-content" data-type="tag">
         <ViewHeader leaf={leaf} title={`#${tag}`} />
-        <TagView key={tag} tag={tag} />
+        {isOn("supertags", features) ? <TagView key={tag} tag={tag} /> : <TurnedOff what="Views of tags are" safe="The notes and their fields are safe." />}
       </div>
     );
   }
@@ -78,6 +80,15 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
       <div className="workspace-leaf-content" data-type="locked">
         <ViewHeader leaf={leaf} title={isMarkdown(path) || isBoard(path) ? stem(path) : basename(path)} folder={parentOf(path)} />
         <LockedView folder={vault.lockOf(path)!} />
+      </div>
+    );
+  }
+
+  if (isBoard(path) && !isOn("whiteboards", features)) {
+    return (
+      <div className="workspace-leaf-content" data-type="off">
+        <ViewHeader leaf={leaf} title={stem(path)} folder={parentOf(path)} />
+        <TurnedOff what="Whiteboards are" safe="This board is safe in your vault." />
       </div>
     );
   }
@@ -144,6 +155,17 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
       readable={settings.readableLineLength}
       inlineTitle={settings.showInlineTitle}
     />
+  );
+}
+
+function TurnedOff({ what, safe }: { what: string; safe: string }) {
+  return (
+    <div className="empty-state">
+      <div className="empty-state-container">
+        <div className="empty-state-title">{what} turned off on this server</div>
+        <p>{safe} The admin can turn this on again under Settings → Server settings.</p>
+      </div>
+    </div>
   );
 }
 
@@ -297,7 +319,8 @@ function MarkdownLeaf({
   };
 
   const title = stem(path);
-  const travelling = loaded?.path === path && ws.noteTool?.kind === "history" && key(ws.noteTool.path) === key(path);
+  const historyOn = useFeature("history");
+  const travelling = historyOn && loaded?.path === path && ws.noteTool?.kind === "history" && key(ws.noteTool.path) === key(path);
 
   const restoreVersion = async (content: string) => {
     await saves.flush(path);
@@ -472,7 +495,10 @@ function NavButtons({ leaf }: { leaf: Leaf }) {
 
 function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; folder?: string; path?: string }) {
   const ws = useWorkspace();
-  const shared = useShares(ws.vault.id).some((s) => path && key(s.path) === key(path));
+  const features = useFeatures();
+  const on = <T,>(id: FeatureId, item: T) => (isOn(id, features) ? [item] : []);
+  const shares = useShares(ws.vault.id);
+  const shared = isOn("sharing", features) && shares.some((s) => path && key(s.path) === key(path));
   const locked = !!path && ws.vault.lockOf(path) !== null;
   const aiOff = useAiStatus()?.mode === "off" || locked;
 
@@ -481,10 +507,10 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
     ws.showMenu(e, [
       { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(path) },
       ...(aiOff || !isMarkdown(path) ? [] : [{ title: "AI…", icon: <Sparkles size={16} />, onClick: () => ws.setNoteTool({ kind: "ai", path }) }]),
-      { title: "Version history", icon: <History size={16} />, onClick: () => ws.setNoteTool({ kind: "history", path }) },
+      ...on("history", { title: "Version history", icon: <History size={16} />, onClick: () => ws.setNoteTool({ kind: "history", path }) }),
       ...(locked
         ? [{ title: "Lock folder now", icon: <Lock size={16} />, onClick: () => void ws.lockFolder(ws.vault.lockOf(path)!) }]
-        : [{ title: shared ? "Sharing options…" : "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path }) }]),
+        : on("sharing", { title: shared ? "Sharing options…" : "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path }) })),
       { title: "Find in vault", icon: <Search size={16} />, onClick: () => ws.showSearch(stem(path)) },
       { title: "Copy file path", icon: <Copy size={16} />, onClick: () => navigator.clipboard.writeText(path) },
       { title: "New note in this folder", icon: <FilePlus size={16} />, onClick: () => ws.newNote(parentOf(path)) },

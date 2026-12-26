@@ -22,7 +22,12 @@ What is still to come is in [future-features.md](future-features.md).
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
-- **Server settings**: allow sign-ups, and turn GitHub sync on or off for the whole server.
+- **Server settings**: allow sign-ups, and a switch for each of 20 features, for everyone on the server: supertags, version
+  history, split view, research and cite, web clipper, locked folders, pull down for commands, whiteboards, writing on PDFs,
+  save as PDF, search in handwriting, AI, AI chat, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
+  public sharing and community plugins.
+- Turning a feature off hides it and never deletes anything: boards, keys, links and fields are there when it is turned on
+  again, and locked folders can still be opened. Other open devices follow when they are looked at again.
 - **Linked servers**: server-to-server sync (see below).
 
 ## Workspace (Obsidian-style)

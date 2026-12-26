@@ -183,6 +183,8 @@ export interface Me {
   id: string;
   email: string;
   isAdmin: boolean;
+  /** Which features the admin has turned on. */
+  features: Record<string, boolean>;
 }
 
 export interface AdminStats {
@@ -376,6 +378,7 @@ export const api = {
     settings: () => request<ServerSettings>("/api/admin/settings"),
     saveSettings: (settings: ServerSettings) =>
       request<ServerSettings>("/api/admin/settings", { method: "PUT", body: json(settings) }),
+    setFeature: (id: string, on: boolean) => request<Record<string, boolean>>(`/api/admin/features/${id}`, { method: "PUT", body: json({ on }) }),
     ai: {
       get: () => request<AiAdmin>("/api/admin/ai"),
       update: (body: { mode: string; allowCustomUrl: boolean }) => request<AiAdmin>("/api/admin/ai", { method: "PUT", body: json(body) }),

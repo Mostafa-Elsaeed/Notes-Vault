@@ -151,6 +151,7 @@ The database tables are created and upgraded automatically when the container st
 | `Clipper__Enabled` | `true` | Default for the admin's "Web clipper" switch |
 | `Clipper__AllowPrivateAddresses` | `false` | Let users clip pages from the server's own network, such as a local wiki. Every user can then read web pages on that network |
 | `Mcp__Enabled` | `true` | Default for the admin's "Connected AI apps" switch |
+| `Features__<name>` | `true` | Defaults for the other feature switches under *Server settings*: `Ai`, `Chat`, `Voice`, `HandwritingSearch`, `Live`, `History`, `Whiteboards`, `PdfInk`, `PdfExport`, `LockedFolders`, `Supertags`, `Citing`, `Split`, `PullDown` |
 | `Voice__Path` | `/data/voice` in the image | Where the speech models are kept |
 | `Ai__Mode` | `personal` | Default for who provides the AI key: `shared` (one key for all), `personal` (each user's own) or `off` |
 
@@ -449,7 +450,7 @@ vault under `.obsidian/plugins/<id>/`, which is where Obsidian keeps it too. The
 - Plugins marked desktop-only are refused, because they need Node.js or Electron.
 - A plugin is code that runs in your browser with your access. Plugins only run in a browser where you turned on
   "Turn on community plugins in this browser". That choice is per browser and off by default.
-- The admin can stop installs for the whole server in Server settings → Community plugins (or
+- The admin can turn plugins off for the whole server in Server settings → Community plugins (or
   `Plugins__Enabled=false`).
 
 **What plugins can use.** The `obsidian` module is re-implemented in `frontend/src/lib/plugins/`:

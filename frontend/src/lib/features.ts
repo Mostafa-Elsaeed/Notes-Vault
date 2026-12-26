@@ -1,0 +1,84 @@
+import { useEffect, useSyncExternalStore } from "react";
+import { api } from "@/lib/api";
+
+// Which parts of the app the admin has turned on, for everyone. The server refuses what it can refuse; the rest is only
+// hidden here. Nothing is ever deleted by turning a feature off.
+
+export const FEATURE_GROUPS = [
+  {
+    title: "Notes",
+    features: [
+      { id: "supertags", name: "Supertags and views", description: "Fields for the notes of a tag, and its table, board and calendar. When off, tags are plain tags; the fields stay in the notes." },
+      { id: "history", name: "Version history", description: "Look at old versions of a note and restore them. Versions are kept even when this is off." },
+      { id: "split", name: "Split view", description: "Two tabs next to each other. When off, \"beside\" opens a normal tab." },
+      { id: "citing", name: "Research and cite", description: "Quote from saved pages and PDFs into a note, with a link back to the passage." },
+      { id: "clipper", name: "Web clipper", description: "Save web pages as notes or as they look. This server downloads the pages, from the public internet only." },
+      { id: "lockedFolders", name: "Encrypted locked folders", description: "Lock folders with a passphrase. When off, no new ones can be locked; folders that are locked can still be opened." },
+      { id: "pullDown", name: "Pull down for commands", description: "Pulling a note down with a finger opens the command palette." },
+    ],
+  },
+  {
+    title: "Whiteboard and handwriting",
+    features: [
+      { id: "whiteboards", name: "Whiteboards", description: "Draw and write with a pen. When off, boards stay in the vault but do not open." },
+      { id: "pdfInk", name: "Writing on PDFs", description: "Pen tools in PDFs. When off, PDFs still open and show what was written on them." },
+      { id: "pdfExport", name: "Save as PDF", description: "Whiteboards as PDF, and PDFs together with the handwriting on them." },
+      { id: "handwritingSearch", name: "Search in handwriting", description: "AI reads handwriting so that search finds it. Needs AI." },
+    ],
+  },
+  {
+    title: "AI and voice",
+    features: [
+      { id: "ai", name: "AI", description: "Everything that uses an AI provider: summarize, rewrite, tags, chat and reading handwriting. Keys are kept when it is off." },
+      { id: "chat", name: "AI chat", description: "The chat about notes in the sidebar. Needs AI." },
+      { id: "mcp", name: "Connected AI apps", description: "Claude, Claude Code and other MCP apps can use a vault with a key. Turning it off blocks every key at once; the keys are kept." },
+      { id: "voice", name: "Voice notes", description: "Record, and turn speech into text on this server. The speech model is chosen under Voice notes." },
+    ],
+  },
+  {
+    title: "Sync, sharing and plugins",
+    features: [
+      { id: "live", name: "Live updates between devices", description: "Changes show on other open devices within a second. When off, they show after reloading; notes changed on two devices are still merged." },
+      { id: "github", name: "GitHub sync", description: "Link vaults to GitHub repositories. Turning it off stops all syncing; links are kept." },
+      { id: "peers", name: "Linked servers", description: "Sync with other Quanta servers. Turning it off stops all syncing; links are kept." },
+      { id: "sharing", name: "Public sharing", description: "Share single notes as web pages. Turning it off stops every public link at once; they work again when it is turned back on." },
+      { id: "plugins", name: "Community plugins", description: "Obsidian plugins. When off, none can be installed, and installed ones do not run from the next time the app is opened." },
+    ],
+  },
+] as const;
+
+export type FeatureId = (typeof FEATURE_GROUPS)[number]["features"][number]["id"];
+export type FeatureStates = Partial<Record<string, boolean>>;
+
+let states: FeatureStates = {};
+const listeners = new Set<() => void>();
+const subscribe = (fn: () => void) => {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+};
+
+export function setFeatures(next: FeatureStates = {}) {
+  // The same object as long as nothing is different, so nothing is drawn again.
+  const names = new Set([...Object.keys(states), ...Object.keys(next)]);
+  if ([...names].every((id) => states[id] === next[id])) return;
+  states = next;
+  for (const fn of listeners) fn();
+}
+
+/** On unless the server says otherwise. What needs AI is off without it. */
+export const isOn = (id: FeatureId, all: FeatureStates = states) =>
+  all[id] !== false && ((id !== "chat" && id !== "handwritingSearch") || all.ai !== false);
+
+export const useFeature = (id: FeatureId) => useSyncExternalStore(subscribe, () => isOn(id), () => true);
+export const useFeatures = () => useSyncExternalStore(subscribe, () => states, () => states);
+
+export const refreshFeatures = async () => setFeatures((await api.auth.me()).features);
+
+/** Asks again when the app comes back into sight: the admin may have changed something. */
+export function useFeatureLoader() {
+  useEffect(() => {
+    const look = () => document.visibilityState === "visible" && void refreshFeatures().catch(() => {});
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, []);
+}
