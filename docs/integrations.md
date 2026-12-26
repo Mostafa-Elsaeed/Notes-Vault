@@ -1,0 +1,168 @@
+# Integrations
+
+Setting up GitHub sync, linked servers, AI, voice notes, connected AI apps, plugins and the Android app. What they do is in the [README](../README.md#features).
+
+- [GitHub sync](#github-sync)
+- [Linked servers](#linked-servers)
+- [AI](#ai)
+- [Voice notes](#voice-notes)
+- [Connected AI apps](#connected-ai-apps)
+- [Community plugins](#community-plugins)
+- [Android app](#android-app)
+
+## GitHub sync
+
+Each user can link a vault to a GitHub repository in **Settings → GitHub sync**: the repository (`owner/name` or
+its URL, a new empty repository is fine), an optional branch, a
+[fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) limited to that
+repository with **Contents: Read and write**, and how often to sync automatically. The command palette has
+**GitHub: Sync now**.
+
+It works like the Obsidian Git plugin, so the same repository can be used from Obsidian on a laptop or phone:
+
+- The server remembers each file's state after the last sync. A file changed only here is committed to GitHub; a
+  file changed only on GitHub (another device, Obsidian Git, an edit on github.com) is written here.
+- A file changed on both sides keeps this vault's version, and GitHub's version is saved next to it as
+  `Name (conflict YYYY-MM-DD HHmm).md`, so nothing is lost. A file deleted on one side and edited on the other is kept.
+- Each sync pushes one commit that only fast-forwards the branch; it never force-pushes. If someone pushes in
+  the middle of a sync, it starts over.
+- Everything in the vault is synced, `.obsidian/` included. Files over 50 MB and names a vault cannot hold are
+  skipped with a warning. It uses GitHub's REST API, so the server needs no git installation.
+
+Tokens are encrypted with the server's data-protection keys (in `/data/keys`). The admin can turn GitHub sync
+off for the whole server.
+
+## Linked servers
+
+Two or more Quanta servers can be kept in step, for example one at home and one on a VPS. The admin does it in
+**Settings → Server (admin) → Linked servers**:
+
+1. On server **A**: *Create key*. Copy the key; it is shown once and only its hash is stored.
+2. On server **B**: enter A's address (`https://notes.example.com`) and the key, then *Link and sync*.
+
+B does all the work: it pulls A's changes, then pushes its own, on demand or on a schedule. Only B needs to reach A, so
+B can sit behind NAT. To link more servers, repeat this; changes travel along the links (A ↔ B ↔ C).
+
+What is synced, both ways:
+
+- **Accounts**: email, password, disabled state. Someone who has an account on both servers with the same email ends up
+  with one account that sees the vaults from both. Admin rights stay per server, and an admin of a server is never
+  deleted by another server.
+- **Vaults, notes, folders and attachments**, including `.obsidian/`. Every item has the same id on every server.
+- **Conflicts**: if a note changed on both servers between two syncs, the version on the server running the sync (B)
+  stays, and the other one is saved next to it as `Name (conflict YYYY-MM-DD HHmm).md` on both. A file edited on one
+  server and deleted on the other is kept. Two different new files with the same name both survive (one becomes
+  `Name (2).md`).
+
+Not synced: GitHub links, public links, server settings and link keys. A key gives full read/write access to every account and note
+on the server that issued it, so use HTTPS between servers and remove the link (on either side) if a key leaks.
+
+## AI
+
+An admin chooses under **Settings → AI** (in the *Server (admin)* group) whether one key serves all users or every user
+adds their own. Supported are Anthropic, OpenAI, Gemini and any server with an OpenAI-compatible API.
+
+For a local model, choose **Local or other server** and enter the address as the Quanta server sees it:
+
+| | Quanta without Docker | Quanta in Docker |
+| --- | --- | --- |
+| Ollama | `http://localhost:11434/v1` | `http://host.docker.internal:11434/v1` |
+| LM Studio | `http://localhost:1234/v1` | `http://host.docker.internal:1234/v1` |
+
+On Linux, `host.docker.internal` needs `extra_hosts: ["host.docker.internal:host-gateway"]` on the `notes-vault` service
+(the repository's compose file has it), and Ollama has to accept connections from Docker (`OLLAMA_HOST=0.0.0.0`; keep
+its port closed to the internet). Ollama's default context is short; for long notes, create a model with a larger `num_ctx`.
+
+The chat (speech bubble icon in the right sidebar) uses the same connection. Settings → AI moves it to the left sidebar or
+hides it. The browser picks the open note, the notes that fit a question and a few recent ones, and sends them along: up to about 60,000 characters, or 16,000 for a
+custom server. A local model needs a context window that holds this: about 8,000 tokens, more for a long chat (in Ollama, raise
+`OLLAMA_CONTEXT_LENGTH`). The chat is kept in the browser tab only.
+
+### Search in handwriting
+
+**Settings → AI → Search in handwriting** lets the same connection read what is written with a pen on whiteboards and PDFs.
+It is off until a user turns it on. The browser draws the pen's lines, without the PDF behind them, and the server sends these
+pictures to the provider and keeps the text in its database, for search only. The model has to be able to see pictures; for a
+local one, choose a vision model. Locked folders are never read. The text is not part of the vault's files, so GitHub sync and
+linked servers don't get it.
+
+## Voice notes
+
+An admin chooses the speech model under **Settings → Voice notes** (in the *Server (admin)* group). It is downloaded once,
+with the first recording, from huggingface.co and github.com, and its checksum is verified. After that, transcribing needs
+no internet connection. The default model, *Balanced*, needs about 1.2 GB of free memory while it works.
+
+Browsers only allow the microphone on `https://` addresses and on `localhost`, so put the server behind an HTTPS reverse
+proxy to record from a phone. The proxy must allow uploads of 50 MB, the limit for one file.
+
+## Connected AI apps
+
+Create a key in **Settings → Connected AI apps**. The page shows the address (`https://<your server>/api/mcp`) and the key.
+
+- **Claude app** (including the Pro plan): add a custom connector with the address, sign-in method *API key*, header
+  `authorization`, and the key. Anthropic's servers make the connection, so the address must be public https:// on port 443.
+- **Claude Code**: `claude mcp add --transport http notes-vault <address> --header "Authorization: Bearer <key>"`
+- **Other MCP apps**: Streamable HTTP, with the key as `Authorization: Bearer <key>` or `X-Api-Key: <key>`.
+
+Apps cannot change notes. What they suggest waits for a review, behind the robot icon in the left sidebar.
+
+## Community plugins
+
+Obsidian community plugins can be installed and run in the browser.
+
+**Installing.** Settings → Community plugins → Browse lists Obsidian's official plugin directory. Install downloads
+the plugin's latest GitHub release (`main.js`, `manifest.json`, `styles.css`) on the server and stores it in the
+vault under `.obsidian/plugins/<id>/`, which is where Obsidian keeps it too. The list of plugins turned on is
+`.obsidian/community-plugins.json`, and a plugin's settings are its `data.json`. So a vault synced with Obsidian
+(GitHub sync or a linked server) keeps the same plugins and settings.
+
+**Safety.**
+
+- The server only downloads plugins listed in Obsidian's directory, from their own GitHub repository.
+  It never fetches an arbitrary URL.
+- Plugins marked desktop-only are refused, because they need Node.js or Electron.
+- A plugin is code that runs in your browser with your access. Plugins only run in a browser where you turned on
+  "Turn on community plugins in this browser". That choice is per browser and off by default.
+- The admin can turn plugins off for the whole server in Server settings → Community plugins (or
+  `Plugins__Enabled=false`).
+
+**What plugins can use.** The `obsidian` module is re-implemented in `frontend/src/lib/plugins/`:
+
+- Core: `Plugin` with `loadData`/`saveData`, plus commands with hotkeys and editor or check callbacks.
+- UI hooks: ribbon icons, status bar items, settings tabs (`PluginSettingTab`, `Setting` and all its controls).
+- Dialogs and menus: `Modal`, `SuggestModal`/`FuzzySuggestModal`, `EditorSuggest` (suggestions while typing),
+  `Menu` and `Notice`.
+- Files: `Vault` and `DataAdapter`, `TFile`/`TFolder`, `MetadataCache`, `FileManager.processFrontMatter`.
+- Workspace: its events, sidebar views (`ItemView`), and `MarkdownView` with an `Editor` over CodeMirror 6.
+- Extending the editor and reading view: `registerEditorExtension`, `registerMarkdownPostProcessor` and
+  `registerMarkdownCodeBlockProcessor`.
+- Helpers: `requestUrl`, `moment`, `setIcon` (Lucide), `parseYaml` and friends.
+
+Plugins can also `require` the CodeMirror and Lezer packages.
+
+Tried with real plugins: Calendar, Natural Language Dates, Admonition and Reading Time work. Tag Wrangler loads,
+but its features act on Obsidian's own tag pane, which this app does not have.
+
+**Limits.**
+
+- Plugins that need Node.js, Electron or Obsidian internals beyond the public API will not work.
+- `requestUrl` is a normal browser request, so sites that do not allow cross-origin requests fail.
+
+## Android app
+
+`android/` is a small app around the web app, for Android 8 and newer (and Huawei tablets that can install APK files). Its first
+screen asks for the server's address, your email and your password; after that it opens your notes straight away.
+
+**[Download quanta.apk](https://github.com/Mostafa-Elsaeed/Notes-Vault/raw/main/android/quanta.apk)**, open it on the device and allow the
+installation. Install a newer one over the old one to update.
+
+- Without `http://` or `https://` in front of the address, the app tries HTTPS first and asks before it uses an unencrypted connection.
+- **Test connection** checks the address without signing in.
+- The password is not stored. The session is the same as in a browser: it ends after 14 days without use.
+- Signing out in the app brings the first screen back, where another server can be chosen.
+- The device needs a connection to the server; notes are not kept offline.
+- Pages are shown by the device's own *Android System WebView* (on Huawei, *HUAWEI WebView*), which should be version 111 or newer.
+
+To build it, with JDK 21, the Android SDK and Gradle 9.9: `cd android && gradle assembleDebug`. Android installs an
+update only if it is signed with the same key as the old version. `ANDROID_KEYSTORE_FILE` and `ANDROID_KEYSTORE_PASSWORD` give
+`gradle assembleRelease` a keystore with the key `notesvault`.

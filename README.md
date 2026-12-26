@@ -1,103 +1,28 @@
 <h1 align="center"><img src="docs/quanta.svg" alt="Quanta: the networked note architecture" width="720"></h1>
 
-**Quanta** is a self-hosted, multi-user markdown knowledge base with an Obsidian-style interface.
-Notes live in a database (SQLite or PostgreSQL, chosen at deploy time) instead of a folder on disk.
-The server-side structure takes ideas from [Trilium](https://github.com/TriliumNext/trilium): notes in a
-database, revisions, one server for many devices.
+**Quanta is a self-hosted, multi-user markdown knowledge base inspired by [Obsidian](https://obsidian.md).**
 
-Quanta was called *Notes Vault* before. The Docker image, the repository and the names in the settings are still `notes-vault`, so
-existing servers update as usual.
+It runs on your own server and opens in any browser, or as an Android app. Your notes stay plain Markdown with `[[links]]`
+and `#tags`. Around them are the tools you would otherwise need several apps for: a whiteboard for a stylus, a PDF reader,
+a web clipper, voice notes, and an AI that you choose yourself, which can also run on your own machine.
 
-| Part | Stack |
-| --- | --- |
-| `backend/` | ASP.NET Core (.NET 11) minimal API, EF Core 11, ASP.NET Core Identity |
-| `frontend/` | Next.js 16 (App Router), React 19, CodeMirror 6, marked + DOMPurify, lucide icons |
+[![Tests and image](https://github.com/Mostafa-Elsaeed/Notes-Vault/actions/workflows/docker.yml/badge.svg?branch=main)](https://github.com/Mostafa-Elsaeed/Notes-Vault/actions/workflows/docker.yml)
 
-## What works
+**[Quick start](#quick-start)** · **[Features](#features)** · **[Android app](#android-app)** · **[Documentation](#documentation)** · **[Download the APK](https://github.com/Mostafa-Elsaeed/Notes-Vault/raw/main/android/quanta.apk)**
 
-The full lists: [finished features](finished-features.md) and [future features](future-features.md). The logo and colours: [docs/brand.md](docs/brand.md).
+![The workspace: files on the left, a note in the editor, its backlinks on the right](docs/screenshots/workspace.webp)
 
-- Accounts: register, sign in (HttpOnly, SameSite=Strict cookie), sign out. Registration can be closed.
-- Several vaults per user. Every query is scoped to the signed-in owner, so another user's vault answers 404.
-- Obsidian-style workspace: ribbon, file explorer, tabs with back/forward history, left and right sidebars
-  you can resize, status bar, dark and light themes, accent colour.
-- Editor: CodeMirror 6 with **live preview** (syntax hidden except near the cursor), source mode,
-  `[[` link autocomplete, paste or drop images to upload, an editable inline title that renames the file.
-- Reading view: wikilinks, `![[embeds]]` (images and notes), `#tags`, `==highlights==`, `> [!callouts]`, tasks.
-- Clicking an unresolved link creates the note. Links resolve the way Obsidian does (shortest unambiguous path).
-- Backlinks (linked and unlinked mentions), outgoing links, outline, tag pane, full-text search (server side).
-- Quick switcher (Ctrl+O), command palette (Ctrl+P, or pull a note down from its top on a touch screen), hotkeys (Ctrl+N, Ctrl+E, Ctrl+W, Ctrl+T, F2, Alt+←/→).
-- Drag and drop in the file explorer, context menus, rename and move of folders with everything inside.
-- Version history: a slider scrubs through a note's past versions, shows what changed and restores any of them.
-- Public sharing: one note as a read-only web page, as an open or a password-protected link.
-- AI on a note (summarize, rewrite, action items, tags) with Anthropic, OpenAI, Gemini or a local model (Ollama, LM Studio). Changes are reviewed before they are saved.
-- AI chat in the sidebar that answers questions from your notes and links to them.
-- Web clipper: save a web page as a readable note, or complete with its design: as a copy that works offline, or as a live view.
-- Research and cite: open a PDF or saved page next to a note; a selected passage becomes a quote that links back to it.
-- Whiteboard for a stylus: pressure, palm rejection, fingers that only move the page, highlighter, lasso, lined paper and shapes. The same pen writes on PDFs, and both can be saved as normal PDFs. Search finds handwriting once the AI may read it.
-- Supertags: give a tag like `#book` or `#project` its own fields, and see its notes as a table, a board, a calendar or a gallery. Everything stays plain Markdown.
-- Android app: enter your server and sign in, and it opens like any other app.
-- Live updates: a change on one device shows up on the others at once, and typing on two at the same time is merged.
-- Voice notes: record in the browser and get text, speakers and action items in your note. The speech model runs on your server.
-- Connected AI apps: Claude, Claude Code, Cursor and other MCP apps can search and read a vault and suggest edits, with your own subscription there.
-- Optimistic concurrency: every write carries the version it was based on, and a stale write gets 409
-  instead of overwriting another device's change.
-- First-run admin account (setup token in the log) and an admin panel: users, sign-ups, stats.
-- Two-way [GitHub sync](#github-sync) per vault, compatible with the Obsidian Git plugin.
-- [Linked servers](#linking-servers-server-sync): two-way sync of accounts, vaults and notes between servers.
-- [Community plugins](#community-plugins-milestone-2): install Obsidian plugins from the official directory and run them in the browser.
+## Why Quanta
 
-## Deploying with Docker
+- **Your data, your server.** One Docker container, with SQLite or PostgreSQL. It runs on a small VPS or a Raspberry Pi.
+- **For several people.** Everyone has their own account and vaults. An admin manages users and decides which features are on.
+- **On every device at once.** A change appears on your other devices within about a second, and typing on two of them is merged.
+- **No lock-in.** Notes are Markdown, boards are Excalidraw files, and a vault can sync with a GitHub repository that Obsidian opens too.
+- **Private where it matters.** Folders can be encrypted in the browser, so that the server never sees their text.
 
-Every push to `main` runs the tests, builds one image containing the API and the web server, smoke-tests it
-against SQLite and PostgreSQL, and publishes it as `ghcr.io/mostafa-elsaeed/notes-vault:latest`
-(plus a `sha-…` tag, and a version tag for `v*` git tags). The image is multi-arch: `linux/amd64` and `linux/arm64` (Raspberry Pi 4/5 with a 64-bit OS, Ampere/Graviton, Apple silicon); Docker pulls the right one.
+## Quick start
 
-### Example: SQLite
-
-The simplest setup: one container, with the database in a folder on the server. Save this as
-`docker-compose.yml` in an empty folder:
-
-```yaml
-services:
-  notes-vault:
-    image: ghcr.io/mostafa-elsaeed/notes-vault:latest
-    container_name: notes-vault
-    restart: unless-stopped
-    ports:
-      - "3000:3000"            # change the left side to use another port on the server, e.g. "3005:3000"
-    environment:
-      Database__Provider: Sqlite
-      ConnectionStrings__Notes: Data Source=/data/notes.db
-      Auth__AllowRegistration: "true"   # set to "false" once your accounts exist
-      Auth__SecureCookie: "false"       # set to "true" when it is served over HTTPS
-    volumes:
-      - ./notes-data:/data     # notes.db and the login keys; back up this folder
-```
-
-```bash
-docker compose up -d
-curl http://localhost:3000/api/health     # {"status":"ok","database":"Sqlite"}
-```
-
-### First start: the admin account
-
-On first start the server has no admin, so sign-ups are closed and it prints a one-time **setup token** in its log:
-
-```bash
-docker compose logs notes-vault | grep -A3 "setup token"
-```
-
-Open `http://<server>:3000`; it shows the setup page. Paste the token and choose the admin email and password
-(to make an existing account the admin, enter that account's email and password instead). The token works once and
-changes on every restart until setup is done. The admin then finds **Server (admin)** in Settings: an overview
-(users, vaults, notes, storage, database, version, uptime), user management (make admin, disable, reset
-password, delete) and server settings such as opening or closing sign-ups.
-
-On first start the container makes its `app` user (uid 1654) the
-owner of `./notes-data`, so the folder may be a host path or a named volume.
-
-### Example: PostgreSQL
+You need a server with [Docker](https://docs.docker.com/get-docker/). Save this as `docker-compose.yml` in an empty folder:
 
 ```yaml
 services:
@@ -107,376 +32,228 @@ services:
     restart: unless-stopped
     ports:
       - "3000:3000"
-    environment:
-      Database__Provider: Postgres
-      ConnectionStrings__Notes: Host=postgres;Database=notesvault;Username=notesvault;Password=change-me
-      Auth__AllowRegistration: "true"
-      Auth__SecureCookie: "false"
     volumes:
-      - ./notes-data:/data     # login keys
-    depends_on:
-      postgres:
-        condition: service_healthy
-
-  postgres:
-    image: postgres:17-alpine
-    container_name: notes-vault-db
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: notesvault
-      POSTGRES_USER: notesvault
-      POSTGRES_PASSWORD: change-me   # same password as in ConnectionStrings__Notes
-    volumes:
-      - ./postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U notesvault -d notesvault"]
-      interval: 5s
-      retries: 20
+      - ./notes-data:/data     # the database and the login keys; back up this folder
 ```
 
-The database tables are created and upgraded automatically when the container starts.
+Start it, and read the one-time **setup token** from its log:
 
-### Settings
+```bash
+docker compose up -d
+docker compose logs notes-vault | grep -A3 "setup token"
+```
 
-| Variable | Default | Description |
-| --- | --- | --- |
-| `Database__Provider` | `Sqlite` | `Sqlite` or `Postgres` |
-| `ConnectionStrings__Notes` | `Data Source=/data/notes.db` | Connection string for the chosen provider |
-| `Auth__AllowRegistration` | `true` | `false` stops new sign-ups |
-| `Auth__SecureCookie` | `false` | `true` marks the login cookie HTTPS-only; use it behind an HTTPS reverse proxy |
-| `Database__MigrateOnStartup` | `true` | Create and upgrade the database schema at startup |
-| `GitHub__Enabled` | `true` | Default for the admin's "GitHub sync" switch |
-| `Plugins__Enabled` | `true` | Default for the admin's "Community plugins" switch (installing plugins) |
-| `Sharing__Enabled` | `true` | Default for the admin's "Public sharing" switch |
-| `Clipper__Enabled` | `true` | Default for the admin's "Web clipper" switch |
-| `Clipper__AllowPrivateAddresses` | `false` | Let users clip pages from the server's own network, such as a local wiki. Every user can then read web pages on that network |
-| `Mcp__Enabled` | `true` | Default for the admin's "Connected AI apps" switch |
-| `Features__<name>` | `true` | Defaults for the other feature switches under *Server settings*: `Ai`, `Chat`, `Voice`, `HandwritingSearch`, `Live`, `History`, `Whiteboards`, `PdfInk`, `PdfExport`, `LockedFolders`, `Supertags`, `Citing`, `Split`, `PullDown` |
-| `Voice__Path` | `/data/voice` in the image | Where the speech models are kept |
-| `Ai__Mode` | `personal` | Default for who provides the AI key: `shared` (one key for all), `personal` (each user's own) or `off` |
+Open `http://<server>:3000`, paste the token, and choose the admin's email and password.
+From then on, everyone signs in here:
+
+<p align="center"><img src="docs/screenshots/login.webp" alt="The sign-in page" width="560"></p>
 
 To update: `docker compose pull && docker compose up -d`.
 
-### Using the repository's compose file
+> [!TIP]
+> Put the server behind an HTTPS reverse proxy before you use it over the internet, and set `Auth__SecureCookie=true`. Browsers
+> allow the microphone for voice notes only over HTTPS. PostgreSQL and all settings are in [docs/deployment.md](docs/deployment.md).
 
-The [`docker-compose.yml`](docker-compose.yml) in this repository does the same, driven by a `.env` file.
-Copy it and `.env.example` (renamed to `.env`) to your server, then:
+## Features
 
-```bash
-docker compose up -d                       # SQLite, data in the notes-data volume
-docker compose --profile postgres up -d    # PostgreSQL: first set DB_PROVIDER / DB_CONNECTION / POSTGRES_PASSWORD in .env
-```
+| Write | Collect | Organise | Connect and run |
+| --- | --- | --- | --- |
+| [Editor and reading view](#editor-and-reading-view) | [Research and cite](#research-and-cite) | [Links and search](#links-and-search) | [Live updates](#live-updates) |
+| [Whiteboard](#whiteboard) | [Web clipper](#web-clipper) | [Supertags and views](#supertags-and-views) | [Public sharing](#public-sharing) |
+| [Writing on PDFs](#writing-on-pdfs) | [Voice notes](#voice-notes) | [Version history](#version-history) | [GitHub sync and linked servers](#github-sync-and-linked-servers) |
+| [AI on a note](#ai-on-a-note) | [AI chat](#ai-chat) | [Encrypted locked folders](#encrypted-locked-folders) | [Accounts and administration](#accounts-and-administration) |
 
-Inside the container the API only listens on `127.0.0.1:5213`; the Next.js server on port 3000 serves the UI
-and proxies `/api` to it, so there is a single port to expose. Both run as the unprivileged `app` user.
+Two more extend it: [connected AI apps](#connected-ai-apps) and [community plugins](#community-plugins). Every detail is in the
+[full list of features](finished-features.md).
 
-### Publishing to Docker Hub as well
+### Editor and reading view
 
-Add two repository secrets under GitHub → Settings → Secrets and variables → Actions:
+- **Live preview:** the Markdown signs disappear except where your cursor is. A source mode is there too.
+- `[[` suggests your notes while you type. Paste or drop an image to add it.
+- The **reading view** shows embedded notes and images, callouts, tasks, tables, `==highlights==` and tags.
+- Tabs, two sidebars you can resize, dark and light theme, and an accent colour of your choice.
 
-| Secret | Value |
+![A note in reading view, with fields, a picture, a callout and tasks, in the light theme](docs/screenshots/reading.webp)
+
+### Links and search
+
+- **Backlinks**, also for mentions that are not linked yet, outgoing links, an outline and a list of tags beside each note.
+- Links find their note the way Obsidian does. A click on a link without a note creates it.
+- **Full-text search** in names and contents, and a quick switcher (<kbd>Ctrl</kbd> <kbd>O</kbd>).
+- The **command palette** (<kbd>Ctrl</kbd> <kbd>P</kbd>) runs everything. On a touch screen, pull a note down from its top.
+
+![The command palette with its keyboard shortcuts](docs/screenshots/palette.webp)
+
+### Supertags and views
+
+Give a tag like `#book` or `#project` its own **fields**, such as status, rating and due date. All of its notes then open together
+as a table, a board, a calendar or a gallery. Cards can be dragged to another column or day, and every value stays a plain
+property at the top of its note.
+
+| Board | Gallery |
 | --- | --- |
-| `DOCKERHUB_USERNAME` | Your Docker Hub username |
-| `DOCKERHUB_TOKEN` | A Docker Hub personal access token with **Read, Write, Delete** scope (Delete is needed to update the description) |
+| ![Books on a board with the columns To read, Reading and Read](docs/screenshots/tags-board.webp) | ![Books as a gallery with their covers](docs/screenshots/tags-gallery.webp) |
+| **Table** | **Calendar** |
+| ![Books in a table where every field can be changed](docs/screenshots/tags-table.webp) | ![Books in a calendar, on the day they were finished](docs/screenshots/tags-calendar.webp) |
 
-From then on every build also pushes `<username>/notes-vault` to Docker Hub with the same tags, and pushes to
-`main` update the Docker Hub page from [`docker/DOCKERHUB.md`](docker/DOCKERHUB.md). To use that image with
-compose, set `NOTES_VAULT_IMAGE=<username>/notes-vault:latest` in `.env`.
+### Whiteboard
+
+An endless page to write and draw on, made for tablets with a stylus.
+
+- Pen with **pressure**, highlighter, eraser, lasso, shapes, arrows, text and pictures, on blank, lined, grid or dotted paper.
+- **Fingers never write:** they move and zoom the page, or do nothing. The resting hand is ignored. Without a pen, fingers can be allowed to write.
+- Two devices can work on the same board, and the lines of both are kept.
+- Boards are saved as `.excalidraw` files, and can be exported as a picture or PDF.
+- **Search in handwriting**, if you turn it on: your AI reads what you wrote, and search finds it.
+
+![A whiteboard with shapes, arrows and handwriting](docs/screenshots/whiteboard.webp)
+
+### Writing on PDFs
+
+The same pen writes on the pages of a PDF. The PDF itself is never changed, because the ink is kept in a file beside it. To send or
+print the result, save it as a normal PDF with the handwriting in it.
+
+![A PDF with a highlighted line and notes drawn with a pen](docs/screenshots/pdf-ink.webp)
+
+### Research and cite
+
+Open a PDF or a saved web page next to a note. Select a passage and press **Quote**: it goes into the note with a **link back to the
+exact place**, and is highlighted in the source. A click on either one leads to the other.
+
+![A PDF with a highlighted passage, and beside it the note with the quote and its source](docs/screenshots/cite.webp)
+
+### Web clipper
+
+Paste an address, and choose what to keep:
+
+- **Article:** the text and images as a note, without menus and ads.
+- **Full page:** the page with its own design in one file, which still opens when the site is gone.
+- **Live view:** the real site inside the app, with a saved copy for when it is down.
+
+![A saved web page with its own design, and the switch between the saved copy and the live site](docs/screenshots/saved-page.webp)
+
+### Voice notes
+
+Record while you go on working, and get the text in your note. The speech model (Whisper) **runs on your server**, so the
+sound goes to no other company. Speakers can be told apart, and with an AI set up you also get takeaways and action items.
+
+![Recording a voice note while a meeting note is open](docs/screenshots/voice.webp)
+
+### AI on a note
+
+Summarize, find action items, suggest tags, fix spelling, or rewrite with your own instruction. **You see every change first**, as added
+and removed lines, and nothing is saved until you accept it.
+
+Works with **Anthropic, OpenAI, Gemini**, or a local model with **Ollama** or **LM Studio**. The admin provides one key for all, or
+everyone adds their own.
+
+![A summary by the AI, shown as added lines with the buttons Accept and Reject](docs/screenshots/ai.webp)
+
+### AI chat
+
+Ask questions about your notes in the sidebar. The answers link to the notes they come from, and you can see which notes were sent.
+The chat cannot change anything.
+
+![The AI chat answers a question and links to two notes](docs/screenshots/chat.webp)
+
+### Connected AI apps
+
+Quanta is an [MCP](https://modelcontextprotocol.io) server: **Claude**, **Claude Code**, **Cursor** and others can search and read a
+vault with the subscription you have there. They can suggest edits, which wait until you accept them. Each key opens one vault.
+[How to connect an app](docs/integrations.md#connected-ai-apps)
+
+![Creating a key for a connected AI app](docs/screenshots/apps.webp)
+
+### Version history
+
+Drag a slider to see a note as it was, or what has changed since. Any version can be restored, and the text it replaces is kept too.
+
+![The version slider above a note, with the changed lines in red and green](docs/screenshots/history.webp)
+
+### Encrypted locked folders
+
+Lock a folder with a passphrase, and its files are encrypted **in your browser** (XChaCha20-Poly1305). The server, its database and
+a linked GitHub repository only get the encrypted files. File names, sizes and dates stay visible.
+
+> [!WARNING]
+> Nobody can recover the files of a locked folder when its passphrase is forgotten.
+
+![Locking a folder with a passphrase](docs/screenshots/lock.webp)
+
+### Live updates
+
+- Notes, boards and folders change on all your open devices within about a second.
+- When you type in the same note on two devices, both texts are brought together word by word.
+- What could not be saved without a connection is saved and merged when it is back, as long as the page stays open.
+
+### Public sharing
+
+Turn one note into a read-only web page, open to anyone with the link or protected with a password. Only this note and its images can
+be seen, and you can end the link at any time.
+
+![A shared note as visitors see it](docs/screenshots/share.webp)
+
+### GitHub sync and linked servers
+
+- **GitHub sync:** link a vault to a repository, in both directions. It works together with the Obsidian Git plugin, so the same notes
+  open in Obsidian on your laptop. [Setting it up](docs/integrations.md#github-sync)
+- **Linked servers:** keep two or more Quanta servers in step, for example one at home and one in the cloud, with all accounts and
+  vaults. [Setting it up](docs/integrations.md#linked-servers)
+
+If a note changed on both sides, both versions are kept.
+
+![Linking another Quanta server in the settings](docs/screenshots/servers.webp)
+
+### Community plugins
+
+Browse Obsidian's plugin directory and install a plugin with one click. It runs in the browser, on a rebuilt version of Obsidian's
+plugin API. Plugins that need the desktop app do not work. Calendar, Natural Language Dates, Admonition and Reading Time
+have been tried and do. [What plugins can use](docs/integrations.md#community-plugins)
+
+### Accounts and administration
+
+- Each user has their own vaults, which no other user can open. Sign-ups can be closed.
+- The admin sees users, storage and versions, and can disable accounts or reset passwords.
+- **Every larger feature has a switch**, so you can start small and turn on what you trust. Turning one off deletes nothing.
+
+| Overview | Feature switches |
+| --- | --- |
+| ![The admin's overview with users, vaults and storage](docs/screenshots/admin.webp) | ![Switches for each feature in the server settings](docs/screenshots/features.webp) |
 
 ## Android app
 
-`android/` is a small app around the web app, for Android 8 and newer (and Huawei tablets that can install APK files). Its first
-screen asks for the server's address, your email and your password; after that it opens your notes straight away.
+**[Download quanta.apk](https://github.com/Mostafa-Elsaeed/Notes-Vault/raw/main/android/quanta.apk)** for Android 8 and newer, including
+Huawei tablets. Open it on the device, allow the installation, and enter your server's address, email and password. After that it opens
+your notes straight away.
 
-**[Download quanta.apk](https://github.com/Mostafa-Elsaeed/Notes-Vault/raw/main/android/quanta.apk)**, open it on the device and allow the
-installation. Install a newer one over the old one to update.
+It needs a connection to your server. On other phones and tablets, use the browser and *Add to home screen*. The pictures show Quanta
+at the size of a phone.
 
-- Without `http://` or `https://` in front of the address, the app tries HTTPS first and asks before it uses an unencrypted connection.
-- **Test connection** checks the address without signing in.
-- The password is not stored. The session is the same as in a browser: it ends after 14 days without use.
-- Signing out in the app brings the first screen back, where another server can be chosen.
-- The device needs a connection to the server; notes are not kept offline.
-- Pages are shown by the device's own *Android System WebView* (on Huawei, *HUAWEI WebView*), which should be version 111 or newer.
-
-To build it, with JDK 21, the Android SDK and Gradle 9.9: `cd android && gradle assembleDebug`. Android installs an
-update only if it is signed with the same key as the old version. `ANDROID_KEYSTORE_FILE` and `ANDROID_KEYSTORE_PASSWORD` give
-`gradle assembleRelease` a keystore with the key `notesvault`.
-
-## GitHub sync
-
-Each user can link a vault to a GitHub repository in **Settings → GitHub sync**: the repository (`owner/name` or
-its URL, a new empty repository is fine), an optional branch, a
-[fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) limited to that
-repository with **Contents: Read and write**, and how often to sync automatically. The command palette has
-**GitHub: Sync now**.
-
-It works like the Obsidian Git plugin, so the same repository can be used from Obsidian on a laptop or phone:
-
-- The server remembers each file's state after the last sync. A file changed only here is committed to GitHub; a
-  file changed only on GitHub (another device, Obsidian Git, an edit on github.com) is written here.
-- A file changed on both sides keeps this vault's version, and GitHub's version is saved next to it as
-  `Name (conflict YYYY-MM-DD HHmm).md`, so nothing is lost. A file deleted on one side and edited on the other is kept.
-- Each sync pushes one commit that only fast-forwards the branch; it never force-pushes. If someone pushes in
-  the middle of a sync, it starts over.
-- Everything in the vault is synced, `.obsidian/` included. Files over 50 MB and names a vault cannot hold are
-  skipped with a warning. It uses GitHub's REST API, so the server needs no git installation.
-
-Tokens are encrypted with the server's data-protection keys (in `/data/keys`). The admin can turn GitHub sync
-off for the whole server.
-
-## Linking servers (server sync)
-
-Two or more Quanta servers can be kept in step, for example one at home and one on a VPS. The admin does it in
-**Settings → Server (admin) → Linked servers**:
-
-1. On server **A**: *Create key*. Copy the key; it is shown once and only its hash is stored.
-2. On server **B**: enter A's address (`https://notes.example.com`) and the key, then *Link and sync*.
-
-B does all the work: it pulls A's changes, then pushes its own, on demand or on a schedule. Only B needs to reach A, so
-B can sit behind NAT. To link more servers, repeat this; changes travel along the links (A ↔ B ↔ C).
-
-What is synced, both ways:
-
-- **Accounts**: email, password, disabled state. Someone who has an account on both servers with the same email ends up
-  with one account that sees the vaults from both. Admin rights stay per server, and an admin of a server is never
-  deleted by another server.
-- **Vaults, notes, folders and attachments**, including `.obsidian/`. Every item has the same id on every server.
-- **Conflicts**: if a note changed on both servers between two syncs, the version on the server running the sync (B)
-  stays, and the other one is saved next to it as `Name (conflict YYYY-MM-DD HHmm).md` on both. A file edited on one
-  server and deleted on the other is kept. Two different new files with the same name both survive (one becomes
-  `Name (2).md`).
-
-Not synced: GitHub links, public links, server settings and link keys. A key gives full read/write access to every account and note
-on the server that issued it, so use HTTPS between servers and remove the link (on either side) if a key leaks.
-
-## Running it locally
-
-Requires the .NET 11 SDK and Node.js 26 or newer.
-
-```powershell
-cd backend
-dotnet run --project src/NotesVault.Api --launch-profile http     # API on http://localhost:5213
-```
-
-```powershell
-cd frontend
-npm install
-npm run dev                                                       # UI on http://localhost:3000
-```
-
-Open http://localhost:3000 and create an account. The first sign-in creates a "My Vault" with a welcome note.
-The frontend proxies `/api/*` to the backend (`BACKEND_URL`, default `http://localhost:5213`), so the browser
-only ever talks to one origin.
-
-## Choosing the database
-
-Configuration uses the normal ASP.NET Core sources (`appsettings.json`, environment variables, command line).
-
-| Setting | Environment variable | Values |
+| Files | A note | Whiteboard |
 | --- | --- | --- |
-| `Database:Provider` | `Database__Provider` | `Sqlite` (default) or `Postgres` |
-| `ConnectionStrings:Notes` | `ConnectionStrings__Notes` | e.g. `Data Source=/data/notes.db` or `Host=db;Database=notes;Username=notes;Password=...` |
-| `Database:MigrateOnStartup` | `Database__MigrateOnStartup` | `true` (default): apply migrations at startup |
-| `Auth:AllowRegistration` | `Auth__AllowRegistration` | `false` to close sign-ups once your accounts exist |
-| `Auth:SecureCookie` | `Auth__SecureCookie` | `true` behind HTTPS: always mark the login cookie Secure |
-| `DataProtection:KeysPath` | `DataProtection__KeysPath` | folder that keeps login cookies valid across restarts |
+| <img src="docs/screenshots/phone-files.webp" alt="The list of files on a phone" width="250"> | <img src="docs/screenshots/phone-note.webp" alt="A note on a phone" width="250"> | <img src="docs/screenshots/phone-board.webp" alt="A whiteboard on a phone" width="250"> |
 
-Each provider has its own migrations project, because SQLite and PostgreSQL generate different SQL:
-`NotesVault.Migrations.Sqlite` and `NotesVault.Migrations.Postgres`. The model only uses features that behave
-the same on both (path uniqueness is case-insensitive through a lower-cased `PathKey` column, not a collation).
+## Documentation
 
-After changing an entity, add a migration for **both** providers:
+| | |
+| --- | --- |
+| [Deployment](docs/deployment.md) | SQLite and PostgreSQL examples, first start, all settings |
+| [Integrations](docs/integrations.md) | GitHub sync, linked servers, AI and local models, voice notes, connected AI apps, plugins, Android app |
+| [Development](docs/development.md) | Running it locally, tests, database migrations, data model, API |
+| [Finished features](finished-features.md) | Every feature in detail, with its limits |
+| [Future features](future-features.md) | What may come next |
+| [Brand](docs/brand.md) | Logo and colours |
 
-```powershell
-cd backend
-dotnet ef migrations add <Name> --project src/NotesVault.Migrations.Sqlite --startup-project src/NotesVault.Api -- --Database:Provider=Sqlite
-```
+## Built with
 
-```powershell
-cd backend
-dotnet ef migrations add <Name> --project src/NotesVault.Migrations.Postgres --startup-project src/NotesVault.Api -- --Database:Provider=Postgres "--ConnectionStrings:Notes=Host=localhost;Database=x"
-```
+[Next.js](https://nextjs.org) 16, React 19 and [CodeMirror](https://codemirror.net) 6 in the browser;
+[ASP.NET Core](https://dotnet.microsoft.com/apps/aspnet) on .NET 11 with EF Core on the server; SQLite or PostgreSQL for the data.
+Whiteboards use [Excalidraw](https://github.com/excalidraw/excalidraw), and PDFs [PDF.js](https://mozilla.github.io/pdf.js/). The way notes
+are kept in a database takes ideas from [Trilium](https://github.com/TriliumNext/trilium).
 
-## Tests
+## Good to know
 
-```powershell
-cd backend
-dotnet test
-```
-
-```powershell
-cd frontend
-npm test
-```
-
-The API tests start the real app with real migrations on a throw-away SQLite file: auth, isolation between
-users, path traversal, nested folder creation, folder rename and move, delete, stale-write conflicts,
-revisions, search and sandboxed attachments. Plugin installs are tested against a fake GitHub.
-
-The frontend tests (Vitest) load a test plugin through the real plugin host. They check commands, settings,
-views, editor suggestions, post-processors and that turning a plugin off removes everything it added.
-
-## AI
-
-An admin chooses under **Settings → AI** (in the *Server (admin)* group) whether one key serves all users or every user
-adds their own. Supported are Anthropic, OpenAI, Gemini and any server with an OpenAI-compatible API.
-
-For a local model, choose **Local or other server** and enter the address as the Quanta server sees it:
-
-| | Quanta without Docker | Quanta in Docker |
-| --- | --- | --- |
-| Ollama | `http://localhost:11434/v1` | `http://host.docker.internal:11434/v1` |
-| LM Studio | `http://localhost:1234/v1` | `http://host.docker.internal:1234/v1` |
-
-On Linux, `host.docker.internal` needs `extra_hosts: ["host.docker.internal:host-gateway"]` on the `notes-vault` service
-(the repository's compose file has it), and Ollama has to accept connections from Docker (`OLLAMA_HOST=0.0.0.0`; keep
-its port closed to the internet). Ollama's default context is short; for long notes, create a model with a larger `num_ctx`.
-
-The chat (speech bubble icon in the right sidebar) uses the same connection. Settings → AI moves it to the left sidebar or
-hides it. The browser picks the open note, the notes that fit a question and a few recent ones, and sends them along: up to about 60,000 characters, or 16,000 for a
-custom server. A local model needs a context window that holds this: about 8,000 tokens, more for a long chat (in Ollama, raise
-`OLLAMA_CONTEXT_LENGTH`). The chat is kept in the browser tab only.
-
-### Search in handwriting
-
-**Settings → AI → Search in handwriting** lets the same connection read what is written with a pen on whiteboards and PDFs.
-It is off until a user turns it on. The browser draws the pen's lines, without the PDF behind them, and the server sends these
-pictures to the provider and keeps the text in its database, for search only. The model has to be able to see pictures; for a
-local one, choose a vision model. Locked folders are never read. The text is not part of the vault's files, so GitHub sync and
-linked servers don't get it.
-
-## Voice notes
-
-An admin chooses the speech model under **Settings → Voice notes** (in the *Server (admin)* group). It is downloaded once,
-with the first recording, from huggingface.co and github.com, and its checksum is verified. After that, transcribing needs
-no internet connection. The default model, *Balanced*, needs about 1.2 GB of free memory while it works.
-
-Browsers only allow the microphone on `https://` addresses and on `localhost`, so put the server behind an HTTPS reverse
-proxy to record from a phone. The proxy must allow uploads of 50 MB, the limit for one file.
-
-## Connected AI apps
-
-Create a key in **Settings → Connected AI apps**. The page shows the address (`https://<your server>/api/mcp`) and the key.
-
-- **Claude app** (including the Pro plan): add a custom connector with the address, sign-in method *API key*, header
-  `authorization`, and the key. Anthropic's servers make the connection, so the address must be public https:// on port 443.
-- **Claude Code**: `claude mcp add --transport http notes-vault <address> --header "Authorization: Bearer <key>"`
-- **Other MCP apps**: Streamable HTTP, with the key as `Authorization: Bearer <key>` or `X-Api-Key: <key>`.
-
-Apps cannot change notes. What they suggest waits for a review, behind the robot icon in the left sidebar.
-
-## Data model
-
-```
-AspNetUsers (Identity) 1─* vaults 1─* vault_entries 1─* entry_revisions
-                                      vault_entries 1─0..1 public_shares
-                                      vault_entries 1─0..1 handwriting_files 1─* handwriting_parts
-                           vaults 1─0..1 github_links 1─* github_synced_files
-                           vaults 1─* mcp_keys · edit_suggestions (connected AI apps)
-AspNetUsers 1─0..1 ai_connections (plus one row shared by all users)
-server_settings (key/value, set from the admin panel)
-peer_links 1─* peer_entry_bases · sync_tombstones · peer_user_aliases (server sync)
-```
-
-`vault_entries` holds both files and folders, addressed by vault-relative path ("Projects/Idea.md"), which is
-how Obsidian's `Vault` API addresses them too. Text files keep `Content`, attachments keep `BinaryContent`.
-The fields of supertags are in `.obsidian/supertags.json`; their values are properties in the notes.
-Community plugins, their settings and data live in the same table under `.obsidian/`, exactly where Obsidian keeps them.
-
-## API
-
-All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/health`.
-
-| Method | Route | Purpose |
-| --- | --- | --- |
-| POST | `/api/auth/register`, `/api/auth/login?useCookies=true` | Identity endpoints |
-| GET | `/api/auth/me` · POST `/api/auth/logout` | Current user, sign out |
-| GET/POST | `/api/vaults` | List / create vaults |
-| PATCH/DELETE | `/api/vaults/{id}` | Rename / delete a vault |
-| GET | `/api/vaults/{id}/entries` | All files and folders (stat only) |
-| GET | `/api/vaults/{id}/changes?since=` | Stays open and reports every change (one JSON object per line) |
-| GET/PUT | `/api/vaults/{id}/files` | Read / write a text file (`expectedVersion` for concurrency) |
-| GET/PUT | `/api/vaults/{id}/raw?path=` | Read / upload an attachment (served with a sandbox CSP) |
-| POST | `/api/vaults/{id}/folders` · `/api/vaults/{id}/rename` | Create folder / rename or move |
-| DELETE | `/api/vaults/{id}/entries?path=` | Delete a file or folder |
-| GET | `/api/vaults/{id}/revisions?path=` · `/revisions/{revId}` | Version history |
-| GET/PUT/DELETE | `/api/vaults/{id}/shares` | Public links: list / share a note or change its password / stop |
-| GET | `/api/public/shares/{token}` · `/images/{imageId}` | A shared note and its images, for visitors |
-| POST | `/api/public/shares/{token}/unlock` | Open a password-protected note |
-| POST | `/api/vaults/{id}/voice/jobs` | Turn a recording into text in a note |
-| GET | `/api/voice` · `/api/voice/jobs` | Whether it is on · the user's recordings in progress (POST `/{id}/retry`, DELETE `/{id}`) |
-| PUT | `/api/voice/converted/{id}` | A WAV copy of a format that the server cannot read |
-| GET/PUT | `/api/admin/voice` | Speech model, on or off |
-| POST | `/api/ai/chat` | Answer a question from the notes sent with it (streamed as JSON lines) |
-| GET | `/api/ai` | Whether AI is available, and the user's own connection (without its key) |
-| PUT/DELETE | `/api/ai/connection` | The user's own provider, key and model |
-| POST | `/api/ai/models` · `/api/ai/run` | List a provider's models · run an action (streamed as JSON lines) |
-| POST | `/api/clip/page` | Download a web page for the clipper |
-| POST | `/api/vaults/{id}/clip/image` | Download an image into the vault |
-| POST | `/api/vaults/{id}/clip/saved-page` · `/update` | Save a whole page as one HTML file · replace it by the page as it is now |
-| POST | `/api/clip/live` | Whether a page can be shown from its site, or a fresh copy of it |
-| POST | `/api/mcp` | MCP server for connected AI apps; needs one of their keys instead of the cookie |
-| GET/POST/DELETE | `/api/mcp-keys` · `/{keyId}` | Keys of connected apps |
-| GET/DELETE | `/api/vaults/{id}/suggestions` · `/{suggestionId}` | Suggested changes: list / show / reject |
-| POST | `/api/vaults/{id}/suggestions/{suggestionId}/accept` | Save a suggested change |
-| GET/PUT | `/api/admin/ai` | Who provides the key |
-| PUT/DELETE/POST | `/api/admin/ai/connection` · `/models` | The connection shared by all users |
-| GET | `/api/vaults/{id}/search?q=` | Search names and content |
-| GET/PUT/DELETE | `/api/vaults/{id}/github` · POST `/github/sync` | GitHub link settings / sync now |
-| GET/POST | `/api/setup` | First-run status / create the admin with the setup token |
-| GET | `/api/admin/stats` · `/api/admin/users` | Admin: overview, users (admin role required) |
-| PATCH/DELETE | `/api/admin/users/{id}` · POST `/password` | Admin: role, disable, delete, reset password |
-| GET/PUT | `/api/admin/settings` | Admin: server settings |
-| GET | `/api/plugins/directory` | Obsidian's community plugin directory (cached for an hour) |
-| POST | `/api/vaults/{id}/plugins` | Install or update a plugin from the directory into the vault |
-| GET · POST `keys` · POST `connect` | `/api/admin/peers` | Admin: linked servers, new key, link to a server |
-| PATCH/DELETE · POST `/sync` | `/api/admin/peers/{id}` | Admin: change, remove, sync a link |
-| POST `hello` · GET `changes` · POST `apply` | `/api/peer/*` | Server to server (bearer key), not for browsers |
-
-## Community plugins (milestone 2)
-
-Obsidian community plugins can be installed and run in the browser.
-
-**Installing.** Settings → Community plugins → Browse lists Obsidian's official plugin directory. Install downloads
-the plugin's latest GitHub release (`main.js`, `manifest.json`, `styles.css`) on the server and stores it in the
-vault under `.obsidian/plugins/<id>/`, which is where Obsidian keeps it too. The list of plugins turned on is
-`.obsidian/community-plugins.json`, and a plugin's settings are its `data.json`. So a vault synced with Obsidian
-(GitHub sync or a linked server) keeps the same plugins and settings.
-
-**Safety.**
-
-- The server only downloads plugins listed in Obsidian's directory, from their own GitHub repository.
-  It never fetches an arbitrary URL.
-- Plugins marked desktop-only are refused, because they need Node.js or Electron.
-- A plugin is code that runs in your browser with your access. Plugins only run in a browser where you turned on
-  "Turn on community plugins in this browser". That choice is per browser and off by default.
-- The admin can turn plugins off for the whole server in Server settings → Community plugins (or
-  `Plugins__Enabled=false`).
-
-**What plugins can use.** The `obsidian` module is re-implemented in `frontend/src/lib/plugins/`:
-
-- Core: `Plugin` with `loadData`/`saveData`, plus commands with hotkeys and editor or check callbacks.
-- UI hooks: ribbon icons, status bar items, settings tabs (`PluginSettingTab`, `Setting` and all its controls).
-- Dialogs and menus: `Modal`, `SuggestModal`/`FuzzySuggestModal`, `EditorSuggest` (suggestions while typing),
-  `Menu` and `Notice`.
-- Files: `Vault` and `DataAdapter`, `TFile`/`TFolder`, `MetadataCache`, `FileManager.processFrontMatter`.
-- Workspace: its events, sidebar views (`ItemView`), and `MarkdownView` with an `Editor` over CodeMirror 6.
-- Extending the editor and reading view: `registerEditorExtension`, `registerMarkdownPostProcessor` and
-  `registerMarkdownCodeBlockProcessor`.
-- Helpers: `requestUrl`, `moment`, `setIcon` (Lucide), `parseYaml` and friends.
-
-Plugins can also `require` the CodeMirror and Lezer packages.
-
-Tried with real plugins: Calendar, Natural Language Dates, Admonition and Reading Time work. Tag Wrangler loads,
-but its features act on Obsidian's own tag pane, which this app does not have.
-
-**Limits.**
-
-- Plugins that need Node.js, Electron or Obsidian internals beyond the public API will not work.
-- `requestUrl` is a normal browser request, so sites that do not allow cross-origin requests fail.
-
-## Other next steps
-
-- Live preview widgets for callouts, tables and embeds; split panes; graph view; canvas.
-- Automatic link updates when a file is renamed.
-- Pushing changes made on another device to open sessions (SignalR) instead of reporting a conflict.
+- Quanta was called *Notes Vault* before. The Docker image, the repository and some settings still have the name `notes-vault`, so
+  existing servers update as usual.
+- Quanta is an independent project and is not connected with Obsidian.
+- The notes in the pictures are made up, and the AI's answers in them are examples.
