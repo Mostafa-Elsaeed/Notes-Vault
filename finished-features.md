@@ -334,7 +334,7 @@ stylus.
 - The container starts as root only to fix ownership of `/data`, then runs as an unprivileged user.
 - Encryption keys (login cookies and stored tokens) are kept in `/data/keys`, so restarts don't sign anyone out.
 - Settings come from environment variables: database, sign-ups, secure cookie, migrations, GitHub sync default.
-- Compose examples for SQLite and PostgreSQL are in the README.
+- Compose examples for SQLite and PostgreSQL are in [docs/deployment.md](docs/deployment.md).
 
 ## Built with
 

@@ -1,0 +1,147 @@
+# Deployment
+
+How to run Quanta on your own server. The short version is in the [README](../README.md#quick-start).
+
+- [The image](#the-image)
+- [SQLite](#sqlite)
+- [First start: the admin account](#first-start-the-admin-account)
+- [PostgreSQL](#postgresql)
+- [Configuration](#configuration)
+- [Using the repository's compose file](#using-the-repositorys-compose-file)
+- [Publishing to Docker Hub as well](#publishing-to-docker-hub-as-well)
+
+## The image
+
+Every push to `main` runs the tests, builds one image containing the API and the web server, smoke-tests it
+against SQLite and PostgreSQL, and publishes it as `ghcr.io/mostafa-elsaeed/notes-vault:latest`
+(plus a `sha-…` tag, and a version tag for `v*` git tags). The image is multi-arch: `linux/amd64` and `linux/arm64` (Raspberry Pi 4/5 with a 64-bit OS, Ampere/Graviton, Apple silicon); Docker pulls the right one.
+
+## SQLite
+
+The simplest setup: one container, with the database in a folder on the server. Save this as
+`docker-compose.yml` in an empty folder:
+
+```yaml
+services:
+  notes-vault:
+    image: ghcr.io/mostafa-elsaeed/notes-vault:latest
+    container_name: notes-vault
+    restart: unless-stopped
+    ports:
+      - "3000:3000"            # change the left side to use another port on the server, e.g. "3005:3000"
+    environment:
+      Database__Provider: Sqlite
+      ConnectionStrings__Notes: Data Source=/data/notes.db
+      Auth__AllowRegistration: "true"   # set to "false" once your accounts exist
+      Auth__SecureCookie: "false"       # set to "true" when it is served over HTTPS
+    volumes:
+      - ./notes-data:/data     # notes.db and the login keys; back up this folder
+```
+
+```bash
+docker compose up -d
+curl http://localhost:3000/api/health     # {"status":"ok","database":"Sqlite"}
+```
+
+## First start: the admin account
+
+On first start the server has no admin, so sign-ups are closed and it prints a one-time **setup token** in its log:
+
+```bash
+docker compose logs notes-vault | grep -A3 "setup token"
+```
+
+Open `http://<server>:3000`; it shows the setup page. Paste the token and choose the admin email and password
+(to make an existing account the admin, enter that account's email and password instead). The token works once and
+changes on every restart until setup is done. The admin then finds **Server (admin)** in Settings: an overview
+(users, vaults, notes, storage, database, version, uptime), user management (make admin, disable, reset
+password, delete) and server settings such as opening or closing sign-ups.
+
+On first start the container makes its `app` user (uid 1654) the
+owner of `./notes-data`, so the folder may be a host path or a named volume.
+
+## PostgreSQL
+
+```yaml
+services:
+  notes-vault:
+    image: ghcr.io/mostafa-elsaeed/notes-vault:latest
+    container_name: notes-vault
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      Database__Provider: Postgres
+      ConnectionStrings__Notes: Host=postgres;Database=notesvault;Username=notesvault;Password=change-me
+      Auth__AllowRegistration: "true"
+      Auth__SecureCookie: "false"
+    volumes:
+      - ./notes-data:/data     # login keys
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: notes-vault-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: notesvault
+      POSTGRES_USER: notesvault
+      POSTGRES_PASSWORD: change-me   # same password as in ConnectionStrings__Notes
+    volumes:
+      - ./postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notesvault -d notesvault"]
+      interval: 5s
+      retries: 20
+```
+
+The database tables are created and upgraded automatically when the container starts.
+
+## Configuration
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `Database__Provider` | `Sqlite` | `Sqlite` or `Postgres` |
+| `ConnectionStrings__Notes` | `Data Source=/data/notes.db` | Connection string for the chosen provider |
+| `Auth__AllowRegistration` | `true` | `false` stops new sign-ups |
+| `Auth__SecureCookie` | `false` | `true` marks the login cookie HTTPS-only; use it behind an HTTPS reverse proxy |
+| `Database__MigrateOnStartup` | `true` | Create and upgrade the database schema at startup |
+| `GitHub__Enabled` | `true` | Default for the admin's "GitHub sync" switch |
+| `Plugins__Enabled` | `true` | Default for the admin's "Community plugins" switch (installing plugins) |
+| `Sharing__Enabled` | `true` | Default for the admin's "Public sharing" switch |
+| `Clipper__Enabled` | `true` | Default for the admin's "Web clipper" switch |
+| `Clipper__AllowPrivateAddresses` | `false` | Let users clip pages from the server's own network, such as a local wiki. Every user can then read web pages on that network |
+| `Mcp__Enabled` | `true` | Default for the admin's "Connected AI apps" switch |
+| `Features__<name>` | `true` | Defaults for the other feature switches under *Server settings*: `Ai`, `Chat`, `Voice`, `HandwritingSearch`, `Live`, `History`, `Whiteboards`, `PdfInk`, `PdfExport`, `LockedFolders`, `Supertags`, `Citing`, `Split`, `PullDown` |
+| `Voice__Path` | `/data/voice` in the image | Where the speech models are kept |
+| `Ai__Mode` | `personal` | Default for who provides the AI key: `shared` (one key for all), `personal` (each user's own) or `off` |
+
+To update: `docker compose pull && docker compose up -d`.
+
+## Using the repository's compose file
+
+The [`docker-compose.yml`](../docker-compose.yml) in this repository does the same, driven by a `.env` file.
+Copy it and `.env.example` (renamed to `.env`) to your server, then:
+
+```bash
+docker compose up -d                       # SQLite, data in the notes-data volume
+docker compose --profile postgres up -d    # PostgreSQL: first set DB_PROVIDER / DB_CONNECTION / POSTGRES_PASSWORD in .env
+```
+
+Inside the container the API only listens on `127.0.0.1:5213`; the Next.js server on port 3000 serves the UI
+and proxies `/api` to it, so there is a single port to expose. Both run as the unprivileged `app` user.
+
+## Publishing to Docker Hub as well
+
+Add two repository secrets under GitHub → Settings → Secrets and variables → Actions:
+
+| Secret | Value |
+| --- | --- |
+| `DOCKERHUB_USERNAME` | Your Docker Hub username |
+| `DOCKERHUB_TOKEN` | A Docker Hub personal access token with **Read, Write, Delete** scope (Delete is needed to update the description) |
+
+From then on every build also pushes `<username>/notes-vault` to Docker Hub with the same tags, and pushes to
+`main` update the Docker Hub page from [`docker/DOCKERHUB.md`](../docker/DOCKERHUB.md). To use that image with
+compose, set `NOTES_VAULT_IMAGE=<username>/notes-vault:latest` in `.env`.
