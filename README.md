@@ -9,7 +9,9 @@ you, and your notes stay plain Markdown.
 
 **[Quick start](#quick-start)** · **[Features](#features)** · **[Compare](#how-it-compares)** · **[Android app](#android-app)** · **[Documentation](#documentation)** · **[Download the APK](https://github.com/Mostafa-Elsaeed/Notes-Vault/raw/main/android/quanta.apk)**
 
-![Demo: a note is written and linked, a tag becomes a board, a pen draws on a tablet, and text typed on a phone appears on the PC](docs/screenshots/demo.gif)
+![Demo of all features: writing and linking notes, tag views, version history, whiteboard, PDFs, quotes, web clipper, voice notes, AI, live updates, sharing, locked folders, sync, plugins and the admin panel](docs/screenshots/demo.gif)
+
+<p align="center"><sub>All features in a minute and a half. It starts again by itself.</sub></p>
 
 ## Who it is for
 
@@ -303,4 +305,4 @@ are kept in a database takes ideas from [Trilium](https://github.com/TriliumNext
   existing servers update as usual.
 - Quanta is an independent project and is not connected with Obsidian.
 - The notes in the pictures and the demo are made up, and the AI's answers in them are examples.
-- The demo shows the real app. Waiting times are cut, and the frames around the devices are drawn.
+- The demo shows the real app at the size of a PC, a tablet and a phone. Waiting times are cut, and the frames around the devices are drawn.
