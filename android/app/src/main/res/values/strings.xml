@@ -21,15 +21,16 @@
     <string name="retry">Try again</string>
     <string name="change_server">Change server</string>
 
-    <string name="use_fingerprint">Use my fingerprint next time</string>
     <string name="fingerprint_sign_in">Sign in with fingerprint</string>
     <string name="fingerprint_turn_on">Turn on fingerprint sign-in</string>
+    <string name="fingerprint_password">Enter the password of %1$s once. It is kept on this device, encrypted, and only your fingerprint unlocks it.</string>
+    <string name="wrong_password">Wrong password.</string>
     <string name="fingerprint_unlock">Open Quanta</string>
     <string name="fingerprint_not_set_up">Add a fingerprint in the settings of this device first.</string>
-    <string name="fingerprint_not_on">Fingerprint sign-in was not turned on.</string>
-    <string name="fingerprint_failed">The fingerprint could not be used. Sign in with your password.</string>
-    <string name="fingerprint_useless">The fingerprints on this device have changed. Sign in with your password once.</string>
-    <string name="fingerprint_password_changed">The password of this account has changed. Sign in with the new one.</string>
+    <string name="fingerprint_not_on">Fingerprint sign-in is off now. Turn it on again in Settings → Account.</string>
+    <string name="fingerprint_failed">The fingerprint could not be used.</string>
+    <string name="fingerprint_useless">The fingerprints on this device have changed. Sign in with your password, then turn it on again in Settings → Account.</string>
+    <string name="fingerprint_password_changed">The password of this account has changed. Sign in with the new one, then turn the fingerprint on again in Settings → Account.</string>
     <string name="locked">Your notes are locked</string>
     <string name="unlock">Unlock with fingerprint</string>
     <string name="use_password">Use password</string>

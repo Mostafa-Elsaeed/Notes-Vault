@@ -224,7 +224,7 @@ have been tried and do. [What plugins can use](docs/integrations.md#community-pl
 
 **[Download quanta.apk](https://github.com/Mostafa-Elsaeed/Notes-Vault/raw/main/android/quanta.apk)** for Android 8 and newer, including
 Huawei tablets. Open it on the device, allow the installation, and enter your server's address, email and password. After that it opens
-your notes straight away, or after your **fingerprint** if you turn that on when signing in.
+your notes straight away, or after your **fingerprint** if you turn that on in *Settings → Account*.
 
 It needs a connection to your server. On other phones and tablets, use the browser and *Add to home screen*. The pictures show Quanta
 at the size of a phone.

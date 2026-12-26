@@ -196,17 +196,6 @@
                 android:textColorHint="@color/muted"
                 android:textSize="16sp" />
 
-            <CheckBox
-                android:id="@+id/use_fingerprint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:minHeight="48dp"
-                android:text="@string/use_fingerprint"
-                android:textColor="@color/text"
-                android:textSize="15sp"
-                android:visibility="gone" />
-
             <TextView
                 android:id="@+id/error"
                 android:layout_width="match_parent"

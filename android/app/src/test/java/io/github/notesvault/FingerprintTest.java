@@ -6,11 +6,12 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Looper;
 import android.view.View;
-import android.widget.CheckBox;
+import android.webkit.JsPromptResult;
 import android.widget.EditText;
 import android.widget.TextView;
 import java.net.InetAddress;
@@ -34,6 +35,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
+import org.robolectric.shadow.api.Shadow;
 
 /** The screens, with a stand-in for the sensor and the key store. The encryption is the real one. */
 @RunWith(RobolectricTestRunner.class)
@@ -147,13 +149,39 @@ public class FingerprintTest {
         idle();
     }
 
-    private void turnOn() throws Exception {
-        press(R.id.use_fingerprint);
+    /** What the web app does with its switch. */
+    private void flip(boolean on, String from) {
+        android.webkit.WebView web = app.get().web;
+        shadowOf(web).getWebChromeClient().onJsPrompt(web, from, "quanta-app:fingerprint-" + (on ? "on" : "off"), "a@example.test",
+                Shadow.newInstanceOf(JsPromptResult.class));
+        idle();
+    }
+
+    private void confirm(String secret) {
+        app.get().question.<EditText>findViewById(R.id.confirm_password).setText(secret);
+        app.get().question.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        idle();
+    }
+
+    private void signIn() throws Exception {
         type(password);
+        until("the notes", () -> app.get().web != null);
+        assertNull("not asked for without the switch", waiting);
+    }
+
+    private void turnOn() throws Exception {
+        signIn();
+        flip(true, url + "/");
+        confirm(password);
         until("the question for the finger", () -> waiting != null);
         finger();
-        assertEquals(url + "/", shadowOf(app.get().web).getLastLoadedUrl());
         assertTrue(app.get().fingerprint.isOn());
+        assertTold("on");
+    }
+
+    private void assertTold(String state) {
+        String script = shadowOf(app.get().web).getLastEvaluatedJavascript();
+        assertTrue(script, script.contains("{fingerprint:'" + state + "'}"));
     }
 
     private void signOut() {
@@ -172,27 +200,6 @@ public class FingerprintTest {
         finger();
         until("the notes", () -> app.get().web != null);
         assertFalse(shows(R.id.login));
-    }
-
-    @Test
-    public void isNotUsedWithoutTheTick() throws Exception {
-        type(password);
-        until("the notes", () -> app.get().web != null);
-        assertNull(waiting);
-        app.pause().stop().destroy();
-        launch();
-        assertFalse(shows(R.id.lock));
-        assertTrue(app.get().web != null);
-    }
-
-    @Test
-    public void cancellingSignsInWithoutIt() throws Exception {
-        press(R.id.use_fingerprint);
-        type(password);
-        until("the question for the finger", () -> waiting != null);
-        waiting.stopped(null);
-        assertTrue(app.get().web != null);
-        assertFalse(app.get().fingerprint.isOn());
     }
 
     @Test
@@ -270,25 +277,68 @@ public class FingerprintTest {
     }
 
     @Test
-    public void untickingForgetsAtOnce() throws Exception {
+    public void isOffAtFirst() throws Exception {
+        signIn();
+        app.pause().stop().destroy();
+        launch();
+        assertFalse(shows(R.id.lock));
+        assertTrue(app.get().web != null);
+    }
+
+    @Test
+    public void needsTheRightPassword() throws Exception {
+        signIn();
+        flip(true, url + "/");
+        confirm("Wrong-1!");
+        AlertDialog dialog = app.get().question;
+        until("the message", () -> dialog.findViewById(R.id.confirm_error).getVisibility() == View.VISIBLE);
+        assertNull(waiting);
+        assertFalse(app.get().fingerprint.isOn());
+        confirm(password);
+        until("the question for the finger", () -> waiting != null);
+        waiting.stopped(null);
+        assertFalse("nor without the finger", app.get().fingerprint.isOn());
+        assertTold("off");
+    }
+
+    @Test
+    public void theSwitchTurnsItOff() throws Exception {
         turnOn();
-        signOut();
-        assertTrue(this.<CheckBox>view(R.id.use_fingerprint).isChecked());
-        press(R.id.use_fingerprint);
+        flip(false, url + "/");
         assertFalse(settings().contains("sealed"));
         assertNull(key);
+        assertTold("off");
+        signOut();
         assertFalse(shows(R.id.fingerprint_sign_in));
     }
 
     @Test
-    public void saysWhenTheDeviceHasNone() {
+    public void otherSitesCannotSwitchIt() throws Exception {
+        turnOn();
+        flip(false, "https://evil.test/");
+        assertTrue(app.get().fingerprint.isOn());
+    }
+
+    @Test
+    public void staysOnWhenThePasswordIsTyped() throws Exception {
+        turnOn();
+        signOut();
+        type(password);
+        until("the question for the finger", () -> waiting != null);
+        finger();
+        assertTrue(app.get().fingerprint.isOn());
+        assertTrue(app.get().web != null);
+    }
+
+    @Test
+    public void saysWhenTheDeviceHasNone() throws Exception {
+        signIn();
         status = Fingerprint.Status.NOT_SET_UP;
-        press(R.id.use_fingerprint);
-        assertFalse(this.<CheckBox>view(R.id.use_fingerprint).isChecked());
-        assertTrue(shows(R.id.error));
-        app.pause().stop().destroy();
+        flip(true, url + "/");
+        assertNull(app.get().question);
+        assertTold("notSetUp");
         status = Fingerprint.Status.NONE;
-        launch();
-        assertFalse(shows(R.id.use_fingerprint));
+        app.pause().resume();
+        assertTold("none");
     }
 }

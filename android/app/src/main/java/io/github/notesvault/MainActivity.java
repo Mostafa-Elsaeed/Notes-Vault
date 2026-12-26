@@ -24,6 +24,7 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
+import android.webkit.JsPromptResult;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
@@ -34,7 +35,6 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -70,7 +70,6 @@ public class MainActivity extends Activity {
     private TextView testResult;
     private Button signIn;
     private Button create;
-    private CheckBox useFingerprint;
     private Button fingerprintSignIn;
     private View lock;
     private TextView lockMessage;
@@ -108,7 +107,6 @@ public class MainActivity extends Activity {
         testResult = findViewById(R.id.test_result);
         signIn = findViewById(R.id.sign_in);
         create = findViewById(R.id.create);
-        useFingerprint = findViewById(R.id.use_fingerprint);
         fingerprintSignIn = findViewById(R.id.fingerprint_sign_in);
         lock = findViewById(R.id.lock);
         lockMessage = findViewById(R.id.lock_message);
@@ -118,7 +116,6 @@ public class MainActivity extends Activity {
         test.setOnClickListener(v -> testServer());
         signIn.setOnClickListener(v -> connect(false));
         create.setOnClickListener(v -> connect(true));
-        useFingerprint.setOnClickListener(v -> fingerprintTicked());
         fingerprintSignIn.setOnClickListener(v -> signInWithFingerprint());
         findViewById(R.id.unlock).setOnClickListener(v -> unlock());
         findViewById(R.id.use_password).setOnClickListener(v -> showLogin(null));
@@ -229,7 +226,7 @@ public class MainActivity extends Activity {
     }
 
     private void busy(boolean busy) {
-        for (View v : new View[] {server, test, email, password, signIn, create, useFingerprint, fingerprintSignIn}) v.setEnabled(!busy);
+        for (View v : new View[] {server, test, email, password, signIn, create, fingerprintSignIn}) v.setEnabled(!busy);
         signIn.setAlpha(busy ? 0.6f : 1);
         signIn.setText(busy ? R.string.connecting : R.string.sign_in);
         test.setText(R.string.test);
@@ -296,7 +293,8 @@ public class MainActivity extends Activity {
             return;
         }
         remember(from, who, true);
-        if (secret == null || !useFingerprint.isChecked()) {
+        // It stays on, for the account and the password that were typed now.
+        if (secret == null || !fingerprint.isOn()) {
             open(from, "/");
             return;
         }
@@ -314,20 +312,88 @@ public class MainActivity extends Activity {
     // ---------- fingerprint ----------
 
     private void showFingerprint() {
-        useFingerprint.setVisibility(fingerprint.status() == Fingerprint.Status.NONE ? View.GONE : View.VISIBLE);
-        useFingerprint.setChecked(fingerprint.isOn());
         fingerprintSignIn.setVisibility(fingerprint.isOn() ? View.VISIBLE : View.GONE);
         hideFromRecents();
     }
 
-    private void fingerprintTicked() {
-        if (!useFingerprint.isChecked()) {
+    /** The switch in the settings of the web app. */
+    private void fingerprintSwitched(boolean on, String who) {
+        if (!on) {
             fingerprint.forget();
-            showFingerprint();
-        } else if (fingerprint.status() == Fingerprint.Status.NOT_SET_UP) {
-            useFingerprint.setChecked(false);
-            say(getString(R.string.fingerprint_not_set_up));
+            hideFromRecents();
+            tellPage();
+        } else if (fingerprint.status() == Fingerprint.Status.READY) {
+            askPassword(who);
+        } else {
+            tellPage();
+            Toast.makeText(this, R.string.fingerprint_not_set_up, Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** It is needed for signing in later, and the app does not have it. */
+    private void askPassword(String who) {
+        View content = getLayoutInflater().inflate(R.layout.password, null);
+        EditText input = content.findViewById(R.id.confirm_password);
+        TextView wrong = content.findViewById(R.id.confirm_error);
+        ((TextView) content.findViewById(R.id.confirm_text)).setText(getString(R.string.fingerprint_password, who));
+        String at = origin;
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.fingerprint_turn_on)
+                .setView(content)
+                .setPositiveButton(R.string.go_on, null)
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+        question = dialog;
+        Button next = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        // Set here, because the dialog closes by itself with a listener of the builder.
+        next.setOnClickListener(v -> {
+            String secret = input.getText().toString();
+            if (secret.isEmpty()) return;
+            wrong.setVisibility(View.GONE);
+            next.setEnabled(false);
+            background.execute(() -> {
+                String message = null;
+                try {
+                    ServerClient.signIn(at, who, secret);
+                } catch (ServerClient.Problem e) {
+                    message = e.kind == ServerClient.Kind.CREDENTIALS ? getString(R.string.wrong_password) : explain(e);
+                }
+                String result = message;
+                runOnUiThread(() -> {
+                    if (isDestroyed() || !dialog.isShowing()) return;
+                    if (result != null) {
+                        next.setEnabled(true);
+                        wrong.setText(result);
+                        wrong.setVisibility(View.VISIBLE);
+                        return;
+                    }
+                    dialog.dismiss();
+                    fingerprint.keep(new Fingerprint.Account(at, who, secret), () -> {
+                        if (isDestroyed()) return;
+                        hideFromRecents();
+                        tellPage();
+                    }, problem -> {
+                        if (isDestroyed()) return;
+                        tellPage();
+                        if (problem != null) Toast.makeText(this, problem, Toast.LENGTH_LONG).show();
+                    });
+                });
+            });
+        });
+        input.setOnEditorActionListener((v, action, event) -> {
+            if (action == EditorInfo.IME_ACTION_DONE) next.performClick();
+            return action == EditorInfo.IME_ACTION_DONE;
+        });
+        input.requestFocus();
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+    }
+
+    /** The settings of the web app show a switch when there is a sensor. */
+    private void tellPage() {
+        if (web == null || !isOurs(web.getUrl())) return;
+        Fingerprint.Status status = fingerprint.status();
+        String state = fingerprint.isOn() ? "on" : status == Fingerprint.Status.READY ? "off" : status == Fingerprint.Status.NOT_SET_UP ? "notSetUp" : "none";
+        web.evaluateJavascript("window.quantaApp={fingerprint:'" + state + "'};window.dispatchEvent(new Event('quanta:app'))", null);
     }
 
     private void signInWithFingerprint() {
@@ -360,6 +426,7 @@ public class MainActivity extends Activity {
     /** Covers the notes until the finger is recognised. The page behind stays as it is. */
     private void lock() {
         leaveFullScreen();
+        if (question != null) question.dismiss();
         login.setVisibility(View.GONE);
         webArea.setVisibility(View.INVISIBLE);
         lockMessage.setVisibility(View.GONE);
@@ -556,6 +623,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView view, String url) {
+            if (view == web) tellPage();
             matchBars();
             view.postDelayed(MainActivity.this::matchBars, 1500);
         }
@@ -579,6 +647,17 @@ public class MainActivity extends Activity {
     }
 
     private final class Chrome extends WebChromeClient {
+        @Override
+        public boolean onJsPrompt(WebView view, String url, String message, String value, JsPromptResult result) {
+            // How the page talks to the app; see androidApp.ts.
+            if (!message.startsWith("quanta-app:")) return false;
+            result.cancel();
+            if (view != web || !isOurs(url)) return true;
+            if (message.equals("quanta-app:fingerprint-on")) fingerprintSwitched(true, value);
+            if (message.equals("quanta-app:fingerprint-off")) fingerprintSwitched(false, value);
+            return true;
+        }
+
         @Override
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (files != null) files.onReceiveValue(null);
@@ -753,6 +832,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // A fingerprint may have been added in the device's settings.
+        tellPage();
         if (!askWhenShown || !isLocked()) return;
         askWhenShown = false;
         // The device refuses to ask for a window that is not there yet.

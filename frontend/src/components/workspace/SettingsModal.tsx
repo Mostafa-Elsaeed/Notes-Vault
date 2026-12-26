@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useScreen } from "@/lib/screen";
+import { setFingerprint, useFingerprint } from "@/lib/androidApp";
 import { api } from "@/lib/api";
 import { forgetChats } from "@/lib/chat";
 import { type FeatureId, isOn, useFeatures } from "@/lib/features";
@@ -336,6 +337,7 @@ function VaultSettings({ initialVaultId }: { initialVaultId?: string }) {
 function AccountSettings() {
   const ws = useWorkspace();
   const router = useRouter();
+  const fingerprint = useFingerprint();
   return (
     <>
       <h2>Account</h2>
@@ -351,6 +353,11 @@ function AccountSettings() {
           Log out
         </button>
       </Setting>
+      {fingerprint !== "none" && (
+        <Setting name="Fingerprint" description="Ask for your fingerprint when the app opens, and sign in with it. For this device only; your password is kept on it, encrypted.">
+          <Toggle label="Fingerprint" value={fingerprint === "on"} onChange={(on) => setFingerprint(on, ws.email)} />
+        </Setting>
+      )}
     </>
   );
 }
