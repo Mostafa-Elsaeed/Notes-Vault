@@ -158,7 +158,9 @@ installation. Install a newer one over the old one to update.
 
 - Without `http://` or `https://` in front of the address, the app tries HTTPS first and asks before it uses an unencrypted connection.
 - **Test connection** checks the address without signing in.
-- The password is not stored. The session is the same as in a browser: it ends after 14 days without use.
+- **Fingerprint:** tick *Use my fingerprint next time* when you sign in (Android 9 and newer, with a fingerprint set up on the device). The
+  app then asks for it when it opens, and after 5 minutes away. To turn it off, remove the tick on the sign-in screen.
+- The password is stored only for the fingerprint, encrypted with a key that the device releases after recognising it. The session is the same as in a browser: it ends after 14 days without use.
 - Signing out in the app brings the first screen back, where another server can be chosen.
 - The device needs a connection to the server; notes are not kept offline.
 - Pages are shown by the device's own *Android System WebView* (on Huawei, *HUAWEI WebView*), which should be version 111 or newer.
