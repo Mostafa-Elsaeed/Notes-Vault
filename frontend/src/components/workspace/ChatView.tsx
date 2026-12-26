@@ -9,12 +9,14 @@ import { type ChatPlace, useSettings } from "@/lib/settings";
 import { copyText } from "@/lib/shares";
 import { isMarkdown, stem } from "@/lib/vault/paths";
 import { useVaultSnapshot } from "./hooks";
+import { useFeature } from "@/lib/features";
 import { useWorkspace } from "./WorkspaceContext";
 
 /** Which sidebar has the chat; none when the admin turned AI off. */
 export function useChatPlace(): ChatPlace {
   const { chatPlace } = useSettings();
-  return useAiStatus()?.mode === "off" ? "hidden" : chatPlace;
+  const on = useFeature("chat");
+  return useAiStatus()?.mode === "off" || !on ? "hidden" : chatPlace;
 }
 
 /** The chat panel. Its place is set in Settings → AI. */

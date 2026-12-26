@@ -8,9 +8,8 @@ using NotesVault.Data;
 namespace NotesVault.Api.Ai;
 
 /// <summary>AI settings: the server's mode, the shared connection and each user's own.</summary>
-public class AiService(NotesDbContext db, ServerSettingsService settings, IConfiguration config, IDataProtectionProvider protection)
+public class AiService(NotesDbContext db, ServerSettingsService settings, IDataProtectionProvider protection)
 {
-	private const string ModeKey = "ai.mode";
 	private const string AllowCustomUrlKey = "ai.allowCustomUrl";
 
 	/// <summary>The id of the connection shared by everyone; a user's own has the user's id.</summary>
@@ -30,7 +29,7 @@ public class AiService(NotesDbContext db, ServerSettingsService settings, IConfi
 			throw new VaultException(VaultError.BadRequest, "Unknown AI mode.");
 		}
 
-		await settings.SetAsync(ModeKey, request.Mode!, ct);
+		await settings.SetAiModeAsync(request.Mode!, ct);
 		await settings.SetAsync(AllowCustomUrlKey, request.AllowCustomUrl ? "true" : "false", ct);
 		await db.SaveChangesAsync(ct);
 		return await GetAdminAsync(ct);
@@ -177,11 +176,7 @@ public class AiService(NotesDbContext db, ServerSettingsService settings, IConfi
 	private Task<AiConnection?> FindAsync(Guid id, CancellationToken ct) =>
 		db.AiConnections.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, ct);
 
-	private async Task<string> ModeAsync(CancellationToken ct)
-	{
-		var mode = await settings.GetValueAsync(ModeKey, ct) ?? config["Ai:Mode"]?.ToLowerInvariant();
-		return AiModes.All.Contains(mode) ? mode! : AiModes.Personal;
-	}
+	private Task<string> ModeAsync(CancellationToken ct) => settings.GetAiModeAsync(ct);
 
 	private async Task<bool> AllowCustomUrlAsync(CancellationToken ct) => await settings.GetValueAsync(AllowCustomUrlKey, ct) == "true";
 

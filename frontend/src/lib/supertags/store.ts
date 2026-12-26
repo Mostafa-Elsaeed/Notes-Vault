@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { ApiError } from "@/lib/api";
 import type { VaultStore } from "@/lib/vault/VaultStore";
+import { useFeature } from "@/lib/features";
 import { parseSupertags, type Supertag, SUPERTAGS_FILE, writeSupertags } from "./schema";
 
 // The supertags of the open vault. Another device's changes come with the vault's list of files.
@@ -17,12 +18,15 @@ function set(vaultId: string, list: Supertag[]) {
   for (const fn of listeners) fn();
 }
 
+/** None while the admin has them turned off. */
 export function useSupertags(vault: VaultStore) {
-  return useSyncExternalStore(
+  const on = useFeature("supertags");
+  const list = useSyncExternalStore(
     subscribe,
     useCallback(() => lists.get(vault.id) ?? NONE, [vault.id]),
     () => NONE,
   );
+  return on ? list : NONE;
 }
 
 /** Reads the list with the vault, and whenever its file changes. */

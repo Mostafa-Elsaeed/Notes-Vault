@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, LayoutList, Link2, ListPlus, ListTree, Messa
 import { useEffect, useMemo, useState } from "react";
 import { useAiStatus } from "@/lib/ai";
 import { api, type SearchHit } from "@/lib/api";
+import { useFeature } from "@/lib/features";
 import { readNow, useReading } from "@/lib/handwriting/reader";
 import { useSupertags } from "@/lib/supertags/store";
 import { parseLinktext } from "@/lib/vault/metadata";
@@ -88,8 +89,9 @@ export function SearchView({ query, setQuery }: { query: string; setQuery: (q: s
 function HandwritingState() {
   const ws = useWorkspace();
   const status = useAiStatus();
+  const on = useFeature("handwritingSearch");
   const { running, files, waiting, problem } = useReading();
-  if (!status || !files) return null;
+  if (!status || !files || !on) return null;
   if (!status.readHandwriting || !status.available) {
     if (status.mode === "off") return null;
     return (
@@ -129,6 +131,7 @@ export function TagsView() {
   const ws = useWorkspace();
   useVaultSnapshot(ws.vault);
   const supertags = useSupertags(ws.vault);
+  const on = useFeature("supertags");
   const isSuper = (tag: string) => supertags.some((s) => key(s.tag) === key(tag));
   const counts = ws.vault.getTags().map(([tag, count]): [string, number] => [tag.slice(1), count]);
   const unused = supertags.filter((s) => !counts.some(([tag]) => key(tag) === key(s.tag))).map((s): [string, number] => [s.tag, 0]);
@@ -138,17 +141,19 @@ export function TagsView() {
     e.preventDefault();
     e.stopPropagation();
     ws.showMenu(e, [
-      { title: "Open as a view", icon: <LayoutList size={16} />, onClick: () => ws.openTag(tag) },
+      ...(on ? [{ title: "Open as a view", icon: <LayoutList size={16} />, onClick: () => ws.openTag(tag) }] : []),
       { title: "Search for the tag", icon: <SearchIcon size={16} />, onClick: () => ws.showSearch(`tag:#${tag}`) },
-      { title: isSuper(tag) ? "Change fields…" : "Add fields (supertag)…", icon: <ListPlus size={16} />, onClick: () => ws.editSupertag(tag) },
+      ...(on ? [{ title: isSuper(tag) ? "Change fields…" : "Add fields (supertag)…", icon: <ListPlus size={16} />, onClick: () => ws.editSupertag(tag) }] : []),
     ]);
   };
 
   return (
     <div className="tag-pane">
-      <button className="tag-pane-new" onClick={() => ws.editSupertag(null)}>
-        <Plus size={16} /> New supertag
-      </button>
+      {on && (
+        <button className="tag-pane-new" onClick={() => ws.editSupertag(null)}>
+          <Plus size={16} /> New supertag
+        </button>
+      )}
       {tags.length === 0 && <div className="pane-empty">No tags found. Add #tags to your notes.</div>}
       {tags.map(([tag, count]) => (
         <div

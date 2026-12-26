@@ -19,13 +19,14 @@ function isAtTop(target: Element) {
  * Pulling the note down with a finger, from its top. `hint` is moved along with the finger; it gets the class is-ready
  * when letting go will do something. A pen writes, and never pulls.
  */
-export function usePullDown(area: string, hint: React.RefObject<HTMLElement | null>, done: () => void) {
+export function usePullDown(area: string, hint: React.RefObject<HTMLElement | null>, on: boolean, done: () => void) {
   const latest = useRef(done);
   useEffect(() => {
     latest.current = done;
   });
 
   useEffect(() => {
+    if (!on) return;
     let start: { id: number; x: number; y: number; at: number } | null = null;
     let pulled = 0;
 
@@ -85,5 +86,5 @@ export function usePullDown(area: string, hint: React.RefObject<HTMLElement | nu
       window.removeEventListener("touchend", up);
       window.removeEventListener("touchcancel", stop);
     };
-  }, [area, hint]);
+  }, [area, hint, on]);
 }

@@ -1,0 +1,22 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { FEATURE_GROUPS, isOn, setFeatures } from "./features";
+
+describe("features", () => {
+  beforeEach(() => setFeatures({}));
+
+  it("are on unless the server says otherwise", () => {
+    expect(isOn("whiteboards")).toBe(true);
+    setFeatures({ whiteboards: false, split: true });
+    expect([isOn("whiteboards"), isOn("split"), isOn("live")]).toEqual([false, true, true]);
+  });
+
+  it("that need AI are off without it", () => {
+    setFeatures({ ai: false, chat: true, handwritingSearch: true, voice: true });
+    expect([isOn("chat"), isOn("handwritingSearch"), isOn("voice")]).toEqual([false, false, true]);
+  });
+
+  it("are listed once each", () => {
+    const ids = FEATURE_GROUPS.flatMap((g) => g.features.map((f) => f.id as string));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});

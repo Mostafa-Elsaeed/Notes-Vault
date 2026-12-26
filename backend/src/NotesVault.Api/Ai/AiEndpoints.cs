@@ -68,7 +68,7 @@ public static class AiEndpoints
 			StreamAsync(AiPrompts.Build(body), http, svc, client, log)).RequireRateLimiting(RunPolicy);
 
 		ai.MapPost("/chat", (AiChatRequest body, HttpContext http, AiService svc, AiClient client, ILogger<AiClient> log) =>
-			StreamAsync(AiPrompts.BuildChat(body), http, svc, client, log)).RequireRateLimiting(RunPolicy);
+			StreamAsync(AiPrompts.BuildChat(body), http, svc, client, log)).RequireRateLimiting(RunPolicy).RequireFeature(Features.Chat);
 
 		var admin = app.MapGroup("/api/admin/ai").RequireAuthorization(Roles.AdminPolicy).WithTags("AI");
 

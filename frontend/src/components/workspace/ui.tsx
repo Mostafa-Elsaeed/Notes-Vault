@@ -205,9 +205,9 @@ export function Setting({ name, description, children }: { name: string; descrip
   );
 }
 
-export function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label?: string }) {
   return (
-    <div className={`checkbox-container${value ? " is-enabled" : ""}`} role="switch" aria-checked={value} onClick={() => onChange(!value)}>
+    <div className={`checkbox-container${value ? " is-enabled" : ""}`} role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)}>
       <input type="checkbox" checked={value} readOnly tabIndex={-1} />
     </div>
   );

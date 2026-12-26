@@ -50,7 +50,6 @@ public partial class VoiceService(NotesDbContext db, VaultService vaults, Server
 	/// <summary>How long an open app has to put the text into the note.</summary>
 	public static readonly TimeSpan Grace = TimeSpan.FromSeconds(45);
 
-	private const string EnabledKey = "voice.enabled";
 	private const string ModelKey = "voice.model";
 
 	private DateTime Now => time.GetUtcNow().UtcDateTime;
@@ -64,7 +63,7 @@ public partial class VoiceService(NotesDbContext db, VaultService vaults, Server
 	public async Task<VoiceStatusDto> GetStatusAsync(CancellationToken ct = default)
 	{
 		var model = await settings.GetValueAsync(ModelKey, ct);
-		return new VoiceStatusDto(await settings.GetValueAsync(EnabledKey, ct) != "false",
+		return new VoiceStatusDto(await settings.IsOnAsync(Features.Voice, ct),
 			SpeechModels.All.Any(m => m.Id == model) ? model! : SpeechModels.Default);
 	}
 
@@ -82,7 +81,7 @@ public partial class VoiceService(NotesDbContext db, VaultService vaults, Server
 			throw new VaultException(VaultError.BadRequest, "Unknown speech model.");
 		}
 
-		await settings.SetAsync(EnabledKey, request.Enabled ? "true" : "false", ct);
+		await settings.SetAsync(Features.Voice.Key, request.Enabled ? "true" : "false", ct);
 		await settings.SetAsync(ModelKey, request.Model!, ct);
 		await db.SaveChangesAsync(ct);
 		return await GetAdminAsync(ct);

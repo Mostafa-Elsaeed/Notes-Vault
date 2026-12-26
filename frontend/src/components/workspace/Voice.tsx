@@ -10,6 +10,7 @@ import { updateSettings, useSettings, type VoiceSettings, type VoiceTarget } fro
 import { type Backup, findBackups, holdBackup, readBackup, removeBackup } from "@/lib/voice/backup";
 import { convertToWav, serverCanRead } from "@/lib/voice/convert";
 import { addJob, cancelJob, editNote, followJobs, refreshVoiceStatus, retryJob, useVoiceJobs, useVoiceStatus } from "@/lib/voice/jobs";
+import { refreshFeatures } from "@/lib/features";
 import { append, besideRecording, canHoldText, clock, dailyNote, recordingName, RECORDINGS, removePlaceholder, soundExtension, waitingLine } from "@/lib/voice/notes";
 import {
   describeMicrophoneError,
@@ -433,7 +434,7 @@ export function AdminVoiceSettings() {
     if (!data) return;
     try {
       await api.admin.voice.save({ enabled: data.enabled, model: data.model, ...patch });
-      await refreshVoiceStatus();
+      await Promise.all([refreshVoiceStatus(), refreshFeatures()]);
     } catch (e) {
       ws.notice((e as Error).message);
     }

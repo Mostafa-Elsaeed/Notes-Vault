@@ -16,6 +16,7 @@ import {
   unavailableText,
   useAiStatus,
 } from "@/lib/ai";
+import { refreshFeatures, useFeature } from "@/lib/features";
 import { useReading } from "@/lib/handwriting/reader";
 import { parseMetadata } from "@/lib/vault/metadata";
 import { stem } from "@/lib/vault/paths";
@@ -270,6 +271,8 @@ function propose(action: AiAction, { note, selection }: AiSource, text: string, 
 export function AiSettings() {
   const { chatPlace } = useSettings();
   const status = useAiStatus();
+  const chatOn = useFeature("chat");
+  const readingOn = useFeature("handwritingSearch");
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     refreshAiStatus().catch((e: Error) => setError(e.message));
@@ -292,8 +295,8 @@ export function AiSettings() {
       {status?.mode === "personal" && (
         <ConnectionForm key={JSON.stringify(status.own)} current={status.own} allowCustomUrl={status.allowCustomUrl} client={api.ai} onChanged={refreshAiStatus} />
       )}
-      {status?.available && <HandwritingSetting on={status.readHandwriting} provider={status.provider === "custom" ? "your AI server" : AI_PROVIDERS[status.provider!].name} />}
-      {status && status.mode !== "off" && (
+      {status?.available && readingOn && <HandwritingSetting on={status.readHandwriting} provider={status.provider === "custom" ? "your AI server" : AI_PROVIDERS[status.provider!].name} />}
+      {status && status.mode !== "off" && chatOn && (
         <Setting name="Chat panel" description="Where the chat about your notes is, on this device. Its tab has a speech bubble icon.">
           <select className="dropdown" value={chatPlace} onChange={(e) => updateSettings({ chatPlace: e.target.value as ChatPlace })}>
             <option value="right">Right sidebar</option>
@@ -352,7 +355,7 @@ export function AdminAiSettings() {
   const { data, error, reload } = useLoad(api.admin.ai.get);
   const changed = async () => {
     reload();
-    await refreshAiStatus();
+    await Promise.all([refreshAiStatus(), refreshFeatures()]);
   };
   const save = async (update: { mode?: string; allowCustomUrl?: boolean }) => {
     if (!data) return;

@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using NotesVault.Api.Admin;
 using NotesVault.Data;
 
 namespace NotesVault.Api.Vaults;
@@ -9,7 +10,7 @@ namespace NotesVault.Api.Vaults;
 /// vaults owned by that user: a vault of someone else is reported as "not found", never as "forbidden",
 /// so ids of other users' vaults cannot be probed.
 /// </summary>
-public class VaultService(NotesDbContext db, TimeProvider time)
+public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsService settings)
 {
 	/// <summary>A new revision of a text file is kept at most this often while it is being edited.</summary>
 	public static readonly TimeSpan RevisionInterval = TimeSpan.FromMinutes(2);
@@ -373,7 +374,7 @@ public class VaultService(NotesDbContext db, TimeProvider time)
 			}
 		}
 
-		foreach (var hit in await SearchHandwritingAsync(files, needle, ct))
+		foreach (var hit in await settings.IsOnAsync(Features.HandwritingSearch, ct) ? await SearchHandwritingAsync(files, needle, ct) : [])
 		{
 			if (found.TryGetValue(hit.Path, out var known) ? known.Snippet is null : found.Count < 100)
 			{

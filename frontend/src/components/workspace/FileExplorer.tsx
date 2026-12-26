@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isBoard } from "@/lib/board/file";
+import { type FeatureId, isOn, useFeatures } from "@/lib/features";
 import { isPdf } from "@/lib/cite/place";
 import { inkPath } from "@/lib/pdf/files";
 import { basename, extension, isMarkdown, isSameOrInside, isSound, join, key, parentOf, stem } from "@/lib/vault/paths";
@@ -100,6 +101,7 @@ export function FileExplorer() {
       return next;
     });
 
+  const features = useFeatures();
   const startUpload = (folder: string) => {
     uploadFolder.current = folder;
     upload.current?.click();
@@ -163,10 +165,12 @@ export function FileExplorer() {
     openMenu(e, entry);
   };
 
+  const on = <T,>(id: FeatureId, item: T) => (isOn(id, features) ? [item] : []);
+
   const lockItems = (folder: string) => {
     const icon = { add: <Lock size={16} />, unlock: <LockOpen size={16} />, change: <KeyRound size={16} />, remove: <LockOpen size={16} /> };
     const ask = (kind: keyof typeof icon, title: string) => ({ title, icon: icon[kind], onClick: () => ws.setFolderLock({ kind, folder }) });
-    if (vault.canLock(folder)) return [ask("add", "Lock with passphrase…")];
+    if (vault.canLock(folder)) return on("lockedFolders", ask("add", "Lock with passphrase…"));
     if (vault.lockOf(folder) !== folder) return [];
     if (vault.isClosed(folder)) return [ask("unlock", "Unlock…")];
     return [
@@ -184,12 +188,12 @@ export function FileExplorer() {
     ws.showMenu(at, [
       ...(entry?.kind === "file"
         ? [{ title: "Open in new tab", icon: <SquareSplitHorizontal size={16} />, onClick: () => ws.openFile(entry.path, { newLeaf: true }) },
-           { title: "Open beside", icon: <Columns2 size={16} />, onClick: () => ws.openBeside(entry.path, ws.activeLeaf.id) }]
+           ...on("split", { title: "Open beside", icon: <Columns2 size={16} />, onClick: () => ws.openBeside(entry.path, ws.activeLeaf.id) })]
         : []),
       ...(note && !locked
-        ? [{ title: "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path: entry.path }) }]
+        ? on("sharing", { title: "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path: entry.path }) })
         : []),
-      ...(note
+      ...(note && isOn("history", features)
         ? [
             {
               title: "Version history",
@@ -210,7 +214,7 @@ export function FileExplorer() {
           ? []
           : [
               { title: "New note", icon: <FilePlus size={16} />, onClick: () => ws.newNote(folder) },
-              { title: "New whiteboard", icon: <PenTool size={16} />, onClick: () => ws.newBoard(folder) },
+              ...on("whiteboards", { title: "New whiteboard", icon: <PenTool size={16} />, onClick: () => ws.newBoard(folder) }),
               { title: "New folder", icon: <FolderPlus size={16} />, onClick: () => ws.newFolder(folder) },
               { title: "Upload attachment", icon: <Upload size={16} />, onClick: () => startUpload(folder) },
             ]),

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.StaticFiles;
+using NotesVault.Api.Admin;
 
 namespace NotesVault.Api.Vaults;
 
@@ -83,10 +84,10 @@ public static class VaultEndpoints
 		});
 
 		vault.MapGet("/revisions", (Guid vaultId, string? path, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
-			svc.ListRevisionsAsync(UserId(user), vaultId, path, ct));
+			svc.ListRevisionsAsync(UserId(user), vaultId, path, ct)).RequireFeature(Features.History);
 
 		vault.MapGet("/revisions/{revisionId:guid}", (Guid vaultId, Guid revisionId, ClaimsPrincipal user, VaultService svc,
-			CancellationToken ct) => svc.GetRevisionAsync(UserId(user), vaultId, revisionId, ct));
+			CancellationToken ct) => svc.GetRevisionAsync(UserId(user), vaultId, revisionId, ct)).RequireFeature(Features.History);
 
 		vault.MapGet("/search", (Guid vaultId, string? q, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
 			svc.SearchAsync(UserId(user), vaultId, q, ct));

@@ -91,7 +91,8 @@ public static class AuthSetup
 		// /register, /login (?useCookies=true), /refresh, /manage/info, ...
 		auth.MapIdentityApi<AppUser>();
 
-		auth.MapGet("/me", async (ClaimsPrincipal principal, UserManager<AppUser> users, TimeProvider time) =>
+		auth.MapGet("/me", async (ClaimsPrincipal principal, UserManager<AppUser> users, TimeProvider time,
+			ServerSettingsService settings, CancellationToken ct) =>
 		{
 			var user = await users.GetUserAsync(principal);
 			if (user is null)
@@ -112,6 +113,7 @@ public static class AuthSetup
 				id = user.Id,
 				email = user.Email,
 				isAdmin = await users.IsInRoleAsync(user, Roles.Admin),
+				features = await settings.GetFeaturesAsync(ct),
 			});
 		}).RequireAuthorization();
 
