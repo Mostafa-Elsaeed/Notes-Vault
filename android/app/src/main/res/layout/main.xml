@@ -196,6 +196,17 @@
                 android:textColorHint="@color/muted"
                 android:textSize="16sp" />
 
+            <CheckBox
+                android:id="@+id/use_fingerprint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:minHeight="48dp"
+                android:text="@string/use_fingerprint"
+                android:textColor="@color/text"
+                android:textSize="15sp"
+                android:visibility="gone" />
+
             <TextView
                 android:id="@+id/error"
                 android:layout_width="match_parent"
@@ -218,6 +229,19 @@
                 android:textSize="16sp" />
 
             <Button
+                android:id="@+id/fingerprint_sign_in"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/button_quiet"
+                android:text="@string/fingerprint_sign_in"
+                android:textAllCaps="false"
+                android:textColor="@color/link"
+                android:textSize="16sp"
+                android:visibility="gone" />
+
+            <Button
                 android:id="@+id/create"
                 style="?android:attr/borderlessButtonStyle"
                 android:layout_width="match_parent"
@@ -228,4 +252,66 @@
                 android:textColor="@color/link" />
         </LinearLayout>
     </ScrollView>
+
+    <LinearLayout
+        android:id="@+id/lock"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/background"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="144dp"
+            android:layout_height="144dp"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no"
+            android:src="@drawable/logo" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:accessibilityHeading="true"
+            android:text="@string/locked"
+            android:textColor="@color/text"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/lock_message"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:accessibilityLiveRegion="polite"
+            android:gravity="center"
+            android:textColor="@color/error"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/unlock"
+            android:layout_width="wrap_content"
+            android:layout_height="52dp"
+            android:layout_marginTop="24dp"
+            android:background="@drawable/button"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:text="@string/unlock"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/use_password"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/use_password"
+            android:textAllCaps="false"
+            android:textColor="@color/link" />
+    </LinearLayout>
 </FrameLayout>

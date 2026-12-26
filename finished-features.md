@@ -224,7 +224,12 @@ stylus.
 
 - An APK ([`android/quanta.apk`](android/quanta.apk)) whose first screen asks for the server address, email and password. It can also create an account, or start the setup of a new server.
 - **Test connection** says whether a Quanta server answers at the address, and whether the connection is encrypted.
-- It stays signed in and opens the notes straight away the next time. The password is never stored.
+- It stays signed in and opens the notes straight away the next time. The password is stored only for fingerprint sign-in, and encrypted.
+- **Fingerprint sign-in** (Android 9 and newer): tick *Use my fingerprint next time* when signing in. The app then asks for the
+  fingerprint when it opens, and after 5 minutes away, and can sign in with it after signing out.
+  - The password is encrypted with a key that stays in the device's key store and works only with a recognised fingerprint. Adding a
+    fingerprint to the device makes the key useless, and the password is needed once.
+  - The password always works too. Removing the tick on the sign-in screen deletes what was stored.
 - Finds out by itself whether the server uses HTTPS, and asks before a password goes over an unencrypted connection.
 - Pen pressure, choosing files, saving files to the device, voice notes and full screen work as in the browser.
 - The back button closes what is open, then goes to the note before, then leaves the app.
@@ -357,7 +362,7 @@ stylus.
   - live updates between open apps
 - 183 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
   what a public page shows, how versions are compared and how AI answers are put into a note.
-- 7 tests of the Android app's sign-in.
+- 17 tests of the Android app's sign-in, 10 of them for the fingerprint, with a stand-in for the sensor.
 - GitHub Actions:
   - runs the backend and frontend tests, type-check and lint
   - builds the image

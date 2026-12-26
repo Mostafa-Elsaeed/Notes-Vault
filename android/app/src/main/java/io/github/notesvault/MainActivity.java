@@ -14,6 +14,7 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -33,6 +34,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -43,13 +45,15 @@ import java.util.concurrent.Executors;
 
 /**
  * The sign-in screen, and behind it the web app of the chosen server. Kept on the device: the server, the email, and the
- * session's cookie. Never the password.
+ * session's cookie. The password only when the user wants to sign in with a fingerprint, see {@link Fingerprint}.
  */
-public final class MainActivity extends Activity {
+public class MainActivity extends Activity {
     private static final int FILES = 1;
     private static final int MICROPHONE = 2;
     /** The oldest browser engine that the web app is made for */
     private static final int WEBVIEW_WANTED = 111;
+    /** With a fingerprint turned on, the app asks for it again after this time out of sight. */
+    private static final long AWAY_MS = 5 * 60_000;
 
     private final ExecutorService background = Executors.newSingleThreadExecutor();
     private SharedPreferences settings;
@@ -66,6 +70,16 @@ public final class MainActivity extends Activity {
     private TextView testResult;
     private Button signIn;
     private Button create;
+    private CheckBox useFingerprint;
+    private Button fingerprintSignIn;
+    private View lock;
+    private TextView lockMessage;
+
+    Fingerprint fingerprint;
+    /** The device asks for the finger by itself only once, and after that with the button. */
+    private boolean askWhenShown;
+    private boolean asking;
+    private long leftAt = -1;
 
     WebView web;
     AlertDialog question;
@@ -81,6 +95,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         settings = getSharedPreferences("app", MODE_PRIVATE);
         downloads = new Downloads(this, background, state);
+        fingerprint = newFingerprint();
         setContentView(R.layout.main);
         login = findViewById(R.id.login);
         problem = findViewById(R.id.problem);
@@ -93,12 +108,20 @@ public final class MainActivity extends Activity {
         testResult = findViewById(R.id.test_result);
         signIn = findViewById(R.id.sign_in);
         create = findViewById(R.id.create);
+        useFingerprint = findViewById(R.id.use_fingerprint);
+        fingerprintSignIn = findViewById(R.id.fingerprint_sign_in);
+        lock = findViewById(R.id.lock);
+        lockMessage = findViewById(R.id.lock_message);
 
         findViewById(R.id.root).setOnApplyWindowInsetsListener((view, insets) -> keepClear(view, insets));
         fitForm();
         test.setOnClickListener(v -> testServer());
         signIn.setOnClickListener(v -> connect(false));
         create.setOnClickListener(v -> connect(true));
+        useFingerprint.setOnClickListener(v -> fingerprintTicked());
+        fingerprintSignIn.setOnClickListener(v -> signInWithFingerprint());
+        findViewById(R.id.unlock).setOnClickListener(v -> unlock());
+        findViewById(R.id.use_password).setOnClickListener(v -> showLogin(null));
         password.setOnEditorActionListener((v, action, event) -> {
             if (action != EditorInfo.IME_ACTION_GO && (event == null || event.getAction() != KeyEvent.ACTION_DOWN)) return false;
             connect(false);
@@ -109,8 +132,13 @@ public final class MainActivity extends Activity {
 
         server.setText(settings.getString("server", ""));
         email.setText(settings.getString("email", ""));
-        if (settings.getBoolean("signedIn", false)) open(settings.getString("server", ""), "/");
-        else showLogin(null);
+        if (!settings.getBoolean("signedIn", false)) showLogin(null);
+        else if (fingerprint.isOn()) lock();
+        else open(settings.getString("server", ""), "/");
+    }
+
+    Fingerprint newFingerprint() {
+        return new Fingerprint(this, settings);
     }
 
     /** The bars of the system and the keyboard must not cover anything. */
@@ -144,7 +172,9 @@ public final class MainActivity extends Activity {
         settings.edit().putBoolean("signedIn", false).apply();
         closeWeb();
         problem.setVisibility(View.GONE);
+        lock.setVisibility(View.GONE);
         login.setVisibility(View.VISIBLE);
+        showFingerprint();
         password.setText("");
         testResult.setVisibility(View.GONE);
         paint(getColor(R.color.background));
@@ -199,7 +229,7 @@ public final class MainActivity extends Activity {
     }
 
     private void busy(boolean busy) {
-        for (View v : new View[] {server, test, email, password, signIn, create}) v.setEnabled(!busy);
+        for (View v : new View[] {server, test, email, password, signIn, create, useFingerprint, fingerprintSignIn}) v.setEnabled(!busy);
         signIn.setAlpha(busy ? 0.6f : 1);
         signIn.setText(busy ? R.string.connecting : R.string.sign_in);
         test.setText(R.string.test);
@@ -248,11 +278,12 @@ public final class MainActivity extends Activity {
         work(() -> {
             if (newAccount) ServerClient.register(found.origin, who, secret);
             List<String> cookies = ServerClient.signIn(found.origin, who, secret);
-            runOnUiThread(() -> signedIn(found.origin, who, cookies));
+            runOnUiThread(() -> signedIn(found.origin, who, secret, cookies));
         });
     }
 
-    private void signedIn(String from, String who, List<String> cookies) {
+    /** "secret" is null when the fingerprint already gave it. */
+    private void signedIn(String from, String who, String secret, List<String> cookies) {
         if (isDestroyed()) return;
         CookieManager jar = CookieManager.getInstance();
         jar.setAcceptCookie(true);
@@ -265,7 +296,111 @@ public final class MainActivity extends Activity {
             return;
         }
         remember(from, who, true);
-        open(from, "/");
+        if (secret == null || !useFingerprint.isChecked()) {
+            open(from, "/");
+            return;
+        }
+        fingerprint.keep(new Fingerprint.Account(from, who, secret), () -> {
+            if (isDestroyed()) return;
+            hideFromRecents();
+            open(from, "/");
+        }, message -> {
+            if (isDestroyed()) return;
+            Toast.makeText(this, message == null ? getString(R.string.fingerprint_not_on) : message, Toast.LENGTH_LONG).show();
+            open(from, "/");
+        });
+    }
+
+    // ---------- fingerprint ----------
+
+    private void showFingerprint() {
+        useFingerprint.setVisibility(fingerprint.status() == Fingerprint.Status.NONE ? View.GONE : View.VISIBLE);
+        useFingerprint.setChecked(fingerprint.isOn());
+        fingerprintSignIn.setVisibility(fingerprint.isOn() ? View.VISIBLE : View.GONE);
+        hideFromRecents();
+    }
+
+    private void fingerprintTicked() {
+        if (!useFingerprint.isChecked()) {
+            fingerprint.forget();
+            showFingerprint();
+        } else if (fingerprint.status() == Fingerprint.Status.NOT_SET_UP) {
+            useFingerprint.setChecked(false);
+            say(getString(R.string.fingerprint_not_set_up));
+        }
+    }
+
+    private void signInWithFingerprint() {
+        say(null);
+        testResult.setVisibility(View.GONE);
+        busy(true);
+        fingerprint.open(R.string.fingerprint_sign_in, account -> {
+            if (isDestroyed()) return;
+            work(() -> {
+                try {
+                    List<String> cookies = ServerClient.signIn(account.server, account.email, account.password);
+                    runOnUiThread(() -> signedIn(account.server, account.email, null, cookies));
+                } catch (ServerClient.Problem e) {
+                    if (e.kind != ServerClient.Kind.CREDENTIALS) throw e;
+                    // The password was changed since.
+                    runOnUiThread(() -> {
+                        if (isDestroyed()) return;
+                        fingerprint.forget();
+                        showLogin(getString(R.string.fingerprint_password_changed));
+                    });
+                }
+            });
+        }, message -> {
+            if (isDestroyed()) return;
+            busy(false);
+            say(message);
+        }, () -> showLogin(getString(R.string.fingerprint_useless)));
+    }
+
+    /** Covers the notes until the finger is recognised. The page behind stays as it is. */
+    private void lock() {
+        leaveFullScreen();
+        login.setVisibility(View.GONE);
+        webArea.setVisibility(View.INVISIBLE);
+        lockMessage.setVisibility(View.GONE);
+        lock.setVisibility(View.VISIBLE);
+        paint(getColor(R.color.background));
+        hideFromRecents();
+        askWhenShown = true;
+    }
+
+    private boolean isLocked() {
+        return lock.getVisibility() == View.VISIBLE;
+    }
+
+    private void unlock() {
+        if (asking) return;
+        asking = true;
+        lockMessage.setVisibility(View.GONE);
+        fingerprint.open(R.string.fingerprint_unlock, account -> {
+            asking = false;
+            if (isDestroyed() || !isLocked()) return;
+            lock.setVisibility(View.GONE);
+            if (web == null) {
+                open(settings.getString("server", ""), "/");
+            } else {
+                webArea.setVisibility(View.VISIBLE);
+                matchBars();
+            }
+        }, message -> {
+            asking = false;
+            if (isDestroyed() || message == null) return;
+            lockMessage.setText(message);
+            lockMessage.setVisibility(View.VISIBLE);
+        }, () -> {
+            asking = false;
+            showLogin(getString(R.string.fingerprint_useless));
+        });
+    }
+
+    /** The list of recent apps shows no picture of the notes when they are behind a fingerprint. */
+    private void hideFromRecents() {
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!fingerprint.isOn());
     }
 
     private void remember(String from, String who, boolean signedIn) {
@@ -524,11 +659,11 @@ public final class MainActivity extends Activity {
 
     /** Gives the system's bars the colour of the theme that is chosen in the web app. */
     private void matchBars() {
-        if (web == null || origin == null || problem.getVisibility() == View.VISIBLE) return;
+        if (web == null || origin == null || isLocked() || problem.getVisibility() == View.VISIBLE) return;
         web.evaluateJavascript("(function(){var c=getComputedStyle(document.body).backgroundColor.match(/[\\d.]+/g);"
                 + "return c&&c.length==3?c.map(Number).map(Math.round).join():''})()", answer -> {
             String[] rgb = Downloads.text(answer).split(",");
-            if (rgb.length == 3 && origin != null) paint(Color.rgb(Integer.parseInt(rgb[0]), Integer.parseInt(rgb[1]), Integer.parseInt(rgb[2])));
+            if (rgb.length == 3 && origin != null && !isLocked()) paint(Color.rgb(Integer.parseInt(rgb[0]), Integer.parseInt(rgb[1]), Integer.parseInt(rgb[2])));
         });
     }
 
@@ -590,7 +725,7 @@ public final class MainActivity extends Activity {
     public void onBackPressed() {
         if (fullScreen != null) {
             leaveFullScreen();
-        } else if (web == null || problem.getVisibility() == View.VISIBLE) {
+        } else if (web == null || isLocked() || problem.getVisibility() == View.VISIBLE) {
             moveTaskToBack(true);
         } else {
             // The page closes what is open, or goes to the note before. When there is nothing to go back to, the app does.
@@ -607,8 +742,27 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        // Also counts the time that the device sleeps.
+        boolean longAway = leftAt >= 0 && SystemClock.elapsedRealtime() - leftAt >= AWAY_MS;
+        leftAt = -1;
+        if (longAway && origin != null && fingerprint.isOn() && !isLocked()) lock();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!askWhenShown || !isLocked()) return;
+        askWhenShown = false;
+        // The device refuses to ask for a window that is not there yet.
+        lock.post(this::unlock);
+    }
+
+    @Override
     protected void onStop() {
         super.onStop();
+        leftAt = SystemClock.elapsedRealtime();
         // The session is renewed while the app is used.
         CookieManager.getInstance().flush();
     }
