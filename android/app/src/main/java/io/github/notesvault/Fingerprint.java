@@ -62,10 +62,10 @@ class Fingerprint {
     }
 
     Status status() {
-        if (Build.VERSION.SDK_INT < 28) return Status.NONE;
-        if (Build.VERSION.SDK_INT == 28) {
+        if (Build.VERSION.SDK_INT < 29) {
             // Whether one is set up shows when the key is made.
-            return activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_FINGERPRINT) ? Status.READY : Status.NONE;
+            boolean has = Build.VERSION.SDK_INT == 28 && activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_FINGERPRINT);
+            return has ? Status.READY : Status.NONE;
         }
         BiometricManager manager = activity.getSystemService(BiometricManager.class);
         if (manager == null) return Status.NONE;
