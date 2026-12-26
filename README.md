@@ -2,23 +2,27 @@
 
 **Quanta is a self-hosted, multi-user markdown knowledge base inspired by [Obsidian](https://obsidian.md).**
 
-It runs on your own server and opens in any browser, or as an Android app. Your notes stay plain Markdown with `[[links]]`
-and `#tags`. Around them are the tools you would otherwise need several apps for: a whiteboard for a stylus, a PDF reader,
-a web clipper, voice notes, and an AI that you choose yourself, which can also run on your own machine.
+Write on your PC, draw on your tablet, and add a thought from your phone. Everything is in one place, on a server that belongs to
+you, and your notes stay plain Markdown.
 
 [![Tests and image](https://github.com/Mostafa-Elsaeed/Notes-Vault/actions/workflows/docker.yml/badge.svg?branch=main)](https://github.com/Mostafa-Elsaeed/Notes-Vault/actions/workflows/docker.yml)
 
-**[Quick start](#quick-start)** · **[Features](#features)** · **[Android app](#android-app)** · **[Documentation](#documentation)** · **[Download the APK](https://github.com/Mostafa-Elsaeed/Notes-Vault/raw/main/android/quanta.apk)**
+**[Quick start](#quick-start)** · **[Features](#features)** · **[Compare](#how-it-compares)** · **[Android app](#android-app)** · **[Documentation](#documentation)** · **[Download the APK](https://github.com/Mostafa-Elsaeed/Notes-Vault/raw/main/android/quanta.apk)**
 
-![The workspace: files on the left, a note in the editor, its backlinks on the right](docs/screenshots/workspace.webp)
+![Demo of all features: writing and linking notes, tag views, version history, whiteboard, PDFs, quotes, web clipper, voice notes, AI, live updates, sharing, locked folders, sync, plugins and the admin panel](docs/screenshots/demo.gif)
 
-## Why Quanta
+<p align="center"><sub>All features in a minute and a half. It starts again by itself.</sub></p>
 
-- **Your data, your server.** One Docker container, with SQLite or PostgreSQL. It runs on a small VPS or a Raspberry Pi.
-- **For several people.** Everyone has their own account and vaults. An admin manages users and decides which features are on.
-- **On every device at once.** A change appears on your other devices within about a second, and typing on two of them is merged.
-- **No lock-in.** Notes are Markdown, boards are Excalidraw files, and a vault can sync with a GitHub repository that Obsidian opens too.
-- **Private where it matters.** Folders can be encrypted in the browser, so that the server never sees their text.
+## Who it is for
+
+| | |
+| --- | --- |
+| **Students and researchers** | Read PDFs and web pages next to your notes, and quote them with a link back to the exact place. |
+| **People who write by hand** | A pen with pressure on whiteboards and PDFs. The resting hand is ignored. |
+| **Families and small teams** | One server, with an account and private vaults for each person. |
+| **People who want their data at home** | One Docker container on a small server or a Raspberry Pi. Notes can sync with GitHub and open in Obsidian. |
+
+![The same vault on a PC, a tablet and a phone](docs/screenshots/devices.webp)
 
 ## Quick start
 
@@ -56,25 +60,6 @@ To update: `docker compose pull && docker compose up -d`.
 
 ## Features
 
-| Write | Collect | Organise | Connect and run |
-| --- | --- | --- | --- |
-| [Editor and reading view](#editor-and-reading-view) | [Research and cite](#research-and-cite) | [Links and search](#links-and-search) | [Live updates](#live-updates) |
-| [Whiteboard](#whiteboard) | [Web clipper](#web-clipper) | [Supertags and views](#supertags-and-views) | [Public sharing](#public-sharing) |
-| [Writing on PDFs](#writing-on-pdfs) | [Voice notes](#voice-notes) | [Version history](#version-history) | [GitHub sync and linked servers](#github-sync-and-linked-servers) |
-| [AI on a note](#ai-on-a-note) | [AI chat](#ai-chat) | [Encrypted locked folders](#encrypted-locked-folders) | [Accounts and administration](#accounts-and-administration) |
-
-Two more extend it: [connected AI apps](#connected-ai-apps) and [community plugins](#community-plugins). Every detail is in the
-[full list of features](finished-features.md).
-
-### Editor and reading view
-
-- **Live preview:** the Markdown signs disappear except where your cursor is. A source mode is there too.
-- `[[` suggests your notes while you type. Paste or drop an image to add it.
-- The **reading view** shows embedded notes and images, callouts, tasks, tables, `==highlights==` and tags.
-- Tabs, two sidebars you can resize, dark and light theme, and an accent colour of your choice.
-
-![A note in reading view, with fields, a picture, a callout and tasks, in the light theme](docs/screenshots/reading.webp)
-
 ### Links and search
 
 - **Backlinks**, also for mentions that are not linked yet, outgoing links, an outline and a list of tags beside each note.
@@ -108,13 +93,6 @@ An endless page to write and draw on, made for tablets with a stylus.
 
 ![A whiteboard with shapes, arrows and handwriting](docs/screenshots/whiteboard.webp)
 
-### Writing on PDFs
-
-The same pen writes on the pages of a PDF. The PDF itself is never changed, because the ink is kept in a file beside it. To send or
-print the result, save it as a normal PDF with the handwriting in it.
-
-![A PDF with a highlighted line and notes drawn with a pen](docs/screenshots/pdf-ink.webp)
-
 ### Research and cite
 
 Open a PDF or a saved web page next to a note. Select a passage and press **Quote**: it goes into the note with a **link back to the
@@ -122,24 +100,7 @@ exact place**, and is highlighted in the source. A click on either one leads to 
 
 ![A PDF with a highlighted passage, and beside it the note with the quote and its source](docs/screenshots/cite.webp)
 
-### Web clipper
-
-Paste an address, and choose what to keep:
-
-- **Article:** the text and images as a note, without menus and ads.
-- **Full page:** the page with its own design in one file, which still opens when the site is gone.
-- **Live view:** the real site inside the app, with a saved copy for when it is down.
-
-![A saved web page with its own design, and the switch between the saved copy and the live site](docs/screenshots/saved-page.webp)
-
-### Voice notes
-
-Record while you go on working, and get the text in your note. The speech model (Whisper) **runs on your server**, so the
-sound goes to no other company. Speakers can be told apart, and with an AI set up you also get takeaways and action items.
-
-![Recording a voice note while a meeting note is open](docs/screenshots/voice.webp)
-
-### AI on a note
+### Your own AI
 
 Summarize, find action items, suggest tags, fix spelling, or rewrite with your own instruction. **You see every change first**, as added
 and removed lines, and nothing is saved until you accept it.
@@ -149,28 +110,77 @@ everyone adds their own.
 
 ![A summary by the AI, shown as added lines with the buttons Accept and Reject](docs/screenshots/ai.webp)
 
-### AI chat
-
-Ask questions about your notes in the sidebar. The answers link to the notes they come from, and you can see which notes were sent.
-The chat cannot change anything.
+In the **AI chat** you ask questions about your notes. The answers link to the notes they come from, and you can see which notes were
+sent. The chat cannot change anything.
 
 ![The AI chat answers a question and links to two notes](docs/screenshots/chat.webp)
 
-### Connected AI apps
+### Live updates
 
-Quanta is an [MCP](https://modelcontextprotocol.io) server: **Claude**, **Claude Code**, **Cursor** and others can search and read a
-vault with the subscription you have there. They can suggest edits, which wait until you accept them. Each key opens one vault.
-[How to connect an app](docs/integrations.md#connected-ai-apps)
+- Notes, boards and folders change on all your open devices within about a second.
+- When you type in the same note on two devices, both texts are brought together word by word.
+- What could not be saved without a connection is saved and merged when it is back, as long as the page stays open.
 
-![Creating a key for a connected AI app](docs/screenshots/apps.webp)
+### And more
 
-### Version history
+Click on a line to open it. Every detail is in the [full list of features](finished-features.md).
+
+<details>
+<summary><b>Editor and reading view</b>: live preview, callouts, tasks, themes</summary>
+
+- **Live preview:** the Markdown signs disappear except where your cursor is. A source mode is there too.
+- `[[` suggests your notes while you type. Paste or drop an image to add it.
+- The **reading view** shows embedded notes and images, callouts, tasks, tables, `==highlights==` and tags.
+- Tabs, two sidebars you can resize, dark and light theme, and an accent colour of your choice.
+
+![A note in reading view, with fields, a picture, a callout and tasks, in the light theme](docs/screenshots/reading.webp)
+
+</details>
+
+<details>
+<summary><b>Writing on PDFs</b>: the same pen, on the pages of a PDF</summary>
+
+The same pen writes on the pages of a PDF. The PDF itself is never changed, because the ink is kept in a file beside it. To send or
+print the result, save it as a normal PDF with the handwriting in it.
+
+![A PDF with a highlighted line and notes drawn with a pen](docs/screenshots/pdf-ink.webp)
+
+</details>
+
+<details>
+<summary><b>Web clipper</b>: keep an article, or the whole page with its design</summary>
+
+Paste an address, and choose what to keep:
+
+- **Article:** the text and images as a note, without menus and ads.
+- **Full page:** the page with its own design in one file, which still opens when the site is gone.
+- **Live view:** the real site inside the app, with a saved copy for when it is down.
+
+![A saved web page with its own design, and the switch between the saved copy and the live site](docs/screenshots/saved-page.webp)
+
+</details>
+
+<details>
+<summary><b>Voice notes</b>: speak, and get the text in your note</summary>
+
+Record while you go on working, and get the text in your note. The speech model (Whisper) **runs on your server**, so the
+sound goes to no other company. Speakers can be told apart, and with an AI set up you also get takeaways and action items.
+
+![Recording a voice note while a meeting note is open](docs/screenshots/voice.webp)
+
+</details>
+
+<details>
+<summary><b>Version history</b>: see and restore how a note was</summary>
 
 Drag a slider to see a note as it was, or what has changed since. Any version can be restored, and the text it replaces is kept too.
 
 ![The version slider above a note, with the changed lines in red and green](docs/screenshots/history.webp)
 
-### Encrypted locked folders
+</details>
+
+<details>
+<summary><b>Encrypted locked folders</b>: files that even the server cannot read</summary>
 
 Lock a folder with a passphrase, and its files are encrypted **in your browser** (XChaCha20-Poly1305). The server, its database and
 a linked GitHub repository only get the encrypted files. File names, sizes and dates stay visible.
@@ -180,20 +190,20 @@ a linked GitHub repository only get the encrypted files. File names, sizes and d
 
 ![Locking a folder with a passphrase](docs/screenshots/lock.webp)
 
-### Live updates
+</details>
 
-- Notes, boards and folders change on all your open devices within about a second.
-- When you type in the same note on two devices, both texts are brought together word by word.
-- What could not be saved without a connection is saved and merged when it is back, as long as the page stays open.
-
-### Public sharing
+<details>
+<summary><b>Public sharing</b>: one note as a web page</summary>
 
 Turn one note into a read-only web page, open to anyone with the link or protected with a password. Only this note and its images can
 be seen, and you can end the link at any time.
 
 ![A shared note as visitors see it](docs/screenshots/share.webp)
 
-### GitHub sync and linked servers
+</details>
+
+<details>
+<summary><b>GitHub sync and linked servers</b>: keep copies in step</summary>
 
 - **GitHub sync:** link a vault to a repository, in both directions. It works together with the Obsidian Git plugin, so the same notes
   open in Obsidian on your laptop. [Setting it up](docs/integrations.md#github-sync)
@@ -204,13 +214,30 @@ If a note changed on both sides, both versions are kept.
 
 ![Linking another Quanta server in the settings](docs/screenshots/servers.webp)
 
-### Community plugins
+</details>
+
+<details>
+<summary><b>Connected AI apps</b>: Claude, Cursor and others can read a vault</summary>
+
+Quanta is an [MCP](https://modelcontextprotocol.io) server: **Claude**, **Claude Code**, **Cursor** and others can search and read a
+vault with the subscription you have there. They can suggest edits, which wait until you accept them. Each key opens one vault.
+[How to connect an app](docs/integrations.md#connected-ai-apps)
+
+![Creating a key for a connected AI app](docs/screenshots/apps.webp)
+
+</details>
+
+<details>
+<summary><b>Community plugins</b>: from Obsidian's directory</summary>
 
 Browse Obsidian's plugin directory and install a plugin with one click. It runs in the browser, on a rebuilt version of Obsidian's
 plugin API. Plugins that need the desktop app do not work. Calendar, Natural Language Dates, Admonition and Reading Time
 have been tried and do. [What plugins can use](docs/integrations.md#community-plugins)
 
-### Accounts and administration
+</details>
+
+<details>
+<summary><b>Accounts and administration</b>: users, storage and a switch for every larger feature</summary>
 
 - Each user has their own vaults, which no other user can open. Sign-ups can be closed.
 - The admin sees users, storage and versions, and can disable accounts or reset passwords.
@@ -220,11 +247,32 @@ have been tried and do. [What plugins can use](docs/integrations.md#community-pl
 | --- | --- |
 | ![The admin's overview with users, vaults and storage](docs/screenshots/admin.webp) | ![Switches for each feature in the server settings](docs/screenshots/features.webp) |
 
+</details>
+
+## How it compares
+
+Each of these is a good app. This is where they differ:
+
+| | **Quanta** | **Obsidian** | **Notion** | **Joplin** |
+| --- | --- | --- | --- | --- |
+| Where notes are kept | On your server | As files on your devices | In Notion's cloud | On your devices |
+| Sync between devices | Included | [Paid add-on](https://obsidian.md/pricing), or your own solution | Included | Through a cloud you choose, or your own server |
+| Works without a connection | **No** | Yes | [In its apps](https://www.notion.com/help/use-pages-offline), for downloaded pages | Yes |
+| In the browser | Yes | No | Yes | [Yes](https://joplinapp.org/help/apps/web) |
+| Apps | Android | PC, Android, iPhone, iPad | PC, Android, iPhone, iPad | PC, Android, iPhone, iPad |
+| End-to-end encryption | For the folders you lock | [With its paid sync](https://obsidian.md/sync) | No | Can be turned on |
+| Source code | Public, licence not chosen yet | Closed | Closed | [Open, AGPL](https://github.com/laurent22/joplin/blob/dev/LICENSE) |
+
+**Choose another one if** you often work without a connection, need an iPhone app, or want an app that many people have used for years:
+Quanta is young. **Choose Quanta if** you want everything on your own server, in any browser, with a pen and an AI of your choice.
+
+<sub>Checked in December 2026. If something is no longer right, please open an issue.</sub>
+
 ## Android app
 
 **[Download quanta.apk](https://github.com/Mostafa-Elsaeed/Notes-Vault/raw/main/android/quanta.apk)** for Android 8 and newer, including
 Huawei tablets. Open it on the device, allow the installation, and enter your server's address, email and password. After that it opens
-your notes straight away, or after your **fingerprint** if you turn that on when signing in.
+your notes straight away, or after your **fingerprint** if you turn that on in *Settings → Account*.
 
 It needs a connection to your server. On other phones and tablets, use the browser and *Add to home screen*. The pictures show Quanta
 at the size of a phone.
@@ -256,4 +304,5 @@ are kept in a database takes ideas from [Trilium](https://github.com/TriliumNext
 - Quanta was called *Notes Vault* before. The Docker image, the repository and some settings still have the name `notes-vault`, so
   existing servers update as usual.
 - Quanta is an independent project and is not connected with Obsidian.
-- The notes in the pictures are made up, and the AI's answers in them are examples.
+- The notes in the pictures and the demo are made up, and the AI's answers in them are examples.
+- The demo shows the real app at the size of a PC, a tablet and a phone. Waiting times are cut, and the frames around the devices are drawn.
