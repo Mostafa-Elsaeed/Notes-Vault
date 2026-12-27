@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { setFeatures } from "./features";
 import { getSettings, updateSettings } from "./settings";
-import { completeOrder, currentOrder, defaultOrder, moveTool, reveal, saveOrder, setChatPlace, showTool, swapSides, withPlugins } from "./tools";
+import { completeOrder, currentOrder, defaultOrder, moveTool, reveal, saveOrder, placeTool, setChatPlace, showTool, swapSides, withPlugins } from "./tools";
 
 const start = defaultOrder();
 
@@ -33,6 +33,13 @@ describe("arranging the tools", () => {
     const order = moveTool(moveTool(start, "clip", "rightBar"), "note", "rightBar", "clip");
     expect(order.rightBar).toEqual(["note", "clip"]);
     expect(order.leftBar).not.toContain("note");
+  });
+
+  it("shows a hidden tool again where it is put", () => {
+    const hidden = showTool(start, "clip", false);
+    expect(placeTool(hidden, "clip", "rightBar")).toMatchObject({ rightBar: ["clip"], hidden: [] });
+    expect(placeTool(hidden, "clip", "left")).toBe(hidden);
+    expect(placeTool(start, "clip", "leftBar", "note").leftBar.slice(0, 3)).toEqual(["switcher", "clip", "note"]);
   });
 
   it("swaps the sides completely, and back", () => {

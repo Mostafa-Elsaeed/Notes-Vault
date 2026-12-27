@@ -49,7 +49,7 @@ export function useCardDrag(drop: (id: string, target: string, at: { x: number; 
     const show = () => {
       if (!ghost) return;
       ghost.style.transform = `translate(${at.x - start.x}px, ${at.y - start.y}px)`;
-      const next = NEAR.map((by) => document.elementFromPoint(at.x + by, at.y)?.closest<HTMLElement>(kind ? `[data-drop][data-kind="${kind}"]` : "[data-drop]")).find(Boolean) ?? null;
+      const next = NEAR.map((by) => document.elementFromPoint(at.x + by, at.y)?.closest<HTMLElement>(kind ? `[data-drop][data-kind~="${kind}"]` : "[data-drop]")).find(Boolean) ?? null;
       if (next === over) return;
       over?.classList.remove("is-over");
       next?.classList.add("is-over");

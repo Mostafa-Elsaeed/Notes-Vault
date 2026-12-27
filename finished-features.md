@@ -37,7 +37,8 @@ What is still to come is in [future-features.md](future-features.md).
 - An icon bar at each edge, file explorer, tabs with back/forward history, resizable left and right sidebars, status bar.
 - **Arrange the tools:** drag the icons of the two bars, and the panels of the two sidebars (files, search, tags, backlinks, outgoing links, outline,
   AI chat, views of plugins), to any place on either side; with a finger or pen, hold one first. Right-click one to move or hide it.
-  Settings → Tools and panels lists everything, swaps left and right completely, and resets it. Saved per device.
+  Settings → Tools and panels is a small picture of the app: drag a tool to a side or to "Hidden", or tap it for a menu. Swap both sides, or
+  reset everything (with undo). Saved per device.
 - Dark and light themes and an accent colour.
 - File explorer: drag and drop, context menus, rename and move folders with everything inside them.
 - **Long-press menu** for fingers and pens on files and folders (right-click with a mouse): open in a new tab, share,
