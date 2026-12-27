@@ -115,6 +115,31 @@ public abstract class OneWaySyncTests(bool receiverRunsTheSync) : IAsyncLifetime
 	}
 
 	[Fact]
+	public async Task Folders_are_sent_before_what_is_in_them_so_a_renamed_one_leaves_nothing_behind()
+	{
+		var notes = Enumerable.Range(0, 12).Select(n => ($"Top/Dir{n}/Sub/Note.md", "x")).ToArray();
+		var (main, backup, vault) = await LinkedUserAsync(notes);
+		await FlowAsync(_adminBackup, _backupLink, "receive");
+		await SyncAsync();
+		await Move(main, vault, "Top", "Renamed"); // everything in it gets the same time stamp
+		await InDbAsync(_main, async db =>
+		{
+			var seen = new HashSet<string>();
+			foreach (var item in (await new PeerFeed(db).ReadAsync(PeerTable.Entries, 0, null, default)).Items.Where(i => i.VaultId == vault))
+			{
+				Assert.True(VaultPath.Parent(item.Path!) is not { } parent || seen.Contains(parent), $"{item.Path} came before its folder");
+				seen.Add(item.Path!);
+			}
+		});
+		await SyncAsync();
+		Assert.Equal(await Tree(main, vault), await Tree(backup, vault));
+
+		await Move(backup, vault, "Renamed", "Moved here");
+		await SyncAsync(revert: true);
+		Assert.Equal(await Tree(main, vault), await Tree(backup, vault));
+	}
+
+	[Fact]
 	public async Task Deleted_vaults_and_accounts_are_kept_for_a_while_too()
 	{
 		var (main, backup, vault) = await LinkedUserAsync(("One.md", "1"), ("Dir/Two.md", "2"));
