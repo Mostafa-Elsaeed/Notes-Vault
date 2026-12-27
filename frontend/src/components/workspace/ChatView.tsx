@@ -4,6 +4,7 @@ import { ArrowUp, Copy, RotateCcw, Square, SquarePen } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { unavailableText, useAiStatus } from "@/lib/ai";
 import { ask, type ChatScope, type ChatTurn, clearChat, retry, stopChat, updateChat, useChat } from "@/lib/chat";
+import { useCodeColors } from "@/lib/code/useCodeColors";
 import { renderAnswer } from "@/lib/markdown";
 import { type ChatPlace, useSettings } from "@/lib/settings";
 import { copyText } from "@/lib/shares";
@@ -160,13 +161,15 @@ function Turn({ turn, running, onRetry }: { turn: ChatTurn; running: boolean; on
   const snapshot = useVaultSnapshot(vault); // a link may point to a note that was created since
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const html = useMemo(() => renderAnswer(turn.answer, vault), [turn.answer, vault, snapshot]);
+  const answer = useRef<HTMLDivElement>(null);
+  useCodeColors(answer, running ? "" : html, true);
   return (
     <>
       <div className="chat-question" dir="auto">
         {turn.question}
       </div>
       <div className="chat-answer">
-        {turn.answer && <div className="markdown-rendered" dir="auto" dangerouslySetInnerHTML={{ __html: html }} />}
+        {turn.answer && <div ref={answer} className="markdown-rendered" dir="auto" dangerouslySetInnerHTML={{ __html: html }} />}
         {running && !turn.answer && <div className="chat-hint">Thinking…</div>}
         {turn.error && <p className="setting-error">{turn.error}</p>}
         {!running && turn.partial && !turn.error && <div className="chat-hint">Stopped.</div>}

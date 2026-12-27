@@ -1,7 +1,8 @@
 ﻿"use client";
 
-import { ArrowLeft, ArrowRight, BookOpen, Copy, FilePlus, Globe, History, Lock, MoreHorizontal, Pencil, PencilLine, Search, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Code, Copy, FilePlus, Globe, History, Lock, MoreHorizontal, Pencil, PencilLine, Search, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { formatAsCode, runInEditor } from "@/components/editor/codeFormat";
 import { type EditorHandle, MarkdownEditor } from "@/components/editor/MarkdownEditor";
 import { Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -12,6 +13,7 @@ import { renderMarkdown } from "@/lib/markdown";
 import { editsBetween, mergeTexts } from "@/lib/merge";
 import { Component } from "@/lib/plugins/obsidian";
 import { useAiStatus } from "@/lib/ai";
+import { useCodeColors } from "@/lib/code/useCodeColors";
 import { type FeatureId, isOn, useFeature, useFeatures } from "@/lib/features";
 import { useShares } from "@/lib/shares";
 import { useSettings } from "@/lib/settings";
@@ -266,6 +268,9 @@ function MarkdownLeaf({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leaf.mode, loaded, path, vault, snapshot]);
 
+  const detectCode = useFeature("codeDetection");
+  useCodeColors(renderedRef, html, detectCode, pluginVersion);
+
   // Let plugins post-process the rendered note (code block processors, etc.). The rendered block is re-created
   // (keyed by pluginVersion) when plugins change, so they always start from fresh HTML.
   useEffect(() => {
@@ -393,6 +398,8 @@ function MarkdownLeaf({
                     detail: parentOf(f.path) || undefined,
                   }))
                 }
+                detectCode={detectCode}
+                notice={ws.notice}
                 uploadFiles={async (files) => {
                   const folder = parentOf(path);
                   const links: string[] = [];
@@ -507,6 +514,9 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
     ws.showMenu(e, [
       { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(path) },
       ...(aiOff || !isMarkdown(path) ? [] : [{ title: "AI…", icon: <Sparkles size={16} />, onClick: () => ws.setNoteTool({ kind: "ai", path }) }]),
+      ...(leaf.mode === "source" && isMarkdown(path)
+        ? [{ title: "Format as code", icon: <Code size={16} />, onClick: () => runInEditor(leaf.id, formatAsCode, ws.notice) }]
+        : []),
       ...on("history", { title: "Version history", icon: <History size={16} />, onClick: () => ws.setNoteTool({ kind: "history", path }) }),
       ...(locked
         ? [{ title: "Lock folder now", icon: <Lock size={16} />, onClick: () => void ws.lockFolder(ws.vault.lockOf(path)!) }]

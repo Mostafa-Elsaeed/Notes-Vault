@@ -22,8 +22,8 @@ What is still to come is in [future-features.md](future-features.md).
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
-- **Server settings**: allow sign-ups, and a switch for each of 20 features, for everyone on the server: supertags, version
-  history, split view, research and cite, web clipper, locked folders, pull down for commands, whiteboards, writing on PDFs,
+- **Server settings**: allow sign-ups, and a switch for each of 21 features, for everyone on the server: supertags, version
+  history, split view, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
   save as PDF, search in handwriting, AI, AI chat, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
   public sharing and community plugins.
 - Turning a feature off hides it and never deletes anything: boards, keys, links and fields are there when it is turned on
@@ -51,6 +51,13 @@ What is still to come is in [future-features.md](future-features.md).
 ## Editor and reading view
 
 - CodeMirror 6 with **live preview**: markdown syntax is hidden except near the cursor. A source mode is also available.
+- **Code blocks**: Enter after ``` adds the end of the block. Enter three times, Ctrl+Enter, arrow down or a tap below the
+  block leaves it.
+- **Recognise code**: pasted code becomes a code block in its language, such as Python, C#, SQL, JavaScript, Java or Shell
+  (23 languages). Undoing once gives the plain text; Ctrl+Shift+V pastes without it. The language of a block that was typed
+  is filled in on leaving it. The commands "Code: Format as code" and "Code: Turn a code block into normal text" do it by
+  hand. It is worked out on the device, without AI.
+- Code has the colours of its language in reading view too, on shared pages, in old versions and in chat answers.
 - `[[` link autocomplete. Paste or drop images to upload them.
 - An editable inline title that renames the file.
 - The reading view renders:

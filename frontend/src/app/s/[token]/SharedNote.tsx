@@ -1,9 +1,10 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { api, ApiError, type PublicNote } from "@/lib/api";
+import { useCodeColors } from "@/lib/code/useCodeColors";
 import { renderMarkdown } from "@/lib/markdown";
 import { publicVault } from "@/lib/publicVault";
 
@@ -39,6 +40,9 @@ export function SharedNote() {
 
   const html = useMemo(() => (note && !note.locked ? renderMarkdown(note.content ?? "", "", publicVault(note.images ?? {})) : ""), [note]);
 
+  const article = useRef<HTMLDivElement>(null);
+  useCodeColors(article, html, true);
+
   if (error) {
     return (
       <div className="app-loading">
@@ -54,7 +58,7 @@ export function SharedNote() {
       <title>{note.title ?? "Shared note"}</title>
       <article className="shared-note-content markdown-rendered">
         <h1 className="inline-title">{note.title}</h1>
-        <div dangerouslySetInnerHTML={{ __html: html }} />
+        <div ref={article} dangerouslySetInnerHTML={{ __html: html }} />
         {note.modifiedAt && <footer className="shared-note-footer">Last changed {new Date(note.modifiedAt).toLocaleString()}</footer>}
         <div className="shared-note-footer shared-note-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}

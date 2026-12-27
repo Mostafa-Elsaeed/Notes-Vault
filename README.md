@@ -129,6 +129,7 @@ Click on a line to open it. Every detail is in the [full list of features](finis
 <summary><b>Editor and reading view</b>: live preview, callouts, tasks, themes</summary>
 
 - **Live preview:** the Markdown signs disappear except where your cursor is. A source mode is there too.
+- **Code:** paste Python, C#, SQL and 20 other languages, and it becomes a code block in the right colours.
 - `[[` suggests your notes while you type. Paste or drop an image to add it.
 - The **reading view** shows embedded notes and images, callouts, tasks, tables, `==highlights==` and tags.
 - Tabs, two sidebars you can resize, dark and light theme, and an accent colour of your choice.

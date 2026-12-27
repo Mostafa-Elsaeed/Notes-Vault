@@ -3,7 +3,9 @@
 import { RotateCcw, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type RevisionInfo } from "@/lib/api";
+import { useCodeColors } from "@/lib/code/useCodeColors";
 import { diffLines } from "@/lib/diff";
+import { isOn } from "@/lib/features";
 import { renderMarkdown } from "@/lib/markdown";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -89,6 +91,8 @@ export function TimeTravel({
   }, [index, revisions, current, vault]);
 
   const html = useMemo(() => (shown && !showChanges ? renderMarkdown(shown.text, path, vault) : ""), [shown, showChanges, path, vault]);
+  const rendered = useRef<HTMLDivElement>(null);
+  useCodeColors(rendered, html, isOn("codeDetection"));
   const changes = useMemo(() => (shown && showChanges ? diffLines(shown.text, current) : []), [shown, showChanges, current]);
 
   const isNow = !revisions || index === revisions.length;
@@ -154,7 +158,7 @@ export function TimeTravel({
               ))}
           </div>
         ) : (
-          <div className="markdown-preview-view markdown-rendered is-past" dangerouslySetInnerHTML={{ __html: html }} />
+          <div ref={rendered} className="markdown-preview-view markdown-rendered is-past" dangerouslySetInnerHTML={{ __html: html }} />
         )}
       </div>
     </div>
