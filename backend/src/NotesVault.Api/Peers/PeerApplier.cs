@@ -19,6 +19,9 @@ public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider ti
 {
 	public const string ConflictCopy = "conflict copy saved";
 
+	/// <summary>An account here and one there became one, and it now has the other server's password.</summary>
+	public const string PasswordTaken = "password of the other server";
+
 	/// <summary>Status of a change this server already had.</summary>
 	public const string Unchanged = "unchanged";
 
@@ -89,12 +92,14 @@ public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider ti
 			return Applied(item.Id); // the deletion travels the other way
 		}
 
+		var merged = false;
 		if (user is null)
 		{
 			// The same person may have signed up on both servers: keep one account per email.
 			user = await db.Users.FirstOrDefaultAsync(u => u.NormalizedEmail == normalized, ct);
 			if (user is not null)
 			{
+				merged = true;
 				db.PeerUserAliases.Add(new PeerUserAlias { AliasId = item.Id, UserId = user.Id });
 				db.SendBack.Add(user.Id); // so the other server learns about this account and merges it the same way
 				db.Entry(user).Property(u => u.SyncSource).IsModified = true;
@@ -109,6 +114,7 @@ public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider ti
 					Email = item.Email,
 					NormalizedEmail = normalized,
 					LockoutEnabled = true,
+					SecurityStamp = item.SecurityStamp ?? Guid.NewGuid().ToString(),
 					ConcurrencyStamp = Guid.NewGuid().ToString(),
 					CreatedAt = item.CreatedAt ?? Now,
 				};
@@ -116,8 +122,15 @@ public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider ti
 			}
 		}
 
+		// A new stamp ends every session of the user here. That is right when the password was changed or the account was
+		// disabled, but linking two servers is neither: it must not sign out the admin who is doing it.
+		var newPassword = user.PasswordHash != item.PasswordHash;
+		if (!merged && (newPassword || (item.IsDisabled && !user.IsDisabled)))
+		{
+			user.SecurityStamp = item.SecurityStamp ?? Guid.NewGuid().ToString();
+		}
+
 		user.PasswordHash = item.PasswordHash;
-		user.SecurityStamp = item.SecurityStamp ?? user.SecurityStamp;
 		user.IsDisabled = item.IsDisabled;
 		if (item.IsDisabled)
 		{
@@ -134,7 +147,7 @@ public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider ti
 			user.ConcurrencyStamp = Guid.NewGuid().ToString();
 		}
 
-		return Applied(item.Id);
+		return Applied(item.Id) with { Message = merged && newPassword ? PasswordTaken : null };
 	}
 
 	private async Task<PeerItemResult> ApplyVaultAsync(PeerItem item, CancellationToken ct)

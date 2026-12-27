@@ -275,6 +275,16 @@ export interface PeerSyncResult {
   conflicts: number;
   warnings: string[];
   message: string;
+  /** Emails with an account on both servers and different passwords: the other server's password counts now. */
+  accounts: string[];
+}
+
+export interface PeerSyncStatus {
+  running: boolean;
+  received: number;
+  sent: number;
+  result: PeerSyncResult | null;
+  error: string | null;
 }
 
 export interface GitHubLink {
@@ -399,7 +409,8 @@ export const api = {
     updatePeer: (id: string, body: { name?: string; intervalMinutes?: number }) =>
       request<PeerLink>(`/api/admin/peers/${id}`, { method: "PATCH", body: json(body) }),
     deletePeer: (id: string) => request<void>(`/api/admin/peers/${id}`, { method: "DELETE" }),
-    syncPeer: (id: string) => request<PeerSyncResult>(`/api/admin/peers/${id}/sync`, { method: "POST" }),
+    startPeerSync: (id: string) => request<PeerSyncStatus>(`/api/admin/peers/${id}/sync/start`, { method: "POST" }),
+    peerSyncStatus: (id: string) => request<PeerSyncStatus>(`/api/admin/peers/${id}/sync/status`),
   },
   github: {
     get: (vaultId: string) => request<GitHubLink>(`/api/vaults/${vaultId}/github`),

@@ -10,8 +10,13 @@ const nextConfig: NextConfig = {
   output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
-  // Next.js cuts off larger requests, also those it only passes on. A little more than the API's own limit for a file (50 MB).
-  experimental: { proxyClientMaxBodySize: "51mb" },
+  experimental: {
+    // Next.js cuts off larger requests, also those it only passes on. Linked servers send a file of the API's limit (50 MB)
+    // as base64 text, which is a third larger.
+    proxyClientMaxBodySize: "70mb",
+    // It gives up on the API after 30 seconds otherwise: too short for a slow machine that takes in many notes at once.
+    proxyTimeout: 300_000,
+  },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${backendUrl}/api/:path*` }];
   },

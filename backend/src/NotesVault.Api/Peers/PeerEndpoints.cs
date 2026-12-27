@@ -13,6 +13,7 @@ public static class PeerEndpoints
 		services.AddScoped<PeerFeed>();
 		services.AddScoped<PeerApplier>();
 		services.AddScoped<PeerSyncService>();
+		services.AddSingleton<PeerSyncJobs>();
 		services.AddHostedService<PeerSyncScheduler>();
 		return services;
 	}
@@ -69,6 +70,10 @@ public static class PeerEndpoints
 		});
 
 		admin.MapPost("/{id:guid}/sync", (Guid id, PeerSyncService svc, CancellationToken ct) => svc.SyncAsync(id, ct));
+
+		// For the app: a first sync can take minutes, longer than web proxies let a request wait.
+		admin.MapPost("/{id:guid}/sync/start", (Guid id, PeerSyncJobs jobs) => Results.Accepted(value: jobs.Start(id)));
+		admin.MapGet("/{id:guid}/sync/status", (Guid id, PeerSyncJobs jobs) => jobs.Status(id));
 
 		return app;
 	}

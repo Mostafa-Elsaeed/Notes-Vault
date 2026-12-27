@@ -5,6 +5,7 @@
 import { ArrowDownLeft, ArrowUpRight, KeyRound, Link2, MoreVertical, RefreshCw, Server, Unlink } from "lucide-react";
 import { useState } from "react";
 import { api, type PeerLink } from "@/lib/api";
+import { accountsText, serverLabel, syncPeer } from "@/lib/peerSync";
 import { setFeatures } from "@/lib/features";
 import { formatAgo, useLoad } from "./AdminSettings";
 import { type MenuItem, Setting, Toggle } from "./ui";
@@ -74,7 +75,9 @@ export function PeerSettings() {
 
   const sync = (link: PeerLink) =>
     run(link.id, async () => {
-      const result = await api.admin.syncPeer(link.id);
+      const result = await syncPeer(link.id);
+      const accounts = accountsText(result.accounts, serverLabel(link));
+      if (accounts) ws.notice(accounts);
       ws.notice(`${link.name}: ${result.message}`);
       for (const warning of result.warnings.slice(0, 3)) ws.notice(warning);
     });
@@ -231,7 +234,7 @@ export function PeerSettings() {
           </div>
           <form onSubmit={connect} className="peer-card">
             <div className="peer-card-title"><Link2 size={16} /> Connect to another server</div>
-            <p className="setting-item-description">Enter the other server&apos;s address and a key created there. This server then runs the sync.</p>
+            <p className="setting-item-description">Enter the other server&apos;s address and a key created there. This server then runs the sync. An email with an account on both servers becomes one account, with the password of the other server.</p>
             <Setting name="Address" description="The other server's address, as you open it in the browser.">
               <input
                 className="setting-input"

@@ -1,7 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using NotesVault.Api.Admin;
 using NotesVault.Api.Peers;
 using NotesVault.Api.Vaults;
+using NotesVault.Data;
 
 namespace NotesVault.Tests;
 
@@ -14,9 +18,12 @@ public sealed class PeerSyncTests : IAsyncLifetime
 	private HttpClient _adminB = null!;
 	private Guid _linkId;
 
+	/// <summary>The largest request that the web proxy in front of A lets through, in bytes.</summary>
+	private int _maxRequest = int.MaxValue;
+
 	public PeerSyncTests()
 	{
-		_b.PeerHandler = () => _a.Server.CreateHandler();
+		_b.PeerHandler = () => new WebProxy(_a.Server.CreateHandler(), () => _maxRequest);
 	}
 
 	public async Task InitializeAsync()
@@ -231,6 +238,106 @@ public sealed class PeerSyncTests : IAsyncLifetime
 
 		Assert.Equal("from B", await Read(eveA, home.Id, "b.md"));
 		Assert.Equal("from A", await Read(eveB, work.Id, "a.md"));
+	}
+
+	[Fact]
+	public async Task Linking_does_not_sign_anyone_out_and_says_whose_password_counts()
+	{
+		var email = $"kim-{Guid.NewGuid():N}@example.test";
+		foreach (var (server, password) in new[] { (_a, "First-pass1!"), (_b, "Second-pass2!") })
+		{
+			(await server.CreateClient().PostAsJsonAsync("/api/auth/register", new { email, password })).EnsureSuccessStatusCode();
+		}
+
+		var before = await StampAsync(_b, email);
+		var beforeA = await StampAsync(_a, email);
+		Assert.Equal([email], (await SyncAsync()).Accounts);
+		Assert.Empty((await SyncAsync()).Accounts);
+		// Sessions are checked against the stamp every minute.
+		Assert.Equal(before, await StampAsync(_b, email));
+		Assert.Equal(beforeA, await StampAsync(_a, email));
+		Assert.Equal(HttpStatusCode.OK, await LoginAsync(_b, email, "First-pass1!"));
+		Assert.Equal(HttpStatusCode.Unauthorized, await LoginAsync(_b, email, "Second-pass2!"));
+
+		// A password that is really changed still ends the sessions on the other server.
+		var id = (await _adminA.GetFromJsonAsync<List<AdminUserDto>>("/api/admin/users"))!.Single(u => u.Email == email).Id;
+		(await _adminA.PostAsJsonAsync($"/api/admin/users/{id}/password", new { password = "Third-pass3!" })).EnsureSuccessStatusCode();
+		await SyncAsync();
+		Assert.NotEqual(before, await StampAsync(_b, email));
+		Assert.Equal(HttpStatusCode.OK, await LoginAsync(_b, email, "Third-pass3!"));
+	}
+
+	private static async Task<string?> StampAsync(ApiFactory server, string email)
+	{
+		await using var scope = server.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<NotesDbContext>();
+		return await db.Users.Where(u => u.Email == email).Select(u => u.SecurityStamp).SingleAsync();
+	}
+
+	private static async Task<HttpStatusCode> LoginAsync(ApiFactory server, string email, string password) =>
+		(await server.CreateClient().PostAsJsonAsync("/api/auth/login?useCookies=true", new { email, password })).StatusCode;
+
+	[Fact]
+	public async Task A_sync_can_run_apart_from_the_request_that_started_it()
+	{
+		var user = await _a.UserClientAsync($"lea-{Guid.NewGuid():N}@example.test");
+		await Write(user, (await VaultAsync(user)).Id, "a.md", "hello");
+
+		var path = $"/api/admin/peers/{_linkId}/sync";
+		Assert.False((await _adminB.GetFromJsonAsync<PeerSyncStatus>($"{path}/status"))!.Running);
+		Assert.Equal(HttpStatusCode.Accepted, (await _adminB.PostAsync($"{path}/start", null)).StatusCode);
+		var status = await DoneAsync(path);
+		Assert.Null(status.Error);
+		Assert.True(status.Result!.Received >= 3, status.Result.Message);
+
+		// Whatever goes wrong is told, too.
+		await _adminA.PutAsJsonAsync("/api/admin/features/peers", new { on = false });
+		await _adminB.PostAsync($"{path}/start", null);
+		Assert.Contains("turned off", (await DoneAsync(path)).Error);
+	}
+
+	private async Task<PeerSyncStatus> DoneAsync(string path)
+	{
+		for (var i = 0; i < 200; i++)
+		{
+			var status = (await _adminB.GetFromJsonAsync<PeerSyncStatus>($"{path}/status"))!;
+			if (!status.Running)
+			{
+				return status;
+			}
+
+			await Task.Delay(50);
+		}
+
+		throw new TimeoutException();
+	}
+
+	[Fact]
+	public async Task A_web_proxy_that_refuses_large_requests_only_holds_back_what_is_too_large()
+	{
+		_maxRequest = 20_000;
+		var email = $"max-{Guid.NewGuid():N}@example.test";
+		var user = await _b.UserClientAsync(email);
+		var vault = await VaultAsync(user);
+		for (var i = 0; i < 6; i++)
+		{
+			await Write(user, vault.Id, $"n{i}.md", new string('x', 8_000));
+		}
+
+		await Write(user, vault.Id, "big.md", new string('x', 40_000));
+		var result = await SyncAsync();
+		Assert.Contains("too large", Assert.Single(result.Warnings));
+		var there = await _a.SignInAsync(email);
+		Assert.Equal(["n0.md", "n1.md", "n2.md", "n3.md", "n4.md", "n5.md"], await Files(there, vault.Id));
+	}
+
+	private sealed class WebProxy(HttpMessageHandler inner, Func<int> max) : DelegatingHandler(inner)
+	{
+		protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+		{
+			var size = request.Content is null ? 0 : (await request.Content.ReadAsByteArrayAsync(ct)).Length;
+			return size > max() ? new HttpResponseMessage(HttpStatusCode.RequestEntityTooLarge) : await base.SendAsync(request, ct);
+		}
 	}
 
 	[Fact]

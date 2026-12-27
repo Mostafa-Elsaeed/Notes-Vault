@@ -1,0 +1,46 @@
+import { api, ApiError, type VaultInfo } from "@/lib/api";
+
+const WELCOME = `# Welcome to Quanta
+
+This is your new vault. Notes are stored in the server's database, one vault per user.
+
+## Things to try
+- Press **Ctrl + N** to create a note and **Ctrl + O** to jump between notes.
+- Link notes with [[Second note]]: clicking an unresolved link creates the note.
+- Press **Ctrl + P** for the command palette and **Ctrl + E** to toggle reading view.
+- Add #tags, ==highlights== and tasks:
+  - [ ] Write my first note
+  - [x] Open this vault
+
+> [!tip] Live preview
+> Markdown syntax is hidden except on the line you are editing.
+`;
+
+/**
+ * Loads the user's vaults, creating a first vault on first sign-in. Shared across calls so a double-run effect
+ * (React strict mode) creates it once; if another tab won the race the 409 is answered by listing again.
+ */
+let creating: Promise<VaultInfo[]> | null = null;
+export function loadVaults() {
+  creating ??= (async () => {
+    const vaults = await api.vaults.list();
+    if (vaults.length > 0) return vaults;
+    try {
+      const vault = await api.vaults.create("My Vault");
+      await api.files.write(vault.id, "Welcome.md", WELCOME);
+      return [vault];
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) return api.vaults.list();
+      throw e;
+    }
+  })().finally(() => {
+    creating = null;
+  });
+  return creating;
+}
+
+/** The admin has no vault, and no other server was synced with: the choice between a new vault and a linked server is open. */
+export async function startsEmpty() {
+  if ((await api.vaults.list()).length > 0) return false;
+  return !(await api.admin.peers()).links.some((link) => link.lastSyncOk);
+}
