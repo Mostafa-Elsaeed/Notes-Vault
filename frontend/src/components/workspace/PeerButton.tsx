@@ -15,7 +15,7 @@ export async function runPeerSync(ws: Workspace) {
     await refreshPeerLinks();
     await ws.saves.flush();
     const outcomes = await syncAllPeers();
-    if (outcomes.length === 0) return ws.notice("The other server starts the sync. Press its sync button there, or link a server in the settings.");
+    if (outcomes.length === 0) return ws.notice("No linked server is listening. Is the other server on, and does it have the latest version?");
     let received = 0;
     for (const { link, result, error } of outcomes) {
       const name = serverLabel(link);
@@ -42,18 +42,18 @@ export function PeerRibbonButton({ onSettings }: { onSettings: () => void }) {
   const { links, syncing } = usePeerLinks();
   if (links.length === 0) return null;
 
-  const outgoing = links.filter((l) => l.direction === "outgoing");
-  const failed = outgoing.some((l) => l.lastSyncOk === false);
+  const ready = links.filter((l) => l.canSteer);
+  const failed = links.some((l) => l.lastSyncOk === false);
   const last = Math.max(0, ...links.map((l) => l.lastSyncAt ?? 0));
   const label = syncing
     ? "Syncing with the linked servers…"
-    : `Sync with ${(outgoing.length ? outgoing : links).map(serverLabel).join(", ")}${failed ? " (the last sync failed)" : ""}`;
+    : `Sync with ${(ready.length ? ready : links).map(serverLabel).join(", ")}${failed ? " (the last sync failed)" : ""}`;
 
   const press = () => {
-    if (outgoing.length > 0) return void runPeerSync(ws);
-    // Only the server that was given the key can reach the other one.
-    const names = links.map((l) => (l.remoteName && l.remoteName !== "Quanta" ? l.remoteName : l.name)).join(", ");
-    ws.notice(`${names} starts the sync, because the key was entered there. Press this button on that server to sync now.`);
+    if (ready.length > 0) return void runPeerSync(ws);
+    // Only the server that was given the key can reach the other one, and it has not asked for news lately.
+    void refreshPeerLinks().catch(() => {});
+    ws.notice("The linked server is not listening. Is it on, and does it have the latest version?");
     onSettings();
   };
 

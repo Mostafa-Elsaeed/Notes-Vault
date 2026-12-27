@@ -313,6 +313,83 @@ public sealed class PeerSyncTests : IAsyncLifetime
 	}
 
 	[Fact]
+	public async Task Both_servers_share_the_sync_time_and_either_can_start_a_sync()
+	{
+		var incoming = (await LinksAsync(_adminA)).Single();
+		var pathA = $"/api/admin/peers/{incoming.Id}";
+		Assert.False(incoming.CanSteer); // B has not asked for news yet
+		await _adminB.PatchAsJsonAsync($"/api/admin/peers/{_linkId}", new { intervalMinutes = 60 });
+		Assert.False(await AskNewsAsync());
+		incoming = (await LinksAsync(_adminA)).Single();
+		Assert.True(incoming.CanSteer);
+		Assert.Equal(60, incoming.IntervalMinutes);
+
+		// Changed on A: B takes it over, and it stays that way.
+		await _adminA.PatchAsJsonAsync(pathA, new { intervalMinutes = 5 });
+		Assert.Equal(5, (await LinksAsync(_adminA)).Single().IntervalMinutes);
+		await AskNewsAsync();
+		Assert.Equal(5, (await LinksAsync(_adminB)).Single().IntervalMinutes);
+		await _adminB.PatchAsJsonAsync($"/api/admin/peers/{_linkId}", new { intervalMinutes = 15 });
+		await AskNewsAsync();
+		Assert.Equal(15, (await LinksAsync(_adminA)).Single().IntervalMinutes);
+
+		// A asks for a sync, and hears what came of it from its own point of view.
+		var user = await _b.UserClientAsync($"noa-{Guid.NewGuid():N}@example.test");
+		await Write(user, (await VaultAsync(user)).Id, "a.md", "hello");
+		await _adminA.PostAsync($"{pathA}/sync/start", null);
+		Assert.True((await _adminA.GetFromJsonAsync<PeerSyncStatus>($"{pathA}/sync/status"))!.Running);
+		Assert.True(await AskNewsAsync());
+		var status = (await _adminA.GetFromJsonAsync<PeerSyncStatus>($"{pathA}/sync/status"))!;
+		Assert.False(status.Running);
+		Assert.True(status.Result!.Received >= 3, status.Error ?? status.Result.Message);
+		Assert.Equal(1, status.Result.Sent); // the admin account of A
+		Assert.Contains("received", (await LinksAsync(_adminA)).Single().LastMessage);
+		Assert.False(await AskNewsAsync()); // only once
+	}
+
+	[Fact]
+	public async Task Without_the_other_server_there_is_no_news()
+	{
+		await _adminA.PutAsJsonAsync("/api/admin/features/peers", new { on = false });
+		Assert.False(await AskNewsAsync());
+		Assert.Equal(HttpStatusCode.Unauthorized, (await _b.CreateClient().PostAsJsonAsync("/api/peer/news", new { intervalMinutes = 1 })).StatusCode);
+	}
+
+	[Fact]
+	public void A_request_that_nobody_takes_ends_with_an_explanation()
+	{
+		var clock = new Clock();
+		var requests = new PeerRequests(clock);
+		var link = Guid.NewGuid();
+		Assert.True(requests.Ask(link).Running);
+		clock.Now += TimeSpan.FromMinutes(2);
+		Assert.Contains("does not answer", requests.Status(link).Error);
+
+		// It comes back, takes the next one, and is interrupted during the sync.
+		requests.Ask(link);
+		Assert.True(requests.Take(link, new PeerNewsRequest(5)));
+		clock.Now += TimeSpan.FromMinutes(5);
+		Assert.True(requests.Status(link).Running && requests.Listens(link));
+		Assert.False(requests.Take(link, new PeerNewsRequest(5)));
+		Assert.Contains("interrupted", requests.Status(link).Error);
+	}
+
+	private sealed class Clock : TimeProvider
+	{
+		public DateTimeOffset Now { get; set; } = DateTimeOffset.UnixEpoch.AddYears(50);
+		public override DateTimeOffset GetUtcNow() => Now;
+	}
+
+	private static async Task<List<PeerLinkDto>> LinksAsync(HttpClient admin) =>
+		(await admin.GetFromJsonAsync<PeerOverviewDto>("/api/admin/peers"))!.Links;
+
+	private async Task<bool> AskNewsAsync()
+	{
+		await using var scope = _b.Services.CreateAsyncScope();
+		return await scope.ServiceProvider.GetRequiredService<PeerSyncService>().AskNewsAsync(_linkId, default);
+	}
+
+	[Fact]
 	public async Task A_web_proxy_that_refuses_large_requests_only_holds_back_what_is_too_large()
 	{
 		_maxRequest = 20_000;

@@ -44,7 +44,9 @@ If B is a **new server**, choose **Sync with another server** right after creati
 address and key, and brings everything over before B gets a vault of its own. Use the same email and password as on A.
 
 B does all the work: it pulls A's changes, then pushes its own, on demand or on a schedule. Only B needs to reach A, so
-B can sit behind NAT. To sync at once, press the sync icon in B's left bar. To link more servers, repeat this; changes travel along the links (A ↔ B ↔ C).
+B can sit behind NAT. To sync at once, press the sync icon in the left
+bar of either server. The sync time is the same on both, too, and can be changed on either: B asks A for news every
+20 seconds. To link more servers, repeat this; changes travel along the links (A ↔ B ↔ C).
 
 What is synced, both ways:
 

@@ -40,14 +40,14 @@ export interface LinkOutcome {
   error?: string;
 }
 
-/** Syncs with every server that this one has a key for. One that fails does not hold up the others. */
+/** Syncs with every linked server that can be reached or that listens. One that fails does not hold up the others. */
 export async function syncAllPeers(pause?: number): Promise<LinkOutcome[]> {
   if (state.syncing) return [];
   set({ syncing: true });
   try {
     await refreshPeerLinks();
     const outcomes: LinkOutcome[] = [];
-    for (const link of state.links.filter((l) => l.direction === "outgoing")) {
+    for (const link of state.links.filter((l) => l.canSteer)) {
       try {
         outcomes.push({ link, result: await syncPeer(link.id, undefined, pause) });
       } catch (error) {

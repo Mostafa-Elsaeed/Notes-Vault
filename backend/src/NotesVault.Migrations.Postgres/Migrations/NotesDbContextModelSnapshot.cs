@@ -16,7 +16,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225195923_Handwriting";
+    public override string LastMigrationId => "20261227112148_SharedSyncTime";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -556,6 +556,9 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Url")
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)");
+
+                b.Property<int?>("WantedInterval")
+                    .HasColumnType("integer");
 
                 b.HasKey("Id");
 
