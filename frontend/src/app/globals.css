@@ -2958,6 +2958,7 @@ body {
   box-shadow: 0 0 0 2px var(--background-secondary);
 }
 .gh-ribbon-dot.is-error { background: var(--text-error); }
+.gh-ribbon-dot.is-warning { background: var(--color-orange); }
 .admin-row-menu {
   width: 1%;
   text-align: right;
@@ -3095,6 +3096,65 @@ body {
 }
 .peer-name svg {
   color: var(--text-muted);
+}
+.admin-table .peer-row td {
+  border-bottom: none;
+}
+.peer-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.peer-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+.peer-options .dropdown {
+  max-width: 230px;
+}
+.peer-changes {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--color-orange) 50%, transparent);
+  border-radius: 8px;
+}
+.peer-changes > svg {
+  flex: none;
+  color: var(--color-orange);
+}
+.peer-changes p {
+  margin: 6px 0;
+  color: var(--text-muted);
+}
+.peer-changes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.peer-paths {
+  overflow-wrap: anywhere;
+  font-size: 0.9em;
+}
+.kept-files {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.kept-files li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.kept-files li > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .peer-cards {
   display: grid;

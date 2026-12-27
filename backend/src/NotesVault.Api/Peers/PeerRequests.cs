@@ -16,7 +16,7 @@ public class PeerRequests(TimeProvider time)
 
 	private enum Stage { Waiting, Syncing, Done }
 
-	private record Request(Stage Stage, DateTimeOffset Since, PeerSyncResult? Result = null, string? Error = null);
+	private record Request(Stage Stage, DateTimeOffset Since, PeerSyncResult? Result = null, string? Error = null, bool Revert = false);
 
 	private readonly ConcurrentDictionary<Guid, DateTimeOffset> _asked = new();
 	private readonly ConcurrentDictionary<Guid, DateTimeOffset> _seen = new();
@@ -32,41 +32,45 @@ public class PeerRequests(TimeProvider time)
 	public bool Listens(Guid linkId) => _asked.TryGetValue(linkId, out var at) && Now - at < Silence
 		|| _requests.TryGetValue(linkId, out var r) && r.Stage == Stage.Syncing && !Lost(linkId, r);
 
-	public PeerSyncStatus Ask(Guid linkId)
+	public PeerSyncStatus Ask(Guid linkId, bool revert = false)
 	{
 		lock (_gate)
 		{
 			if (!Status(linkId).Running)
 			{
-				_requests[linkId] = new Request(Stage.Waiting, Now);
+				_requests[linkId] = new Request(Stage.Waiting, Now, Revert: revert);
+			}
+			else if (revert && !_requests[linkId].Revert)
+			{
+				throw PeerSyncJobs.Busy();
 			}
 
 			return Status(linkId);
 		}
 	}
 
-	/// <summary>Called when the other server asks for news. True: it should sync now.</summary>
-	public bool Take(Guid linkId, PeerNewsRequest news)
+	/// <summary>Called when the other server asks for news: whether it should sync now, and undo what was changed.</summary>
+	public (bool Sync, bool Revert) Take(Guid linkId, PeerNewsRequest news)
 	{
 		lock (_gate)
 		{
 			_asked[linkId] = Now;
 			if (!_requests.TryGetValue(linkId, out var request))
 			{
-				return false;
+				return default;
 			}
 
 			switch (request.Stage)
 			{
 				case Stage.Waiting:
 					_requests[linkId] = request with { Stage = Stage.Syncing, Since = Now };
-					return true;
+					return (true, request.Revert);
 				case Stage.Syncing:
 					_requests[linkId] = new Request(Stage.Done, Now, news.Done,
 						news.Done is null ? news.Error ?? "The other server was interrupted. Try again." : null);
-					return false;
+					return default;
 				default:
-					return false;
+					return default;
 			}
 		}
 	}

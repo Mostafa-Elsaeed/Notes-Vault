@@ -367,10 +367,10 @@ public sealed class PeerSyncTests : IAsyncLifetime
 
 		// It comes back, takes the next one, and is interrupted during the sync.
 		requests.Ask(link);
-		Assert.True(requests.Take(link, new PeerNewsRequest(5)));
+		Assert.True(requests.Take(link, new PeerNewsRequest(5)).Sync);
 		clock.Now += TimeSpan.FromMinutes(5);
 		Assert.True(requests.Status(link).Running && requests.Listens(link));
-		Assert.False(requests.Take(link, new PeerNewsRequest(5)));
+		Assert.False(requests.Take(link, new PeerNewsRequest(5)).Sync);
 		Assert.Contains("interrupted", requests.Status(link).Error);
 	}
 

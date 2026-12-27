@@ -69,11 +69,21 @@ public class PeerSyncService(
 		return new PeerHello(serverId, name, version);
 	}
 
-	public async Task<PeerOverviewDto> OverviewAsync(CancellationToken ct)
+	/// <param name="viewer">The admin who looks: only their own files are named among the changes made here.</param>
+	public async Task<PeerOverviewDto> OverviewAsync(CancellationToken ct, Guid viewer = default)
 	{
 		var hello = await HelloAsync(ct);
 		var links = await db.PeerLinks.AsNoTracking().OrderBy(l => l.CreatedAt).ToListAsync(ct);
-		return new PeerOverviewDto(hello.ServerId, hello.Name, links.Select(ToDto).ToList());
+		var dtos = new List<PeerLinkDto>();
+		foreach (var link in links)
+		{
+			var changes = link is { Flow: PeerFlow.Receive, MirroredAt: not null }
+				? await applier.LocalChangesAsync(link.Id, viewer, ct)
+				: null;
+			dtos.Add(ToDto(link) with { LocalChanges = changes });
+		}
+
+		return new PeerOverviewDto(hello.ServerId, hello.Name, dtos);
 	}
 
 	public async Task<PeerOverviewDto> RenameServerAsync(string? name, CancellationToken ct)
@@ -121,6 +131,7 @@ public class PeerSyncService(
 			Url = url,
 			EncryptedKey = Protector.Protect(key),
 			IntervalMinutes = interval,
+			Flow = ParseFlow(request.Flow ?? "both"),
 			CreatedAt = Now,
 		};
 
@@ -162,9 +173,50 @@ public class PeerSyncService(
 			link.WantedInterval = link.Direction == PeerDirection.Incoming ? link.IntervalMinutes : null;
 		}
 
+		if (request.Flow is not null && ParseFlow(request.Flow) is var flow && flow != link.Flow)
+		{
+			// At once, also before the other server knows: a server that only sends takes nothing from now on.
+			await SetFlowAsync(link, flow, ct);
+			link.FlowPending = link.Direction == PeerDirection.Incoming;
+		}
+
 		await db.SaveChangesAsync(ct);
 		return ToDto(link);
 	}
+
+	public async Task EnsureReceivesAsync(Guid id, CancellationToken ct)
+	{
+		if ((await FindAsync(id, ct)).Flow != PeerFlow.Receive)
+		{
+			throw new VaultException(VaultError.BadRequest, "Only a server that just receives can go back to what the other server has.");
+		}
+	}
+
+	/// <summary>Changes the direction. What is known about the other server is worked out again.</summary>
+	private async Task SetFlowAsync(PeerLink link, PeerFlow flow, CancellationToken ct)
+	{
+		link.Flow = flow;
+		link.MirroredAt = null;
+		// The end that runs a two-way sync goes on using what it knows about files.
+		var all = link.Direction == PeerDirection.Incoming;
+		await db.PeerEntryBases.Where(b => b.LinkId == link.Id
+			&& (all || b.Hash == PeerApplier.VaultBase || b.Hash == PeerApplier.FolderBase)).ExecuteDeleteAsync(ct);
+	}
+
+	private static PeerFlow ParseFlow(string flow) => flow switch
+	{
+		"both" => PeerFlow.Both,
+		"receive" => PeerFlow.Receive,
+		"send" => PeerFlow.Send,
+		_ => throw new VaultException(VaultError.BadRequest, "The direction must be both, receive or send."),
+	};
+
+	private static PeerFlow Opposite(PeerFlow flow) => flow switch
+	{
+		PeerFlow.Receive => PeerFlow.Send,
+		PeerFlow.Send => PeerFlow.Receive,
+		_ => PeerFlow.Both,
+	};
 
 	public async Task DeleteAsync(Guid id, CancellationToken ct)
 	{
@@ -206,19 +258,83 @@ public class PeerSyncService(
 		link.LastSyncAt = Now;
 		link.LastSyncOk = true;
 		link.LastMessage = "Connected";
+		await AgreeAsync(link, caller.Flow, ct);
 		await db.SaveChangesAsync(ct);
-		return hello;
+		return hello with { Flow = Opposite(link.Flow), Mirrored = link.MirroredAt is not null };
 	}
 
-	public Task<PeerPage> ChangesAsync(PeerLink link, PeerTable table, long since, CancellationToken ct) =>
-		feed.ReadAsync(table, since, link.Id, ct);
+	/// <summary>Incoming: takes over the direction of the other server, unless another one was chosen here since.</summary>
+	private async Task AgreeAsync(PeerLink link, PeerFlow? theirs, CancellationToken ct)
+	{
+		if (theirs is not { } flow)
+		{
+			return; // too old to know of directions
+		}
+
+		if (link.Flow == Opposite(flow))
+		{
+			link.FlowPending = false;
+		}
+		else if (!link.FlowPending)
+		{
+			await SetFlowAsync(link, Opposite(flow), ct);
+		}
+	}
+
+	/// <param name="all">Everything, also what came from the other server, and files without their content.</param>
+	public async Task<PeerPage> ChangesAsync(PeerLink link, PeerTable table, long since, bool all, CancellationToken ct)
+	{
+		EnsureMaySend(link);
+		var page = await feed.ReadAsync(table, since, all ? null : link.Id, ct);
+		return all ? page with { Items = page.Items.Select(PeerFeed.WithoutContent).ToList() } : page;
+	}
+
+	public Task<PeerPage> EntryAsync(PeerLink link, Guid id, CancellationToken ct)
+	{
+		EnsureMaySend(link);
+		return feed.ReadEntryAsync(id, ct);
+	}
+
+	public async Task<PeerApplyResponse> FinishAsync(PeerLink link, PeerFinishRequest request, CancellationToken ct)
+	{
+		if (link.Flow != PeerFlow.Receive)
+		{
+			throw OtherDirection();
+		}
+
+		await applier.FinishMirrorAsync(link.Id, request.Revert, ct);
+		return new PeerApplyResponse([]);
+	}
+
+	private static void EnsureMaySend(PeerLink link)
+	{
+		if (link.Flow == PeerFlow.Receive)
+		{
+			throw OtherDirection();
+		}
+	}
+
+	private static VaultException OtherDirection() => new(VaultError.Conflict,
+		"The direction of this link was changed on the other server. Sync again in a moment. If this message stays, update both servers.");
 
 	public async Task<PeerApplyResponse> ReceiveAsync(PeerLink link, PeerApplyRequest request, CancellationToken ct)
 	{
 		var linkId = link.Id;
+		var mirror = link.Flow == PeerFlow.Receive;
+		if (link.Flow == PeerFlow.Send || (request.Full && !mirror))
+		{
+			throw OtherDirection(); // this server does not take changes from that one
+		}
+
 		var results = new List<PeerItemResult>();
 		foreach (var item in request.Items)
 		{
+			if (mirror)
+			{
+				results.Add(await applier.MirrorAsync(item, linkId, request.Full, request.Force, ct));
+				continue;
+			}
+
 			var @base = item.BaseHash is { } hash && item.BasePath is { } path ? new EntryBase(hash, path) : null;
 			results.Add(await applier.ApplyAsync(item, linkId, @base, conflictCopies: false, ct));
 		}
@@ -244,15 +360,17 @@ public class PeerSyncService(
 
 		// What the other server received was sent from here.
 		var done = news.Done is { } d
-			? d with { Received = d.Sent, Sent = d.Received, Accounts = [], Message = Describe(d.Sent, d.Received, d.Conflicts, d.Warnings.Count) }
+			? d with { Received = d.Sent, Sent = d.Received, Accounts = [], Message = d.Reverted ? d.Message : Describe(d.Sent, d.Received, d.Conflicts, d.Warnings.Count) }
 			: null;
 		if (done is not null)
 		{
 			link.LastMessage = done.Message;
 		}
 
+		await AgreeAsync(link, news.Flow, ct);
 		await db.SaveChangesAsync(ct);
-		return new PeerNews(link.WantedInterval, requests.Take(link.Id, news with { Done = done }));
+		var (sync, revert) = requests.Take(link.Id, news with { Done = done });
+		return new PeerNews(link.WantedInterval, sync, Opposite(link.Flow), revert);
 	}
 
 	// ---------- the outgoing end: running a sync ----------
@@ -262,18 +380,31 @@ public class PeerSyncService(
 	{
 		var link = await FindAsync(id, ct);
 		var interval = link.IntervalMinutes;
-		if (await NewsAsync(link, new PeerNewsRequest(interval), ct) is not { } news)
+		if (await NewsAsync(link, new PeerNewsRequest(interval, Flow: link.Flow), ct) is not { } news)
 		{
 			return false;
 		}
 
+		var changed = false;
 		if (news.IntervalMinutes is { } wanted && wanted != interval && wanted is >= 0 and <= 10080)
 		{
 			interval = wanted;
-			await db.PeerLinks.Where(l => l.Id == id).ExecuteUpdateAsync(s => s.SetProperty(l => l.IntervalMinutes, wanted), ct);
+			link.IntervalMinutes = wanted;
+			changed = true;
+		}
+
+		if (news.Flow is { } flow && flow != link.Flow)
+		{
+			await SetFlowAsync(link, flow, ct);
+			changed = true;
+		}
+
+		if (changed)
+		{
+			await db.SaveChangesAsync(ct);
 			if (!news.SyncNow)
 			{
-				await NewsAsync(link, new PeerNewsRequest(interval), ct); // so that it knows at once
+				await NewsAsync(link, new PeerNewsRequest(interval, Flow: link.Flow), ct); // so that it knows at once
 			}
 		}
 
@@ -285,11 +416,11 @@ public class PeerSyncService(
 		PeerNewsRequest outcome;
 		try
 		{
-			outcome = new PeerNewsRequest(interval, await SyncAsync(id, ct));
+			outcome = new PeerNewsRequest(interval, await SyncAsync(id, ct, revert: news.Revert), Flow: link.Flow);
 		}
 		catch (VaultException e)
 		{
-			outcome = new PeerNewsRequest(interval, Error: e.Message);
+			outcome = new PeerNewsRequest(interval, Error: e.Message, Flow: link.Flow);
 		}
 
 		await NewsAsync(link, outcome, ct);
@@ -315,8 +446,9 @@ public class PeerSyncService(
 	}
 
 
+	/// <param name="revert">One-way sync: also undo what was changed on the server that only receives.</param>
 	/// <param name="progress">Told how many changes were received and sent so far.</param>
-	public async Task<PeerSyncResult> SyncAsync(Guid id, CancellationToken ct, Action<int, int>? progress = null)
+	public async Task<PeerSyncResult> SyncAsync(Guid id, CancellationToken ct, Action<int, int>? progress = null, bool revert = false)
 	{
 		var gate = Locks.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));
 		if (!await gate.WaitAsync(TimeSpan.FromMinutes(5), ct))
@@ -340,7 +472,7 @@ public class PeerSyncService(
 			PeerSyncResult result;
 			try
 			{
-				result = await RunAsync(link, progress, ct);
+				result = await RunAsync(link, progress, revert, ct);
 			}
 			catch (Exception e) when (e is PeerException or HttpRequestException or TaskCanceledException or JsonException
 				&& !ct.IsCancellationRequested)
@@ -359,7 +491,7 @@ public class PeerSyncService(
 		}
 	}
 
-	private async Task<PeerSyncResult> RunAsync(PeerLink link, Action<int, int>? progress, CancellationToken ct)
+	private async Task<PeerSyncResult> RunAsync(PeerLink link, Action<int, int>? progress, bool revert, CancellationToken ct)
 	{
 		var remote = await ExchangeHelloAsync(link, ct);
 		if (link.RemoteServerId is { } known && known != remote.ServerId)
@@ -367,6 +499,25 @@ public class PeerSyncService(
 			throw new PeerException("A different server now answers at this address. Remove the link and connect again.");
 		}
 
+		if (remote.Flow is { } wanted && wanted != link.Flow)
+		{
+			await SetFlowAsync(link, wanted, ct);
+			await db.SaveChangesAsync(ct);
+			remote = await ExchangeHelloAsync(link, ct); // so that it knows
+		}
+
+		if (remote.Flow is null && link.Flow != PeerFlow.Both)
+		{
+			throw new PeerException("The other server does not know one-way sync yet. Update it to the latest version of Quanta.");
+		}
+
+		if (revert && link.Flow == PeerFlow.Both)
+		{
+			throw new PeerException("The servers sync both ways now, so there is nothing to revert.");
+		}
+
+		var receives = link.Flow == PeerFlow.Receive;
+		var compare = revert || (receives ? link.MirroredAt is null : link.Flow == PeerFlow.Send && !remote.Mirrored);
 		var linkId = link.Id;
 		var cursors = string.IsNullOrEmpty(link.Cursors)
 			? new PeerCursors()
@@ -377,7 +528,7 @@ public class PeerSyncService(
 		using var client = CreateClient(link);
 
 		// 1. Pull: apply the other server's changes, making conflict copies where both sides changed a file.
-		foreach (var table in Tables)
+		foreach (var table in link.Flow == PeerFlow.Send ? [] : Tables)
 		{
 			var since = Back(cursors.Pull.GetValueOrDefault(table));
 			while (true)
@@ -386,7 +537,9 @@ public class PeerSyncService(
 				foreach (var item in page.Items)
 				{
 					var @base = await BaseAsync(linkId, item.Id, ct);
-					var result = await applier.ApplyAsync(item, linkId, @base, conflictCopies: true, ct);
+					var result = receives
+						? await applier.MirrorAsync(item, linkId, full: false, force: false, ct)
+						: await applier.ApplyAsync(item, linkId, @base, conflictCopies: true, ct);
 					if (result.Status == "skipped")
 					{
 						Warn(warnings, item, result);
@@ -403,7 +556,11 @@ public class PeerSyncService(
 						accounts.Add(item.Email!);
 					}
 
-					await SetBaseAsync(linkId, item, PeerApplier.HashOf(item), item.Path, ct);
+					if (!receives)
+					{
+						await SetBaseAsync(linkId, item, PeerApplier.HashOf(item), item.Path, ct);
+					}
+
 					if (result.Status == "applied")
 					{
 						received++;
@@ -423,7 +580,7 @@ public class PeerSyncService(
 		}
 
 		// 2. Push: send this server's changes (including ones from other linked servers), each with the last agreed state.
-		foreach (var table in Tables)
+		foreach (var table in receives ? [] : Tables)
 		{
 			var since = Back(cursors.Push.GetValueOrDefault(table));
 			while (true)
@@ -463,11 +620,16 @@ public class PeerSyncService(
 									sent++;
 								}
 
+								if (result.Message == PeerApplier.ConflictCopy)
+								{
+									conflicts++;
+								}
+
 								break;
 							case "conflict":
 								conflicts++; // resolved on the next pull, which brings the other server's version
 								break;
-							case "kept":
+							case "kept" or PeerApplier.Held:
 								break;
 							default:
 								Warn(warnings, item, result);
@@ -489,8 +651,92 @@ public class PeerSyncService(
 			}
 		}
 
-		var message = Describe(received, sent, conflicts, warnings.Count);
-		return new PeerSyncResult(received, sent, conflicts, warnings.Take(20).ToList(), message, accounts);
+		// 3. One way: the receiving server compares everything once, or goes back to what the other one has.
+		if (compare)
+		{
+			foreach (var table in Tables.Where(t => t != PeerTable.Deletes))
+			{
+				long since = 0;
+				while (true)
+				{
+					var page = receives
+						? await GetAsync<PeerPage>(client, $"api/peer/changes?table={table}&since={since}&all=true", ct)
+						: await feed.ReadAsync(table, since, null, ct);
+					if (receives)
+					{
+						foreach (var item in page.Items)
+						{
+							var result = await applier.MirrorAsync(item, linkId, full: true, revert, ct);
+							if (result.Status == PeerApplier.Need)
+							{
+								var entry = await GetAsync<PeerPage>(client, $"api/peer/entry?id={item.Id}", ct);
+								if (entry.Items.Count == 0)
+								{
+									continue; // deleted there just now
+								}
+
+								result = await applier.MirrorAsync(entry.Items[0], linkId, full: true, revert, ct);
+							}
+
+							Count(item, result, ref received);
+						}
+					}
+					else if (page.Items.Count > 0)
+					{
+						var results = await SendAsync(client, page.Items.Select(PeerFeed.WithoutContent).ToList(), ct, true, revert);
+						var needed = results.Where(r => r.Status == PeerApplier.Need).Select(r => r.Id).ToHashSet();
+						if (needed.Count > 0)
+						{
+							results.AddRange(await SendAsync(client, page.Items.Where(i => needed.Contains(i.Id)).ToList(), ct, true, revert));
+						}
+
+						foreach (var result in results.Where(r => r.Status != PeerApplier.Need))
+						{
+							if (page.Items.FirstOrDefault(i => i.Id == result.Id) is { } item)
+							{
+								Count(item, result, ref sent);
+								if (result.Status is "applied" or PeerApplier.Unchanged)
+								{
+									await SetBaseAsync(linkId, item, PeerApplier.HashOf(item), item.Path, ct);
+								}
+							}
+						}
+					}
+
+					progress?.Invoke(received, sent);
+					if (!page.More)
+					{
+						break;
+					}
+
+					since = page.Next;
+				}
+			}
+		}
+
+		if (receives)
+		{
+			await applier.FinishMirrorAsync(linkId, revert, ct);
+		}
+		else if (link.Flow == PeerFlow.Send)
+		{
+			await PostAsync<PeerApplyResponse>(client, "api/peer/finish", new PeerFinishRequest(revert), ct);
+		}
+
+		var message = revert && warnings.Count == 0 ? "The same as the other server again" : Describe(received, sent, conflicts, warnings.Count);
+		return new PeerSyncResult(received, sent, conflicts, warnings.Take(20).ToList(), message, accounts, revert);
+
+		void Count(PeerItem item, PeerItemResult result, ref int counter)
+		{
+			if (result.Status == "skipped")
+			{
+				Warn(warnings, item, result);
+			}
+			else if (result.Status == "applied")
+			{
+				counter++;
+			}
+		}
 	}
 
 	// ---------- helpers ----------
@@ -511,7 +757,7 @@ public class PeerSyncService(
 	private async Task<PeerHello> ExchangeHelloAsync(PeerLink link, CancellationToken ct)
 	{
 		using var client = CreateClient(link);
-		var hello = await PostAsync<PeerHello>(client, "api/peer/hello", await HelloAsync(ct), ct);
+		var hello = await PostAsync<PeerHello>(client, "api/peer/hello", await HelloAsync(ct) with { Flow = link.Flow }, ct);
 		if (hello.ServerId == (await HelloAsync(ct)).ServerId)
 		{
 			throw new PeerException("That address is this server. Use the address of the other server.");
@@ -532,9 +778,10 @@ public class PeerSyncService(
 	/// Sends changes in one request, or in smaller ones when something in front of the other server refuses it for its
 	/// size: many web proxies allow only a few megabytes, and that must not stop all the rest from being synced.
 	/// </summary>
-	private static async Task<List<PeerItemResult>> SendAsync(HttpClient client, List<PeerItem> items, CancellationToken ct)
+	private static async Task<List<PeerItemResult>> SendAsync(HttpClient client, List<PeerItem> items, CancellationToken ct,
+		bool full = false, bool force = false)
 	{
-		using (var response = await client.PostAsJsonAsync("api/peer/apply", new PeerApplyRequest(items), Json, ct))
+		using (var response = await client.PostAsJsonAsync("api/peer/apply", new PeerApplyRequest(items, full, force), Json, ct))
 		{
 			if (response.StatusCode != HttpStatusCode.RequestEntityTooLarge)
 			{
@@ -552,8 +799,8 @@ public class PeerSyncService(
 		}
 
 		var half = items.Count / 2;
-		var results = await SendAsync(client, items[..half], ct);
-		results.AddRange(await SendAsync(client, items[half..], ct));
+		var results = await SendAsync(client, items[..half], ct, full, force);
+		results.AddRange(await SendAsync(client, items[half..], ct, full, force));
 		return results;
 	}
 
@@ -720,5 +967,7 @@ public class PeerSyncService(
 		l.LastSyncAt is { } at ? Ms(at) : null,
 		l.LastSyncOk,
 		l.LastMessage,
-		l.Direction == PeerDirection.Outgoing || requests.Listens(l.Id));
+		l.Direction == PeerDirection.Outgoing || requests.Listens(l.Id),
+		l.Flow.ToString().ToLowerInvariant(),
+		l.FlowPending);
 }

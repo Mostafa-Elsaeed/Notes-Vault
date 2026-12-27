@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NotesVault.Api.Admin;
@@ -13,6 +14,7 @@ public static class PeerEndpoints
 		services.AddScoped<PeerFeed>();
 		services.AddScoped<PeerApplier>();
 		services.AddScoped<PeerSyncService>();
+		services.AddScoped<KeptFileService>();
 		services.AddSingleton<PeerRequests>();
 		services.AddSingleton<PeerSyncJobs>();
 		services.AddHostedService<PeerSyncScheduler>();
@@ -31,12 +33,12 @@ public static class PeerEndpoints
 				? Results.Ok(await svc.GreetAsync(link, caller, ct))
 				: Results.Unauthorized());
 
-		peer.MapGet("/changes", async (PeerTable table, long since, HttpRequest request, PeerSyncService svc,
+		peer.MapGet("/changes", async (PeerTable table, long since, bool? all, HttpRequest request, PeerSyncService svc,
 			CancellationToken ct) =>
 			!await svc.EnabledAsync(ct)
 				? PeerSyncService.TurnedOff()
 				: await svc.AuthenticateAsync(request, ct) is { } link
-				? Results.Ok(await svc.ChangesAsync(link, table, since, ct))
+				? Results.Ok(await svc.ChangesAsync(link, table, since, all == true, ct))
 				: Results.Unauthorized());
 
 		peer.MapPost("/apply", async (PeerApplyRequest body, HttpRequest request, PeerSyncService svc, CancellationToken ct) =>
@@ -46,6 +48,20 @@ public static class PeerEndpoints
 				? Results.Ok(await svc.ReceiveAsync(link, body, ct))
 				: Results.Unauthorized())
 			.WithMetadata(new RequestSizeLimitAttribute(256L * 1024 * 1024)); // a page can carry one large attachment
+
+		peer.MapGet("/entry", async (Guid id, HttpRequest request, PeerSyncService svc, CancellationToken ct) =>
+			!await svc.EnabledAsync(ct)
+				? PeerSyncService.TurnedOff()
+				: await svc.AuthenticateAsync(request, ct) is { } link
+				? Results.Ok(await svc.EntryAsync(link, id, ct))
+				: Results.Unauthorized());
+
+		peer.MapPost("/finish", async (PeerFinishRequest body, HttpRequest request, PeerSyncService svc, CancellationToken ct) =>
+			!await svc.EnabledAsync(ct)
+				? PeerSyncService.TurnedOff()
+				: await svc.AuthenticateAsync(request, ct) is { } link
+				? Results.Ok(await svc.FinishAsync(link, body, ct))
+				: Results.Unauthorized());
 
 		peer.MapPost("/news", async (PeerNewsRequest body, HttpRequest request, PeerSyncService svc, CancellationToken ct) =>
 			!await svc.EnabledAsync(ct)
@@ -57,7 +73,8 @@ public static class PeerEndpoints
 		// The admin panel's "Servers" section.
 		var admin = app.MapGroup("/api/admin/peers").RequireAuthorization(Roles.AdminPolicy).WithTags("Admin");
 
-		admin.MapGet("/", (PeerSyncService svc, CancellationToken ct) => svc.OverviewAsync(ct));
+		admin.MapGet("/", (ClaimsPrincipal user, PeerSyncService svc, CancellationToken ct) =>
+			svc.OverviewAsync(ct, Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!)));
 
 		admin.MapPut("/name", (ServerNameRequest body, PeerSyncService svc, CancellationToken ct) =>
 			svc.RenameServerAsync(body.Name, ct));
@@ -82,9 +99,16 @@ public static class PeerEndpoints
 		// For the app: a first sync can take minutes, longer than web proxies let a request wait.
 		admin.MapPost("/{id:guid}/sync/start", async (Guid id, PeerSyncService svc, PeerSyncJobs jobs, PeerRequests requests,
 			CancellationToken ct) => Results.Accepted(value: await svc.IsIncomingAsync(id, ct) ? requests.Ask(id) : jobs.Start(id)));
+		admin.MapPost("/{id:guid}/revert", async (Guid id, PeerSyncService svc, PeerSyncJobs jobs, PeerRequests requests,
+			CancellationToken ct) =>
+		{
+			await svc.EnsureReceivesAsync(id, ct);
+			return Results.Accepted(value: await svc.IsIncomingAsync(id, ct) ? requests.Ask(id, revert: true) : jobs.Start(id, revert: true));
+		});
 		admin.MapGet("/{id:guid}/sync/status", async (Guid id, PeerSyncService svc, PeerSyncJobs jobs, PeerRequests requests,
 			CancellationToken ct) => await svc.IsIncomingAsync(id, ct) ? requests.Status(id) : jobs.Status(id));
 
+		app.MapKeptFiles();
 		return app;
 	}
 }
@@ -100,11 +124,19 @@ public class PeerSyncScheduler(IServiceScopeFactory scopes, IConfiguration confi
 			return;
 		}
 
+		var purged = DateTimeOffset.MinValue;
 		using var timer = new PeriodicTimer(TimeSpan.FromSeconds(20), time);
 		while (await timer.WaitForNextTickAsync(stoppingToken))
 		{
 			try
 			{
+				if (time.GetUtcNow() - purged > TimeSpan.FromHours(1))
+				{
+					purged = time.GetUtcNow();
+					await using var scope = scopes.CreateAsyncScope();
+					await scope.ServiceProvider.GetRequiredService<KeptFileService>().PurgeAsync(stoppingToken);
+				}
+
 				await RunDueSyncsAsync(stoppingToken);
 			}
 			catch (Exception e) when (e is not OperationCanceledException)

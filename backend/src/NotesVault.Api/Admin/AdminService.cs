@@ -124,6 +124,7 @@ public class AdminService(
 		if (update.IsDisabled is { } disabled && disabled != user.IsDisabled)
 		{
 			user.IsDisabled = disabled;
+			user.DeleteAfter = null;
 			// Lockout is what Identity's sign-in checks; a new security stamp ends the user's open sessions.
 			Check(await users.SetLockoutEnabledAsync(user, true));
 			Check(await users.SetLockoutEndDateAsync(user, disabled ? DateTimeOffset.MaxValue : null));

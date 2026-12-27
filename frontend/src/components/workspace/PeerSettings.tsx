@@ -1,12 +1,12 @@
 "use client";
 
-// Admin → "Linked servers": two-way sync of all accounts, vaults and notes with other Quanta servers.
+// Admin → "Linked servers": sync of all accounts, vaults and notes, both ways or one way, with other Quanta servers.
 
-import { ArrowDownLeft, ArrowUpRight, KeyRound, Link2, MoreVertical, RefreshCw, Server, Unlink } from "lucide-react";
-import { useState } from "react";
-import { api, type PeerLink } from "@/lib/api";
+import { ArrowDownLeft, ArrowUpRight, KeyRound, TriangleAlert, Undo2, Link2, MoreVertical, RefreshCw, Server, Unlink } from "lucide-react";
+import { Fragment, useState } from "react";
+import { api, type PeerFlow, type PeerLink } from "@/lib/api";
 import { refreshPeerLinks } from "@/lib/peerLinks";
-import { accountsText, serverLabel, syncPeer } from "@/lib/peerSync";
+import { accountsText, changesText, countChanges, flowWarning, serverLabel, syncPeer } from "@/lib/peerSync";
 import { setFeatures } from "@/lib/features";
 import { formatAgo, useLoad } from "./AdminSettings";
 import { type MenuItem, Setting, Toggle } from "./ui";
@@ -30,6 +30,7 @@ export function PeerSettings() {
   const [url, setUrl] = useState("");
   const [key, setKey] = useState("");
   const [interval, setSyncInterval] = useState(15);
+  const [flow, setFlow] = useState<PeerFlow>("both");
   const [formError, setFormError] = useState<string | null>(null);
 
   const run = async (id: string, action: () => Promise<unknown>) => {
@@ -62,7 +63,7 @@ export function PeerSettings() {
     setFormError(null);
     setBusy("connect");
     try {
-      const link = await api.admin.connectPeer({ url, key, intervalMinutes: interval });
+      const link = await api.admin.connectPeer({ url, key, intervalMinutes: interval, flow });
       setUrl("");
       setKey("");
       ws.notice(`Linked to ${link.remoteName ?? link.name}. Syncing…`);
@@ -75,9 +76,9 @@ export function PeerSettings() {
     }
   };
 
-  const sync = (link: PeerLink) =>
+  const sync = (link: PeerLink, revert = false) =>
     run(link.id, async () => {
-      const result = await syncPeer(link.id);
+      const result = await syncPeer(link.id, undefined, undefined, revert);
       const accounts = accountsText(result.accounts, serverLabel(link));
       if (accounts) ws.notice(accounts);
       ws.notice(`${link.name}: ${result.message}`);
@@ -112,6 +113,25 @@ export function PeerSettings() {
       ws.notice(link.direction === "incoming" ? `${link.name} takes this over within half a minute.` : "The other server shows the same time within half a minute.");
     });
 
+  const changeFlow = async (link: PeerLink, to: PeerFlow) => {
+    const server = serverLabel(link);
+    const title = to === "both" ? `Sync both ways with ${server}?` : to === "receive" ? `Only receive from ${server}?` : `Only send to ${server}?`;
+    if (!(await ws.askConfirm(title, flowWarning(link, to, server), "Change"))) return;
+    await run(link.id, () => api.admin.updatePeer(link.id, { flow: to }));
+    // Right away, so that both servers know and the comparison is done.
+    if (link.canSteer) await sync(link);
+  };
+
+  const revert = async (link: PeerLink) => {
+    const server = serverLabel(link);
+    const ok = await ws.askConfirm(
+      `Revert the changes made here (${changesText(link.localChanges!)})?`,
+      `Notes, vault names and passwords become the same as on ${server} again. Changed and added notes are kept for 30 days under Settings → Vaults. Vaults that ${server} does not have stay as they are.`,
+      "Revert",
+    );
+    if (ok) await sync(link, true);
+  };
+
   if (error) return <p className="setting-error">{error}</p>;
   if (!data) return <p className="setting-item-description">Loading…</p>;
 
@@ -122,7 +142,7 @@ export function PeerSettings() {
       <h2>Linked servers</h2>
       <p className="setting-item-description">
         Keep several Quanta servers in step, for example one at home and one in the cloud. Linked servers copy every
-        account, vault and note to each other, both ways. If a note changed on both servers, both versions are kept. Admin
+        account, vault and note to each other, both ways or one way. If a note changed on both servers, both versions are kept. Admin
         rights, GitHub links and server settings stay on each server.
       </p>
 
@@ -148,13 +168,13 @@ export function PeerSettings() {
               <tr>
                 <th>Server</th>
                 <th>Last sync</th>
-                <th className="hide-phone">Sync</th>
                 <th />
               </tr>
             </thead>
             <tbody>
               {data.links.map((link) => (
-                <tr key={link.id}>
+                <Fragment key={link.id}>
+                <tr className="peer-row">
                   <td>
                     <div className="peer-name">
                       {link.direction === "outgoing" ? <ArrowUpRight size={14} /> : <ArrowDownLeft size={14} />}
@@ -168,25 +188,6 @@ export function PeerSettings() {
                     <div>{link.lastSyncAt ? formatAgo(link.lastSyncAt, now) : "Never"}</div>
                     {link.lastMessage && (
                       <div className={link.lastSyncOk === false ? "setting-error" : "setting-item-description"}>{link.lastMessage}</div>
-                    )}
-                  </td>
-                  <td className="hide-phone">
-                    {link.canSteer ? (
-                      <select
-                        aria-label={`Sync time with ${link.name}`}
-                        className="dropdown"
-                        value={link.intervalMinutes}
-                        disabled={busy !== null || !enabled}
-                        onChange={(e) => changeInterval(link, Number(e.target.value))}
-                      >
-                        {INTERVALS.map((i) => (
-                          <option key={i.value} value={i.value}>
-                            {i.label}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <span className="setting-item-description">{link.remoteName ? "The other server is not listening. Is it on and up to date?" : "Not connected yet"}</span>
                     )}
                   </td>
                   <td className="admin-row-menu">
@@ -207,6 +208,61 @@ export function PeerSettings() {
                     )}
                   </td>
                 </tr>
+                <tr>
+                  <td colSpan={3}>
+                    {link.canSteer ? (
+                      <div className="peer-options">
+                        <label>
+                          Direction
+                          <select
+                            aria-label={`Direction with ${link.name}`}
+                            className="dropdown"
+                            value={link.flow}
+                            disabled={busy !== null || !enabled}
+                            onChange={(e) => void changeFlow(link, e.target.value as PeerFlow)}
+                          >
+                            <option value="both">Both ways</option>
+                            <option value="receive">{`${serverLabel(link)} → this server`}</option>
+                            <option value="send">{`This server → ${serverLabel(link)}`}</option>
+                          </select>
+                        </label>
+                        <label>
+                          Sync
+                          <select
+                            aria-label={`Sync time with ${link.name}`}
+                            className="dropdown"
+                            value={link.intervalMinutes}
+                            disabled={busy !== null || !enabled}
+                            onChange={(e) => changeInterval(link, Number(e.target.value))}
+                          >
+                            {INTERVALS.map((i) => (
+                              <option key={i.value} value={i.value}>
+                                {i.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                    ) : (
+                      <span className="setting-item-description">{link.remoteName ? "The other server is not listening. Is it on and up to date?" : "Not connected yet"}</span>
+                    )}
+                    {link.flowPending && <p className="setting-item-description">{serverLabel(link)} takes the new direction over with the next sync.</p>}
+                    {countChanges(link.localChanges) > 0 && (
+                      <div className="peer-changes" role="status">
+                        <TriangleAlert size={18} />
+                        <div>
+                          <strong>This server is not the same as {serverLabel(link)}: {changesText(link.localChanges!)}.</strong>
+                          <p>It was changed here, and it only receives. The changes stay here until {serverLabel(link)} changes the same notes, or until you revert them.</p>
+                          {link.localChanges!.paths.length > 0 && <p className="peer-paths">{link.localChanges!.paths.join(", ")}</p>}
+                          <button disabled={busy !== null || !enabled || !link.canSteer} onClick={() => void revert(link)}>
+                            <Undo2 size={16} /> Revert
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -264,6 +320,13 @@ export function PeerSettings() {
                 value={key}
                 onChange={(e) => setKey(e.target.value)}
               />
+            </Setting>
+            <Setting name="Direction">
+              <select className="dropdown" aria-label="Direction" value={flow} onChange={(e) => setFlow(e.target.value as PeerFlow)}>
+                <option value="both">Both ways</option>
+                <option value="receive">Other server → this server (backup)</option>
+                <option value="send">This server → other server</option>
+              </select>
             </Setting>
             <Setting name="Sync automatically">
               <select className="dropdown" value={interval} onChange={(e) => setSyncInterval(Number(e.target.value))}>

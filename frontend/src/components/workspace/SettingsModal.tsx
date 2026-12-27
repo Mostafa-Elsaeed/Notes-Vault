@@ -27,6 +27,7 @@ import { api } from "@/lib/api";
 import { forgetChats } from "@/lib/chat";
 import { type FeatureId, isOn, useFeatures } from "@/lib/features";
 import { updateSettings, useSettings } from "@/lib/settings";
+import { KeptFiles } from "./KeptFiles";
 import { AdminAiSettings, AiSettings } from "./Ai";
 import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
 import { ConnectedAppsSettings } from "./ConnectedApps";
@@ -324,8 +325,10 @@ function VaultSettings({ initialVaultId }: { initialVaultId?: string }) {
       <h3 className="vault-settings-title">GitHub sync</h3>
       <GitHubVaultPanel key={vault.id} vaultId={vault.id} vaultName={vault.name} />
 
+      <KeptFiles />
+
       <h3 className="vault-settings-title">Danger zone</h3>
-      <Setting name="Delete this vault" description="Deletes every note and attachment in it, on this server and on linked servers.">
+      <Setting name="Delete this vault" description="Deletes every note and attachment in it, on this server and on the linked servers that get its changes.">
         <button className="mod-warning" onClick={remove}>
           Delete vault
         </button>

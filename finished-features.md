@@ -326,6 +326,10 @@ stylus.
   2. Enter that server's address and the key on the other.
 - The server holding the key pulls the other server's changes, then pushes its own, so only it needs to reach the
   other (it can be behind NAT). Changes also travel across chains of servers (A ↔ B ↔ C).
+- **Direction**, on either server: both ways, or one way for a backup.
+  - The sending server refuses changes by itself, so nothing on the backup can change it.
+  - The backup keeps deleted notes, vaults and accounts for 30 days. Users restore their own notes under *Settings → Vaults*.
+  - Changes made on the backup stay there, with a warning. **Revert** makes it the same as the other server again.
 - **Two-way sync** of accounts (email, password, disabled state), vaults, notes, folders and attachments.
   Every item keeps the same id on every server.
 - Accounts with the same email on two servers become one account that sees the vaults from both servers. It has the password

@@ -16,7 +16,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227112148_SharedSyncTime";
+    public override string LastMigrationId => "20261227114615_OneWaySync";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -204,6 +204,9 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text");
 
                 b.Property<DateTime?>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeleteAfter")
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("Email")
@@ -445,6 +448,50 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("handwriting_parts");
             });
 
+        modelBuilder.Entity("NotesVault.Data.KeptFile", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<byte[]>("BinaryContent")
+                    .HasColumnType("bytea");
+
+                b.Property<string>("Content")
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("KeptAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Path")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)");
+
+                b.Property<int>("Reason")
+                    .HasColumnType("integer");
+
+                b.Property<long>("Size")
+                    .HasColumnType("bigint");
+
+                b.Property<Guid>("VaultId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("VaultName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OwnerId", "KeptAt");
+
+                b.ToTable("kept_files");
+            });
+
         modelBuilder.Entity("NotesVault.Data.McpKey", b =>
             {
                 b.Property<Guid>("Id")
@@ -524,6 +571,12 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("EncryptedKey")
                     .HasColumnType("text");
 
+                b.Property<int>("Flow")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("FlowPending")
+                    .HasColumnType("boolean");
+
                 b.Property<int>("IntervalMinutes")
                     .HasColumnType("integer");
 
@@ -540,6 +593,9 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<bool?>("LastSyncOk")
                     .HasColumnType("boolean");
+
+                b.Property<DateTime?>("MirroredAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -942,6 +998,15 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("NotesVault.Data.HandwritingFile", null)
                     .WithMany("Parts")
                     .HasForeignKey("EntryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("NotesVault.Data.KeptFile", b =>
+            {
+                b.HasOne("NotesVault.Data.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

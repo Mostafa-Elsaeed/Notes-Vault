@@ -250,6 +250,28 @@ export interface ServerSettings {
   clipperEnabled: boolean;
 }
 
+/** Which way changes go between two servers, seen from this one. */
+export type PeerFlow = "both" | "receive" | "send";
+
+/** What was changed on this server while it only receives. The paths are the ones of the admin who asks. */
+export interface LocalChanges {
+  added: number;
+  changed: number;
+  deleted: number;
+  paths: string[];
+}
+
+/** A file that one-way sync removed from this server, and that can be put back for a while. */
+export interface KeptFile {
+  id: string;
+  vaultName: string;
+  path: string;
+  size: number;
+  keptAt: number;
+  until: number;
+  reason: "deleted" | "reverted";
+}
+
 export interface PeerLink {
   id: string;
   name: string;
@@ -263,6 +285,10 @@ export interface PeerLink {
   lastMessage: string | null;
   /** This server can start a sync and change its time: it runs the sync, or the other one listens to it. */
   canSteer: boolean;
+  flow: PeerFlow;
+  /** The other server has not taken the direction over yet. */
+  flowPending: boolean;
+  localChanges: LocalChanges | null;
 }
 
 export interface PeerOverview {
@@ -406,13 +432,19 @@ export const api = {
     renameServer: (name: string) => request<PeerOverview>("/api/admin/peers/name", { method: "PUT", body: json({ name }) }),
     createPeerKey: (name: string) =>
       request<{ link: PeerLink; key: string }>("/api/admin/peers/keys", { method: "POST", body: json({ name }) }),
-    connectPeer: (body: { url: string; key: string; name?: string; intervalMinutes: number }) =>
+    connectPeer: (body: { url: string; key: string; name?: string; intervalMinutes: number; flow?: PeerFlow }) =>
       request<PeerLink>("/api/admin/peers/connect", { method: "POST", body: json(body) }),
-    updatePeer: (id: string, body: { name?: string; intervalMinutes?: number }) =>
+    updatePeer: (id: string, body: { name?: string; intervalMinutes?: number; flow?: PeerFlow }) =>
       request<PeerLink>(`/api/admin/peers/${id}`, { method: "PATCH", body: json(body) }),
     deletePeer: (id: string) => request<void>(`/api/admin/peers/${id}`, { method: "DELETE" }),
     startPeerSync: (id: string) => request<PeerSyncStatus>(`/api/admin/peers/${id}/sync/start`, { method: "POST" }),
+    revertPeer: (id: string) => request<PeerSyncStatus>(`/api/admin/peers/${id}/revert`, { method: "POST" }),
     peerSyncStatus: (id: string) => request<PeerSyncStatus>(`/api/admin/peers/${id}/sync/status`),
+  },
+  kept: {
+    list: () => request<KeptFile[]>("/api/kept"),
+    restore: (id: string) => request<{ vaultId: string; path: string }>(`/api/kept/${id}/restore`, { method: "POST" }),
+    remove: (id: string) => request<void>(`/api/kept/${id}`, { method: "DELETE" }),
   },
   github: {
     get: (vaultId: string) => request<GitHubLink>(`/api/vaults/${vaultId}/github`),

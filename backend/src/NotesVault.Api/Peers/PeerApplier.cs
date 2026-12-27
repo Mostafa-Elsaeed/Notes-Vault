@@ -15,7 +15,7 @@ public record EntryBase(string Hash, string Path);
 /// the server that pulls (with conflict copies) and the server that is pushed to (which reports conflicts instead).
 /// Every apply is idempotent: receiving the same change twice changes nothing the second time.
 /// </summary>
-public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider time)
+public partial class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider time)
 {
 	public const string ConflictCopy = "conflict copy saved";
 
@@ -27,23 +27,51 @@ public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider ti
 
 	private DateTime Now => time.GetUtcNow().UtcDateTime;
 
-	public async Task<PeerItemResult> ApplyAsync(PeerItem item, Guid linkId, EntryBase? @base, bool conflictCopies,
-		CancellationToken ct)
+	public Task<PeerItemResult> ApplyAsync(PeerItem item, Guid linkId, EntryBase? @base, bool conflictCopies,
+		CancellationToken ct) =>
+		RunAsync(item, linkId, () => item.Type switch
+		{
+			"user" => ApplyUserAsync(item, ct),
+			"vault" => ApplyVaultAsync(item, ct),
+			"entry" when item.IsFolder => ApplyFolderAsync(item, ct),
+			"entry" => ApplyFileAsync(item, @base, conflictCopies, ct),
+			"delete" => ApplyDeleteAsync(item, @base, ct),
+			_ => Task.FromResult(Skipped(item, $"Unknown change type '{item.Type}'.")),
+		}, ct);
+
+	private async Task<PeerItemResult> RunAsync(PeerItem item, Guid linkId, Func<Task<PeerItemResult>> apply, CancellationToken ct)
+	{
+		try
+		{
+			return await RunOnceAsync(item, linkId, apply, ct);
+		}
+		catch (DbUpdateException)
+		{
+			// Somebody wrote the same note at this very moment. It will not happen twice.
+			try
+			{
+				return await RunOnceAsync(item, linkId, apply, ct);
+			}
+			catch (DbUpdateException)
+			{
+				return Skipped(item, "The change clashed with data on this server.");
+			}
+		}
+	}
+
+	private async Task<PeerItemResult> RunOnceAsync(PeerItem item, Guid linkId, Func<Task<PeerItemResult>> apply, CancellationToken ct)
 	{
 		db.ChangeTracker.Clear();
 		db.SendBack.Clear();
 		db.ApplyingFromPeer = linkId;
 		try
 		{
-			var result = item.Type switch
+			var result = await apply();
+			if (result.Saved)
 			{
-				"user" => await ApplyUserAsync(item, ct),
-				"vault" => await ApplyVaultAsync(item, ct),
-				"entry" when item.IsFolder => await ApplyFolderAsync(item, ct),
-				"entry" => await ApplyFileAsync(item, @base, conflictCopies, ct),
-				"delete" => await ApplyDeleteAsync(item, @base, ct),
-				_ => Skipped(item, $"Unknown change type '{item.Type}'."),
-			};
+				return result;
+			}
+
 			if (result.Status == "applied" && !db.ChangeTracker.HasChanges())
 			{
 				result = result with { Status = Unchanged };
@@ -55,9 +83,9 @@ public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider ti
 
 			return result;
 		}
-		catch (Exception e) when (e is VaultException or DbUpdateException)
+		catch (VaultException e)
 		{
-			return Skipped(item, e is VaultException ? e.Message : "The change clashed with data on this server.");
+			return Skipped(item, e.Message);
 		}
 		finally
 		{
@@ -69,6 +97,7 @@ public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider ti
 
 	public static string HashOf(PeerItem item) => item.IsFolder
 		? "folder"
+		: item is { Light: true, Hash: { } hash } ? hash
 		: Convert.ToHexStringLower(SHA256.HashData(item.Bytes ?? Encoding.UTF8.GetBytes(item.Text ?? "")));
 
 	/// <summary>This server's id for a user: a user merged into a local account by email maps to that account.</summary>
@@ -77,7 +106,7 @@ public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider ti
 
 	// ---------- users and vaults: the change applied last wins ----------
 
-	private async Task<PeerItemResult> ApplyUserAsync(PeerItem item, CancellationToken ct)
+	private async Task<PeerItemResult> ApplyUserAsync(PeerItem item, CancellationToken ct, bool force = false)
 	{
 		if (string.IsNullOrWhiteSpace(item.Email))
 		{
@@ -87,7 +116,7 @@ public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider ti
 		var normalized = item.Email.ToUpperInvariant();
 		var localId = await LocalUserIdAsync(item.Id, ct);
 		var user = await db.Users.FirstOrDefaultAsync(u => u.Id == localId, ct);
-		if (user is null && await DeletedHereAsync(SyncKind.User, localId, ct))
+		if (user is null && !force && await DeletedHereAsync(SyncKind.User, localId, ct))
 		{
 			return Applied(item.Id); // the deletion travels the other way
 		}
@@ -131,6 +160,7 @@ public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider ti
 		}
 
 		user.PasswordHash = item.PasswordHash;
+		user.DeleteAfter = null;
 		user.IsDisabled = item.IsDisabled;
 		if (item.IsDisabled)
 		{
@@ -366,8 +396,7 @@ public class PeerApplier(NotesDbContext db, VaultService vaults, TimeProvider ti
 					return Applied(item.Id);
 				}
 
-				var adminRole = await db.Roles.Where(r => r.Name == Roles.Admin).Select(r => r.Id).FirstOrDefaultAsync(ct);
-				if (await db.UserRoles.AnyAsync(r => r.UserId == id && r.RoleId == adminRole, ct))
+				if (await IsAdminAsync(id, ct))
 				{
 					return Skipped(item, "Admins of this server are not deleted by other servers.");
 				}

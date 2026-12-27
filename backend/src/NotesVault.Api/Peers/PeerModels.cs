@@ -1,3 +1,5 @@
+using NotesVault.Data;
+
 namespace NotesVault.Api.Peers;
 
 /// <summary>The four kinds of rows exchanged, in the order they are synced (parents before children).</summary>
@@ -40,6 +42,10 @@ public record PeerItem
 	public string? Text { get; init; }
 	public byte[]? Bytes { get; init; }
 	public string? Hash { get; init; }
+
+	/// <summary>A file without its content, only to compare it by <see cref="Hash"/>.</summary>
+	public bool Light { get; init; }
+
 	public DateTime? ModifiedAt { get; init; }
 
 	// delete
@@ -53,14 +59,27 @@ public record PeerItem
 
 public record PeerPage(List<PeerItem> Items, long Next, bool More);
 
-public record PeerApplyRequest(List<PeerItem> Items);
+/// <param name="Full">One-way sync: part of a comparison of everything, not a new change.</param>
+/// <param name="Force">One-way sync: undo what was changed on the receiving server.</param>
+public record PeerApplyRequest(List<PeerItem> Items, bool Full = false, bool Force = false);
 
-/// <summary>Outcome of one pushed item: "applied", "conflict" (receiver changed it too) or "skipped".</summary>
-public record PeerItemResult(Guid Id, string Status, string? Hash = null, string? Path = null, string? Message = null);
+/// <summary>The end of a one-way sync. A revert also removes what only the receiving server has.</summary>
+public record PeerFinishRequest(bool Revert);
+
+/// <summary>Outcome of one pushed item: "applied", "conflict" (receiver changed it too) or "skipped".
+/// One-way sync also has "held" (left as it is there) and "need" (send it with its content).</summary>
+public record PeerItemResult(Guid Id, string Status, string? Hash = null, string? Path = null, string? Message = null)
+{
+	/// <summary>Already written to the database.</summary>
+	[System.Text.Json.Serialization.JsonIgnore]
+	public bool Saved { get; init; }
+}
 
 public record PeerApplyResponse(List<PeerItemResult> Results);
 
-public record PeerHello(Guid ServerId, string Name, string? Version = null);
+/// <param name="Flow">Which way changes go, seen from the server that says hello first. Null: it is too old to know.</param>
+/// <param name="Mirrored">The answering server only receives, and knows what the other one has.</param>
+public record PeerHello(Guid ServerId, string Name, string? Version = null, PeerFlow? Flow = null, bool Mirrored = false);
 
 /// <summary>Per-table positions of an outgoing link, in ticks of the stamp clock of the side that owns the rows.</summary>
 public class PeerCursors
@@ -82,7 +101,10 @@ public record PeerLinkDto(
 	long? LastSyncAt,
 	bool? LastSyncOk,
 	string? LastMessage,
-	bool CanSteer);
+	bool CanSteer,
+	string Flow,
+	bool FlowPending,
+	LocalChanges? LocalChanges = null);
 
 /// <summary>
 /// The outgoing end asks for news every few seconds: only it can reach the other server, which may still want a sync
@@ -91,9 +113,11 @@ public record PeerLinkDto(
 /// <param name="IntervalMinutes">The interval that is in use.</param>
 /// <param name="Done">The result of a sync that was asked for, as the outgoing end sees it.</param>
 /// <param name="Error">Why that sync failed.</param>
-public record PeerNewsRequest(int IntervalMinutes, PeerSyncResult? Done = null, string? Error = null);
+public record PeerNewsRequest(int IntervalMinutes, PeerSyncResult? Done = null, string? Error = null, PeerFlow? Flow = null);
 
-public record PeerNews(int? IntervalMinutes, bool SyncNow);
+/// <param name="Flow">Which way changes should go, seen from the server that asks.</param>
+/// <param name="Revert">The sync should also undo what was changed on the receiving server.</param>
+public record PeerNews(int? IntervalMinutes, bool SyncNow, PeerFlow? Flow = null, bool Revert = false);
 
 public record PeerOverviewDto(Guid ServerId, string ServerName, List<PeerLinkDto> Links);
 
@@ -103,12 +127,14 @@ public record CreateKeyRequest(string? Name);
 
 public record CreatedKeyDto(PeerLinkDto Link, string Key);
 
-public record ConnectRequest(string? Url, string? Key, string? Name, int? IntervalMinutes);
+public record ConnectRequest(string? Url, string? Key, string? Name, int? IntervalMinutes, string? Flow = null);
 
-public record UpdatePeerRequest(string? Name, int? IntervalMinutes);
+/// <param name="Flow">"both", "receive" or "send", seen from this server.</param>
+public record UpdatePeerRequest(string? Name, int? IntervalMinutes, string? Flow = null);
 
 /// <param name="Accounts">Emails of accounts that were on both servers with different passwords: the other server's counts now.</param>
-public record PeerSyncResult(int Received, int Sent, int Conflicts, List<string> Warnings, string Message, List<string> Accounts);
+public record PeerSyncResult(int Received, int Sent, int Conflicts, List<string> Warnings, string Message, List<string> Accounts,
+	bool Reverted = false);
 
 /// <summary>A sync that runs on its own, for a browser to ask about.</summary>
 public record PeerSyncStatus(bool Running, int Received, int Sent, PeerSyncResult? Result = null, string? Error = null);
