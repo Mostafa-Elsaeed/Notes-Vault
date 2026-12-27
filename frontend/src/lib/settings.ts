@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import type { Paper } from "@/lib/board/file";
 import type { FingerMode } from "@/lib/board/fingers";
+import type { ToolOrder } from "@/lib/tools";
 
 /** Which sidebar the AI chat is in. */
 export type ChatPlace = "right" | "left" | "hidden";
@@ -40,6 +41,8 @@ export interface AppSettings {
   showInlineTitle: boolean;
   accentColor: string;
   chatPlace: ChatPlace;
+  /** Once the user has moved or hidden a tool. */
+  tools?: ToolOrder;
   /** Where clipped web pages go. */
   clipFolder: string;
   clipImages: boolean;

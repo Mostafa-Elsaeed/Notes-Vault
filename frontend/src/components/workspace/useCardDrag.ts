@@ -10,9 +10,10 @@ const NEAR = [0, -16, 16];
 
 /**
  * Moves cards onto places marked with data-drop, with a mouse, a finger or a pen. (The browser's own drag and drop does
- * not work with a finger everywhere.) `drop` gets the card's id and the value of data-drop.
+ * not work with a finger everywhere.) `drop` gets the card's id and the value of data-drop. A card with data-kind only goes
+ * to places of the same kind, and may be a button itself.
  */
-export function useCardDrag(drop: (id: string, target: string) => void) {
+export function useCardDrag(drop: (id: string, target: string, at: { x: number; y: number; touch: boolean }) => void) {
   const latest = useRef(drop);
   useEffect(() => {
     latest.current = drop;
@@ -21,9 +22,10 @@ export function useCardDrag(drop: (id: string, target: string) => void) {
   useEffect(() => () => stop.current(), []);
 
   return useCallback((e: React.PointerEvent<HTMLElement>, id: string) => {
-    if (e.button !== 0 || !e.isPrimary || (e.target as Element).closest("button, input, select, a")) return;
-    stop.current();
     const card = e.currentTarget;
+    const kind = card.dataset.kind;
+    if (e.button !== 0 || !e.isPrimary || (!kind && (e.target as Element).closest("button, input, select, a"))) return;
+    stop.current();
     const start = { x: e.clientX, y: e.clientY };
     let at = start;
     let ghost: HTMLElement | null = null;
@@ -47,7 +49,7 @@ export function useCardDrag(drop: (id: string, target: string) => void) {
     const show = () => {
       if (!ghost) return;
       ghost.style.transform = `translate(${at.x - start.x}px, ${at.y - start.y}px)`;
-      const next = NEAR.map((by) => document.elementFromPoint(at.x + by, at.y)?.closest<HTMLElement>("[data-drop]")).find(Boolean) ?? null;
+      const next = NEAR.map((by) => document.elementFromPoint(at.x + by, at.y)?.closest<HTMLElement>(kind ? `[data-drop][data-kind="${kind}"]` : "[data-drop]")).find(Boolean) ?? null;
       if (next === over) return;
       over?.classList.remove("is-over");
       next?.classList.add("is-over");
@@ -90,7 +92,7 @@ export function useCardDrag(drop: (id: string, target: string) => void) {
         setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 50);
       }
       end();
-      if (typeof target === "string") latest.current(id, target);
+      if (typeof target === "string") latest.current(id, target, { ...at, touch: !mouse });
     };
     const cancel = (ev: Event) => {
       if (!(ev instanceof KeyboardEvent)) return end();

@@ -15,6 +15,7 @@ import {
   PenLine,
   Puzzle,
   ServerCog,
+  SlidersHorizontal,
   Sparkles,
   UserRound,
   Users,
@@ -37,9 +38,10 @@ import { PeerSettings } from "./PeerSettings";
 import { AdminVoiceSettings } from "./Voice";
 import { Modal, Setting, Toggle } from "./ui";
 import { CommunityPluginSettings, PluginSettingTabView, usePluginHost } from "./plugins";
+import { ToolSettings } from "./tools";
 import { useWorkspace } from "./WorkspaceContext";
 
-export type Section = "editor" | "appearance" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
+export type Section = "editor" | "appearance" | "tools" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
 
 type SectionInfo = { id: Section; label: string; icon: React.ReactNode };
 
@@ -50,10 +52,11 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
   // On phones, plain "open settings" starts at the list of sections; a link to a section opens it directly.
   const [listOpen, setListOpen] = useState(initial === "editor");
   const features = useFeatures();
-  const needs: Partial<Record<Section, FeatureId>> = { github: "github", shares: "sharing", ai: "ai", apps: "mcp", plugins: "plugins" };
+  const needs: Partial<Record<Section, FeatureId>> = { tools: "arrangeTools", github: "github", shares: "sharing", ai: "ai", apps: "mcp", plugins: "plugins" };
   const allSections: SectionInfo[] = [
     { id: "editor", label: "Editor", icon: <PenLine size={18} /> },
     { id: "appearance", label: "Appearance", icon: <Palette size={18} /> },
+    { id: "tools", label: "Tools and panels", icon: <SlidersHorizontal size={18} /> },
     { id: "vaults", label: "Vaults", icon: <FolderOpen size={18} /> },
     { id: "github", label: "GitHub sync", icon: <GitBranch size={18} /> },
     { id: "shares", label: "Shared notes", icon: <Globe size={18} /> },
@@ -85,6 +88,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
     <>
       {section === "editor" && <EditorSettings />}
       {section === "appearance" && <AppearanceSettings />}
+      {section === "tools" && <ToolSettings />}
       {section === "vaults" && <VaultSettings initialVaultId={vaultId} />}
       {section === "plugins" && (
         <CommunityPluginSettings

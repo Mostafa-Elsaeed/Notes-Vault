@@ -6,21 +6,12 @@ import { unavailableText, useAiStatus } from "@/lib/ai";
 import { ask, type ChatScope, type ChatTurn, clearChat, retry, stopChat, updateChat, useChat } from "@/lib/chat";
 import { useCodeColors } from "@/lib/code/useCodeColors";
 import { renderAnswer } from "@/lib/markdown";
-import { type ChatPlace, useSettings } from "@/lib/settings";
 import { copyText } from "@/lib/shares";
 import { isMarkdown, stem } from "@/lib/vault/paths";
 import { useVaultSnapshot } from "./hooks";
-import { useFeature } from "@/lib/features";
 import { useWorkspace } from "./WorkspaceContext";
 
-/** Which sidebar has the chat; none when the admin turned AI off. */
-export function useChatPlace(): ChatPlace {
-  const { chatPlace } = useSettings();
-  const on = useFeature("chat");
-  return useAiStatus()?.mode === "off" || !on ? "hidden" : chatPlace;
-}
-
-/** The chat panel. Its place is set in Settings → AI. */
+/** The chat panel. It can be in either sidebar: see lib/tools.ts. */
 export function ChatView() {
   const ws = useWorkspace();
   const { vault } = ws;

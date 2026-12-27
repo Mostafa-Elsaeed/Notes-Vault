@@ -4306,3 +4306,96 @@ body {
   color: var(--text-accent);
   font-size: var(--font-ui-small);
 }
+
+/* ---------- moving the tools ---------- */
+
+.side-tool {
+  display: flex;
+  border-radius: var(--radius-s);
+}
+.workspace-ribbon.mod-right {
+  border-right: none;
+  border-left: 1px solid var(--background-modifier-border);
+}
+.app-container:has(.workspace-ribbon.mod-right) .status-bar {
+  right: calc(var(--ribbon-width) + var(--status-right));
+}
+.workspace.is-desktop:has(.workspace-ribbon.mod-right) .mod-right-split:has(.workspace-sidedock-vault-profile) .chat-composer {
+  padding-bottom: 12px;
+}
+@media (min-width: 701px) {
+  body:has(.workspace-ribbon.mod-right) .voice-panel {
+    right: calc(var(--ribbon-width) + 14px);
+  }
+}
+/* The right sidebar is a drawer here; it opens beside the bar. */
+.workspace.is-tablet .mod-right-split:has(~ .workspace-ribbon),
+.workspace.is-phone .mod-right-split:has(~ .workspace-ribbon) {
+  right: var(--ribbon-width);
+  width: min(340px, calc(100vw - var(--ribbon-width) - 40px)) !important;
+}
+.workspace.is-phone .mod-right-split ~ .workspace-ribbon.mod-right {
+  display: flex;
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 32;
+  animation: drawer-in-right 0.18s ease-out;
+}
+/* A tool that has nothing to show now. */
+.side-tool:empty {
+  display: none;
+}
+.side-tool.is-ghost,
+.workspace-tab-header.is-ghost {
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  border-radius: var(--radius-s);
+}
+.mod-sidedock > .workspace-tab-header-container {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.mod-sidedock .workspace-tab-header {
+  flex: none;
+}
+[data-tool] {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.tool-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.tool-row-icon {
+  display: flex;
+  flex: none;
+  width: 28px;
+  color: var(--text-muted);
+}
+.tool-row-label {
+  flex: 1;
+  min-width: 0;
+}
+.tool-row-label small {
+  display: block;
+  color: var(--text-muted);
+}
+.tool-row.is-hidden .tool-row-icon,
+.tool-row.is-hidden .tool-row-label {
+  opacity: 0.5;
+}
+.tool-row .clickable-icon {
+  min-width: 34px;
+  height: 34px;
+}
+.tool-row .clickable-icon:disabled {
+  opacity: 0.25;
+}
+.tool-row .checkbox-container {
+  margin-left: 8px;
+}

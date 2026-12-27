@@ -15,6 +15,7 @@ export const FEATURE_GROUPS = [
       { id: "clipper", name: "Web clipper", description: "Save web pages as notes or as they look. This server downloads the pages, from the public internet only." },
       { id: "lockedFolders", name: "Encrypted locked folders", description: "Lock folders with a passphrase. When off, no new ones can be locked; folders that are locked can still be opened." },
       { id: "codeDetection", name: "Recognise code", description: "Pasted code becomes a code block in the colours of its language, such as Python, C# or SQL. Worked out on the device, without AI." },
+      { id: "arrangeTools", name: "Arrange tools", description: "Everyone can move and hide the icons and panels at the sides. When off, they are in their usual places; the order is kept." },
       { id: "pullDown", name: "Pull down for commands", description: "Pulling a note down with a finger opens the command palette." },
     ],
   },
