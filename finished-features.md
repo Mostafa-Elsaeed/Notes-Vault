@@ -340,6 +340,7 @@ stylus.
 - Keys are shown once and only their hash is stored. A warning appears when a link would not use HTTPS.
 - A sync runs on the server, however long it takes. When a web proxy refuses large requests, smaller ones are sent, and only
   a file that is too large by itself is left out, with a warning.
+- An icon in the left bar syncs with the linked servers at once, for admins. A red dot shows that the last sync failed.
 - You can sync on demand or on a schedule. Each link shows its last sync time and result.
 
 ## Deployment

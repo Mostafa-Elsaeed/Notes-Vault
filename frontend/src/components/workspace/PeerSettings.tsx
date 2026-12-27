@@ -5,6 +5,7 @@
 import { ArrowDownLeft, ArrowUpRight, KeyRound, Link2, MoreVertical, RefreshCw, Server, Unlink } from "lucide-react";
 import { useState } from "react";
 import { api, type PeerLink } from "@/lib/api";
+import { refreshPeerLinks } from "@/lib/peerLinks";
 import { accountsText, serverLabel, syncPeer } from "@/lib/peerSync";
 import { setFeatures } from "@/lib/features";
 import { formatAgo, useLoad } from "./AdminSettings";
@@ -40,6 +41,7 @@ export function PeerSettings() {
     } finally {
       setBusy(null);
       reload();
+      void refreshPeerLinks().catch(() => {});
     }
   };
 
