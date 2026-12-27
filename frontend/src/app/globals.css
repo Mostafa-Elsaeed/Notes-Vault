@@ -423,51 +423,133 @@ kbd {
   min-height: 0;
   display: flex;
 }
-.workspace-tab-container.is-stacked {
-  flex-direction: column;
+.workspace-leaf:focus {
+  outline: none;
 }
-.workspace-tab-container.is-split .workspace-leaf.mod-active {
-  box-shadow: inset 0 2px 0 var(--interactive-accent);
+/* Tiles. Panes.tsx sets where they are, as parts of the room there is. */
+.workspace-tab-container.is-split {
+  --gap: 4px;
+  position: relative;
+  margin: var(--gap);
 }
-.workspace-tab-container.is-split .workspace-leaf {
+.is-split > .workspace-leaf {
+  position: absolute;
+  left: calc(var(--x) * 100% + var(--gap));
+  top: calc(var(--y) * 100% + var(--gap));
+  width: calc(var(--w) * 100% - 2 * var(--gap));
+  height: calc(var(--h) * 100% - 2 * var(--gap));
   overflow: hidden;
-  padding-top: 2px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  animation: tile-in 0.14s ease-out;
+}
+.is-split > .workspace-leaf.mod-active {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 1px var(--interactive-accent);
+}
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-split > .workspace-leaf {
+    animation: none;
+  }
 }
 .pane-divider {
-  order: 1;
-  flex: none;
-  width: 7px;
-  cursor: col-resize;
-  touch-action: none;
-  background: var(--background-modifier-border);
-  background-clip: content-box;
-  padding: 0 3px;
-}
-.is-stacked > .pane-divider {
-  width: auto;
-  height: 15px;
-  padding: 7px 0;
-  cursor: row-resize;
-  position: relative;
-}
-.is-stacked > .pane-divider::after {
-  content: "";
   position: absolute;
-  left: 50%;
-  top: 5px;
-  width: 40px;
-  height: 5px;
-  margin-left: -20px;
-  border-radius: 3px;
-  background: var(--text-faint);
+  left: calc(var(--x) * 100%);
+  top: calc(var(--y) * 100%);
+  z-index: 4;
+  border-radius: 4px;
+  touch-action: none;
+}
+.pane-divider.mod-row {
+  width: 8px;
+  height: calc(var(--h) * 100%);
+  margin-left: -4px;
+  cursor: col-resize;
+}
+.pane-divider.mod-column {
+  width: calc(var(--w) * 100%);
+  height: 8px;
+  margin-top: -4px;
+  cursor: row-resize;
+}
+/* Easier to get hold of with a finger. */
+@media (pointer: coarse) {
+  .pane-divider::before {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
 }
 .pane-divider:hover,
 .pane-divider:focus-visible {
-  background-color: var(--interactive-accent);
   outline: none;
+  background: var(--interactive-accent);
+  opacity: 0.6;
 }
-.workspace-tabs .split-toggle {
+.workspace-tabs .split-toggle,
+.workspace-tabs .desk-switcher {
   align-self: center;
+}
+.desk-switcher {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin: 0 4px;
+}
+.desk-switcher button {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+}
+.desk-switcher button:hover {
+  background: var(--background-modifier-hover);
+}
+.desk-switcher button.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.modal.mod-tiling-help h4 {
+  margin: 14px 0 4px;
+}
+.mod-tiling-help dl {
+  margin: 0;
+}
+.mod-tiling-help dl > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+}
+.mod-tiling-help dt {
+  display: flex;
+  flex: 0 0 180px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mod-tiling-help dd {
+  margin: 0;
+}
+.mod-tiling-help kbd {
+  padding: 2px 7px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-form-field);
+  font: inherit;
+  font-size: var(--font-ui-smaller);
+}
+@media (pointer: coarse) and (max-width: 700px) {
+  .empty-state-action.mod-keyboard {
+    display: none;
+  }
 }
 .workspace-tabs .workspace-tab-header.is-beside {
   background: var(--background-primary);

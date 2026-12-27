@@ -29,6 +29,7 @@ import { pluginMenuItems } from "./plugins";
 import { TagView } from "./TagView";
 import { NoteFields } from "./Fields";
 import { tabTag } from "@/lib/supertags/tab";
+import { TileActions } from "./tiling";
 import { TimeTravel } from "./TimeTravel";
 import { SoundView } from "./Voice";
 import { type Leaf, takeJump, useWorkspace } from "./WorkspaceContext";
@@ -40,7 +41,7 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
   const settings = useSettings();
   const path = leaf.path;
   const entry = path ? vault.getEntry(path) : undefined;
-  const visible = leaf.id === ws.panes.main || leaf.id === ws.panes.side;
+  const visible = ws.panes.includes(leaf.id);
   const features = useFeatures();
 
   const tag = tabTag(path);
@@ -67,6 +68,7 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
               <div className="empty-state-action" onClick={() => ws.openPrompt("switcher")}>
                 Go to file (Ctrl + O)
               </div>
+              <TileActions />
               <div className="empty-state-action" onClick={() => ws.closeLeaf(leaf.id)}>
                 Close
               </div>

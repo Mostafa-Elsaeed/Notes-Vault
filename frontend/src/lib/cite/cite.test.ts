@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe as group, expect, it } from "vitest";
 import { renderMarkdown } from "../markdown";
-import { otherPane, settle, showBeside, shown } from "../split";
 import { parseLinktext, parseMetadata } from "../vault/metadata";
 import { describe, mark } from "./passages";
 import { citations, formatPlace, parsePlace, shorten } from "./place";
@@ -188,29 +187,5 @@ group("a page that can be read", () => {
   it("is read in its own encoding", () => {
     expect(decodePage(new Uint8Array([...new TextEncoder().encode('<meta charset="windows-1252">'), 0xe9]))).toContain("é");
     expect(decodePage(new TextEncoder().encode('<meta charset="nonsense">é'))).toContain("é");
-  });
-});
-
-group("two panes", () => {
-  const leaf = (id: string) => ({ id, path: `${id}.md`, mode: "source" as const, history: [], index: 0 });
-  const start = { leaves: [leaf("a"), leaf("b"), leaf("c")], activeId: "a" };
-  it("follow the tabs", () => {
-    let l = settle(showBeside(start, "a", leaf("b")));
-    expect(shown(l)).toEqual({ main: "a", side: "b" });
-    l = settle({ ...l, activeId: "c" });
-    expect(shown(l)).toEqual({ main: "c", side: "b" });
-    l = settle({ ...l, activeId: "b" });
-    expect(shown(l)).toEqual({ main: "c", side: "b" });
-    expect(otherPane(l, "b")?.id).toBe("c");
-    // From the second pane, something new goes to the first one.
-    l = settle(showBeside(l, "b", leaf("d")));
-    expect(shown(l)).toEqual({ main: "d", side: "b" });
-    expect(l.leaves.map((x) => x.id)).toEqual(["a", "b", "d", "c"]);
-  });
-  it("close with their tabs", () => {
-    const l = settle(showBeside(start, "a", leaf("b")));
-    expect(shown(settle({ ...l, leaves: l.leaves.filter((x) => x.id !== "b") }))).toEqual({ main: "a", side: null });
-    expect(shown(settle({ ...l, leaves: l.leaves.filter((x) => x.id !== "a"), activeId: "b" }))).toEqual({ main: "c", side: "b" });
-    expect(shown(settle({ ...l, leaves: [leaf("b")], activeId: "b" }))).toEqual({ main: "b", side: null });
   });
 });

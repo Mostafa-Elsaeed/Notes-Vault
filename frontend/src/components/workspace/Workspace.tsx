@@ -22,7 +22,7 @@ import { parseLinktext } from "@/lib/vault/metadata";
 import { isPdf, isSource, parsePlace } from "@/lib/cite/place";
 import { placeBlock, quoteBlock } from "@/lib/cite/quote";
 import { currentOrder, reveal } from "@/lib/tools";
-import { otherPane, settle, showBeside, shown } from "@/lib/split";
+import { addTile, allLeaves, closeTab, fromTwoPanes, joinDesks, mapLeaves, others, settle, showBeside, shown, tiled } from "@/lib/tiles";
 import { editNote } from "@/lib/voice/jobs";
 import { BOARD_EXTENSION, isBoard, mergeBoards, parseBoard, writeBoard } from "@/lib/board/file";
 import { followVault, saveNote } from "@/lib/vault/live";
@@ -37,6 +37,7 @@ import { FolderLockDialog, useAutoLock } from "./FolderLock";
 import { useVaultSnapshot } from "./hooks";
 import { NoteView } from "./NoteView";
 import { Panes } from "./Panes";
+import { DeskSwitcher, focusOpened, longSide, SplitButton, tilingCommands, TilingHelp } from "./tiling";
 import { Prompt } from "./Prompt";
 import { ClipDialog } from "./ClipDialog";
 import { SuggestionsDialog } from "./ConnectedApps";
@@ -74,10 +75,10 @@ import {
   useWorkspace,
 } from "./WorkspaceContext";
 
-const newLeaf = (path: string | null = null, mode: Leaf["mode"] = "source"): Leaf => ({
+const newLeaf = (path: string | null = null): Leaf => ({
   id: Math.random().toString(36).slice(2),
   path,
-  mode,
+  mode: "source",
   history: [path],
   index: 0,
 });
@@ -104,7 +105,7 @@ function loadLayout(vaultId: string): Layout {
   };
   try {
     const saved = JSON.parse(localStorage.getItem(layoutKey(vaultId)) ?? "null") as Layout | null;
-    if (saved?.leaves?.length) return settle({ ...defaults, ...saved });
+    if (saved?.leaves?.length) return settle(fromTwoPanes({ ...defaults, ...saved }));
   } catch {
     /* ignore corrupt layout */
   }
@@ -128,6 +129,7 @@ export function Workspace({
   useFeatureLoader();
   const features = useFeatures();
   const splitOn = isOn("split", features);
+  const tilingOn = isOn("tiling", features);
   useEffect(() => void refreshAiStatus().catch(() => {}), [features.ai]);
   useEffect(() => void refreshVoiceStatus().catch(() => {}), [features.voice]);
   const settings = useSettings();
@@ -139,6 +141,7 @@ export function Workspace({
   const [prompt, setPrompt] = useState<"switcher" | "commands" | null>(null);
   const pullHint = useRef<HTMLDivElement>(null);
   usePullDown(".mod-root", pullHint, isOn("pullDown", features), () => setPrompt("commands"));
+  const [tilingHelp, setTilingHelp] = useState(false);
   const [clipping, setClipping] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [noteTool, setNoteTool] = useState<NoteTool | null>(null);
@@ -257,14 +260,15 @@ export function Workspace({
   useEffect(() => (vaultLoaded && liveOn ? followVault(vault, saves) : undefined), [vaultLoaded, liveOn, vault, saves]);
   useEffect(() => (vaultLoaded && readingOn ? followHandwriting(vault, saves) : undefined), [vaultLoaded, readingOn, vault, saves]);
 
-  if (!splitOn && layout.sideId) setLayoutState((l) => ({ ...l, sideId: null, mainId: null }));
+  if (!tilingOn && ((layout.desk ?? 1) > 1 || allLeaves(layout).length > layout.leaves.length)) setLayoutState(joinDesks);
+  if (layout.tiles && !tilingOn && (!splitOn || tiled(layout).length > 2)) setLayoutState((l) => settle({ ...l, tiles: undefined }));
 
   // Tabs follow their files, whoever moves them.
   useEffect(() => {
     const ref = vault.on("rename", (entry: EntryStat, from: string) => {
       saves.move(from, entry.path);
       const moved = (path: string | null) => (path && key(path) === key(from) ? entry.path : path);
-      setLayout((l) => ({ ...l, leaves: l.leaves.map((leaf) => ({ ...leaf, path: moved(leaf.path), history: leaf.history.map(moved) })) }));
+      setLayout((l) => mapLeaves(l, (leaf) => ({ ...leaf, path: moved(leaf.path), history: leaf.history.map(moved) })));
     });
     return () => vault.offref(ref);
   }, [vault, saves, setLayout]);
@@ -366,21 +370,20 @@ export function Workspace({
     const openBeside: WorkspaceApi["openBeside"] = (path, from, to) => {
       const l = layoutRef.current;
       const has = (x?: Leaf) => !!x?.path && key(x.path) === key(path);
-      const beside = otherPane(l, from);
+      const beside = others(l, from).find(has);
       const own = l.leaves.find((x) => x.id === from);
-      const leaf = has(own) ? own! : has(beside) ? beside! : (l.leaves.find((x) => x.id !== from && has(x)) ?? newLeaf(path));
+      const leaf = has(own) ? own! : (beside ?? l.leaves.find((x) => x.id !== from && has(x)) ?? newLeaf(path));
       if (leaf.id !== from)
         setLayout((now) => {
           const beside = showBeside(now, from, leaf);
-          return isOn("split") ? beside : { ...beside, activeId: leaf.id, sideId: null, mainId: null };
+          return isOn("split") || isOn("tiling") ? beside : { ...beside, activeId: leaf.id, tiles: undefined };
         });
       if (to) setJump({ ...to, leafId: leaf.id, path });
     };
 
-    const noteBeside = (from: string, l = layoutRef.current) => {
-      const path = otherPane(l, from)?.path;
-      return path && isMarkdown(path) && vault.exists(path) && !vault.isClosed(path) ? path : null;
-    };
+    const noteLeaf = (from: string, l = layoutRef.current) =>
+      others(l, from).find(({ path }) => path && isMarkdown(path) && vault.exists(path) && !vault.isClosed(path));
+    const noteBeside = (from: string, l = layoutRef.current) => noteLeaf(from, l)?.path ?? null;
 
     /** The note about a page or PDF, next to it. */
     const notesOn = async (path: string) => {
@@ -399,7 +402,7 @@ export function Workspace({
           if (!(await askConfirm("Copy out of the locked folder?", text, "Copy the quote"))) return false;
         }
         const block = quoteBlock(passage, vault.linkText(passage.path, note), stem(passage.path));
-        const leaf = beside ? otherPane(layoutRef.current, from) : undefined;
+        const leaf = beside ? noteLeaf(from) : undefined;
         const view = leaf?.mode === "source" ? editorViews.get(leaf.id) : undefined;
         if (view) {
           const { at, insert } = placeBlock(view.state.doc.toString(), view.state.selection.main.head, block);
@@ -422,7 +425,9 @@ export function Workspace({
 
     const toggleSplit = () => {
       const l = layoutRef.current;
-      if (shown(l).side) return setLayout((now) => ({ ...now, sideId: null, mainId: null }));
+      const count = tiled(l).length;
+      if (l.zoomed || count > 2) return setLayout((now) => ({ ...now, zoomed: !now.zoomed }));
+      if (count === 2) return setLayout((now) => ({ ...now, tiles: undefined }));
       const at = l.leaves.findIndex((x) => x.id === l.activeId);
       const path = l.leaves[at]?.path;
       if (path && isSource(path) && l.leaves.length === 1) return void api.takeNotes(l.activeId);
@@ -471,10 +476,7 @@ export function Workspace({
           p && (p.toLowerCase() === from.toLowerCase() || p.toLowerCase().startsWith(from.toLowerCase() + "/"))
             ? to + p.slice(from.length)
             : p;
-        setLayout((l) => ({
-          ...l,
-          leaves: l.leaves.map((leaf) => ({ ...leaf, path: remap(leaf.path), history: leaf.history.map(remap) })),
-        }));
+        setLayout((l) => mapLeaves(l, (leaf) => ({ ...leaf, path: remap(leaf.path), history: leaf.history.map(remap) })));
         return true;
       } catch (error) {
         report(error);
@@ -537,6 +539,7 @@ export function Workspace({
       ...supertags.map((s) => ({ id: `supertag:open:${s.tag}`, name: `Supertags: Open #${s.tag}`, run: () => api.openTag(s.tag) })),
       { id: "tag-pane:open", name: "Tags view: Show tags", run: () => showPanel("tags") },
       { id: "file-explorer:open", name: "Files: Show file explorer", run: () => showPanel("files") },
+      ...tilingCommands({ setLayout, blank: newLeaf, openSwitcher: () => setPrompt("switcher"), showHelp: () => setTilingHelp(true) }),
     ];
 
     const activePath = () => {
@@ -583,9 +586,9 @@ export function Workspace({
         setLayout((l) => {
           const leaf = l.leaves.find((x) => x.id === id);
           if (!leaf) return l;
-          if (id !== l.activeId) return showBeside(l, l.activeId, leaf);
-          // The active tab itself goes to the second pane.
-          const other = l.leaves.find((x) => x.id === l.mainId && x.id !== id) ?? l.leaves.find((x) => x.id !== id);
+          if (id !== l.activeId) return isOn("tiling") && !tiled(l).includes(id) ? addTile(l, l.activeId, leaf, longSide(l)) : showBeside(l, l.activeId, leaf);
+          // The active tab itself goes beside another one.
+          const other = others(l, id)[0] ?? l.leaves.find((x) => x.id !== id);
           return other ? showBeside(l, other.id, leaf) : l;
         }),
       panes: shown(layout),
@@ -747,14 +750,7 @@ export function Workspace({
       },
       setFolderLock,
       lockFolder,
-      closeLeaf: (id) =>
-        setLayout((l) => {
-          const index = l.leaves.findIndex((x) => x.id === id);
-          let leaves = l.leaves.filter((x) => x.id !== id);
-          if (leaves.length === 0) leaves = [newLeaf()];
-          const activeId = l.activeId === id ? leaves[Math.min(index, leaves.length - 1)].id : l.activeId;
-          return { ...l, leaves, activeId };
-        }),
+      closeLeaf: (id) => setLayout((l) => closeTab(l, id, newLeaf)),
       newTab: () => {
         const leaf = newLeaf();
         setLayout((l) => ({ ...l, leaves: [...l.leaves, leaf], activeId: leaf.id }));
@@ -924,11 +920,11 @@ export function Workspace({
                     {layout.leaves.map((leaf) => (
                       <div
                         key={leaf.id}
-                        className={`workspace-tab-header tappable${leaf.id === activeLeaf.id ? " is-active mod-active" : leaf.id === ws.panes.main || leaf.id === ws.panes.side ? " is-beside" : ""}`}
+                        className={`workspace-tab-header tappable${leaf.id === activeLeaf.id ? " is-active mod-active" : ws.panes.includes(leaf.id) ? " is-beside" : ""}`}
                         onContextMenu={(e) => {
                           e.preventDefault();
                           ws.showMenu(e, [
-                            ...(splitOn ? [{ title: "Show beside", icon: <Columns2 size={16} />, onClick: () => ws.showBeside(leaf.id) }] : []),
+                            ...(splitOn || tilingOn ? [{ title: "Show beside", icon: <Columns2 size={16} />, onClick: () => ws.showBeside(leaf.id) }] : []),
                             { title: "Close", icon: <X size={16} />, onClick: () => ws.closeLeaf(leaf.id) },
                           ]);
                         }}
@@ -958,7 +954,8 @@ export function Workspace({
                     </button>
                   </div>
                   <div className="workspace-tab-header-spacer" />
-                  {splitOn && <SplitButton />}
+                  <DeskSwitcher />
+                  <SplitButton />
                   {(!rightBar || rightDrawer) && (
                     <button
                       className="clickable-icon sidebar-toggle-button mod-right"
@@ -993,7 +990,15 @@ export function Workspace({
       <div className="pull-hint" ref={pullHint} aria-hidden="true">
         <Terminal size={16} /> Commands
       </div>
-      {prompt && <Prompt kind={prompt} onClose={() => setPrompt(null)} />}
+      {prompt && (
+        <Prompt
+          kind={prompt}
+          onClose={() => {
+            setPrompt(null);
+            if (prompt === "switcher") focusOpened();
+          }}
+        />
+      )}
       {settingsOpen && (
         <SettingsModal
           initial={settingsOpen}
@@ -1004,6 +1009,7 @@ export function Workspace({
           }}
         />
       )}
+      {tilingHelp && <TilingHelp onClose={() => setTilingHelp(false)} />}
       {clipping && <ClipDialog onClose={() => setClipping(false)} />}
       {reviewing && <SuggestionsDialog onClose={() => setReviewing(false)} />}
       {noteTool?.kind === "share" && <ShareDialog key={noteTool.path} path={noteTool.path} onClose={() => setNoteTool(null)} />}
@@ -1023,16 +1029,6 @@ function formatHotkey(hotkey?: Hotkey) {
   if (!hotkey) return undefined;
   const mods = hotkey.modifiers.map((m) => (m === "Mod" ? "Ctrl" : m));
   return [...mods, hotkey.key.length === 1 ? hotkey.key.toUpperCase() : hotkey.key].join(" + ");
-}
-
-function SplitButton() {
-  const { panes, toggleSplit } = useWorkspace();
-  const label = panes.side ? "Show one tab" : "Show two tabs";
-  return (
-    <button className={`clickable-icon split-toggle${panes.side ? " is-active" : ""}`} aria-label={label} title={label} aria-pressed={!!panes.side} onClick={toggleSplit}>
-      <Columns2 size={18} />
-    </button>
-  );
 }
 
 function StatusBar() {

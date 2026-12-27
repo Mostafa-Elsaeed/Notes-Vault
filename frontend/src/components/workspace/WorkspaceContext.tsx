@@ -8,31 +8,17 @@ import type { PluginHost } from "@/lib/plugins/PluginHost";
 import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import type { Section } from "./SettingsModal";
+import type { Desks, Leaf } from "@/lib/tiles";
 import type { BoardFile } from "@/lib/board/file";
 import type { MenuItem } from "./ui";
 
-export type ViewMode = "source" | "preview";
-
-export interface Leaf {
-  id: string;
-  path: string | null;
-  mode: ViewMode;
-  history: (string | null)[];
-  index: number;
-}
+export type { Leaf };
+export type ViewMode = Leaf["mode"];
 
 /** What a sidebar can show. A plugin view is "plugin:<leaf id>". The user chooses which sidebar has it: see lib/tools.ts. */
 export type Panel = "files" | "search" | "tags" | "chat" | "backlinks" | "outgoing" | "outline" | `plugin:${string}`;
 
-export interface Layout {
-  leaves: Leaf[];
-  activeId: string;
-  /** The tab in the second pane, when two are shown. */
-  sideId?: string | null;
-  /** The tab in the first pane then; the active tab is one of the two. */
-  mainId?: string | null;
-  /** How much of the space the second pane gets, from 0 to 1. */
-  sideShare?: number;
+export interface Layout extends Desks {
   leftOpen: boolean;
   rightOpen: boolean;
   leftTab: Panel;
@@ -91,11 +77,11 @@ export interface Workspace {
   openFile: (path: string, options?: { newLeaf?: boolean; to?: Omit<Jump, "leafId" | "path"> }) => void;
   /** Opens a file in the pane next to a tab, which stays the active one. */
   openBeside: (path: string, from: string, to?: Omit<Jump, "leafId" | "path">) => void;
-  /** Shows two tabs next to each other, or only the active one again. */
+  /** Shows two tabs next to each other, or only the active one again. More tiles stay, behind the active one. */
   toggleSplit: () => void;
   showBeside: (id: string) => void;
   /** The tabs on the screen. */
-  panes: { main: string; side: string | null };
+  panes: string[];
   jump: Jump | null;
   /** The note that quotes from a tab go to, when it is open next to it. */
   noteBeside: (from: string) => string | null;

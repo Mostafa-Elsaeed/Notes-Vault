@@ -35,7 +35,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Version history (`history`) | `Vaults/VaultService` | `ws/TimeTravel`, `lib/diff` | |
 | Editor, reading view | | `components/editor/`, `ws/NoteView`, `lib/markdown` | CodeMirror, marked |
 | Code recognition (`codeDetection`) | | `editor/codeFormat`, `editor/codeFence`, `lib/code/` | |
-| Tabs, split (`split`), commands (`pullDown`) | | `ws/Workspace`, `ws/Panes`, `lib/split`, `ws/Prompt`, `ws/usePullDown` | |
+| Tabs, split (`split`), tiles and workspaces (`tiling`), commands (`pullDown`) | | `ws/Workspace`, `ws/Panes`, `lib/tiles`, `ws/tiling`, `ws/Prompt`, `ws/usePullDown` | |
 | Order of icons and panels (`arrangeTools`) | | `lib/tools`, `ws/tools`, `ws/ToolSettings`, `ws/Sidebars`, `ws/useCardDrag` | Settings of the device |
 | Supertags (`supertags`) | | `lib/supertags/`, `ws/TagView`, `ws/Fields`, `ws/SupertagDialog` | Properties in notes |
 | Locked folders (`lockedFolders`) | `Vaults/LockedFolder` (recognises, refuses) | `lib/vault/crypto`, `ws/FolderLock` | Every feature that reads content |
@@ -94,7 +94,7 @@ The direction is enforced by the sending server, not only by the receiving one.
 
 ## Boundaries
 
-- `lib/` never imports from `components/` (one type import in `lib/split.ts` is the exception, to be removed).
+- `lib/` never imports from `components/`.
 - Endpoints only translate HTTP: user id, feature switch, call one service. Rules belong to services.
 - Features may use `Vaults` and `Admin` (settings, switches). They should not use each other, except `Ai` where the map says so.
 - External systems are reached through named `HttpClient`s, which the tests replace (`FakeGitHub`, `FakeAi`, `FakeWeb`, `FakeSpeech`).
