@@ -881,6 +881,11 @@ kbd {
 .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
   background: rgba(138, 92, 245, 0.3) !important;
 }
+/* Over the text, not behind it: code, properties and highlights have a background that would hide it. */
+.markdown-source-view .cm-selectionLayer {
+  z-index: 1 !important;
+  pointer-events: none;
+}
 .cm-placeholder {
   color: var(--text-faint);
 }
