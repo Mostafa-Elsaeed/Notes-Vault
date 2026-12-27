@@ -98,7 +98,7 @@ the smoke test of the image in CI.
    both called in `Program.cs`. Use `.RequireAuthorization()` and `.RequireFeature(Features.MyFeature)`.
 4. **API client:** types and calls in `frontend/src/lib/api.ts`.
 5. **Logic** in `frontend/src/lib/`, with a test next to it. **UI** in `components/workspace/`, hidden with `useFeature("myFeature")`.
-   - A command: the `commands` array in `Workspace.tsx`, with `available` for the switch.
+   - A command: the `commands` array in `Workspace.tsx`, or `ws/commands.ts`, with `available` for the switch and `keys` for its first shortcut. The user can change the keys, so show them with `useKeyHint`.
    - A settings page: `SettingsModal.tsx` (the `Section` type, the list, and the content).
 6. **Check** locked folders, other users, phone size, both themes, two devices at once, and what happens when the switch is off.
 7. **Tests:** API tests with `ApiFactory` (`UserClientAsync()`, `AdminClientAsync()`); external services are replaced by the `Fake…` classes.

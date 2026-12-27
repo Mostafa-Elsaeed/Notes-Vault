@@ -37,6 +37,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Code recognition (`codeDetection`) | | `editor/codeFormat`, `editor/codeFence`, `lib/code/` | |
 | Tabs, split (`split`), tiles and workspaces (`tiling`), commands (`pullDown`) | | `ws/Workspace`, `ws/Panes`, `lib/tiles`, `ws/tiling`, `ws/Prompt`, `ws/usePullDown` | |
 | Order of icons and panels (`arrangeTools`) | | `lib/tools`, `ws/tools`, `ws/ToolSettings`, `ws/Sidebars`, `ws/useCardDrag` | Settings of the device |
+| Commands and their keys (`shortcuts`) | | `lib/shortcuts`, `ws/useShortcuts`, `ws/commands`, `ws/ShortcutSettings`, `editor/markdownFormat` | Settings of the device |
 | Supertags (`supertags`) | | `lib/supertags/`, `ws/TagView`, `ws/Fields`, `ws/SupertagDialog` | Properties in notes |
 | Locked folders (`lockedFolders`) | `Vaults/LockedFolder` (recognises, refuses) | `lib/vault/crypto`, `ws/FolderLock` | Every feature that reads content |
 | Whiteboards (`whiteboards`) | `Vaults/Whiteboard` (text for search) | `lib/board/`, `ws/Board`, `ws/BoardView`, `ws/InkTools` | Excalidraw |

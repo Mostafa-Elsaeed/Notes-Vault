@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import type { Paper } from "@/lib/board/file";
 import type { FingerMode } from "@/lib/board/fingers";
+import type { Shortcuts } from "@/lib/shortcuts";
 import type { ToolOrder } from "@/lib/tools";
 
 /** Which sidebar the AI chat is in. */
@@ -41,6 +42,8 @@ export interface AppSettings {
   showInlineTitle: boolean;
   accentColor: string;
   chatPlace: ChatPlace;
+  /** Commands with other keys than at first. */
+  shortcuts?: Shortcuts;
   /** Once the user has moved or hidden a tool. */
   tools?: ToolOrder;
   /** Where clipped web pages go. */

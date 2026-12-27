@@ -24,8 +24,8 @@ What is still to come is in [future-features.md](future-features.md).
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
-- **Server settings**: allow sign-ups, and a switch for each of 23 features, for everyone on the server: supertags, version
-  history, split view, tiles and workspaces, arranging tools, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
+- **Server settings**: allow sign-ups, and a switch for each of 24 features, for everyone on the server: supertags, version
+  history, split view, tiles and workspaces, arranging tools, own keyboard shortcuts, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
   save as PDF, search in handwriting, AI, AI chat, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
   public sharing and community plugins.
 - Turning a feature off hides it and never deletes anything: boards, keys, links and fields are there when it is turned on
@@ -49,7 +49,11 @@ What is still to come is in [future-features.md](future-features.md).
 - **Long-press menu** for fingers and pens on files and folders (right-click with a mouse): open in a new tab, share,
   version history, download, rename, copy, move to another folder, delete.
 - Quick switcher (Ctrl+O) and command palette (Ctrl+P).
-- Hotkeys: Ctrl+N, Ctrl+E, Ctrl+W, Ctrl+T, Ctrl+, , F2, Alt+←/→.
+- **Own keyboard shortcuts:** Settings → Keyboard shortcuts (Ctrl+/) lists every command, also those of plugins, with its keys. Add, remove or reset
+  keys, search by name or by pressing keys. Keys that another command has are only taken after asking; keys for typing, copying and those that browsers
+  keep are refused. Works in every keyboard language. Saved per device. Whiteboards and text editing also have fixed keys of their own.
+- Commands for writing: bold (Ctrl+B), italic (Ctrl+I), strikethrough, highlight, code, link (Ctrl+K), task (Ctrl+L), lists, quote, headings
+  (Ctrl+Alt+1 to 6). Also for tabs (Alt+N, Alt+T, Alt+W, Alt+[ and ]), files, text size, vaults and the pages of the settings.
 
 ## Name and look
 
