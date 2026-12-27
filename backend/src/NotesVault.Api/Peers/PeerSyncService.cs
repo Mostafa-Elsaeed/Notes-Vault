@@ -223,7 +223,8 @@ public class PeerSyncService(
 
 	// ---------- the outgoing end: running a sync ----------
 
-	public async Task<PeerSyncResult> SyncAsync(Guid id, CancellationToken ct)
+	/// <param name="progress">Told how many changes were received and sent so far.</param>
+	public async Task<PeerSyncResult> SyncAsync(Guid id, CancellationToken ct, Action<int, int>? progress = null)
 	{
 		var gate = Locks.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));
 		if (!await gate.WaitAsync(TimeSpan.FromMinutes(5), ct))
@@ -247,7 +248,7 @@ public class PeerSyncService(
 			PeerSyncResult result;
 			try
 			{
-				result = await RunAsync(link, ct);
+				result = await RunAsync(link, progress, ct);
 			}
 			catch (Exception e) when (e is PeerException or HttpRequestException or TaskCanceledException or JsonException
 				&& !ct.IsCancellationRequested)
@@ -266,7 +267,7 @@ public class PeerSyncService(
 		}
 	}
 
-	private async Task<PeerSyncResult> RunAsync(PeerLink link, CancellationToken ct)
+	private async Task<PeerSyncResult> RunAsync(PeerLink link, Action<int, int>? progress, CancellationToken ct)
 	{
 		var remote = await ExchangeHelloAsync(link, ct);
 		if (link.RemoteServerId is { } known && known != remote.ServerId)
@@ -280,6 +281,7 @@ public class PeerSyncService(
 			: JsonSerializer.Deserialize<PeerCursors>(link.Cursors, Json) ?? new PeerCursors();
 		int received = 0, sent = 0, conflicts = 0;
 		var warnings = new List<string>();
+		var accounts = new List<string>();
 		using var client = CreateClient(link);
 
 		// 1. Pull: apply the other server's changes, making conflict copies where both sides changed a file.
@@ -304,10 +306,16 @@ public class PeerSyncService(
 						conflicts++;
 					}
 
+					if (result.Message == PeerApplier.PasswordTaken)
+					{
+						accounts.Add(item.Email!);
+					}
+
 					await SetBaseAsync(linkId, item, PeerApplier.HashOf(item), item.Path, ct);
 					if (result.Status == "applied")
 					{
 						received++;
+						progress?.Invoke(received, sent);
 					}
 				}
 
@@ -338,8 +346,7 @@ public class PeerSyncService(
 						items.Add(@base is null ? item : item with { BaseHash = @base.Hash, BasePath = @base.Path });
 					}
 
-					var response = await PostAsync<PeerApplyResponse>(client, "api/peer/apply", new PeerApplyRequest(items), ct);
-					foreach (var result in response.Results)
+					foreach (var result in await SendAsync(client, items, ct))
 					{
 						var item = items.FirstOrDefault(i => i.Id == result.Id);
 						if (item is null)
@@ -378,6 +385,7 @@ public class PeerSyncService(
 
 				}
 
+				progress?.Invoke(received, sent);
 				cursors.Push[table] = Math.Max(cursors.Push.GetValueOrDefault(table), page.Next);
 				await SaveCursorsAsync(linkId, cursors, ct);
 				if (!page.More)
@@ -402,7 +410,7 @@ public class PeerSyncService(
 			message += $" ({warnings.Count} skipped)";
 		}
 
-		return new PeerSyncResult(received, sent, conflicts, warnings.Take(20).ToList(), message);
+		return new PeerSyncResult(received, sent, conflicts, warnings.Take(20).ToList(), message, accounts);
 	}
 
 	// ---------- helpers ----------
@@ -425,6 +433,35 @@ public class PeerSyncService(
 		client.BaseAddress = new Uri(link.Url!.TrimEnd('/') + "/");
 		client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Protector.Unprotect(link.EncryptedKey!));
 		return client;
+	}
+
+	/// <summary>
+	/// Sends changes in one request, or in smaller ones when something in front of the other server refuses it for its
+	/// size: many web proxies allow only a few megabytes, and that must not stop all the rest from being synced.
+	/// </summary>
+	private static async Task<List<PeerItemResult>> SendAsync(HttpClient client, List<PeerItem> items, CancellationToken ct)
+	{
+		using (var response = await client.PostAsJsonAsync("api/peer/apply", new PeerApplyRequest(items), Json, ct))
+		{
+			if (response.StatusCode != HttpStatusCode.RequestEntityTooLarge)
+			{
+				return (await ReadAsync<PeerApplyResponse>(response, ct)).Results;
+			}
+		}
+
+		if (items.Count == 1)
+		{
+			return
+			[
+				new PeerItemResult(items[0].Id, "skipped", Message: "too large for the web proxy in front of the other server. "
+					+ "Allow larger requests there (client_max_body_size in nginx), then remove this link and link again."),
+			];
+		}
+
+		var half = items.Count / 2;
+		var results = await SendAsync(client, items[..half], ct);
+		results.AddRange(await SendAsync(client, items[half..], ct));
+		return results;
 	}
 
 	private static async Task<T> GetAsync<T>(HttpClient client, string path, CancellationToken ct)

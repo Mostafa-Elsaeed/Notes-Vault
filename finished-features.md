@@ -18,6 +18,8 @@ What is still to come is in [future-features.md](future-features.md).
 - On first start the server prints a one-time **setup token** in its log. The setup page uses it to create the admin
   account, or to promote an existing account.
 - Sign-ups stay closed until the admin account exists.
+- Then it asks where the notes are: **start with a new vault**, or **sync with another server** and bring over its accounts,
+  vaults and notes before a first vault is made here.
 - **Overview**: number of users, admins, disabled accounts, vaults, files and folders, storage used, database type,
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
@@ -326,7 +328,8 @@ stylus.
   other (it can be behind NAT). Changes also travel across chains of servers (A ↔ B ↔ C).
 - **Two-way sync** of accounts (email, password, disabled state), vaults, notes, folders and attachments.
   Every item keeps the same id on every server.
-- Accounts with the same email on two servers become one account that sees the vaults from both servers.
+- Accounts with the same email on two servers become one account that sees the vaults from both servers. It has the password
+  of the server that was linked to, and nobody is signed out by linking.
 - **Conflicts**:
   - A note changed on both servers keeps both versions (a conflict copy).
   - An edit wins over a delete.
@@ -335,6 +338,8 @@ stylus.
 - Not synced: admin rights, GitHub links, public links, connected apps and their suggestions, server settings and keys. An admin of a server is never deleted by another
   server.
 - Keys are shown once and only their hash is stored. A warning appears when a link would not use HTTPS.
+- A sync runs on the server, however long it takes. When a web proxy refuses large requests, smaller ones are sent, and only
+  a file that is too large by itself is left out, with a warning.
 - You can sync on demand or on a schedule. Each link shows its last sync time and result.
 
 ## Deployment

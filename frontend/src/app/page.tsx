@@ -4,46 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Workspace } from "@/components/workspace/Workspace";
 import { api, ApiError, type VaultInfo } from "@/lib/api";
-import { setFeatures } from "@/lib/features";
-
-const WELCOME = `# Welcome to Quanta
-
-This is your new vault. Notes are stored in the server's database, one vault per user.
-
-## Things to try
-- Press **Ctrl + N** to create a note and **Ctrl + O** to jump between notes.
-- Link notes with [[Second note]]: clicking an unresolved link creates the note.
-- Press **Ctrl + P** for the command palette and **Ctrl + E** to toggle reading view.
-- Add #tags, ==highlights== and tasks:
-  - [ ] Write my first note
-  - [x] Open this vault
-
-> [!tip] Live preview
-> Markdown syntax is hidden except on the line you are editing.
-`;
-
-/**
- * Loads the user's vaults, creating a first vault on first sign-in. Shared across calls so a double-run effect
- * (React strict mode) creates it once; if another tab won the race the 409 is answered by listing again.
- */
-let bootstrap: Promise<VaultInfo[]> | null = null;
-function loadVaults() {
-  bootstrap ??= (async () => {
-    const vaults = await api.vaults.list();
-    if (vaults.length > 0) return vaults;
-    try {
-      const vault = await api.vaults.create("My Vault");
-      await api.files.write(vault.id, "Welcome.md", WELCOME);
-      return [vault];
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) return api.vaults.list();
-      throw e;
-    }
-  })().finally(() => {
-    bootstrap = null;
-  });
-  return bootstrap;
-}
+import { isOn, setFeatures } from "@/lib/features";
+import { loadVaults, startsEmpty } from "@/lib/firstVault";
 
 export default function Home() {
   const router = useRouter();
@@ -55,6 +17,8 @@ export default function Home() {
       try {
         const me = await api.auth.me();
         setFeatures(me.features);
+        // A new server first asks where its notes come from: see /setup.
+        if (me.isAdmin && isOn("peers") && (await startsEmpty())) return router.replace("/setup");
         const vaults = await loadVaults();
         const last = localStorage.getItem("notesvault.lastVault");
         const current = vaults.find((v) => v.id === last) ?? vaults[0];

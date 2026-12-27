@@ -47,7 +47,8 @@ docker compose up -d
 docker compose logs notes-vault | grep -A3 "setup token"
 ```
 
-Open `http://<server>:3000`, paste the token, and choose the admin's email and password.
+Open `http://<server>:3000`, paste the token, and choose the admin's email and password. Then start with a new
+vault, or [bring everything over from another Quanta server](docs/integrations.md#linked-servers).
 From then on, everyone signs in here:
 
 <p align="center"><img src="docs/screenshots/login.webp" alt="The sign-in page" width="560"></p>

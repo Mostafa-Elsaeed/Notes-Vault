@@ -40,19 +40,25 @@ Two or more Quanta servers can be kept in step, for example one at home and one 
 1. On server **A**: *Create key*. Copy the key; it is shown once and only its hash is stored.
 2. On server **B**: enter A's address (`https://notes.example.com`) and the key, then *Link and sync*.
 
+If B is a **new server**, choose **Sync with another server** right after creating its admin account instead. It asks for the same
+address and key, and brings everything over before B gets a vault of its own. Use the same email and password as on A.
+
 B does all the work: it pulls A's changes, then pushes its own, on demand or on a schedule. Only B needs to reach A, so
 B can sit behind NAT. To link more servers, repeat this; changes travel along the links (A ↔ B ↔ C).
 
 What is synced, both ways:
 
 - **Accounts**: email, password, disabled state. Someone who has an account on both servers with the same email ends up
-  with one account that sees the vaults from both. Admin rights stay per server, and an admin of a server is never
+  with one account that sees the vaults from both. The password of A, the server that was linked to, is the one that counts. Admin rights stay per server, and an admin of a server is never
   deleted by another server.
 - **Vaults, notes, folders and attachments**, including `.obsidian/`. Every item has the same id on every server.
 - **Conflicts**: if a note changed on both servers between two syncs, the version on the server running the sync (B)
   stays, and the other one is saved next to it as `Name (conflict YYYY-MM-DD HHmm).md` on both. A file edited on one
   server and deleted on the other is kept. Two different new files with the same name both survive (one becomes
   `Name (2).md`).
+
+If there is a web proxy in front of A, let it accept large requests (`client_max_body_size 100m;` in nginx). Notes are sent in
+smaller parts when it refuses, but a single file that is too large for it is left out, with a warning.
 
 Not synced: GitHub links, public links, server settings and link keys. A key gives full read/write access to every account and note
 on the server that issued it, so use HTTPS between servers and remove the link (on either side) if a key leaks.

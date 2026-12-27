@@ -95,4 +95,8 @@ public record ConnectRequest(string? Url, string? Key, string? Name, int? Interv
 
 public record UpdatePeerRequest(string? Name, int? IntervalMinutes);
 
-public record PeerSyncResult(int Received, int Sent, int Conflicts, List<string> Warnings, string Message);
+/// <param name="Accounts">Emails of accounts that were on both servers with different passwords: the other server's counts now.</param>
+public record PeerSyncResult(int Received, int Sent, int Conflicts, List<string> Warnings, string Message, List<string> Accounts);
+
+/// <summary>A sync that runs on its own, for a browser to ask about.</summary>
+public record PeerSyncStatus(bool Running, int Received, int Sent, PeerSyncResult? Result = null, string? Error = null);

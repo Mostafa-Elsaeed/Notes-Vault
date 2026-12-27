@@ -53,7 +53,8 @@ docker compose logs notes-vault | grep -A3 "setup token"
 
 Open `http://<server>:3000`; it shows the setup page. Paste the token and choose the admin email and password
 (to make an existing account the admin, enter that account's email and password instead). The token works once and
-changes on every restart until setup is done. The admin then finds **Server (admin)** in Settings: an overview
+changes on every restart until setup is done. Then choose where your notes are: start with a new vault, or
+[sync with another server](integrations.md#linked-servers) and bring everything over from there. The admin then finds **Server (admin)** in Settings: an overview
 (users, vaults, notes, storage, database, version, uptime), user management (make admin, disable, reset
 password, delete) and server settings such as opening or closing sign-ups.
 
