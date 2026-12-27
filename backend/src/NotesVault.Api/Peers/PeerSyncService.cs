@@ -26,6 +26,7 @@ public class PeerSyncService(
 	PeerFeed feed,
 	PeerApplier applier,
 	ServerSettingsService settings,
+	PeerRequests requests,
 	IHttpClientFactory http,
 	IDataProtectionProvider protection,
 	TimeProvider time,
@@ -157,6 +158,8 @@ public class PeerSyncService(
 		if (request.IntervalMinutes is { } interval)
 		{
 			link.IntervalMinutes = CleanInterval(interval);
+			// The other server keeps the time: it takes this over when it asks for news.
+			link.WantedInterval = link.Direction == PeerDirection.Incoming ? link.IntervalMinutes : null;
 		}
 
 		await db.SaveChangesAsync(ct);
@@ -181,7 +184,13 @@ public class PeerSyncService(
 		}
 
 		var hash = HashKey(header["Bearer ".Length..].Trim());
-		return await db.PeerLinks.FirstOrDefaultAsync(l => l.Direction == PeerDirection.Incoming && l.KeyHash == hash, ct);
+		var link = await db.PeerLinks.FirstOrDefaultAsync(l => l.Direction == PeerDirection.Incoming && l.KeyHash == hash, ct);
+		if (link is not null)
+		{
+			requests.Seen(link.Id);
+		}
+
+		return link;
 	}
 
 	public async Task<PeerHello> GreetAsync(PeerLink link, PeerHello caller, CancellationToken ct)
@@ -221,7 +230,90 @@ public class PeerSyncService(
 		return new PeerApplyResponse(results);
 	}
 
+	public Task<bool> IsIncomingAsync(Guid id, CancellationToken ct) =>
+		db.PeerLinks.AnyAsync(l => l.Id == id && l.Direction == PeerDirection.Incoming, ct);
+
+	/// <summary>Answers the other server's question for news: another interval, or a sync that somebody asked for here.</summary>
+	public async Task<PeerNews> TellNewsAsync(PeerLink link, PeerNewsRequest news, CancellationToken ct)
+	{
+		if (link.WantedInterval is null || link.WantedInterval == news.IntervalMinutes)
+		{
+			link.WantedInterval = null;
+			link.IntervalMinutes = news.IntervalMinutes;
+		}
+
+		// What the other server received was sent from here.
+		var done = news.Done is { } d
+			? d with { Received = d.Sent, Sent = d.Received, Accounts = [], Message = Describe(d.Sent, d.Received, d.Conflicts, d.Warnings.Count) }
+			: null;
+		if (done is not null)
+		{
+			link.LastMessage = done.Message;
+		}
+
+		await db.SaveChangesAsync(ct);
+		return new PeerNews(link.WantedInterval, requests.Take(link.Id, news with { Done = done }));
+	}
+
 	// ---------- the outgoing end: running a sync ----------
+
+	/// <summary>Asks the other server for news, and does what it wants. True when that was a sync.</summary>
+	public async Task<bool> AskNewsAsync(Guid id, CancellationToken ct)
+	{
+		var link = await FindAsync(id, ct);
+		var interval = link.IntervalMinutes;
+		if (await NewsAsync(link, new PeerNewsRequest(interval), ct) is not { } news)
+		{
+			return false;
+		}
+
+		if (news.IntervalMinutes is { } wanted && wanted != interval && wanted is >= 0 and <= 10080)
+		{
+			interval = wanted;
+			await db.PeerLinks.Where(l => l.Id == id).ExecuteUpdateAsync(s => s.SetProperty(l => l.IntervalMinutes, wanted), ct);
+			if (!news.SyncNow)
+			{
+				await NewsAsync(link, new PeerNewsRequest(interval), ct); // so that it knows at once
+			}
+		}
+
+		if (!news.SyncNow)
+		{
+			return false;
+		}
+
+		PeerNewsRequest outcome;
+		try
+		{
+			outcome = new PeerNewsRequest(interval, await SyncAsync(id, ct));
+		}
+		catch (VaultException e)
+		{
+			outcome = new PeerNewsRequest(interval, Error: e.Message);
+		}
+
+		await NewsAsync(link, outcome, ct);
+		return true;
+	}
+
+	/// <summary>Null when the other server is away, turned off or too old to have news. The next sync tells the admin about that.</summary>
+	private async Task<PeerNews?> NewsAsync(PeerLink link, PeerNewsRequest body, CancellationToken ct)
+	{
+		using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+		timeout.CancelAfter(TimeSpan.FromSeconds(15));
+		try
+		{
+			using var client = CreateClient(link);
+			return await PostAsync<PeerNews>(client, "api/peer/news", body, timeout.Token);
+		}
+		catch (Exception e) when (e is PeerException or HttpRequestException or OperationCanceledException or JsonException
+			or CryptographicException && !ct.IsCancellationRequested)
+		{
+			logger.LogDebug(e, "No news from server {Name}", link.Name);
+			return null;
+		}
+	}
+
 
 	/// <param name="progress">Told how many changes were received and sent so far.</param>
 	public async Task<PeerSyncResult> SyncAsync(Guid id, CancellationToken ct, Action<int, int>? progress = null)
@@ -397,6 +489,14 @@ public class PeerSyncService(
 			}
 		}
 
+		var message = Describe(received, sent, conflicts, warnings.Count);
+		return new PeerSyncResult(received, sent, conflicts, warnings.Take(20).ToList(), message, accounts);
+	}
+
+	// ---------- helpers ----------
+
+	private static string Describe(int received, int sent, int conflicts, int skipped)
+	{
 		var message = received == 0 && sent == 0 && conflicts == 0
 			? "Already up to date"
 			: string.Join(", ", new[]
@@ -405,15 +505,8 @@ public class PeerSyncService(
 				sent > 0 ? $"{sent} sent" : null,
 				conflicts > 0 ? $"{conflicts} conflict{(conflicts == 1 ? "" : "s")}" : null,
 			}.Where(s => s is not null));
-		if (warnings.Count > 0)
-		{
-			message += $" ({warnings.Count} skipped)";
-		}
-
-		return new PeerSyncResult(received, sent, conflicts, warnings.Take(20).ToList(), message, accounts);
+		return skipped > 0 ? $"{message} ({skipped} skipped)" : message;
 	}
-
-	// ---------- helpers ----------
 
 	private async Task<PeerHello> ExchangeHelloAsync(PeerLink link, CancellationToken ct)
 	{
@@ -616,7 +709,7 @@ public class PeerSyncService(
 	private static long Ms(DateTime value) =>
 		new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
 
-	private static PeerLinkDto ToDto(PeerLink l) => new(
+	private PeerLinkDto ToDto(PeerLink l) => new(
 		l.Id,
 		l.Name,
 		l.Direction == PeerDirection.Outgoing ? "outgoing" : "incoming",
@@ -626,5 +719,6 @@ public class PeerSyncService(
 		Ms(l.CreatedAt),
 		l.LastSyncAt is { } at ? Ms(at) : null,
 		l.LastSyncOk,
-		l.LastMessage);
+		l.LastMessage,
+		l.Direction == PeerDirection.Outgoing || requests.Listens(l.Id));
 }

@@ -345,8 +345,14 @@ public class PeerLink
 	public Guid? RemoteServerId { get; set; }
 	public string? RemoteName { get; set; }
 
-	/// <summary>Outgoing: minutes between automatic syncs (0 = only on demand).</summary>
+	/// <summary>
+	/// Minutes between automatic syncs (0 = only on demand). The outgoing end keeps the time; the incoming end has a copy
+	/// of it, from the last time the other server asked for news.
+	/// </summary>
 	public int IntervalMinutes { get; set; }
+
+	/// <summary>Incoming: a new interval chosen on this server, until the other one has taken it over.</summary>
+	public int? WantedInterval { get; set; }
 
 	/// <summary>Outgoing: how far each table has been pulled and pushed (JSON).</summary>
 	public string? Cursors { get; set; }

@@ -95,10 +95,10 @@ export function PeerSettings() {
     if (ok) await run(link.id, () => api.admin.deletePeer(link.id));
   };
 
-  /** The row's ⋮ menu. Only the server that holds the key runs the sync, so incoming links can only be removed. */
+  /** The row's ⋮ menu. The server that holds the key runs the sync; the other one can ask for it as long as it listens. */
   const openMenu = (link: PeerLink, button: HTMLElement) => {
     const items: MenuItem[] = [];
-    if (link.direction === "outgoing") {
+    if (link.canSteer) {
       items.push({ title: "Sync now", icon: <RefreshCw size={16} />, onClick: () => void sync(link) }, { separator: true });
     }
     items.push({ title: "Remove link", icon: <Unlink size={16} />, danger: true, onClick: () => void remove(link) });
@@ -107,7 +107,10 @@ export function PeerSettings() {
   };
 
   const changeInterval = (link: PeerLink, minutes: number) =>
-    run(link.id, () => api.admin.updatePeer(link.id, { intervalMinutes: minutes }));
+    run(link.id, async () => {
+      await api.admin.updatePeer(link.id, { intervalMinutes: minutes });
+      ws.notice(link.direction === "incoming" ? `${link.name} takes this over within half a minute.` : "The other server shows the same time within half a minute.");
+    });
 
   if (error) return <p className="setting-error">{error}</p>;
   if (!data) return <p className="setting-item-description">Loading…</p>;
@@ -168,8 +171,9 @@ export function PeerSettings() {
                     )}
                   </td>
                   <td className="hide-phone">
-                    {link.direction === "outgoing" ? (
+                    {link.canSteer ? (
                       <select
+                        aria-label={`Sync time with ${link.name}`}
                         className="dropdown"
                         value={link.intervalMinutes}
                         disabled={busy !== null || !enabled}
@@ -182,7 +186,7 @@ export function PeerSettings() {
                         ))}
                       </select>
                     ) : (
-                      <span className="setting-item-description">Run by the other server</span>
+                      <span className="setting-item-description">{link.remoteName ? "The other server is not listening. Is it on and up to date?" : "Not connected yet"}</span>
                     )}
                   </td>
                   <td className="admin-row-menu">

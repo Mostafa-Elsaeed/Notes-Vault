@@ -81,7 +81,19 @@ public record PeerLinkDto(
 	long CreatedAt,
 	long? LastSyncAt,
 	bool? LastSyncOk,
-	string? LastMessage);
+	string? LastMessage,
+	bool CanSteer);
+
+/// <summary>
+/// The outgoing end asks for news every few seconds: only it can reach the other server, which may still want a sync
+/// or another interval.
+/// </summary>
+/// <param name="IntervalMinutes">The interval that is in use.</param>
+/// <param name="Done">The result of a sync that was asked for, as the outgoing end sees it.</param>
+/// <param name="Error">Why that sync failed.</param>
+public record PeerNewsRequest(int IntervalMinutes, PeerSyncResult? Done = null, string? Error = null);
+
+public record PeerNews(int? IntervalMinutes, bool SyncNow);
 
 public record PeerOverviewDto(Guid ServerId, string ServerName, List<PeerLinkDto> Links);
 

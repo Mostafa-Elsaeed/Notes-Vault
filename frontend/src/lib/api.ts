@@ -261,6 +261,8 @@ export interface PeerLink {
   lastSyncAt: number | null;
   lastSyncOk: boolean | null;
   lastMessage: string | null;
+  /** This server can start a sync and change its time: it runs the sync, or the other one listens to it. */
+  canSteer: boolean;
 }
 
 export interface PeerOverview {

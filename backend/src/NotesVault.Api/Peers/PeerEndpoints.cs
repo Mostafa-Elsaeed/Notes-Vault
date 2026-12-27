@@ -13,6 +13,7 @@ public static class PeerEndpoints
 		services.AddScoped<PeerFeed>();
 		services.AddScoped<PeerApplier>();
 		services.AddScoped<PeerSyncService>();
+		services.AddSingleton<PeerRequests>();
 		services.AddSingleton<PeerSyncJobs>();
 		services.AddHostedService<PeerSyncScheduler>();
 		return services;
@@ -46,6 +47,13 @@ public static class PeerEndpoints
 				: Results.Unauthorized())
 			.WithMetadata(new RequestSizeLimitAttribute(256L * 1024 * 1024)); // a page can carry one large attachment
 
+		peer.MapPost("/news", async (PeerNewsRequest body, HttpRequest request, PeerSyncService svc, CancellationToken ct) =>
+			!await svc.EnabledAsync(ct)
+				? PeerSyncService.TurnedOff()
+				: await svc.AuthenticateAsync(request, ct) is { } link
+				? Results.Ok(await svc.TellNewsAsync(link, body, ct))
+				: Results.Unauthorized());
+
 		// The admin panel's "Servers" section.
 		var admin = app.MapGroup("/api/admin/peers").RequireAuthorization(Roles.AdminPolicy).WithTags("Admin");
 
@@ -72,14 +80,16 @@ public static class PeerEndpoints
 		admin.MapPost("/{id:guid}/sync", (Guid id, PeerSyncService svc, CancellationToken ct) => svc.SyncAsync(id, ct));
 
 		// For the app: a first sync can take minutes, longer than web proxies let a request wait.
-		admin.MapPost("/{id:guid}/sync/start", (Guid id, PeerSyncJobs jobs) => Results.Accepted(value: jobs.Start(id)));
-		admin.MapGet("/{id:guid}/sync/status", (Guid id, PeerSyncJobs jobs) => jobs.Status(id));
+		admin.MapPost("/{id:guid}/sync/start", async (Guid id, PeerSyncService svc, PeerSyncJobs jobs, PeerRequests requests,
+			CancellationToken ct) => Results.Accepted(value: await svc.IsIncomingAsync(id, ct) ? requests.Ask(id) : jobs.Start(id)));
+		admin.MapGet("/{id:guid}/sync/status", async (Guid id, PeerSyncService svc, PeerSyncJobs jobs, PeerRequests requests,
+			CancellationToken ct) => await svc.IsIncomingAsync(id, ct) ? requests.Status(id) : jobs.Status(id));
 
 		return app;
 	}
 }
 
-/// <summary>Every minute, syncs each outgoing link whose interval has passed.</summary>
+/// <summary>Every few seconds, asks linked servers for news and syncs each outgoing link whose interval has passed.</summary>
 public class PeerSyncScheduler(IServiceScopeFactory scopes, IConfiguration config, TimeProvider time,
 	ILogger<PeerSyncScheduler> logger) : BackgroundService
 {
@@ -90,7 +100,7 @@ public class PeerSyncScheduler(IServiceScopeFactory scopes, IConfiguration confi
 			return;
 		}
 
-		using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), time);
+		using var timer = new PeriodicTimer(TimeSpan.FromSeconds(20), time);
 		while (await timer.WaitForNextTickAsync(stoppingToken))
 		{
 			try
@@ -106,7 +116,7 @@ public class PeerSyncScheduler(IServiceScopeFactory scopes, IConfiguration confi
 
 	private async Task RunDueSyncsAsync(CancellationToken ct)
 	{
-		List<Guid> due;
+		List<Guid> due, asking;
 		await using (var scope = scopes.CreateAsyncScope())
 		{
 			if (!await scope.ServiceProvider.GetRequiredService<PeerSyncService>().EnabledAsync(ct))
@@ -117,11 +127,21 @@ public class PeerSyncScheduler(IServiceScopeFactory scopes, IConfiguration confi
 			var db = scope.ServiceProvider.GetRequiredService<NotesDbContext>();
 			var now = time.GetUtcNow().UtcDateTime;
 			var links = await db.PeerLinks.AsNoTracking()
-				.Where(l => l.Direction == PeerDirection.Outgoing && l.IntervalMinutes > 0)
+				.Where(l => l.Direction == PeerDirection.Outgoing)
 				.Select(l => new { l.Id, l.IntervalMinutes, l.LastSyncAt })
 				.ToListAsync(ct);
-			due = links.Where(l => l.LastSyncAt is null || l.LastSyncAt.Value.AddMinutes(l.IntervalMinutes) <= now)
+			asking = links.Select(l => l.Id).ToList();
+			due = links.Where(l => l.IntervalMinutes > 0).Where(l => l.LastSyncAt is null || l.LastSyncAt.Value.AddMinutes(l.IntervalMinutes) <= now)
 				.Select(l => l.Id).ToList();
+		}
+
+		foreach (var id in asking)
+		{
+			await using var scope = scopes.CreateAsyncScope();
+			if (await scope.ServiceProvider.GetRequiredService<PeerSyncService>().AskNewsAsync(id, ct))
+			{
+				due.Remove(id); // it was synced just now
+			}
 		}
 
 		foreach (var id in due)
