@@ -1,11 +1,14 @@
 # Development
 
-For working on Quanta itself. The logo and colours are in [brand.md](brand.md).
+For working on Quanta itself. How the code is organised is in [architecture.md](architecture.md), its rules in
+[CLAUDE.md](../CLAUDE.md), known weak spots in [code-quality.md](code-quality.md), the logo and colours in [brand.md](brand.md).
 
 - [Parts](#parts)
 - [Running it locally](#running-it-locally)
 - [Choosing the database](#choosing-the-database)
 - [Tests](#tests)
+- [Adding a feature](#adding-a-feature)
+- [From a branch to the image](#from-a-branch-to-the-image)
 - [Data model](#data-model)
 - [API](#api)
 
@@ -53,7 +56,7 @@ Each provider has its own migrations project, because SQLite and PostgreSQL gene
 `NotesVault.Migrations.Sqlite` and `NotesVault.Migrations.Postgres`. The model only uses features that behave
 the same on both (path uniqueness is case-insensitive through a lower-cased `PathKey` column, not a collation).
 
-After changing an entity, add a migration for **both** providers:
+After changing an entity, add a migration for **both** providers (`dotnet tool restore` in `backend/` installs `dotnet ef`):
 
 ```bash
 cd backend
@@ -77,12 +80,37 @@ cd frontend
 npm test
 ```
 
-The API tests start the real app with real migrations on a throw-away SQLite file: auth, isolation between
-users, path traversal, nested folder creation, folder rename and move, delete, stale-write conflicts,
-revisions, search and sandboxed attachments. Plugin installs are tested against a fake GitHub.
+The API tests start the real app with real migrations on a throw-away SQLite file, and talk to it over HTTP. There is a class per feature.
+GitHub, AI providers, the web and speech recognition are replaced by `FakeGitHub`, `FakeAi`, `FakeWeb` and `FakeSpeech`; the sync tests start two
+servers and connect them. One class: `dotnet test --filter "FullyQualifiedName~PeerSyncTests"`.
 
-The frontend tests (Vitest) load a test plugin through the real plugin host. They check commands, settings,
-views, editor suggestions, post-processors and that turning a plugin off removes everything it added.
+The frontend tests (Vitest, jsdom) are next to the code in `src/lib/` and `src/components/`: `npx vitest run src/lib/merge.test.ts` runs one file.
+They cover the logic and the plugin host, but no React components, so look at changes of the UI in a browser. PostgreSQL is only covered by
+the smoke test of the image in CI.
+
+## Adding a feature
+
+1. **Entry in the lists of features:** `Named("myFeature")` in `backend/src/NotesVault.Api/Admin/Features.cs`, and the same id with a name and
+   description in `frontend/src/lib/features.ts`. Small improvements of an existing feature need no switch of their own.
+2. **Data:** can it be a file in the vault or a property in the note? Then history, sync and live updates come for free. Otherwise add an entity in
+   `NotesVault.Data`, its table in `NotesDbContext`, and a migration for both databases.
+3. **Backend**, if there is any: a folder `MyFeature/` with a service (the rules) and `MyFeatureEndpoints.cs` with `AddMyFeature()` and `MapMyFeature()`,
+   both called in `Program.cs`. Use `.RequireAuthorization()` and `.RequireFeature(Features.MyFeature)`.
+4. **API client:** types and calls in `frontend/src/lib/api.ts`.
+5. **Logic** in `frontend/src/lib/`, with a test next to it. **UI** in `components/workspace/`, hidden with `useFeature("myFeature")`.
+   - A command: the `commands` array in `Workspace.tsx`, with `available` for the switch.
+   - A settings page: `SettingsModal.tsx` (the `Section` type, the list, and the content).
+6. **Check** locked folders, other users, phone size, both themes, two devices at once, and what happens when the switch is off.
+7. **Tests:** API tests with `ApiFactory` (`UserClientAsync()`, `AdminClientAsync()`); external services are replaced by the `Fake…` classes.
+8. **Docs:** `finished-features.md`, `future-features.md`, the README for something visible, and the feature map in [architecture.md](architecture.md).
+
+## From a branch to the image
+
+A pull request runs all tests and builds the image for both processors, with a smoke test on SQLite and PostgreSQL. A merge into `main` does the same and
+then publishes `ghcr.io/mostafa-elsaeed/notes-vault`, which takes about ten minutes. When a test fails on `main`, nothing is published, and servers
+keep getting the version before.
+
+Migrations run when a server starts, so a released migration can only be followed by another one, never changed.
 
 ## Data model
 
@@ -95,6 +123,7 @@ AspNetUsers (Identity) 1─* vaults 1─* vault_entries 1─* entry_revisions
 AspNetUsers 1─0..1 ai_connections (plus one row shared by all users)
 server_settings (key/value, set from the admin panel)
 peer_links 1─* peer_entry_bases · sync_tombstones · peer_user_aliases (server sync)
+AspNetUsers 1─* kept_files (removed by one-way sync, for 30 days) · vaults 1─* voice_jobs
 ```
 
 `vault_entries` holds both files and folders, addressed by vault-relative path ("Projects/Idea.md"), which is
@@ -151,5 +180,6 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | POST | `/api/vaults/{id}/plugins` | Install or update a plugin from the directory into the vault |
 | GET · POST `keys` · POST `connect` | `/api/admin/peers` | Admin: linked servers, new key, link to a server |
 | PATCH/DELETE · POST `/sync` | `/api/admin/peers/{id}` | Admin: change, remove, sync a link |
-| POST `/sync/start` · GET `/sync/status` | `/api/admin/peers/{id}` | Admin: sync apart from the request, and how far it is |
+| POST `/sync/start` · GET `/sync/status` · POST `/revert` | `/api/admin/peers/{id}` | Admin: sync apart from the request, and how far it is · undo local changes on a receiving server |
+| GET · POST `/{id}/restore` · DELETE `/{id}` | `/api/kept` | The user's files that one-way sync removed |
 | POST `hello` · GET `changes` · POST `apply` · POST `news` · GET `entry` · POST `finish` | `/api/peer/*` | Server to server (bearer key), not for browsers |

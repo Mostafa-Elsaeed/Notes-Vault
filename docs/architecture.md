@@ -1,0 +1,114 @@
+# Architecture
+
+How the parts fit together and where to find them. Rules are in [CLAUDE.md](../CLAUDE.md), routes and tables in [development.md](development.md).
+
+- [The big picture](#the-big-picture)
+- [Feature map](#feature-map)
+- [How a change travels](#how-a-change-travels)
+- [Sync engines](#sync-engines)
+- [Frontend state](#frontend-state)
+- [Boundaries](#boundaries)
+- [Patterns in use](#patterns-in-use)
+
+## The big picture
+
+```
+Browser / Android WebView ── Next.js :3000 ──/api/*──> ASP.NET Core 127.0.0.1:5213 ──> SQLite or PostgreSQL
+        │                                                      ├─ background: GitHub sync, server sync, voice worker
+        └─ VaultStore: the whole tree and all Markdown         └─ separate process: Whisper transcription
+           of the open vault in memory
+```
+
+- The browser talks to one origin only, so the login cookie can be `SameSite=Strict` and no CORS is needed.
+- **Everything is a file in a vault**: notes, whiteboards (`.excalidraw`), ink on PDFs (`Paper.pdf.ink`), plugins, settings (`.obsidian/`),
+  supertag fields (`.obsidian/supertags.json`), folder locks (`.locked.json`). So sync, history and live updates work for new kinds of content by themselves.
+- Both processes run in one container (`docker/entrypoint.sh`); if one stops, the container stops.
+
+## Feature map
+
+Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/src/` (`ws/` = `components/workspace/`).
+
+| Feature (switch) | Backend | Frontend | Relies on |
+| --- | --- | --- | --- |
+| Accounts, setup, admin | `Auth/`, `Admin/` | `app/login`, `app/setup`, `ws/AdminSettings` | ASP.NET Core Identity |
+| Files, folders, search | `Vaults/VaultService` | `lib/vault/VaultStore`, `ws/FileExplorer`, `ws/Sidebars` | |
+| Version history (`history`) | `Vaults/VaultService` | `ws/TimeTravel`, `lib/diff` | |
+| Editor, reading view | | `components/editor/`, `ws/NoteView`, `lib/markdown` | CodeMirror, marked |
+| Code recognition (`codeDetection`) | | `editor/codeFormat`, `editor/codeFence`, `lib/code/` | |
+| Tabs, split (`split`), commands (`pullDown`) | | `ws/Workspace`, `ws/Panes`, `lib/split`, `ws/Prompt`, `ws/usePullDown` | |
+| Supertags (`supertags`) | | `lib/supertags/`, `ws/TagView`, `ws/Fields`, `ws/SupertagDialog` | Properties in notes |
+| Locked folders (`lockedFolders`) | `Vaults/LockedFolder` (recognises, refuses) | `lib/vault/crypto`, `ws/FolderLock` | Every feature that reads content |
+| Whiteboards (`whiteboards`) | `Vaults/Whiteboard` (text for search) | `lib/board/`, `ws/Board`, `ws/BoardView`, `ws/InkTools` | Excalidraw |
+| PDFs, ink (`pdfInk`), export (`pdfExport`) | | `lib/pdf/`, `ws/PdfView`, `ws/PdfInk` | PDF.js, board pen code |
+| Research and cite (`citing`) | | `lib/cite/`, `ws/Passages`, `ws/passages` | Clipper, PDFs, split |
+| Web clipper (`clipper`) | `Clipper/` | `lib/clip/`, `ws/ClipDialog`, `ws/PageView` | |
+| AI actions (`ai`), chat (`chat`) | `Ai/` | `lib/ai`, `lib/chat`, `lib/noteSearch`, `ws/Ai`, `ws/ChatView` | Diff review |
+| Handwriting search (`handwritingSearch`) | `Handwriting/` | `lib/handwriting/` | AI with pictures, boards, ink |
+| Connected AI apps (`mcp`) | `Mcp/` | `ws/ConnectedApps`, `lib/suggestions` | Vault search, diff review |
+| Voice notes (`voice`) | `Voice/` | `lib/voice/`, `ws/Voice` | AI for summaries |
+| Public sharing (`sharing`) | `Sharing/` | `app/s/[token]`, `ws/Sharing`, `lib/publicVault` | `lib/markdown` |
+| Live updates (`live`) | `Live/` | `lib/vault/live`, `lib/merge` | `SaveChanges` interceptor |
+| Community plugins (`plugins`) | `Plugins/` (download only) | `lib/plugins/`, `ws/plugins` | |
+| GitHub sync (`github`) | `GitHub/` | `lib/githubSync`, `ws/GitHubSettings` | |
+| Linked servers (`peers`) | `Peers/` | `lib/peerSync`, `lib/peerLinks`, `ws/PeerSettings`, `ws/PeerButton`, `ws/KeptFiles`, `app/setup/LinkSetup` | Sync stamps, tombstones |
+| Android app | | `lib/androidApp` | `android/`: sign-in, fingerprint, downloads |
+
+## How a change travels
+
+1. The editor gives text to `SaveQueue`: it waits 600 ms and saves one at a time per file.
+2. `VaultStore.modify` sends it with `expectedVersion`. A stale version gets **409**; then the texts are merged (`lib/merge`, or `mergeBoards`) and sent again.
+3. `VaultService.WriteTextAsync` checks owner, path and lock, keeps a revision, and calls `SaveChanges`.
+4. `NotesDbContext` stamps the row (`SyncStamp`, `SyncSource`) or writes a tombstone. `VaultFeedInterceptor` announces the change.
+5. Other open apps get it from `GET /changes` (one JSON object per line) and take it into their `VaultStore`; open editors merge it in.
+
+In a locked folder, step 2 encrypts first, so the server only ever has encrypted text.
+
+## Sync engines
+
+Both compare three states: here, there, and the **base** they last agreed on. Changed on both sides: both versions are kept (`Name (conflict …)`).
+An edit wins over a delete.
+
+**GitHub** (`GitHubSyncService`): per vault; base in `github_synced_files`; one commit that only fast-forwards.
+
+**Linked servers** (`Peers/`): whole servers, the same ids everywhere.
+
+| File | Task |
+| --- | --- |
+| `PeerSyncService` | Links, keys, and the run itself. The *outgoing* end (it was given the key) does all the work; the *incoming* end only answers |
+| `PeerFeed` | Pages of changed rows since a stamp. Folders come before their files, deleted files before their folders |
+| `PeerApplier` | Applies a change for two-way sync |
+| `PeerMirror` | The same class, for the receiving server of one-way sync: held local changes, revert |
+| `KeptFiles` | What one-way sync removed, for 30 days |
+| `PeerRequests`, `PeerSyncJobs` | What the incoming end wants, picked up with `/news` every 20 seconds; syncs that run on their own |
+
+Tables go in the order users, vaults, entries, deletes. Every step can run twice without harm: changes are read again two minutes back.
+The direction is enforced by the sending server, not only by the receiving one.
+
+## Frontend state
+
+- `VaultStore`: files, note texts, links and tags of the open vault. React follows it with `useSyncExternalStore`; plugins with Obsidian's events.
+- `Workspace.tsx` owns tabs, panels and dialogs, and offers them as `useWorkspace()`.
+- Small stores as modules (`lib/features`, `lib/settings`, `lib/ai`, `lib/peerLinks` …): a value, listeners, and a `use…` hook. Follow this form for new shared state.
+- `localStorage` has settings per device and the layout per vault. Nothing that matters is stored only there.
+
+## Boundaries
+
+- `lib/` never imports from `components/` (one type import in `lib/split.ts` is the exception, to be removed).
+- Endpoints only translate HTTP: user id, feature switch, call one service. Rules belong to services.
+- Features may use `Vaults` and `Admin` (settings, switches). They should not use each other, except `Ai` where the map says so.
+- External systems are reached through named `HttpClient`s, which the tests replace (`FakeGitHub`, `FakeAi`, `FakeWeb`, `FakeSpeech`).
+
+## Patterns in use
+
+| Pattern | Where |
+| --- | --- |
+| Vertical slices | A folder per backend feature with `Add…()` and `Map…()` extension methods |
+| Service layer over EF Core, no repositories | `VaultService`, `ShareService` … `DbContext` is the unit of work |
+| Interceptor / observer | `VaultFeedInterceptor` → `VaultFeed` → open apps; `VaultStore` events |
+| Optimistic concurrency | `VaultEntry.Version` + `expectedVersion` |
+| Three-way merge with a stored base | `lib/merge`, GitHub sync, server sync |
+| Outbox-like change log | `SyncStamp` + `SyncTombstone` + cursors per link |
+| Adapter | `lib/plugins/obsidian.ts` shows the app as Obsidian; `lib/androidApp` |
+| Strategy, with one interface | `ISpeechEngine` |
+| Endpoint filter as a guard | `RequireFeature` |
+| Background worker with a queue | `VoiceWorker` + `VoiceQueue` |
