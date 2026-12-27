@@ -4,11 +4,11 @@
 // Alt is the key for it: systems keep the Windows and Command keys for themselves.
 
 import { Columns2, Maximize2 } from "lucide-react";
-import { useEffect } from "react";
 import { isOn, useFeature } from "@/lib/features";
 import { editorViews } from "@/lib/plugins/editors";
 import { addTile, arrange, closeTab, DESKS, type Direction, evenOut, goToDesk, grow, type Leaf, neighbour, sendToDesk, type Side, swapTiles, tiled, turn, usedDesks } from "@/lib/tiles";
 import { Modal } from "./ui";
+import { useKeyHint } from "./useShortcuts";
 import { type Command, type Layout, useWorkspace } from "./WorkspaceContext";
 
 /** Where two tiles no longer fit next to each other, they go above each other. */
@@ -43,41 +43,15 @@ function focusActive(tries = 10) {
 /** After the quick switcher. Not with a finger: the keyboard on the screen would open. */
 export const focusOpened = () => window.matchMedia("(pointer: fine)").matches && focusActive();
 
-const SIDES: { side: Side; arrow: string; letter: string; sign: string; to: string }[] = [
-  { side: "left", arrow: "ArrowLeft", letter: "KeyH", sign: "←", to: "on the left" },
-  { side: "down", arrow: "ArrowDown", letter: "KeyJ", sign: "↓", to: "below" },
-  { side: "up", arrow: "ArrowUp", letter: "KeyK", sign: "↑", to: "above" },
-  { side: "right", arrow: "ArrowRight", letter: "KeyL", sign: "→", to: "on the right" },
+const SIDES: { side: Side; arrow: string; letter: string; to: string }[] = [
+  { side: "left", arrow: "ArrowLeft", letter: "H", to: "on the left" },
+  { side: "down", arrow: "ArrowDown", letter: "J", to: "below" },
+  { side: "up", arrow: "ArrowUp", letter: "K", to: "above" },
+  { side: "right", arrow: "ArrowRight", letter: "L", to: "on the right" },
 ];
 
-/** Keys by their place on the keyboard, so that they are the same in every language. "+" in front: with Shift. */
-const KEYS: Record<string, string> = {
-  Enter: "tiles:new",
-  KeyQ: "tiles:close",
-  KeyF: "tiles:zoom",
-  KeyS: "tiles:turn",
-  KeyB: "tiles:bars",
-  Equal: "tiles:grow",
-  Minus: "tiles:shrink",
-  NumpadAdd: "tiles:grow",
-  NumpadSubtract: "tiles:shrink",
-  "+Equal": "tiles:grow-outer",
-  "+Minus": "tiles:shrink-outer",
-  Digit0: "tiles:even",
-  Slash: "tiles:help",
-};
-for (const { side, arrow, letter } of SIDES) {
-  for (const code of [arrow, letter]) {
-    KEYS[code] = `tiles:go-${side}`;
-    KEYS[`+${code}`] = `tiles:move-${side}`;
-  }
-}
-for (let n = 1; n <= DESKS; n++) {
-  KEYS[`Digit${n}`] = `tiles:desk-${n}`;
-  KEYS[`+Digit${n}`] = `tiles:send-${n}`;
-}
-
 export function tilingCommands(at: {
+  layout: () => Layout;
   setLayout: (update: (l: Layout) => Layout) => void;
   blank: () => Leaf;
   openSwitcher: () => void;
@@ -89,54 +63,59 @@ export function tilingCommands(at: {
   };
   const next = (l: Layout, side: Side) => neighbour(l, l.activeId, side, room().width < NARROW);
   const available = () => isOn("tiling");
+  // With one tile, Alt and an arrow go back and forward, or move a line.
+  const several = { when: () => !!at.layout().tiles, whenText: "While there are several tiles" };
   const commands: Command[] = [
     {
       id: "tiles:new",
       name: "Tiles: Open a note in a new tile",
-      hotkey: "Alt + Enter",
+      keys: ["Alt+Enter"],
       run: () => {
         const leaf = at.blank();
         at.setLayout((l) => ({ ...addTile(l, l.activeId, leaf, longSide(l)), activeId: leaf.id }));
         at.openSwitcher();
       },
     },
-    { id: "tiles:close", name: "Tiles: Close this tile", hotkey: "Alt + Q", run: change((l) => closeTab(l, l.activeId, at.blank)) },
-    { id: "tiles:zoom", name: "Tiles: Show only this tile, or all", hotkey: "Alt + F", run: change((l) => (l.tiles ? { ...l, zoomed: !l.zoomed } : l)) },
-    { id: "tiles:turn", name: "Tiles: Switch between side by side and stacked", hotkey: "Alt + S", run: change((l) => turn(l, l.activeId)) },
-    ...SIDES.map(({ side, sign, to }) => ({
+    { id: "tiles:close", name: "Tiles: Close this tile", keys: ["Alt+Q"], run: change((l) => closeTab(l, l.activeId, at.blank)) },
+    { id: "tiles:zoom", name: "Tiles: Show only this tile, or all", keys: ["Alt+F"], run: change((l) => (l.tiles ? { ...l, zoomed: !l.zoomed } : l)) },
+    { id: "tiles:turn", name: "Tiles: Switch between side by side and stacked", keys: ["Alt+S"], run: change((l) => turn(l, l.activeId)) },
+    ...SIDES.map(({ side, arrow, letter, to }) => ({
       id: `tiles:go-${side}`,
       name: `Tiles: Go to the tile ${to}`,
-      hotkey: `Alt + ${sign}`,
+      keys: [`Alt+${arrow}`, `Alt+${letter}`],
+      repeats: true,
+      ...several,
       run: change((l) => ({ ...l, activeId: next(l, side) ?? l.activeId })),
     })),
-    ...SIDES.map(({ side, sign, to }) => ({
+    ...SIDES.map(({ side, arrow, letter, to }) => ({
       id: `tiles:move-${side}`,
       name: `Tiles: Swap with the tile ${to}`,
-      hotkey: `Alt + Shift + ${sign}`,
+      keys: [`Alt+Shift+${arrow}`, `Alt+Shift+${letter}`],
+      ...several,
       run: change((l) => {
         const other = next(l, side);
         return other ? swapTiles(l, l.activeId, other) : l;
       }),
     })),
-    { id: "tiles:grow", name: "Tiles: Make this tile larger", hotkey: "Alt + =", run: change((l) => grow(l, l.activeId, STEP)) },
-    { id: "tiles:shrink", name: "Tiles: Make this tile smaller", hotkey: "Alt + -", run: change((l) => grow(l, l.activeId, -STEP)) },
-    { id: "tiles:grow-outer", name: "Tiles: Make this group of tiles larger", hotkey: "Alt + Shift + =", run: change((l) => grow(l, l.activeId, STEP, true)) },
-    { id: "tiles:shrink-outer", name: "Tiles: Make this group of tiles smaller", hotkey: "Alt + Shift + -", run: change((l) => grow(l, l.activeId, -STEP, true)) },
-    { id: "tiles:even", name: "Tiles: Give all tiles the same room", hotkey: "Alt + 0", run: change(evenOut) },
+    { id: "tiles:grow", repeats: true, name: "Tiles: Make this tile larger", keys: ["Alt+="], run: change((l) => grow(l, l.activeId, STEP)) },
+    { id: "tiles:shrink", repeats: true, name: "Tiles: Make this tile smaller", keys: ["Alt+-"], run: change((l) => grow(l, l.activeId, -STEP)) },
+    { id: "tiles:grow-outer", repeats: true, name: "Tiles: Make this group of tiles larger", keys: ["Alt+Shift+="], run: change((l) => grow(l, l.activeId, STEP, true)) },
+    { id: "tiles:shrink-outer", repeats: true, name: "Tiles: Make this group of tiles smaller", keys: ["Alt+Shift+-"], run: change((l) => grow(l, l.activeId, -STEP, true)) },
+    { id: "tiles:even", name: "Tiles: Give all tiles the same room", keys: ["Alt+0"], run: change(evenOut) },
     {
       id: "tiles:bars",
       name: "Tiles: Hide or show both sidebars",
-      hotkey: "Alt + B",
+      keys: ["Alt+B"],
       run: change((l) => ({ ...l, leftOpen: !(l.leftOpen || l.rightOpen), rightOpen: !(l.leftOpen || l.rightOpen) })),
     },
-    { id: "tiles:help", name: "Tiles: Show the keyboard shortcuts", hotkey: "Alt + /", run: at.showHelp },
+    { id: "tiles:help", name: "Tiles: Show the keyboard shortcuts", keys: ["Alt+/"], run: at.showHelp },
   ];
-  for (let n = 1; n <= DESKS; n++) commands.push({ id: `tiles:desk-${n}`, name: `Workspace ${n}: Go to it`, hotkey: `Alt + ${n}`, run: change((l) => goToDesk(l, n, at.blank)) });
+  for (let n = 1; n <= DESKS; n++) commands.push({ id: `tiles:desk-${n}`, name: `Workspace ${n}: Go to it`, keys: [`Alt+${n}`], run: change((l) => goToDesk(l, n, at.blank)) });
   for (let n = 1; n <= DESKS; n++)
     commands.push({
       id: `tiles:send-${n}`,
       name: `Workspace ${n}: Take this tile there`,
-      hotkey: `Alt + Shift + ${n}`,
+      keys: [`Alt+Shift+${n}`],
       run: change((l) => {
         const there = l.desks?.[n];
         return sendToDesk(l, l.activeId, n, at.blank, there && longSide({ ...l, ...there }));
@@ -145,33 +124,10 @@ export function tilingCommands(at: {
   return commands.map((c) => ({ ...c, available }));
 }
 
-export function useTilingKeys() {
-  const { commands, layout } = useWorkspace();
-  const on = useFeature("tiling");
-  useEffect(() => {
-    if (!on) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey || e.getModifierState("AltGraph") || e.isComposing) return;
-      const id = KEYS[(e.shiftKey ? "+" : "") + e.code];
-      if (!id || document.querySelector(".modal-container, .menu")) return;
-      // With one tile, Alt and an arrow go back and forward, or move a line.
-      if (/^tiles:(go|move)-/.test(id) && !layout.tiles) return;
-      e.preventDefault();
-      e.stopPropagation();
-      // Holding a key repeats only what can be done in steps.
-      if (e.repeat && !/^tiles:(go|grow|shrink)/.test(id)) return;
-      commands.find((c) => c.id === id)?.run();
-    };
-    // Before the editor, which has its own use for some of them.
-    window.addEventListener("keydown", onKey, { capture: true });
-    return () => window.removeEventListener("keydown", onKey, { capture: true });
-  }, [on, commands, layout.tiles]);
-}
-
 /** The workspaces in use, once there is more than one. */
 export function DeskSwitcher() {
-  useTilingKeys();
   const { layout, commands } = useWorkspace();
+  const { hint } = useKeyHint();
   const on = useFeature("tiling");
   const used = usedDesks(layout);
   const now = layout.desk ?? 1;
@@ -179,7 +135,7 @@ export function DeskSwitcher() {
   return (
     <div className="desk-switcher" role="group" aria-label="Workspaces">
       {used.map((n) => (
-        <button key={n} className={n === now ? "is-active" : ""} aria-label={`Workspace ${n}`} aria-pressed={n === now} title={`Workspace ${n} (Alt + ${n})`} onClick={() => commands.find((c) => c.id === `tiles:desk-${n}`)?.run()}>
+        <button key={n} className={n === now ? "is-active" : ""} aria-label={`Workspace ${n}`} aria-pressed={n === now} title={`Workspace ${n}${hint(`tiles:desk-${n}`)}`} onClick={() => commands.find((c) => c.id === `tiles:desk-${n}`)?.run()}>
           {n}
         </button>
       ))}
@@ -204,73 +160,85 @@ export function SplitButton() {
 /** What an empty tab says about tiles. */
 export function TileActions() {
   const { commands } = useWorkspace();
+  const { hint } = useKeyHint();
   const on = useFeature("tiling");
   if (!on) return null;
   const run = (id: string) => commands.find((c) => c.id === id)?.run();
   return (
     <>
       <div className="empty-state-action" onClick={() => run("tiles:new")}>
-        Open a note in a new tile (Alt + Enter)
+        Open a note in a new tile{hint("tiles:new")}
       </div>
       <div className="empty-state-action mod-keyboard" onClick={() => run("tiles:help")}>
-        All shortcuts for tiles (Alt + /)
+        All shortcuts for tiles{hint("tiles:help")}
       </div>
     </>
   );
 }
 
+const sides = (what: string) => SIDES.map(({ side }) => `tiles:${what}-${side}`);
+const desks = (what: string) => Array.from({ length: DESKS }, (_, i) => `tiles:${what}-${i + 1}`);
+
 const HELP: [string, [string[], string][]][] = [
   [
     "Tiles",
     [
-      [["Enter"], "Open a note in a new tile"],
-      [["Q"], "Close the tile"],
-      [["← ↓ ↑ →", "H J K L"], "Go to another tile"],
-      [["Shift + ← ↓ ↑ →"], "Swap with another tile"],
-      [["F"], "Show only this tile, or all"],
-      [["B"], "Hide or show both sidebars"],
+      [["tiles:new"], "Open a note in a new tile"],
+      [["tiles:close"], "Close the tile"],
+      [sides("go"), "Go to another tile"],
+      [sides("move"), "Swap with another tile"],
+      [["tiles:zoom"], "Show only this tile, or all"],
+      [["tiles:bars"], "Hide or show both sidebars"],
     ],
   ],
   [
     "Size",
     [
-      [["=", "-"], "Larger or smaller"],
-      [["Shift + =", "Shift + -"], "The same for its group"],
-      [["0"], "The same room for all"],
-      [["S"], "Side by side, or stacked"],
+      [["tiles:grow", "tiles:shrink"], "Larger or smaller"],
+      [["tiles:grow-outer", "tiles:shrink-outer"], "The same for its group"],
+      [["tiles:even"], "The same room for all"],
+      [["tiles:turn"], "Side by side, or stacked"],
     ],
   ],
   [
     "Workspaces",
     [
-      [["1 – 9"], "Go to a workspace"],
-      [["Shift + 1 – 9"], "Take the tile there"],
+      [desks("desk"), "Go to a workspace"],
+      [desks("send"), "Take the tile there"],
     ],
   ],
 ];
 
 export function TilingHelp({ onClose }: { onClose: () => void }) {
+  const { openSettings } = useWorkspace();
+  const { group } = useKeyHint();
+  const own = useFeature("shortcuts");
   return (
     <Modal title="Shortcuts for tiles" onClose={onClose} className="mod-tiling-help">
-      <p className="setting-item-description">Hold Alt (Option on a Mac) and press:</p>
       {HELP.map(([title, rows]) => (
         <section key={title}>
           <h4>{title}</h4>
           <dl>
-            {rows.map(([keys, what]) => (
+            {rows.map(([ids, what]) => (
               <div key={what}>
-                <dt>
-                  {keys.map((k) => (
-                    <kbd key={k}>{k}</kbd>
-                  ))}
-                </dt>
+                <dt>{group(ids) ? <kbd>{group(ids).replace("1 2 3 4 5 6 7 8 9", "1 – 9")}</kbd> : "–"}</dt>
                 <dd>{what}</dd>
               </div>
             ))}
           </dl>
         </section>
       ))}
-      <p className="setting-item-description">Everything is also in the command palette (Ctrl + P), under &quot;Tiles&quot; and &quot;Workspace&quot;.</p>
+      {own && (
+        <button
+          autoFocus
+          onClick={() => {
+            onClose();
+            openSettings("shortcuts");
+          }}
+        >
+          Change shortcuts…
+        </button>
+      )}
     </Modal>
   );
 }

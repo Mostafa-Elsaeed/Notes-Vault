@@ -1,0 +1,144 @@
+"use client";
+
+// Commands for what else can only be reached with a button or a menu, so that everything can have a shortcut.
+
+import { useMemo } from "react";
+import { insertLink, setHeading, toggleList, toggleMark, toggleQuote, toggleTask } from "@/components/editor/markdownFormat";
+import type { EditorView } from "@codemirror/view";
+import { isBoard } from "@/lib/board/file";
+import { isPdf } from "@/lib/cite/place";
+import { isOn } from "@/lib/features";
+import { editorViews } from "@/lib/plugins/editors";
+import { getSettings, updateSettings } from "@/lib/settings";
+import { currentOrder, saveOrder, swapSides } from "@/lib/tools";
+import { isMarkdown, parentOf, stem } from "@/lib/vault/paths";
+import type { Section } from "./SettingsModal";
+import type { Command, Layout, Panel, Workspace } from "./WorkspaceContext";
+
+/** Whether the cursor is in the text of a note. */
+const writing = () => !!document.activeElement?.closest(".workspace-leaf .cm-content");
+
+export const swapLayout = (l: Layout): Layout => ({ ...l, leftTab: l.rightTab, rightTab: l.leftTab, leftOpen: l.rightOpen, rightOpen: l.leftOpen, leftWidth: l.rightWidth, rightWidth: l.leftWidth });
+
+const PAGES: [Section, string][] = [
+  ["shortcuts", "Keyboard shortcuts"],
+  ["appearance", "Appearance"],
+  ["vaults", "Vaults"],
+  ["shares", "Shared notes"],
+  ["ai", "AI"],
+  ["apps", "Connected AI apps"],
+  ["plugins", "Community plugins"],
+  ["account", "Account"],
+];
+
+/** The workspace with these commands added, before those of plugins. */
+export function useMoreCommands(ws: Workspace, showPanel: (l: Layout, panel: Panel) => Layout): Workspace {
+  return useMemo(() => {
+    const more = moreCommands(ws, (panel) => ws.setLayout((l) => showPanel(l, panel)));
+    const own = ws.commands.filter((c) => !c.fromPlugin);
+    return { ...ws, commands: [...own, ...more, ...ws.commands.filter((c) => c.fromPlugin)] };
+  }, [ws, showPanel]);
+}
+
+function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command[] {
+  const path = () => ws.activeLeaf.path ?? "";
+  const hasFile = () => ws.vault.getEntry(path())?.kind === "file";
+  const editor = () => editorViews.get(ws.activeLeaf.id);
+  const canWrite = () => ws.activeLeaf.mode === "source" && isMarkdown(path()) && !!editor();
+  const write = (id: string, name: string, run: (view: EditorView) => void, keys?: string[]): Command => ({
+    id: `editor:${id}`,
+    name: `Text: ${name}`,
+    keys,
+    when: writing,
+    whenText: "While writing in a note",
+    available: canWrite,
+    run: () => {
+      const view = editor();
+      if (!view) return;
+      run(view);
+      view.focus();
+    },
+  });
+  const step = (by: number) => {
+    const { leaves, activeId } = ws.layout;
+    const at = leaves.findIndex((l) => l.id === activeId);
+    ws.setActiveLeaf(leaves[(at + by + leaves.length) % leaves.length].id);
+  };
+  const asPdf = (which: 0 | 1) => ws.pdfItems(path())[which]?.onClick?.();
+  const canPdf = () => isOn("pdfExport") && hasFile() && (isBoard(path()) || isPdf(path()));
+  const size = (by: number) => updateSettings({ fontSize: Math.min(30, Math.max(10, getSettings().fontSize + by)) });
+
+  return [
+    write("bold", "Bold", (v) => toggleMark(v, "**"), ["Mod+B"]),
+    write("italic", "Italic", (v) => toggleMark(v, "*"), ["Mod+I"]),
+    write("strike", "Strikethrough", (v) => toggleMark(v, "~~"), ["Mod+Shift+X"]),
+    write("highlight", "Highlight", (v) => toggleMark(v, "=="), ["Mod+Shift+H"]),
+    write("code", "Code within a line", (v) => toggleMark(v, "`"), ["Mod+`"]),
+    write("link", "Link", insertLink, ["Mod+K"]),
+    write("task", "Task, done or open", toggleTask, ["Mod+L"]),
+    write("bullets", "Bullet list", (v) => toggleList(v, "bullet"), ["Mod+Shift+8"]),
+    write("numbers", "Numbered list", (v) => toggleList(v, "number"), ["Mod+Shift+7"]),
+    write("quote", "Quote", toggleQuote, ["Mod+Shift+9"]),
+    ...[1, 2, 3, 4, 5, 6].map((n) => write(`heading-${n}`, `Heading ${n}`, (v) => setHeading(v, n), [`Mod+Alt+${n}`])),
+    write("heading-0", "No heading", (v) => setHeading(v, 0), ["Mod+Alt+0"]),
+
+    { id: "workspace:next-tab", name: "Next tab", keys: ["Alt+]"], repeats: true, run: () => step(1) },
+    { id: "workspace:previous-tab", name: "Previous tab", keys: ["Alt+["], repeats: true, run: () => step(-1) },
+    {
+      id: "workspace:close-others",
+      name: "Close all other tabs",
+      run: () => ws.setLayout((l) => ({ ...l, leaves: l.leaves.filter((x) => x.id === l.activeId), tiles: undefined })),
+    },
+    { id: "file-explorer:new-folder", name: "Create new folder", run: () => void ws.newFolder(parentOf(path())) },
+    { id: "file:move", name: "Move current file to a folder", run: () => void ws.moveEntry(path()), available: hasFile },
+    { id: "file:copy", name: "Make a copy of the current file", run: () => void ws.copyEntry(path()), available: hasFile },
+    { id: "file:download", name: "Download current file", run: () => void ws.download(path()), available: hasFile },
+    { id: "file:upload", name: "Upload attachment", run: () => upload(ws) },
+    { id: "file:copy-path", name: "Copy path of the current file", run: () => void navigator.clipboard.writeText(path()), available: hasFile },
+    { id: "file:find", name: "Find the current file's name in the vault", run: () => ws.showSearch(stem(path())), available: hasFile },
+    { id: "pdf:download", name: "Download whiteboard or PDF with handwriting as PDF", run: () => asPdf(0), available: canPdf },
+    { id: "pdf:save", name: "Save whiteboard or PDF with handwriting as PDF in the vault", run: () => asPdf(1), available: canPdf },
+    { id: "outgoing:open", name: "Outgoing links: Show outgoing links", run: () => showPanel("outgoing") },
+    { id: "view:larger", name: "Larger text", repeats: true, run: () => size(1) },
+    { id: "view:smaller", name: "Smaller text", repeats: true, run: () => size(-1) },
+    { id: "view:readable", name: "Toggle readable line length", run: () => updateSettings({ readableLineLength: !getSettings().readableLineLength }) },
+    { id: "view:live-preview", name: "Toggle live preview", run: () => updateSettings({ livePreview: !getSettings().livePreview }) },
+    {
+      id: "app:swap-sides",
+      name: "Swap the left and right side",
+      available: () => isOn("arrangeTools"),
+      run: () => {
+        saveOrder(swapSides(currentOrder()));
+        ws.setLayout(swapLayout);
+      },
+    },
+    ...PAGES.map(([section, name]) => ({
+      id: `settings:${section}`,
+      name: `Settings: ${name}`,
+      keys: section === "shortcuts" ? ["Mod+/"] : undefined,
+      available: () => section !== "shortcuts" || isOn("shortcuts"),
+      run: () => ws.openSettings(section),
+    })),
+    ...ws.vaults
+      .filter((v) => v.id !== ws.vault.id)
+      .map((v) => ({ id: `vault:open:${v.id}`, name: `Vault: Open ${v.name}`, run: () => ws.switchVault(v.id) })),
+  ];
+}
+
+function upload(ws: Workspace) {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.multiple = true;
+  input.onchange = async () => {
+    const folder = parentOf(ws.activeLeaf.path ?? "");
+    for (const file of input.files ?? []) {
+      try {
+        const { path } = await ws.vault.upload(folder, file);
+        ws.notice(`Uploaded "${path}".`);
+      } catch (error) {
+        ws.notice((error as Error).message);
+      }
+    }
+  };
+  input.click();
+}

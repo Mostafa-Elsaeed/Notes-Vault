@@ -30,7 +30,15 @@ export interface Layout extends Desks {
 export interface Command {
   id: string;
   name: string;
-  hotkey?: string;
+  /** The keys it has from the start: see lib/shortcuts.ts. */
+  keys?: string[];
+  /** When its keys are for this command. Always, without it. */
+  when?: () => boolean;
+  whenText?: string;
+  /** Goes on while the keys are held down. */
+  repeats?: boolean;
+  /** Can take the place of an open prompt. */
+  opensPrompt?: boolean;
   run: () => void;
   /** For plugin commands that only apply sometimes (e.g. only in the editor). */
   available?: () => boolean;

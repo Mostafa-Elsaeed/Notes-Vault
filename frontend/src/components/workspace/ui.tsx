@@ -108,8 +108,8 @@ export function Modal({
   className?: string;
 }) {
   useEffect(() => {
-    // With a menu open or a card in the hand, Escape is for that. It is asked first (capture), while they are still there.
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector(".menu, body.is-dragging-card") && onClose();
+    // With a menu open, a card in the hand or keys being chosen, Escape is for that. It is asked first (capture), while they are still there.
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector(".menu, .is-recording, body.is-dragging-card") && onClose();
     window.addEventListener("keydown", onKey, { capture: true });
     return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, [onClose]);

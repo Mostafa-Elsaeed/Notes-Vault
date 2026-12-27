@@ -30,6 +30,7 @@ import { TagView } from "./TagView";
 import { NoteFields } from "./Fields";
 import { tabTag } from "@/lib/supertags/tab";
 import { TileActions } from "./tiling";
+import { useKeyHint } from "./useShortcuts";
 import { TimeTravel } from "./TimeTravel";
 import { SoundView } from "./Voice";
 import { type Leaf, takeJump, useWorkspace } from "./WorkspaceContext";
@@ -43,6 +44,7 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
   const entry = path ? vault.getEntry(path) : undefined;
   const visible = ws.panes.includes(leaf.id);
   const features = useFeatures();
+  const { hint } = useKeyHint();
 
   const tag = tabTag(path);
   if (tag !== null) {
@@ -63,10 +65,10 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
             <div className="empty-state-title">{path ? "This file no longer exists" : "No file is open"}</div>
             <div className="empty-state-action-list">
               <div className="empty-state-action" onClick={() => ws.newNote(undefined, {})}>
-                Create new note (Ctrl + N)
+                Create new note{hint("file-explorer:new-file")}
               </div>
               <div className="empty-state-action" onClick={() => ws.openPrompt("switcher")}>
-                Go to file (Ctrl + O)
+                Go to file{hint("switcher:open")}
               </div>
               <TileActions />
               <div className="empty-state-action" onClick={() => ws.closeLeaf(leaf.id)}>

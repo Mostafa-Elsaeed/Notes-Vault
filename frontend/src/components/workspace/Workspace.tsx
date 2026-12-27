@@ -14,7 +14,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { ApiError, type EntryStat, type VaultInfo } from "@/lib/api";
 import { codeToText, formatAsCode, runInEditor } from "@/components/editor/codeFormat";
 import { editorViews } from "@/lib/plugins/editors";
-import { Keymap, type Hotkey } from "@/lib/plugins/obsidian";
 import { PluginHost } from "@/lib/plugins/PluginHost";
 import { getSettings, useSettings } from "@/lib/settings";
 import { isMarkdown, isSameOrInside, join, key, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
@@ -39,6 +38,9 @@ import { NoteView } from "./NoteView";
 import { Panes } from "./Panes";
 import { DeskSwitcher, focusOpened, longSide, SplitButton, tilingCommands, TilingHelp } from "./tiling";
 import { Prompt } from "./Prompt";
+import { comboOfPlugin } from "@/lib/shortcuts";
+import { useMoreCommands } from "./commands";
+import { useShortcuts } from "./useShortcuts";
 import { ClipDialog } from "./ClipDialog";
 import { SuggestionsDialog } from "./ConnectedApps";
 import { runGitHubSync } from "./GitHubSettings";
@@ -340,7 +342,7 @@ export function Workspace({
 
   // ---------- actions ----------
 
-  const ws: WorkspaceApi = useMemo(() => {
+  const base: WorkspaceApi = useMemo(() => {
     const updateLeaf = (id: string, fn: (leaf: Leaf) => Leaf) =>
       setLayout((l) => ({ ...l, leaves: l.leaves.map((leaf) => (leaf.id === id ? fn(leaf) : leaf)) }));
 
@@ -498,24 +500,25 @@ export function Workspace({
     const showPanel = (panel: Panel) => setLayout((l) => withPanel(l, panel));
 
     const commands: Command[] = [
-      { id: "file-explorer:new-file", name: "Create new note", hotkey: "Ctrl + N", run: () => void createNote(parentOf(activeLeaf.path ?? "")) },
+      { id: "file-explorer:new-file", name: "Create new note", keys: ["Mod+N", "Alt+N"], run: () => void createNote(parentOf(activeLeaf.path ?? "")) },
       { id: "board:new", name: "Create new whiteboard", run: () => void createBoard(parentOf(activePath() ?? "")), available: () => isOn("whiteboards", features) },
-      { id: "workspace:new-tab", name: "New tab", hotkey: "Ctrl + T", run: () => api.newTab() },
+      { id: "workspace:new-tab", name: "New tab", keys: ["Mod+T", "Alt+T"], run: () => api.newTab() },
       { id: "workspace:split", name: "Split view: Show two tabs or one", run: () => toggleSplit(), available: () => isOn("split", features) },
-      { id: "switcher:open", name: "Quick switcher: Open quick switcher", hotkey: "Ctrl + O", run: () => setPrompt("switcher") },
-      { id: "global-search:open", name: "Search: Search in all files", hotkey: "Ctrl + Shift + F", run: () => api.showSearch("") },
-      { id: "markdown:toggle-preview", name: "Toggle reading view", hotkey: "Ctrl + E", run: () => toggleMode() },
+      { id: "command-palette:open", name: "Command palette: Open command palette", keys: ["Mod+P"], opensPrompt: true, run: () => setPrompt("commands") },
+      { id: "switcher:open", name: "Quick switcher: Open quick switcher", keys: ["Mod+O"], opensPrompt: true, run: () => setPrompt("switcher") },
+      { id: "global-search:open", name: "Search: Search in all files", keys: ["Mod+Shift+F"], run: () => api.showSearch("") },
+      { id: "markdown:toggle-preview", name: "Toggle reading view", keys: ["Mod+E"], run: () => toggleMode() },
       { id: "editor:format-code", name: "Code: Format as code", run: () => runInEditor(layoutRef.current.activeId, formatAsCode, notice), available: () => activeLeaf.mode === "source" && hasNote() },
       { id: "editor:unformat-code", name: "Code: Turn a code block into normal text", run: () => runInEditor(layoutRef.current.activeId, codeToText, notice), available: () => activeLeaf.mode === "source" && hasNote() },
-      { id: "workspace:close", name: "Close current tab", hotkey: "Ctrl + W", run: () => api.closeLeaf(layoutRef.current.activeId) },
+      { id: "workspace:close", name: "Close current tab", keys: ["Mod+W", "Alt+W"], run: () => api.closeLeaf(layoutRef.current.activeId) },
       { id: "app:toggle-left-sidebar", name: "Toggle left sidebar", run: () => setLayout((l) => ({ ...l, leftOpen: !l.leftOpen })) },
       { id: "app:toggle-right-sidebar", name: "Toggle right sidebar", run: () => setLayout((l) => ({ ...l, rightOpen: !l.rightOpen })) },
-      { id: "app:open-settings", name: "Open settings", hotkey: "Ctrl + ,", run: () => setSettingsOpen("editor") },
+      { id: "app:open-settings", name: "Open settings", keys: ["Mod+,"], run: () => setSettingsOpen("editor") },
       { id: "app:arrange-tools", name: "Arrange tools and panels", run: () => setSettingsOpen("tools"), available: () => isOn("arrangeTools", features) },
       { id: "github:sync", name: "GitHub: Sync now", run: () => void runGitHubSync(api), available: () => isOn("github", features) },
       { id: "peers:sync", name: "Linked servers: Sync now", run: () => void runPeerSync(api), available: () => isAdmin && isOn("peers", features) },
       { id: "github:settings", name: "GitHub: Open sync settings", run: () => setSettingsOpen("github"), available: () => isOn("github", features) },
-      { id: "workspace:edit-file-title", name: "Rename file", hotkey: "F2", run: () => activePath() && void api.renameEntry(activePath()!) },
+      { id: "workspace:edit-file-title", name: "Rename file", keys: ["F2"], run: () => activePath() && void api.renameEntry(activePath()!) },
       { id: "app:delete-file", name: "Delete current file", run: () => activePath() && void api.deleteEntry(activePath()!) },
       { id: "file-recovery:open", name: "Show version history", run: () => openTool("history"), available: () => isOn("history", features) && hasNote() },
       { id: "publish:share", name: "Share current note to web", run: () => openTool("share"), available: () => isOn("sharing", features) && hasNote() && !isPrivate() },
@@ -530,8 +533,8 @@ export function Workspace({
         run: () => vault.openFolders().forEach((f) => void lockFolder(f)),
         available: () => vault.hasOpenFolders(),
       },
-      { id: "app:go-back", name: "Navigate back", hotkey: "Alt + ←", run: () => api.navigate(layoutRef.current.activeId, -1) },
-      { id: "app:go-forward", name: "Navigate forward", hotkey: "Alt + →", run: () => api.navigate(layoutRef.current.activeId, 1) },
+      { id: "app:go-back", name: "Navigate back", keys: ["Alt+ArrowLeft"], repeats: true, run: () => api.navigate(layoutRef.current.activeId, -1) },
+      { id: "app:go-forward", name: "Navigate forward", keys: ["Alt+ArrowRight"], repeats: true, run: () => api.navigate(layoutRef.current.activeId, 1) },
       { id: "theme:toggle", name: "Toggle light/dark mode", run: () => import("@/lib/settings").then((s) => s.updateSettings({ theme: s.getSettings().theme === "dark" ? "light" : "dark" })) },
       { id: "outline:open", name: "Outline: Show outline", run: () => showPanel("outline") },
       { id: "backlink:open", name: "Backlinks: Show backlinks", run: () => showPanel("backlinks") },
@@ -539,7 +542,7 @@ export function Workspace({
       ...supertags.map((s) => ({ id: `supertag:open:${s.tag}`, name: `Supertags: Open #${s.tag}`, run: () => api.openTag(s.tag) })),
       { id: "tag-pane:open", name: "Tags view: Show tags", run: () => showPanel("tags") },
       { id: "file-explorer:open", name: "Files: Show file explorer", run: () => showPanel("files") },
-      ...tilingCommands({ setLayout, blank: newLeaf, openSwitcher: () => setPrompt("switcher"), showHelp: () => setTilingHelp(true) }),
+      ...tilingCommands({ layout: () => layout, setLayout, blank: newLeaf, openSwitcher: () => setPrompt("switcher"), showHelp: () => setTilingHelp(true) }),
     ];
 
     const activePath = () => {
@@ -562,7 +565,7 @@ export function Workspace({
     const pluginCommands: Command[] = (plugins?.commands() ?? []).map((c) => ({
       id: c.id,
       name: `${c.pluginName}: ${c.name}`,
-      hotkey: formatHotkey(c.hotkeys?.[0]),
+      keys: c.hotkeys?.map(comboOfPlugin),
       run: () => void plugins!.app.executeCommand(c.id),
       available: () => plugins!.app.isCommandAvailable(c),
       fromPlugin: true,
@@ -790,6 +793,7 @@ export function Workspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, jump, settings.tools, settings.chatPlace, voiceOn, supertags, features]);
 
+  const ws = useMoreCommands(base, withPanel);
   useEffect(() => {
     wsRef.current = ws;
   }, [ws]);
@@ -801,34 +805,7 @@ export function Workspace({
     plugins?.app.workspace.onActiveLeafChanged();
   }, [plugins, activeLeaf.id, activeLeaf.path, activeLeaf.mode]);
 
-  // ---------- hotkeys ----------
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const mod = e.ctrlKey || e.metaKey;
-      const run = (id: string) => {
-        e.preventDefault();
-        ws.commands.find((c) => c.id === id)?.run();
-      };
-      if (mod && !e.shiftKey && e.key.toLowerCase() === "p") return setPrompt("commands");
-      if (mod && !e.shiftKey && e.key.toLowerCase() === "o") return run("switcher:open");
-      if (mod && !e.shiftKey && e.key.toLowerCase() === "n") return run("file-explorer:new-file");
-      if (mod && !e.shiftKey && e.key.toLowerCase() === "e") return run("markdown:toggle-preview");
-      if (mod && !e.shiftKey && e.key.toLowerCase() === "w") return run("workspace:close");
-      if (mod && !e.shiftKey && e.key.toLowerCase() === "t") return run("workspace:new-tab");
-      if (mod && e.shiftKey && e.key.toLowerCase() === "f") return run("global-search:open");
-      if (mod && e.key === ",") return run("app:open-settings");
-      if (e.key === "F2") return run("workspace:edit-file-title");
-      if (e.altKey && e.key === "ArrowLeft") return run("app:go-back");
-      if (e.altKey && e.key === "ArrowRight") return run("app:go-forward");
-      for (const c of plugins?.commands() ?? []) {
-        const hit = c.hotkeys?.some((h) => h.key.toLowerCase() === e.key.toLowerCase() && Keymap.matchModifiers(e, h.modifiers));
-        if (hit && plugins!.app.executeCommand(c.id)) return e.preventDefault();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [ws, plugins]);
+  useShortcuts(ws.commands);
 
   // ---------- theme ----------
 
@@ -1024,12 +1001,6 @@ export function Workspace({
 
 const noSubscribe = () => () => {};
 const zero = () => 0;
-
-function formatHotkey(hotkey?: Hotkey) {
-  if (!hotkey) return undefined;
-  const mods = hotkey.modifiers.map((m) => (m === "Mod" ? "Ctrl" : m));
-  return [...mods, hotkey.key.length === 1 ? hotkey.key.toUpperCase() : hotkey.key].join(" + ");
-}
 
 function StatusBar() {
   const { vault, activeLeaf, setLayout } = useWorkspace();

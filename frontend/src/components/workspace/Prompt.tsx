@@ -4,6 +4,7 @@ import { CornerDownLeft } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isBoard } from "@/lib/board/file";
 import { basename, isMarkdown, parentOf, stem } from "@/lib/vault/paths";
+import { useKeyHint } from "./useShortcuts";
 import { useWorkspace } from "./WorkspaceContext";
 
 /** Fuzzy match like Obsidian's prompts: every query character must appear in order. Lower score is better. */
@@ -26,13 +27,13 @@ interface Suggestion {
   id: string;
   title: string;
   note?: string;
-  hotkey?: string;
   run: (newLeaf: boolean) => void;
 }
 
 /** Quick switcher (Ctrl+O) and command palette (Ctrl+P). */
 export function Prompt({ kind, onClose }: { kind: "switcher" | "commands"; onClose: () => void }) {
   const ws = useWorkspace();
+  const { label } = useKeyHint();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const list = useRef<HTMLDivElement>(null);
@@ -44,7 +45,7 @@ export function Prompt({ kind, onClose }: { kind: "switcher" | "commands"; onClo
         .map((c) => ({ c, score: fuzzyScore(query, c.name) }))
         .filter((x) => x.score !== null)
         .sort((a, b) => a.score! - b.score!)
-        .map(({ c }) => ({ id: c.id, title: c.name, hotkey: c.hotkey, run: () => c.run() }));
+        .map(({ c }) => ({ id: c.id, title: c.name, run: () => c.run() }));
     }
 
     const files = ws.vault
@@ -125,7 +126,7 @@ export function Prompt({ kind, onClose }: { kind: "switcher" | "commands"; onClo
                 <div className="suggestion-title">{s.title}</div>
                 {s.note && <div className="suggestion-note">{s.note}</div>}
               </div>
-              {s.hotkey && <kbd className="suggestion-hotkey">{s.hotkey}</kbd>}
+              {kind === "commands" && label(s.id) && <kbd className="suggestion-hotkey">{label(s.id)}</kbd>}
             </div>
           ))}
         </div>

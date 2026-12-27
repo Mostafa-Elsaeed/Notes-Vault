@@ -37,6 +37,8 @@ import { SuggestionsRibbonButton } from "./ConnectedApps";
 import { GitHubRibbonButton } from "./GitHubSettings";
 import { PeerRibbonButton } from "./PeerButton";
 import { DomSlot, PluginIcon, usePluginHost } from "./plugins";
+import { swapLayout } from "./commands";
+import { useKeyHint } from "./useShortcuts";
 import { useCardDrag } from "./useCardDrag";
 import { VoiceRibbonButton } from "./Voice";
 import { type Panel, useWorkspace } from "./WorkspaceContext";
@@ -145,7 +147,7 @@ export function useTools() {
 
   const swap = () => {
     saveOrder(swapSides(order));
-    ws.setLayout((l) => ({ ...l, leftTab: l.rightTab, rightTab: l.leftTab, leftOpen: l.rightOpen, rightOpen: l.leftOpen, leftWidth: l.rightWidth, rightWidth: l.leftWidth }));
+    ws.setLayout(swapLayout);
   };
 
   const setHome = (home: Side) => saveOrder({ ...order, home });
@@ -207,6 +209,7 @@ export function Ribbon({ side, onClip, onReview }: { side: Side; onClip: () => v
   const ws = useWorkspace();
   const tools = useTools();
   const handle = useToolHandle(tools);
+  const { hint } = useKeyHint();
   const bar: Bar = `${side}Bar`;
   const left = side === "left";
   const open = left ? ws.layout.leftOpen : ws.layout.rightOpen;
@@ -267,7 +270,7 @@ export function Ribbon({ side, onClip, onReview }: { side: Side; onClip: () => v
           <button
             className="clickable-icon side-dock-ribbon-action"
             aria-label="Help"
-            title="Keyboard shortcuts: Ctrl+P commands, Ctrl+O switch file, Ctrl+N new note, Ctrl+E reading view"
+            title={`All commands and their keys${hint("command-palette:open")}`}
             onClick={() => ws.openPrompt("commands")}
           >
             <HelpCircle size={18} />
