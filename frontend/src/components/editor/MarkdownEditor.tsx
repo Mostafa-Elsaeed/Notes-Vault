@@ -11,6 +11,7 @@ import { drawSelection, EditorView, keymap, placeholder } from "@codemirror/view
 import { tags as t } from "@lezer/highlight";
 import { useEffect, useRef } from "react";
 import { editorViews, type ExtensionSource } from "@/lib/plugins/editors";
+import { codeFence } from "./codeFence";
 import { livePreview } from "./livePreview";
 
 const highlight = HighlightStyle.define([
@@ -172,6 +173,7 @@ export function MarkdownEditor(props: Props) {
         markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: true }),
         syntaxHighlighting(highlight),
         autocompletion({ override: [wikilinkCompletion], icons: false }),
+        codeFence,
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
         placeholder("Start writing…"),
         previewMode.current.of(latest.current.livePreview ? livePreviewExtension() : []),
