@@ -1114,6 +1114,18 @@ kbd {
   padding: 12px 16px;
   overflow-x: auto;
 }
+.markdown-rendered pre[data-language] {
+  position: relative;
+}
+.markdown-rendered pre[data-language]::before {
+  content: attr(data-language);
+  float: right;
+  margin-left: 16px;
+  font-family: var(--font-interface);
+  font-size: 12px;
+  color: var(--text-faint);
+  user-select: none;
+}
 .markdown-rendered pre code {
   background: none;
   padding: 0;

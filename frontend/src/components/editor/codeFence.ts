@@ -4,9 +4,9 @@ import { EditorView, keymap } from "@codemirror/view";
 
 /** Ways into and out of a ``` code block, for people with and without a keyboard. */
 
-const FENCE = /^([\s>]*(?:(?:[-*+]|\d+[.)])\s+)*[\s>]*)(`{3,}|~{3,})(.*)$/;
+export const FENCE = /^([\s>]*(?:(?:[-*+]|\d+[.)])\s+)*[\s>]*)(`{3,}|~{3,})(.*)$/;
 
-interface Block {
+export interface Block {
   first: Line;
   last: Line;
   closed: boolean;
@@ -15,7 +15,7 @@ interface Block {
   fence: string;
 }
 
-function blockAt(state: EditorState, pos: number): Block | null {
+export function blockAt(state: EditorState, pos: number): Block | null {
   const tree = ensureSyntaxTree(state, pos, 200) ?? syntaxTree(state);
   for (const side of [-1, 1] as const) {
     for (let node: ReturnType<typeof tree.resolveInner> | null = tree.resolveInner(pos, side); node; node = node.parent) {

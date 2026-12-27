@@ -3,37 +3,17 @@
 import { autocompletion, closeBrackets, closeBracketsKeymap, type CompletionContext } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { syntaxHighlighting } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, placeholder } from "@codemirror/view";
-import { tags as t } from "@lezer/highlight";
 import { useEffect, useRef } from "react";
+import { highlightStyle } from "@/lib/code/style";
 import { editorViews, type ExtensionSource } from "@/lib/plugins/editors";
 import { codeFence } from "./codeFence";
+import { codeDetection } from "./codeFormat";
 import { livePreview } from "./livePreview";
-
-const highlight = HighlightStyle.define([
-  { tag: t.heading, class: "cm-header" },
-  { tag: t.strong, class: "cm-strong" },
-  { tag: t.emphasis, class: "cm-em" },
-  { tag: t.strikethrough, class: "cm-strikethrough" },
-  { tag: t.link, class: "cm-link" },
-  { tag: t.url, class: "cm-url" },
-  { tag: t.monospace, class: "cm-inline-code" },
-  { tag: t.quote, class: "cm-quote" },
-  { tag: t.processingInstruction, class: "cm-formatting" },
-  { tag: t.keyword, class: "cm-keyword" },
-  { tag: t.string, class: "cm-string" },
-  { tag: t.comment, class: "cm-comment" },
-  { tag: [t.number, t.bool, t.atom], class: "cm-number" },
-  { tag: [t.function(t.variableName), t.definition(t.variableName)], class: "cm-def" },
-  { tag: [t.typeName, t.className], class: "cm-type" },
-  { tag: t.propertyName, class: "cm-property" },
-  { tag: t.operator, class: "cm-operator" },
-  { tag: t.meta, class: "cm-meta" },
-]);
 
 export interface EditorHandle {
   view: EditorView | null;
@@ -49,6 +29,9 @@ interface Props {
   isResolved: (linktext: string) => boolean;
   linkSuggestions: () => { label: string; detail?: string }[];
   uploadFiles: (files: File[]) => Promise<string[]>;
+  /** Recognise pasted code and the language of code blocks. */
+  detectCode?: boolean;
+  notice?: (message: string) => void;
   handle?: React.RefObject<EditorHandle | null>;
   /** The tab this editor is in, so plugins can find the active editor. */
   leafId?: string;
@@ -171,8 +154,9 @@ export function MarkdownEditor(props: Props) {
         EditorView.lineWrapping,
         EditorState.allowMultipleSelections.of(true),
         markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: true }),
-        syntaxHighlighting(highlight),
+        syntaxHighlighting(highlightStyle),
         autocompletion({ override: [wikilinkCompletion], icons: false }),
+        codeDetection({ on: () => latest.current.detectCode ?? false, notice: (text) => latest.current.notice?.(text) }),
         codeFence,
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
         placeholder("Start writing…"),

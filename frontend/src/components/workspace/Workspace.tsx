@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, type EntryStat, type VaultInfo } from "@/lib/api";
+import { codeToText, formatAsCode, runInEditor } from "@/components/editor/codeFormat";
 import { editorViews } from "@/lib/plugins/editors";
 import { Keymap, type Hotkey } from "@/lib/plugins/obsidian";
 import { PluginHost } from "@/lib/plugins/PluginHost";
@@ -501,6 +502,8 @@ export function Workspace({
       { id: "switcher:open", name: "Quick switcher: Open quick switcher", hotkey: "Ctrl + O", run: () => setPrompt("switcher") },
       { id: "global-search:open", name: "Search: Search in all files", hotkey: "Ctrl + Shift + F", run: () => api.showSearch("") },
       { id: "markdown:toggle-preview", name: "Toggle reading view", hotkey: "Ctrl + E", run: () => toggleMode() },
+      { id: "editor:format-code", name: "Code: Format as code", run: () => runInEditor(layoutRef.current.activeId, formatAsCode, notice), available: () => activeLeaf.mode === "source" && hasNote() },
+      { id: "editor:unformat-code", name: "Code: Turn a code block into normal text", run: () => runInEditor(layoutRef.current.activeId, codeToText, notice), available: () => activeLeaf.mode === "source" && hasNote() },
       { id: "workspace:close", name: "Close current tab", hotkey: "Ctrl + W", run: () => api.closeLeaf(layoutRef.current.activeId) },
       { id: "app:toggle-left-sidebar", name: "Toggle left sidebar", run: () => setLayout((l) => ({ ...l, leftOpen: !l.leftOpen })) },
       { id: "app:toggle-right-sidebar", name: "Toggle right sidebar", run: () => setLayout((l) => ({ ...l, rightOpen: !l.rightOpen })) },
