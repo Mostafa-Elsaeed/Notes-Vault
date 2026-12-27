@@ -52,6 +52,7 @@ import { ChatView, useChatPlace } from "./ChatView";
 import { ClipDialog } from "./ClipDialog";
 import { SuggestionsDialog, SuggestionsRibbonButton } from "./ConnectedApps";
 import { GitHubRibbonButton, runGitHubSync } from "./GitHubSettings";
+import { PeerRibbonButton, runPeerSync } from "./PeerButton";
 import { SettingsModal, type Section } from "./SettingsModal";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { ShareDialog } from "./Sharing";
@@ -509,6 +510,7 @@ export function Workspace({
       { id: "app:toggle-right-sidebar", name: "Toggle right sidebar", run: () => setLayout((l) => ({ ...l, rightOpen: !l.rightOpen })) },
       { id: "app:open-settings", name: "Open settings", hotkey: "Ctrl + ,", run: () => setSettingsOpen("editor") },
       { id: "github:sync", name: "GitHub: Sync now", run: () => void runGitHubSync(api), available: () => isOn("github", features) },
+      { id: "peers:sync", name: "Linked servers: Sync now", run: () => void runPeerSync(api), available: () => isAdmin && isOn("peers", features) },
       { id: "github:settings", name: "GitHub: Open sync settings", run: () => setSettingsOpen("github"), available: () => isOn("github", features) },
       { id: "workspace:edit-file-title", name: "Rename file", hotkey: "F2", run: () => activePath() && void api.renameEntry(activePath()!) },
       { id: "app:delete-file", name: "Delete current file", run: () => activePath() && void api.deleteEntry(activePath()!) },
@@ -925,6 +927,7 @@ export function Workspace({
                   </button>
                 )}
                 {isOn("github", features) && <GitHubRibbonButton onSetup={() => setSettingsOpen("github")} />}
+                {isAdmin && isOn("peers", features) && <PeerRibbonButton onSettings={() => setSettingsOpen("admin-servers")} />}
                 {isOn("mcp", features) && <SuggestionsRibbonButton onOpen={() => setReviewing(true)} />}
                 <PluginRibbon />
               </div>
