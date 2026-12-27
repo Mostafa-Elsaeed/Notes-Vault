@@ -7,7 +7,7 @@ What is still to come is in [future-features.md](future-features.md).
 
 ## Accounts and security
 
-- Register, sign in and sign out with an HttpOnly, SameSite=Strict cookie. The cookie can be HTTPS-only.
+- Register (the password is typed twice), sign in and sign out with an HttpOnly, SameSite=Strict cookie. The cookie can be HTTPS-only.
 - The admin can close sign-ups.
 - Each user can have several vaults. Every query is limited to the signed-in owner, so another user's vault answers 404.
 - Disabled accounts are signed out within about a minute.

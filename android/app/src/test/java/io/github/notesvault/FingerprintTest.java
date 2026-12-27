@@ -142,6 +142,42 @@ public class FingerprintTest {
         press(R.id.sign_in);
     }
 
+    @Test
+    public void A_new_account_needs_the_same_password_twice() throws Exception {
+        this.<EditText>view(R.id.server).setText(url);
+        this.<EditText>view(R.id.email).setText("new@example.test");
+        this.<EditText>view(R.id.password).setText(password);
+        press(R.id.create);
+        until("the question", () -> app.get().question != null);
+        AlertDialog dialog = app.get().question;
+
+        dialog.<EditText>findViewById(R.id.confirm_password).setText("Rihgt-1!");
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        idle();
+        assertTrue(dialog.isShowing());
+        assertEquals(View.VISIBLE, dialog.findViewById(R.id.confirm_error).getVisibility());
+        for (int i = server.getRequestCount(); i > 0; i--) assertFalse(server.takeRequest().getPath().contains("register"));
+
+        dialog.<EditText>findViewById(R.id.confirm_password).setText(password);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        until("signed in", () -> settings().getBoolean("signedIn", false));
+        assertFalse(dialog.isShowing());
+        assertTrue(server.takeRequest().getPath().contains("register"));
+    }
+
+    @Test
+    public void Cancelling_a_new_account_gives_the_form_back() throws Exception {
+        this.<EditText>view(R.id.server).setText(url);
+        this.<EditText>view(R.id.email).setText("new@example.test");
+        this.<EditText>view(R.id.password).setText(password);
+        press(R.id.create);
+        until("the question", () -> app.get().question != null);
+        app.get().question.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        idle();
+        assertFalse(app.get().question.isShowing());
+        assertTrue(view(R.id.create).isEnabled());
+    }
+
     private static void finger() {
         Fingerprint.Answer answer = waiting;
         waiting = null;

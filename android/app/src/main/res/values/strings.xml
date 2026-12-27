@@ -9,6 +9,9 @@
     <string name="password">Password</string>
     <string name="sign_in">Sign in</string>
     <string name="create_account">Create an account with these details</string>
+    <string name="repeat_title">Create an account</string>
+    <string name="repeat_password">Repeat the password for the new account %1$s.</string>
+    <string name="passwords_differ">The two passwords are not the same.</string>
     <string name="test">Test connection</string>
     <string name="testing">Testing…</string>
     <string name="test_no_address">Enter the server address first.</string>
