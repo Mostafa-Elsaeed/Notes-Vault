@@ -361,7 +361,8 @@ public partial class PeerApplier
 			if (revert)
 			{
 				var extra = await db.Entries
-					.Where(e => shared.Contains(e.VaultId) && !bases.Any(b => b.EntryId == e.Id))
+					.Where(e => shared.Contains(e.VaultId) && (!bases.Any(b => b.EntryId == e.Id)
+						|| (e.Kind == EntryKind.Folder && !bases.Any(b => b.EntryId == e.Id && b.Path == e.Path))))
 					.Select(e => new { e.Id, e.Kind, e.Path }).ToListAsync(ct);
 				foreach (var file in extra.Where(e => e.Kind == EntryKind.File))
 				{

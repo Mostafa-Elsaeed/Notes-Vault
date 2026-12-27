@@ -68,7 +68,10 @@ public class PeerFeed(NotesDbContext db)
 					stamp => entries.Where(e => e.SyncStamp == stamp).Select(e => new Row(e.Id, e.SyncStamp, e.Size + 512)).ToListAsync(ct),
 					since);
 				var rows = await db.Entries.AsNoTracking().Where(e => ids.Contains(e.Id)).ToListAsync(ct);
-				return new PeerPage(rows.OrderBy(e => e.SyncStamp).Select(ToItem).ToList(), next, more);
+				return new PeerPage(rows.OrderBy(e => e.SyncStamp)
+					// A folder before what is in it: a renamed one then moves, instead of being made anew next to the old one.
+					.ThenBy(e => e.Kind == EntryKind.Folder ? 0 : 1).ThenBy(e => e.Path.Length)
+					.Select(ToItem).ToList(), next, more);
 			}
 
 			default:
