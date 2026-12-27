@@ -21,9 +21,8 @@ export interface Leaf {
   index: number;
 }
 
-export type LeftTab = "files" | "search" | "tags" | "chat";
-/** A plugin view's tab is "plugin:<leaf id>". */
-export type RightTab = "backlinks" | "outgoing" | "outline" | "chat" | `plugin:${string}`;
+/** What a sidebar can show. A plugin view is "plugin:<leaf id>". The user chooses which sidebar has it: see lib/tools.ts. */
+export type Panel = "files" | "search" | "tags" | "chat" | "backlinks" | "outgoing" | "outline" | `plugin:${string}`;
 
 export interface Layout {
   leaves: Leaf[];
@@ -36,8 +35,8 @@ export interface Layout {
   sideShare?: number;
   leftOpen: boolean;
   rightOpen: boolean;
-  leftTab: LeftTab;
-  rightTab: RightTab;
+  leftTab: Panel;
+  rightTab: Panel;
   leftWidth: number;
   rightWidth: number;
 }

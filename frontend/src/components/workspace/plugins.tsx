@@ -62,18 +62,6 @@ export function pluginMenuItems(menu: PluginMenu): MenuItem[] {
   return items;
 }
 
-export function PluginRibbon() {
-  const plugins = usePluginHost();
-  if (!plugins) return null;
-  return (
-    <>
-      {plugins.app.plugins.ribbon.map((item) => (
-        <DomSlot key={`${item.pluginId}:${item.title}`} el={item.el} />
-      ))}
-    </>
-  );
-}
-
 export function PluginStatusBar() {
   const plugins = usePluginHost();
   if (!plugins) return null;
@@ -84,12 +72,6 @@ export function PluginStatusBar() {
       ))}
     </>
   );
-}
-
-/** Sidebar tabs for the views plugins opened (Obsidian puts them in the right sidebar). */
-export function usePluginLeaves() {
-  const plugins = usePluginHost();
-  return plugins?.app.workspace.sidebarLeaves ?? [];
 }
 
 export function PluginLeafView({ leafId }: { leafId: string }) {

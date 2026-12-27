@@ -1,22 +1,12 @@
 "use client";
 
 import {
-  Files,
-  Globe,
-  MessageSquare,
-  FilePlus,
-  HelpCircle,
   PanelLeft,
   PanelRight,
   Plus,
-  Search,
-  Settings,
-  Tags,
   Terminal,
   X,
-  ChevronsUpDown,
   Columns2,
-  PenTool,
   Download,
   FileDown,
 } from "lucide-react";
@@ -31,6 +21,7 @@ import { isMarkdown, isSameOrInside, join, key, parentOf, stem, validateName, ba
 import { parseLinktext } from "@/lib/vault/metadata";
 import { isPdf, isSource, parsePlace } from "@/lib/cite/place";
 import { placeBlock, quoteBlock } from "@/lib/cite/quote";
+import { currentOrder, reveal } from "@/lib/tools";
 import { otherPane, settle, showBeside, shown } from "@/lib/split";
 import { editNote } from "@/lib/voice/jobs";
 import { BOARD_EXTENSION, isBoard, mergeBoards, parseBoard, writeBoard } from "@/lib/board/file";
@@ -42,17 +33,15 @@ import { parseInk } from "@/lib/pdf/ink";
 import { saveInk } from "@/lib/pdf/save";
 import { SaveQueue } from "@/lib/vault/SaveQueue";
 import { safeType, saveToDevice, VaultStore } from "@/lib/vault/VaultStore";
-import { FileExplorer } from "./FileExplorer";
 import { FolderLockDialog, useAutoLock } from "./FolderLock";
 import { useVaultSnapshot } from "./hooks";
 import { NoteView } from "./NoteView";
 import { Panes } from "./Panes";
 import { Prompt } from "./Prompt";
-import { ChatView, useChatPlace } from "./ChatView";
 import { ClipDialog } from "./ClipDialog";
-import { SuggestionsDialog, SuggestionsRibbonButton } from "./ConnectedApps";
-import { GitHubRibbonButton, runGitHubSync } from "./GitHubSettings";
-import { PeerRibbonButton, runPeerSync } from "./PeerButton";
+import { SuggestionsDialog } from "./ConnectedApps";
+import { runGitHubSync } from "./GitHubSettings";
+import { runPeerSync } from "./PeerButton";
 import { SettingsModal, type Section } from "./SettingsModal";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { ShareDialog } from "./Sharing";
@@ -66,10 +55,11 @@ import { useSuggestionLoader } from "@/lib/suggestions";
 import { useShareLoader } from "@/lib/shares";
 import { useScreen } from "@/lib/screen";
 import { isOn, useFeatureLoader, useFeatures } from "@/lib/features";
-import { PluginRibbon, PluginStatusBar } from "./plugins";
-import { toggleRecording, VoicePanel, VoiceRibbonButton } from "./Voice";
+import { PluginStatusBar } from "./plugins";
+import { toggleRecording, VoicePanel } from "./Voice";
 import { refreshVoiceStatus, useVoiceStatus } from "@/lib/voice/jobs";
-import { RightSidebar, SearchView, TagsView } from "./Sidebars";
+import { Sidebar } from "./Sidebars";
+import { Ribbon } from "./tools";
 import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeItem, Notices } from "./ui";
 import {
   type Command,
@@ -77,7 +67,7 @@ import {
   type Jump,
   type Layout,
   type Leaf,
-  type LeftTab,
+  type Panel,
   type NoteTool,
   type Workspace as WorkspaceApi,
   WorkspaceContext,
@@ -91,6 +81,12 @@ const newLeaf = (path: string | null = null, mode: Leaf["mode"] = "source"): Lea
   history: [path],
   index: 0,
 });
+
+/** A panel is shown in the sidebar where the user has it. */
+const withPanel = (l: Layout, panel: Panel, tool: string = panel): Layout => ({ ...l, ...reveal(panel, tool) }) as Layout;
+
+/** Panels that open notes: as a drawer, they lie over the note that was opened. */
+const FINDERS: Panel[] = ["files", "search", "tags"];
 
 const layoutKey = (vaultId: string) => `notesvault.workspace.${vaultId}`;
 
@@ -135,7 +131,6 @@ export function Workspace({
   useEffect(() => void refreshAiStatus().catch(() => {}), [features.ai]);
   useEffect(() => void refreshVoiceStatus().catch(() => {}), [features.voice]);
   const settings = useSettings();
-  const chatPlace = useChatPlace();
   const voiceOn = useVoiceStatus()?.enabled === true;
   const [layout, setLayoutState] = useState<Layout>(() => loadLayout(vaultInfo.id));
   const [notices, setNotices] = useState<NoticeItem[]>([]);
@@ -238,8 +233,10 @@ export function Workspace({
           openSettings: (tabId) => setSettingsOpen(tabId ? `plugin:${tabId}` : "plugins"),
           closeSettings: () => setSettingsOpen(false),
           appCommands: () => (wsRef.current?.commands ?? []).filter((c) => !c.fromPlugin),
-          revealSidebar: (leafId) =>
-            setLayout((l) => ({ ...l, rightOpen: true, rightTab: leafId ? `plugin:${leafId}` : l.rightTab })),
+          revealSidebar: (leafId) => {
+            const type = leafId && host?.app.workspace.sidebarLeaves.find((x) => x.id === leafId)?.getViewState().type;
+            setLayout((l) => (leafId ? withPanel(l, `plugin:${leafId}`, `view:${type}`) : { ...l, rightOpen: true }));
+          },
         });
         setPlugins(host);
         if (isOn("plugins")) host.start().catch((e) => console.error("Community plugins failed to start", e));
@@ -311,12 +308,13 @@ export function Workspace({
       setLayout((l) => ({ ...l, ...restore }));
     }
   }, [screen, leftDrawer, setLayout]);
-  // Opening a note on a phone closes the file drawer so the note is visible.
+  // Opening a note closes the drawer it was found in, so that the note is visible.
   const leafKey = `${activeLeaf?.id}:${activeLeaf?.path}`;
   const [shownLeaf, setShownLeaf] = useState(leafKey);
   if (shownLeaf !== leafKey) {
     setShownLeaf(leafKey);
-    if (leftDrawer && layout.leftOpen) setLayoutState((l) => ({ ...l, leftOpen: false }));
+    const right = rightDrawer && layout.rightOpen && FINDERS.includes(layout.rightTab);
+    if ((leftDrawer && layout.leftOpen) || right) setLayoutState((l) => ({ ...l, leftOpen: leftDrawer ? false : l.leftOpen, rightOpen: right ? false : l.rightOpen }));
   }
   const drawerOpen = (leftDrawer && layout.leftOpen) || (rightDrawer && layout.rightOpen);
   const closeDrawers = () =>
@@ -495,6 +493,8 @@ export function Workspace({
       }
     };
 
+    const showPanel = (panel: Panel) => setLayout((l) => withPanel(l, panel));
+
     const commands: Command[] = [
       { id: "file-explorer:new-file", name: "Create new note", hotkey: "Ctrl + N", run: () => void createNote(parentOf(activeLeaf.path ?? "")) },
       { id: "board:new", name: "Create new whiteboard", run: () => void createBoard(parentOf(activePath() ?? "")), available: () => isOn("whiteboards", features) },
@@ -509,6 +509,7 @@ export function Workspace({
       { id: "app:toggle-left-sidebar", name: "Toggle left sidebar", run: () => setLayout((l) => ({ ...l, leftOpen: !l.leftOpen })) },
       { id: "app:toggle-right-sidebar", name: "Toggle right sidebar", run: () => setLayout((l) => ({ ...l, rightOpen: !l.rightOpen })) },
       { id: "app:open-settings", name: "Open settings", hotkey: "Ctrl + ,", run: () => setSettingsOpen("editor") },
+      { id: "app:arrange-tools", name: "Arrange tools and panels", run: () => setSettingsOpen("tools"), available: () => isOn("arrangeTools", features) },
       { id: "github:sync", name: "GitHub: Sync now", run: () => void runGitHubSync(api), available: () => isOn("github", features) },
       { id: "peers:sync", name: "Linked servers: Sync now", run: () => void runPeerSync(api), available: () => isAdmin && isOn("peers", features) },
       { id: "github:settings", name: "GitHub: Open sync settings", run: () => setSettingsOpen("github"), available: () => isOn("github", features) },
@@ -517,16 +518,7 @@ export function Workspace({
       { id: "file-recovery:open", name: "Show version history", run: () => openTool("history"), available: () => isOn("history", features) && hasNote() },
       { id: "publish:share", name: "Share current note to web", run: () => openTool("share"), available: () => isOn("sharing", features) && hasNote() && !isPrivate() },
       { id: "ai:open", name: "AI: Summarize, rewrite, action items or tags", run: () => openTool("ai"), available: () => hasNote() && !aiOff() && !isPrivate() },
-      ...(chatPlace === "hidden"
-        ? []
-        : [
-            {
-              id: "ai:chat",
-              name: "AI: Open chat",
-              run: () =>
-                setLayout((l) => (chatPlace === "left" ? { ...l, leftOpen: true, leftTab: "chat" } : { ...l, rightOpen: true, rightTab: "chat" })),
-            },
-          ]),
+      { id: "ai:chat", name: "AI: Open chat", run: () => showPanel("chat"), available: () => isOn("chat", features) && !aiOff() },
       ...(voiceOn ? [{ id: "voice:record", name: "Voice note: Start or stop recording", run: () => void toggleRecording({ vault, notice }) }] : []),
       { id: "clipper:open", name: "Clip web page", run: () => setClipping(true), available: () => isOn("clipper", features) },
       { id: "ai:review", name: "AI: Review suggested changes", run: () => setReviewing(true), available: () => isOn("mcp", features) },
@@ -539,12 +531,12 @@ export function Workspace({
       { id: "app:go-back", name: "Navigate back", hotkey: "Alt + ←", run: () => api.navigate(layoutRef.current.activeId, -1) },
       { id: "app:go-forward", name: "Navigate forward", hotkey: "Alt + →", run: () => api.navigate(layoutRef.current.activeId, 1) },
       { id: "theme:toggle", name: "Toggle light/dark mode", run: () => import("@/lib/settings").then((s) => s.updateSettings({ theme: s.getSettings().theme === "dark" ? "light" : "dark" })) },
-      { id: "outline:open", name: "Outline: Show outline", run: () => setLayout((l) => ({ ...l, rightOpen: true, rightTab: "outline" })) },
-      { id: "backlink:open", name: "Backlinks: Show backlinks", run: () => setLayout((l) => ({ ...l, rightOpen: true, rightTab: "backlinks" })) },
+      { id: "outline:open", name: "Outline: Show outline", run: () => showPanel("outline") },
+      { id: "backlink:open", name: "Backlinks: Show backlinks", run: () => showPanel("backlinks") },
       { id: "supertag:new", name: "Supertags: New supertag", run: () => setSupertagOpen(null), available: () => isOn("supertags", features) },
       ...supertags.map((s) => ({ id: `supertag:open:${s.tag}`, name: `Supertags: Open #${s.tag}`, run: () => api.openTag(s.tag) })),
-      { id: "tag-pane:open", name: "Tags view: Show tags", run: () => setLayout((l) => ({ ...l, leftOpen: true, leftTab: "tags" })) },
-      { id: "file-explorer:open", name: "Files: Show file explorer", run: () => setLayout((l) => ({ ...l, leftOpen: true, leftTab: "files" })) },
+      { id: "tag-pane:open", name: "Tags view: Show tags", run: () => showPanel("tags") },
+      { id: "file-explorer:open", name: "Files: Show file explorer", run: () => showPanel("files") },
     ];
 
     const activePath = () => {
@@ -781,7 +773,7 @@ export function Workspace({
       editSupertag: setSupertagOpen,
       showSearch: (query) => {
         setSearchQuery(query);
-        setLayout((l) => ({ ...l, leftOpen: true, leftTab: "search" }));
+        showPanel("search");
       },
       notice,
       showMenu: (event, items) => setMenu({ x: event.clientX, y: event.clientY, items }),
@@ -800,7 +792,7 @@ export function Workspace({
     return api;
     // pluginVersion: plugins added or removed commands.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, jump, chatPlace, voiceOn, supertags, features]);
+  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, jump, settings.tools, settings.chatPlace, voiceOn, supertags, features]);
 
   useEffect(() => {
     wsRef.current = ws;
@@ -873,14 +865,18 @@ export function Workspace({
     window.addEventListener("mouseup", up);
   };
 
-  const leftTabs: { id: LeftTab; label: string; icon: React.ReactNode }[] = [
-    { id: "files", label: "Files", icon: <Files size={16} /> },
-    { id: "search", label: "Search", icon: <Search size={16} /> },
-    { id: "tags", label: "Tags", icon: <Tags size={16} /> },
-    ...(chatPlace === "left" ? [{ id: "chat" as const, label: "AI chat", icon: <MessageSquare size={16} /> }] : []),
-  ];
-
-  const leftTab = layout.leftTab === "chat" && chatPlace !== "left" ? "files" : layout.leftTab;
+  const order = currentOrder();
+  // On a small screen, only when there is something in it. A phone has it next to the open sidebar.
+  const rightBar = isOn("arrangeTools", features) && (screen === "desktop" || order.rightBar.length > 0 || order.home === "right");
+  const vaultSwitcher = (
+    <VaultSwitcher
+      onAccount={() => setSettingsOpen("account")}
+      onSettings={(vaultId) => {
+        setSettingsVault(vaultId);
+        setSettingsOpen("vaults");
+      }}
+    />
+  );
 
   if (loadError) {
     return (
@@ -893,83 +889,20 @@ export function Workspace({
 
   return (
     <WorkspaceContext.Provider value={ws}>
-      <div className={`app-container${settings.readableLineLength ? " is-readable" : ""}`}>
+      <div
+        className={`app-container${settings.readableLineLength ? " is-readable" : ""}`}
+        // The status bar must not lie over the vault and the account.
+        style={{ "--status-right": order.home === "right" && layout.rightOpen ? `${layout.rightWidth}px` : "0px" } as React.CSSProperties}
+      >
         <div className="horizontal-main-container">
           <div className={`workspace is-${screen}${drawerOpen ? " has-drawer" : ""}`}>
-            {/* Ribbon */}
-            <div className="workspace-ribbon side-dock-ribbon mod-left">
-              <button
-                className="clickable-icon sidebar-toggle-button"
-                aria-label={layout.leftOpen ? "Collapse" : "Expand"}
-                onClick={() => setLayout((l) => ({ ...l, leftOpen: !l.leftOpen }))}
-              >
-                <PanelLeft size={18} />
-              </button>
-              <div className="side-dock-actions">
-                <button className="clickable-icon side-dock-ribbon-action" aria-label="Open quick switcher" title="Open quick switcher" onClick={() => setPrompt("switcher")}>
-                  <ChevronsUpDown size={18} />
-                </button>
-                <button className="clickable-icon side-dock-ribbon-action" aria-label="Create new note" title="Create new note" onClick={() => ws.newNote()}>
-                  <FilePlus size={18} />
-                </button>
-                {isOn("whiteboards", features) && (
-                  <button className="clickable-icon side-dock-ribbon-action" aria-label="Create new whiteboard" title="Create new whiteboard" onClick={() => ws.newBoard()}>
-                    <PenTool size={18} />
-                  </button>
-                )}
-                <VoiceRibbonButton />
-                <button className="clickable-icon side-dock-ribbon-action" aria-label="Open command palette" title="Open command palette" onClick={() => setPrompt("commands")}>
-                  <Terminal size={18} />
-                </button>
-                {isOn("clipper", features) && (
-                  <button className="clickable-icon side-dock-ribbon-action" aria-label="Clip web page" title="Clip web page" onClick={() => setClipping(true)}>
-                    <Globe size={18} />
-                  </button>
-                )}
-                {isOn("github", features) && <GitHubRibbonButton onSetup={() => setSettingsOpen("github")} />}
-                {isAdmin && isOn("peers", features) && <PeerRibbonButton onSettings={() => setSettingsOpen("admin-servers")} />}
-                {isOn("mcp", features) && <SuggestionsRibbonButton onOpen={() => setReviewing(true)} />}
-                <PluginRibbon />
-              </div>
-              <div className="side-dock-settings">
-                <button className="clickable-icon side-dock-ribbon-action" aria-label="Help" title="Keyboard shortcuts: Ctrl+P commands, Ctrl+O switch file, Ctrl+N new note, Ctrl+E reading view" onClick={() => setPrompt("commands")}>
-                  <HelpCircle size={18} />
-                </button>
-                <button className="clickable-icon side-dock-ribbon-action" aria-label="Settings" title="Settings" onClick={() => setSettingsOpen("editor")}>
-                  <Settings size={18} />
-                </button>
-              </div>
-            </div>
+            <Ribbon side="left" onClip={() => setClipping(true)} onReview={() => setReviewing(true)} />
 
             {/* Left sidebar */}
             {layout.leftOpen && (
-              <div className="workspace-split mod-horizontal mod-sidedock mod-left-split" style={{ width: layout.leftWidth }}>
-                <div className="workspace-tab-header-container">
-                  {leftTabs.map((t) => (
-                    <div
-                      key={t.id}
-                      className={`workspace-tab-header clickable-icon${leftTab === t.id ? " is-active" : ""}`}
-                      aria-label={t.label}
-                      title={t.label}
-                      onClick={() => setLayout((l) => ({ ...l, leftTab: t.id }))}
-                    >
-                      {t.icon}
-                    </div>
-                  ))}
-                </div>
-                <div className="workspace-leaf-content sidebar-content">
-                  {leftTab === "files" && <FileExplorer />}
-                  {leftTab === "search" && <SearchView query={searchQuery} setQuery={setSearchQuery} />}
-                  {leftTab === "tags" && <TagsView />}
-                  {leftTab === "chat" && <ChatView />}
-                </div>
-                <VaultSwitcher
-                  onAccount={() => setSettingsOpen("account")}
-                  onSettings={(vaultId) => {
-                    setSettingsVault(vaultId);
-                    setSettingsOpen("vaults");
-                  }}
-                />
+              <div className="workspace-split mod-horizontal mod-sidedock mod-left-split" style={{ width: layout.leftWidth }} data-drop="left:" data-kind="panel">
+                <Sidebar side="left" query={searchQuery} setQuery={setSearchQuery} />
+                {order.home === "left" && vaultSwitcher}
                 <div className="workspace-leaf-resize-handle" onMouseDown={startResize("left")} />
               </div>
             )}
@@ -1026,13 +959,15 @@ export function Workspace({
                   </div>
                   <div className="workspace-tab-header-spacer" />
                   {splitOn && <SplitButton />}
-                  <button
-                    className="clickable-icon sidebar-toggle-button mod-right"
-                    aria-label={layout.rightOpen ? "Collapse" : "Expand"}
-                    onClick={() => setLayout((l) => ({ ...l, rightOpen: !l.rightOpen }))}
-                  >
-                    <PanelRight size={18} />
-                  </button>
+                  {(!rightBar || rightDrawer) && (
+                    <button
+                      className="clickable-icon sidebar-toggle-button mod-right"
+                      aria-label={layout.rightOpen ? "Collapse" : "Expand"}
+                      onClick={() => setLayout((l) => ({ ...l, rightOpen: !l.rightOpen }))}
+                    >
+                      <PanelRight size={18} />
+                    </button>
+                  )}
                 </div>
                 <Panes>{(leaf) => (vault.loaded ? <NoteView leaf={leaf} /> : <div className="app-loading">Loading vault…</div>)}</Panes>
               </div>
@@ -1042,11 +977,13 @@ export function Workspace({
 
             {/* Right sidebar */}
             {layout.rightOpen && (
-              <div className="workspace-split mod-horizontal mod-sidedock mod-right-split" style={{ width: layout.rightWidth }}>
+              <div className="workspace-split mod-horizontal mod-sidedock mod-right-split" style={{ width: layout.rightWidth }} data-drop="right:" data-kind="panel">
                 <div className="workspace-leaf-resize-handle" onMouseDown={startResize("right")} />
-                <RightSidebar />
+                <Sidebar side="right" query={searchQuery} setQuery={setSearchQuery} />
+                {order.home === "right" && vaultSwitcher}
               </div>
             )}
+            {rightBar && <Ribbon side="right" onClip={() => setClipping(true)} onReview={() => setReviewing(true)} />}
           </div>
         </div>
         <StatusBar />
@@ -1112,7 +1049,7 @@ function StatusBar() {
         <>
           <div
             className="status-bar-item mod-clickable"
-            onClick={() => setLayout((l) => ({ ...l, rightOpen: true, rightTab: "backlinks" }))}
+            onClick={() => setLayout((l) => withPanel(l, "backlinks"))}
           >
             {backlinks} backlink{backlinks === 1 ? "" : "s"}
           </div>

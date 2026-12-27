@@ -133,7 +133,7 @@ Click on a line to open it. Every detail is in the [full list of features](finis
 - **Code:** paste Python, C#, SQL and 20 other languages, and it becomes a code block in the right colours.
 - `[[` suggests your notes while you type. Paste or drop an image to add it.
 - The **reading view** shows embedded notes and images, callouts, tasks, tables, `==highlights==` and tags.
-- Tabs, two sidebars you can resize, dark and light theme, and an accent colour of your choice.
+- Tabs, and an icon bar and a sidebar on each side: drag the tools to where you want them, or swap the sides. Dark and light theme, and an accent colour of your choice.
 
 ![A note in reading view, with fields, a picture, a callout and tasks, in the light theme](docs/screenshots/reading.webp)
 

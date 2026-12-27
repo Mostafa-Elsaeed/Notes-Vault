@@ -1,22 +1,25 @@
 "use client";
 
-import { ChevronDown, ChevronRight, LayoutList, Link2, ListPlus, ListTree, MessageSquare, MoreVertical, PenLine, Plus, Search as SearchIcon, Waypoints } from "lucide-react";
+import { ChevronDown, ChevronRight, LayoutList, ListPlus, MoreVertical, PenLine, Plus, Search as SearchIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAiStatus } from "@/lib/ai";
 import { api, type SearchHit } from "@/lib/api";
 import { useFeature } from "@/lib/features";
 import { readNow, useReading } from "@/lib/handwriting/reader";
 import { useSupertags } from "@/lib/supertags/store";
+import type { Side } from "@/lib/tools";
 import { parseLinktext } from "@/lib/vault/metadata";
 import { key, parentOf, stem } from "@/lib/vault/paths";
-import { ChatView, useChatPlace } from "./ChatView";
+import { ChatView } from "./ChatView";
+import { FileExplorer } from "./FileExplorer";
 import { useVaultSnapshot } from "./hooks";
-import { PluginIcon, PluginLeafView, usePluginLeaves } from "./plugins";
-import { type RightTab, useWorkspace } from "./WorkspaceContext";
+import { PluginLeafView } from "./plugins";
+import { useTools, useToolHandle } from "./tools";
+import { useWorkspace } from "./WorkspaceContext";
 
 // ---------- Search (left sidebar) ----------
 
-export function SearchView({ query, setQuery }: { query: string; setQuery: (q: string) => void }) {
+function SearchView({ query, setQuery }: { query: string; setQuery: (q: string) => void }) {
   const ws = useWorkspace();
   const { vault } = ws;
   const snapshot = useVaultSnapshot(vault);
@@ -127,7 +130,7 @@ function highlight(text: string, query: string) {
 
 // ---------- Tags (left sidebar) ----------
 
-export function TagsView() {
+function TagsView() {
   const ws = useWorkspace();
   useVaultSnapshot(ws.vault);
   const supertags = useSupertags(ws.vault);
@@ -177,54 +180,41 @@ export function TagsView() {
 
 // ---------- Right sidebar ----------
 
-export function RightSidebar() {
+/** What is inside a sidebar: the tabs of its panels, and the one that is chosen. */
+export function Sidebar({ side, query, setQuery }: { side: Side; query: string; setQuery: (q: string) => void }) {
   const ws = useWorkspace();
-  const pluginLeaves = usePluginLeaves();
-  const chatHere = useChatPlace() === "right";
-  // A view that is gone (a plugin's after a reload, or a chat that was moved) falls back to backlinks.
-  const wanted = ws.layout.rightTab;
-  const gone = wanted === "chat" ? !chatHere : wanted.startsWith("plugin:") && !pluginLeaves.some((l) => `plugin:${l.id}` === wanted);
-  const tab = gone ? "backlinks" : wanted;
-  const setTab = (rightTab: RightTab) => ws.setLayout((l) => ({ ...l, rightTab }));
-  const tabs: { id: RightTab; label: string; icon: React.ReactNode }[] = [
-    { id: "backlinks", label: "Backlinks", icon: <Link2 size={16} /> },
-    { id: "outgoing", label: "Outgoing links", icon: <Waypoints size={16} /> },
-    { id: "outline", label: "Outline", icon: <ListTree size={16} /> },
-    ...(chatHere ? [{ id: "chat" as const, label: "AI chat", icon: <MessageSquare size={16} /> }] : []),
-  ];
+  const tools = useTools();
+  const handle = useToolHandle(tools);
+  const tabs = tools.tabs(side);
+  // One that is gone (a plugin's after a reload, or a panel that was moved) falls back to the first.
+  const tab = (tabs.find((t) => t.id === ws.layout[`${side}Tab`]) ?? tabs[0])?.id;
 
   return (
     <>
-      <div className="workspace-tab-header-container">
+      <div className="workspace-tab-header-container" data-scroll="x">
         {tabs.map((t) => (
           <div
             key={t.id}
             className={`workspace-tab-header clickable-icon${tab === t.id ? " is-active" : ""}`}
             aria-label={t.label}
             title={t.label}
-            onClick={() => setTab(t.id)}
+            onClick={() => ws.setLayout((l) => (side === "left" ? { ...l, leftTab: t.id } : { ...l, rightTab: t.id }))}
+            {...handle(t.tool, side)}
           >
             {t.icon}
           </div>
         ))}
-        {pluginLeaves.map((leaf) => (
-          <div
-            key={leaf.id}
-            className={`workspace-tab-header clickable-icon${tab === `plugin:${leaf.id}` ? " is-active" : ""}`}
-            aria-label={leaf.getDisplayText()}
-            title={leaf.getDisplayText()}
-            onClick={() => setTab(`plugin:${leaf.id}`)}
-          >
-            <PluginIcon name={leaf.getIcon()} />
-          </div>
-        ))}
       </div>
       <div className="workspace-leaf-content sidebar-content">
+        {!tab && <div className="pane-empty">No panel is here. Drag one from the other sidebar, or choose them in Settings → Tools and panels.</div>}
+        {tab === "files" && <FileExplorer />}
+        {tab === "search" && <SearchView query={query} setQuery={setQuery} />}
+        {tab === "tags" && <TagsView />}
         {tab === "backlinks" && <BacklinksView />}
         {tab === "outgoing" && <OutgoingView />}
         {tab === "outline" && <OutlineView />}
         {tab === "chat" && <ChatView />}
-        {tab.startsWith("plugin:") && <PluginLeafView leafId={tab.slice("plugin:".length)} />}
+        {tab?.startsWith("plugin:") && <PluginLeafView leafId={tab.slice("plugin:".length)} />}
       </div>
     </>
   );
