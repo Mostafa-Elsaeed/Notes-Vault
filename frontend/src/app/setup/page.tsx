@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
+import { RepeatPassword } from "@/components/RepeatPassword";
 import { api } from "@/lib/api";
 import { isOn, setFeatures } from "@/lib/features";
 import { startsEmpty } from "@/lib/firstVault";
@@ -82,6 +83,7 @@ export default function SetupPage() {
           />
         </label>
         <p className="login-hint">At least 8 characters with upper and lower case, a digit and a symbol.</p>
+        <RepeatPassword password={password} />
         {error && <p className="login-error">{error}</p>}
         <button className="mod-cta" type="submit" disabled={busy}>
           {busy ? "Please wait…" : "Create admin account"}

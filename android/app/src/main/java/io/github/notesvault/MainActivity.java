@@ -272,11 +272,58 @@ public class MainActivity extends Activity {
             say(getString(R.string.fill_in));
             return;
         }
-        work(() -> {
-            if (newAccount) ServerClient.register(found.origin, who, secret);
-            List<String> cookies = ServerClient.signIn(found.origin, who, secret);
-            runOnUiThread(() -> signedIn(found.origin, who, secret, cookies));
+        if (newAccount) {
+            repeatPassword(who, secret, () -> work(() -> {
+                ServerClient.register(found.origin, who, secret);
+                enter(found.origin, who, secret);
+            }));
+            return;
+        }
+        work(() -> enter(found.origin, who, secret));
+    }
+
+    private void enter(String at, String who, String secret) throws ServerClient.Problem {
+        List<String> cookies = ServerClient.signIn(at, who, secret);
+        runOnUiThread(() -> signedIn(at, who, secret, cookies));
+    }
+
+    /** A new password is typed twice: nobody would know one with a typing mistake. */
+    private void repeatPassword(String who, String secret, Runnable same) {
+        AlertDialog dialog = passwordDialog(R.string.repeat_title, getString(R.string.repeat_password, who));
+        dialog.setOnCancelListener(d -> busy(false));
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> dialog.cancel());
+        EditText input = dialog.findViewById(R.id.confirm_password);
+        TextView wrong = dialog.findViewById(R.id.confirm_error);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (!input.getText().toString().equals(secret)) {
+                wrong.setText(R.string.passwords_differ);
+                wrong.setVisibility(View.VISIBLE);
+                return;
+            }
+            dialog.dismiss();
+            same.run();
         });
+    }
+
+    /** Asks for a password. What "Continue" does is set afterwards: with a listener of the builder, the dialog closes by itself. */
+    private AlertDialog passwordDialog(int title, String text) {
+        View content = getLayoutInflater().inflate(R.layout.password, null);
+        ((TextView) content.findViewById(R.id.confirm_text)).setText(text);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setView(content)
+                .setPositiveButton(R.string.go_on, null)
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+        question = dialog;
+        EditText input = content.findViewById(R.id.confirm_password);
+        input.setOnEditorActionListener((v, action, event) -> {
+            if (action == EditorInfo.IME_ACTION_DONE) dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            return action == EditorInfo.IME_ACTION_DONE;
+        });
+        input.requestFocus();
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        return dialog;
     }
 
     /** "secret" is null when the fingerprint already gave it. */
@@ -332,20 +379,11 @@ public class MainActivity extends Activity {
 
     /** It is needed for signing in later, and the app does not have it. */
     private void askPassword(String who) {
-        View content = getLayoutInflater().inflate(R.layout.password, null);
-        EditText input = content.findViewById(R.id.confirm_password);
-        TextView wrong = content.findViewById(R.id.confirm_error);
-        ((TextView) content.findViewById(R.id.confirm_text)).setText(getString(R.string.fingerprint_password, who));
         String at = origin;
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.fingerprint_turn_on)
-                .setView(content)
-                .setPositiveButton(R.string.go_on, null)
-                .setNegativeButton(R.string.cancel, null)
-                .show();
-        question = dialog;
+        AlertDialog dialog = passwordDialog(R.string.fingerprint_turn_on, getString(R.string.fingerprint_password, who));
+        EditText input = dialog.findViewById(R.id.confirm_password);
+        TextView wrong = dialog.findViewById(R.id.confirm_error);
         Button next = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-        // Set here, because the dialog closes by itself with a listener of the builder.
         next.setOnClickListener(v -> {
             String secret = input.getText().toString();
             if (secret.isEmpty()) return;
@@ -380,12 +418,6 @@ public class MainActivity extends Activity {
                 });
             });
         });
-        input.setOnEditorActionListener((v, action, event) -> {
-            if (action == EditorInfo.IME_ACTION_DONE) next.performClick();
-            return action == EditorInfo.IME_ACTION_DONE;
-        });
-        input.requestFocus();
-        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
     }
 
     /** The settings of the web app show a switch when there is a sensor. */

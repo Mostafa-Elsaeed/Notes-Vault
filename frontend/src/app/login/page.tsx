@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
+import { RepeatPassword } from "@/components/RepeatPassword";
 import { api } from "@/lib/api";
 
 export default function LoginPage() {
@@ -62,6 +63,7 @@ export default function LoginPage() {
           />
         </label>
         {mode === "register" && <p className="login-hint">At least 8 characters with upper and lower case, a digit and a symbol.</p>}
+        {mode === "register" && <RepeatPassword password={password} />}
         {error && <p className="login-error">{error}</p>}
         <button className="mod-cta" type="submit" disabled={busy}>
           {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
