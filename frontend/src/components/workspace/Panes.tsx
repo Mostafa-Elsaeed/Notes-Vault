@@ -1,26 +1,55 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { allLeaves, arrange, type Line, type Rect, setShare } from "@/lib/tiles";
+import { NARROW } from "./tiling";
 import { type Leaf, useWorkspace } from "./WorkspaceContext";
 
-const SMALLEST = 0.2;
-/** Where two panes no longer fit next to each other, they go above each other. */
-const NARROW = 640;
+const place = ({ x, y, w, h }: Rect) => ({ "--x": x, "--y": y, "--w": w, "--h": h }) as React.CSSProperties;
 
-/** Shows the active tab, or two of them. The others stay as they are, hidden. */
+/** Shows the active tab, or several as tiles. The others stay as they are, hidden; also those of other workspaces. */
 export function Panes({ children }: { children: (leaf: Leaf) => React.ReactNode }) {
   const { layout, setLayout, setActiveLeaf, activeLeaf, panes } = useWorkspace();
   const host = useRef<HTMLDivElement>(null);
-  const [stacked, setStacked] = useState(false);
-  const share = layout.sideShare ?? 0.5;
+  const [narrow, setNarrow] = useState(false);
+  const split = panes.length > 1 && layout.tiles ? arrange(layout.tiles, narrow) : null;
 
   useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setStacked(entry.contentRect.width < NARROW));
+    const observer = new ResizeObserver(([entry]) => setNarrow(entry.contentRect.width < NARROW));
     observer.observe(host.current!);
     return () => observer.disconnect();
   }, []);
 
-  const setShare = (value: number) => setLayout((l) => ({ ...l, sideShare: Math.min(1 - SMALLEST, Math.max(SMALLEST, value)) }));
+  // In an order that never changes: a saved page would load again when its element is moved.
+  const leaves = allLeaves(layout).sort((a, b) => (a.id < b.id ? -1 : 1));
+
+  return (
+    <div className={`workspace-tab-container${split ? " is-split" : ""}`} ref={host}>
+      {leaves.map((leaf) => {
+        const visible = panes.includes(leaf.id);
+        const rect = split?.tiles.get(leaf.id);
+        return (
+          <div
+            key={leaf.id}
+            data-leaf={leaf.id}
+            tabIndex={-1}
+            className={`workspace-leaf${leaf.id === activeLeaf.id ? " mod-active" : ""}`}
+            style={!visible ? { display: "none" } : rect && place(rect)}
+            onPointerDownCapture={() => visible && leaf.id !== activeLeaf.id && setActiveLeaf(leaf.id)}
+            onFocusCapture={() => visible && leaf.id !== activeLeaf.id && setActiveLeaf(leaf.id)}
+          >
+            {children(leaf)}
+          </div>
+        );
+      })}
+      {split?.lines.map((line) => <Divider key={line.path} line={line} host={host} setShare={(share) => setLayout((l) => setShare(l, line.path, share))} />)}
+    </div>
+  );
+}
+
+function Divider({ line, host, setShare }: { line: Line; host: React.RefObject<HTMLDivElement | null>; setShare: (share: number) => void }) {
+  const { rect, share } = line;
+  const row = line.dir === "row";
 
   const drag = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -29,7 +58,7 @@ export function Panes({ children }: { children: (leaf: Leaf) => React.ReactNode 
     document.body.classList.add("is-resizing");
     const move = (ev: PointerEvent) => {
       const box = host.current!.getBoundingClientRect();
-      setShare(stacked ? (box.bottom - ev.clientY) / box.height : (box.right - ev.clientX) / box.width);
+      setShare(row ? ((ev.clientX - box.left) / box.width - rect.x) / rect.w : ((ev.clientY - box.top) / box.height - rect.y) / rect.h);
     };
     const end = () => {
       handle.removeEventListener("pointermove", move);
@@ -41,40 +70,22 @@ export function Panes({ children }: { children: (leaf: Leaf) => React.ReactNode 
   };
 
   return (
-    <div className={`workspace-tab-container${panes.side ? " is-split" : ""}${stacked ? " is-stacked" : ""}`} ref={host}>
-      {layout.leaves.map((leaf) => {
-        const side = leaf.id === panes.side;
-        const visible = side || leaf.id === panes.main;
-        return (
-          <div
-            key={leaf.id}
-            className={`workspace-leaf${leaf.id === activeLeaf.id ? " mod-active" : ""}`}
-            style={!visible ? { display: "none" } : panes.side ? { flex: `${side ? share : 1 - share} 1 0`, order: side ? 2 : 0 } : undefined}
-            onPointerDownCapture={() => visible && leaf.id !== activeLeaf.id && setActiveLeaf(leaf.id)}
-            onFocusCapture={() => visible && leaf.id !== activeLeaf.id && setActiveLeaf(leaf.id)}
-          >
-            {children(leaf)}
-          </div>
-        );
-      })}
-      {panes.side && (
-        <div
-          className="pane-divider"
-          role="separator"
-          aria-label="Resize the panes"
-          aria-orientation={stacked ? "horizontal" : "vertical"}
-          aria-valuenow={Math.round((1 - share) * 100)}
-          tabIndex={0}
-          onPointerDown={drag}
-          onDoubleClick={() => setShare(0.5)}
-          onKeyDown={(e) => {
-            const step = { ArrowLeft: 0.05, ArrowUp: 0.05, ArrowRight: -0.05, ArrowDown: -0.05 }[e.key];
-            if (!step) return;
-            e.preventDefault();
-            setShare(share + step);
-          }}
-        />
-      )}
-    </div>
+    <div
+      className={`pane-divider mod-${line.dir}`}
+      style={place(row ? { ...rect, x: rect.x + rect.w * share, w: 0 } : { ...rect, y: rect.y + rect.h * share, h: 0 })}
+      role="separator"
+      aria-label="Resize the panes"
+      aria-orientation={row ? "vertical" : "horizontal"}
+      aria-valuenow={Math.round(share * 100)}
+      tabIndex={0}
+      onPointerDown={drag}
+      onDoubleClick={() => setShare(0.5)}
+      onKeyDown={(e) => {
+        const step = e.altKey ? 0 : { ArrowLeft: -0.05, ArrowUp: -0.05, ArrowRight: 0.05, ArrowDown: 0.05 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        setShare(share + step);
+      }}
+    />
   );
 }

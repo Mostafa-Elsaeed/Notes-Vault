@@ -24,8 +24,8 @@ What is still to come is in [future-features.md](future-features.md).
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
-- **Server settings**: allow sign-ups, and a switch for each of 21 features, for everyone on the server: supertags, version
-  history, split view, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
+- **Server settings**: allow sign-ups, and a switch for each of 23 features, for everyone on the server: supertags, version
+  history, split view, tiles and workspaces, arranging tools, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
   save as PDF, search in handwriting, AI, AI chat, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
   public sharing and community plugins.
 - Turning a feature off hides it and never deletes anything: boards, keys, links and fields are there when it is turned on
@@ -39,6 +39,11 @@ What is still to come is in [future-features.md](future-features.md).
   AI chat, views of plugins), to any place on either side; with a finger or pen, hold one first. Right-click one to move or hide it.
   Settings → Tools and panels is a small picture of the app: drag a tool to a side or to "Hidden", or tap it for a menu. Swap both sides, or
   reset everything (with undo). Saved per device.
+- **Tiles and workspaces**, with the keyboard, in the manner of the window manager Hyprland. Alt + Enter opens a note in a new tile, which splits the
+  active one. Alt with the arrows or H J K L goes to another tile, with Shift it swaps them. Alt + Q closes, F shows only one, S turns a split, = and -
+  change the size, 0 makes all the same, B hides the sidebars. Alt + 1 to 9 are workspaces with their own tabs and tiles; with Shift the tile goes along.
+  Alt + / lists the keys, and everything is in the command palette. The lines between tiles can be dragged. With one tile, Alt + ←/→ still go back and
+  forward. Saved per device and vault.
 - Dark and light themes and an accent colour.
 - File explorer: drag and drop, context menus, rename and move folders with everything inside them.
 - **Long-press menu** for fingers and pens on files and folders (right-click with a mouse): open in a new tab, share,

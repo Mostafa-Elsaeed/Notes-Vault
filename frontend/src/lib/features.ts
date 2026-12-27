@@ -10,7 +10,8 @@ export const FEATURE_GROUPS = [
     features: [
       { id: "supertags", name: "Supertags and views", description: "Fields for the notes of a tag, and its table, board and calendar. When off, tags are plain tags; the fields stay in the notes." },
       { id: "history", name: "Version history", description: "Look at old versions of a note and restore them. Versions are kept even when this is off." },
-      { id: "split", name: "Split view", description: "Two tabs next to each other. When off, \"beside\" opens a normal tab." },
+      { id: "split", name: "Split view", description: "Two tabs next to each other. Tiles can do that too: when both are off, \"beside\" opens a normal tab." },
+      { id: "tiling", name: "Tiles and workspaces", description: "Many notes on the screen at once, arranged with the keyboard (Alt). When off, all tabs are in one row again." },
       { id: "citing", name: "Research and cite", description: "Quote from saved pages and PDFs into a note, with a link back to the passage." },
       { id: "clipper", name: "Web clipper", description: "Save web pages as notes or as they look. This server downloads the pages, from the public internet only." },
       { id: "lockedFolders", name: "Encrypted locked folders", description: "Lock folders with a passphrase. When off, no new ones can be locked; folders that are locked can still be opened." },
