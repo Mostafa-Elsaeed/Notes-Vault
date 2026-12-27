@@ -19,7 +19,7 @@ export interface ToolOrder {
 }
 
 const BARS: Bar[] = ["leftBar", "rightBar", "left", "right"];
-const isEdge = (bar: Bar) => bar === "leftBar" || bar === "rightBar";
+export const isEdge = (bar: Bar) => bar === "leftBar" || bar === "rightBar";
 export const otherSide = (side: Side): Side => (side === "left" ? "right" : "left");
 export const sideOf = (bar: Bar): Side => (bar === "left" || bar === "leftBar" ? "left" : "right");
 /** The same kind of place on the other side. */
@@ -82,6 +82,14 @@ export function moveTool(order: ToolOrder, id: string, bar: Bar, to?: string): T
 export function showTool(order: ToolOrder, id: string, shown: boolean): ToolOrder {
   const hidden = order.hidden.filter((x) => x !== id);
   return { ...order, hidden: shown ? hidden : [...hidden, id] };
+}
+
+/** Moves a tool and shows it: nobody moves one to a place in order not to see it. */
+export function placeTool(order: ToolOrder, id: string, bar: Bar, to?: string): ToolOrder {
+  const from = barOf(order, id);
+  if (!from || isEdge(from) !== isEdge(bar)) return order;
+  const next = moveTool(order, id, bar, to);
+  return order.hidden.includes(id) ? showTool(next, id, true) : next;
 }
 
 /** Everything on the left goes to the right, and the other way round. */

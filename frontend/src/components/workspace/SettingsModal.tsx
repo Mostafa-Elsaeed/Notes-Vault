@@ -38,7 +38,7 @@ import { PeerSettings } from "./PeerSettings";
 import { AdminVoiceSettings } from "./Voice";
 import { Modal, Setting, Toggle } from "./ui";
 import { CommunityPluginSettings, PluginSettingTabView, usePluginHost } from "./plugins";
-import { ToolSettings } from "./tools";
+import { ToolSettings } from "./ToolSettings";
 import { useWorkspace } from "./WorkspaceContext";
 
 export type Section = "editor" | "appearance" | "tools" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
@@ -153,7 +153,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
               <X size={22} />
             </button>
           </div>
-          <div className="mobile-settings-body">
+          <div className="mobile-settings-body" data-scroll="y">
             {listOpen ? (
               <>
                 {group("Options", sections)}
@@ -186,7 +186,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
             <NavItem key={s.id} label={s.label} active={section === s.id} onClick={() => setSection(s.id)} />
           ))}
         </div>
-        <div className="vertical-tab-content">{content}</div>
+        <div className="vertical-tab-content" data-scroll="y">{content}</div>
       </div>
     </Modal>
   );

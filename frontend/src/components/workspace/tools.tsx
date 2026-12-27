@@ -1,13 +1,11 @@
 "use client";
 
-// The bars at the edges, moving their tools and the panels of the sidebars around, and the settings page for that.
+// The bars at the edges, and moving their tools and the panels of the sidebars around. ToolSettings.tsx has the settings page.
 
 import {
   ArrowLeftRight,
   Bot,
-  ChevronDown,
   ChevronsUpDown,
-  ChevronUp,
   EyeOff,
   FilePlus,
   Files,
@@ -32,33 +30,35 @@ import {
 } from "lucide-react";
 import { useAiStatus } from "@/lib/ai";
 import { isOn, useFeatures } from "@/lib/features";
-import { updateSettings, useSettings } from "@/lib/settings";
-import { type Bar, barOf, currentOrder, moveTool, opposite, otherSide, saveOrder, showTool, type Side, sideOf, swapSides, withPlugins } from "@/lib/tools";
+import { useSettings } from "@/lib/settings";
+import { type Bar, barOf, currentOrder, opposite, placeTool, saveOrder, showTool, type Side, sideOf, swapSides, withPlugins } from "@/lib/tools";
 import { useVoiceStatus } from "@/lib/voice/jobs";
 import { SuggestionsRibbonButton } from "./ConnectedApps";
 import { GitHubRibbonButton } from "./GitHubSettings";
 import { PeerRibbonButton } from "./PeerButton";
 import { DomSlot, PluginIcon, usePluginHost } from "./plugins";
 import { useCardDrag } from "./useCardDrag";
-import { Setting, Toggle } from "./ui";
 import { VoiceRibbonButton } from "./Voice";
 import { type Panel, useWorkspace } from "./WorkspaceContext";
 
 interface Tool {
   label: string;
+  short: string;
   icon: React.ReactNode;
+  note?: string;
 }
 
-const TOOLS: Record<string, [string, typeof Files]> = {
-  switcher: ["Open quick switcher", ChevronsUpDown],
-  note: ["Create new note", FilePlus],
-  board: ["Create new whiteboard", PenTool],
-  voice: ["Record a voice note", Mic],
-  commands: ["Open command palette", Terminal],
-  clip: ["Clip web page", Globe],
-  github: ["GitHub sync", GitBranch],
-  peers: ["Sync with linked servers", RefreshCw],
-  suggestions: ["Review suggested changes", Bot],
+/** What it does, its icon, and a short name for the settings page. */
+const TOOLS: Record<string, [string, typeof Files, string?]> = {
+  switcher: ["Open quick switcher", ChevronsUpDown, "Quick switcher"],
+  note: ["Create new note", FilePlus, "New note"],
+  board: ["Create new whiteboard", PenTool, "Whiteboard"],
+  voice: ["Record a voice note", Mic, "Voice note"],
+  commands: ["Open command palette", Terminal, "Commands"],
+  clip: ["Clip web page", Globe, "Web clipper"],
+  github: ["GitHub sync", GitBranch, "GitHub sync"],
+  peers: ["Sync with linked servers", RefreshCw, "Server sync"],
+  suggestions: ["Review suggested changes", Bot, "AI suggestions"],
   files: ["Files", Files],
   search: ["Search", Search],
   tags: ["Tags", Tags],
@@ -70,8 +70,8 @@ const TOOLS: Record<string, [string, typeof Files]> = {
 
 /** Only there sometimes, which the settings page has to say. */
 const NOTES: Record<string, string> = {
-  peers: "Shown when a server is linked.",
-  suggestions: "Shown when there are any.",
+  peers: "Once a server is linked",
+  suggestions: "When there are any",
 };
 
 const ribbonId = (item: { pluginId: string; title: string }) => `plugin:${item.pluginId}:${item.title}`;
@@ -103,17 +103,17 @@ export function useTools() {
   /** Undefined for what is not there now, such as the view of a plugin that is turned off. */
   const find = (id: string): Tool | undefined => {
     if (TOOLS[id]) {
-      const [label, Icon] = TOOLS[id];
-      return off[id] ? undefined : { label, icon: <Icon size={16} /> };
+      const [label, Icon, short = label] = TOOLS[id];
+      return off[id] ? undefined : { label, short, icon: <Icon size={16} />, note: NOTES[id] };
     }
     const item = ribbonItems.find((r) => ribbonId(r) === id);
-    if (item) return { label: item.title, icon: <Puzzle size={16} /> };
+    if (item) return { label: item.title, short: item.title, icon: <Puzzle size={16} /> };
     const leaf = leaves.find((l) => viewId(l) === id);
-    return leaf && { label: leaf.getDisplayText(), icon: <PluginIcon name={leaf.getIcon()} /> };
+    return leaf && { label: leaf.getDisplayText(), short: leaf.getDisplayText(), icon: <PluginIcon name={leaf.getIcon()} /> };
   };
 
   /** The tabs of a sidebar. A hidden panel has one as long as a command shows it. */
-  const tabs = (side: Side): (Tool & { id: Panel; tool: string })[] =>
+  const tabs = (side: Side): (Pick<Tool, "label" | "icon"> & { id: Panel; tool: string })[] =>
     order[side].flatMap((tool) => {
       const views = leaves.filter((l) => viewId(l) === tool).map((l) => ({ id: `plugin:${l.id}` as Panel, tool, label: l.getDisplayText(), icon: <PluginIcon name={l.getIcon()} /> }));
       const own = find(tool);
@@ -124,7 +124,7 @@ export function useTools() {
   const canArrange = isOn("arrangeTools", features);
 
   const move = (id: string, bar: Bar, to?: string) => {
-    const next = moveTool(order, id, bar, to);
+    const next = placeTool(order, id, bar, to);
     if (next === order) return;
     const from = barOf(order, id);
     const panel = (from === "left" || from === "right") && from !== bar ? tabs(from).find((t) => t.tool === id)?.id : undefined;
@@ -278,78 +278,5 @@ export function Ribbon({ side, onClip, onReview }: { side: Side; onClip: () => v
         </div>
       )}
     </div>
-  );
-}
-
-// ---------- settings ----------
-
-const GROUPS: { bar: Bar; title: string }[] = [
-  { bar: "leftBar", title: "Bar at the left edge" },
-  { bar: "rightBar", title: "Bar at the right edge" },
-  { bar: "left", title: "Left sidebar" },
-  { bar: "right", title: "Right sidebar" },
-];
-
-export function ToolSettings() {
-  const tools = useTools();
-  const { order, find, move, show, swap, setHome } = tools;
-  const group = (bar: Bar, title: string) => {
-    const other = otherSide(sideOf(bar));
-    const place = `${other} ${bar === sideOf(bar) ? "sidebar" : "bar"}`;
-    const ids = order[bar].filter(find);
-    return (
-      <section key={bar} aria-label={title}>
-        <h3>{title}</h3>
-        {ids.length === 0 && <p className="setting-item-description">Nothing is here.</p>}
-        {ids.map((id, i) => {
-          const { label, icon } = find(id)!;
-          const shown = !order.hidden.includes(id);
-          return (
-            <div key={id} className={`tool-row${shown ? "" : " is-hidden"}`}>
-              <span className="tool-row-icon">{icon}</span>
-              <span className="tool-row-label">
-                {label}
-                {NOTES[id] && <small>{NOTES[id]}</small>}
-              </span>
-              <button className="clickable-icon" aria-label={`Move ${label} up`} title="Up" disabled={i === 0} onClick={() => move(id, bar, ids[i - 1])}>
-                <ChevronUp size={18} />
-              </button>
-              <button className="clickable-icon" aria-label={`Move ${label} down`} title="Down" disabled={i === ids.length - 1} onClick={() => move(id, bar, ids[i + 1])}>
-                <ChevronDown size={18} />
-              </button>
-              <button className="clickable-icon" aria-label={`Move ${label} to the ${place}`} title={`To the ${place}`} onClick={() => move(id, opposite(bar))}>
-                {other === "right" ? <PanelRight size={18} /> : <PanelLeft size={18} />}
-              </button>
-              <Toggle value={shown} onChange={(on) => show(id, on)} label={`Show ${label}`} />
-            </div>
-          );
-        })}
-      </section>
-    );
-  };
-
-  return (
-    <>
-      <h2>Tools and panels</h2>
-      <p className="setting-item-description">
-        You can also drag the icons themselves, or right-click them. With a finger or pen, hold an icon first. This is saved on this device only, so each
-        device can have its own order. Hidden tools can still be opened from the command palette.
-      </p>
-      <Setting name="Swap left and right" description="Everything on the left goes to the right, and the other way round.">
-        <button onClick={swap}>
-          <ArrowLeftRight size={16} /> Swap
-        </button>
-      </Setting>
-      <Setting name="Vault, account, help and settings" description="These are always there. Choose the side.">
-        <select className="dropdown" aria-label="Side of the vault, account, help and settings" value={order.home} onChange={(e) => setHome(e.target.value as Side)}>
-          <option value="left">Left</option>
-          <option value="right">Right</option>
-        </select>
-      </Setting>
-      {GROUPS.map((g) => group(g.bar, g.title))}
-      <Setting name="Start again" description="Puts everything back to where it was at first.">
-        <button onClick={() => updateSettings({ tools: undefined, chatPlace: "right" })}>Reset</button>
-      </Setting>
-    </>
   );
 }
