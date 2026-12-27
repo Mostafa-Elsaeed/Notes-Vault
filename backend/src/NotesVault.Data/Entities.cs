@@ -28,6 +28,9 @@ public class AppUser : IdentityUser<Guid>, ISyncTracked
 	/// <summary>Set by an admin. A disabled user cannot sign in and their sessions end.</summary>
 	public bool IsDisabled { get; set; }
 
+	/// <summary>Deleted on the server that this one receives from: kept here, disabled, until then.</summary>
+	public DateTime? DeleteAfter { get; set; }
+
 	/// <summary>Whether the AI may read this user's handwriting, so that search finds it.</summary>
 	public bool ReadHandwriting { get; set; }
 
@@ -354,6 +357,15 @@ public class PeerLink
 	/// <summary>Incoming: a new interval chosen on this server, until the other one has taken it over.</summary>
 	public int? WantedInterval { get; set; }
 
+	/// <summary>Which way changes go, seen from this server.</summary>
+	public PeerFlow Flow { get; set; }
+
+	/// <summary>Incoming: <see cref="Flow"/> was chosen on this server, and the other one has not taken it over yet.</summary>
+	public bool FlowPending { get; set; }
+
+	/// <summary>Receiving only: since when it is known what the other server has. Null until everything was compared once.</summary>
+	public DateTime? MirroredAt { get; set; }
+
 	/// <summary>Outgoing: how far each table has been pulled and pushed (JSON).</summary>
 	public string? Cursors { get; set; }
 
@@ -361,6 +373,44 @@ public class PeerLink
 	public DateTime? LastSyncAt { get; set; }
 	public bool? LastSyncOk { get; set; }
 	public string? LastMessage { get; set; }
+}
+
+public enum PeerFlow
+{
+	Both = 0,
+
+	/// <summary>This server only receives: its own changes stay here.</summary>
+	Receive = 1,
+
+	/// <summary>This server only sends: nothing that happens on the other one changes it.</summary>
+	Send = 2,
+}
+
+public enum KeptReason
+{
+	/// <summary>Deleted on the server that this one receives from.</summary>
+	DeletedThere = 0,
+
+	/// <summary>Made or changed here, and undone by an admin.</summary>
+	Reverted = 1,
+}
+
+/// <summary>A file that one-way sync removed from this server. It can be put back for a while.</summary>
+public class KeptFile
+{
+	public Guid Id { get; set; }
+	public Guid OwnerId { get; set; }
+
+	/// <summary>The vault may be gone as well, so this is not a foreign key.</summary>
+	public Guid VaultId { get; set; }
+
+	public required string VaultName { get; set; }
+	public required string Path { get; set; }
+	public string? Content { get; set; }
+	public byte[]? BinaryContent { get; set; }
+	public long Size { get; set; }
+	public DateTime KeptAt { get; set; }
+	public KeptReason Reason { get; set; }
 }
 
 /// <summary>

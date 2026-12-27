@@ -6,7 +6,7 @@ import { RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
 import { isOn } from "@/lib/features";
 import { refreshPeerLinks, syncAllPeers, usePeerLinks } from "@/lib/peerLinks";
-import { accountsText, serverLabel } from "@/lib/peerSync";
+import { accountsText, changesText, countChanges, serverLabel } from "@/lib/peerSync";
 import { formatAgo } from "./AdminSettings";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
 
@@ -45,9 +45,10 @@ export function PeerRibbonButton({ onSettings }: { onSettings: () => void }) {
   const ready = links.filter((l) => l.canSteer);
   const failed = links.some((l) => l.lastSyncOk === false);
   const last = Math.max(0, ...links.map((l) => l.lastSyncAt ?? 0));
+  const changed = links.find((l) => countChanges(l.localChanges) > 0);
   const label = syncing
     ? "Syncing with the linked servers…"
-    : `Sync with ${(ready.length ? ready : links).map(serverLabel).join(", ")}${failed ? " (the last sync failed)" : ""}`;
+    : `Sync with ${(ready.length ? ready : links).map(serverLabel).join(", ")}${failed ? " (the last sync failed)" : changed ? ` (changed on this server: ${changesText(changed.localChanges!)})` : ""}`;
 
   const press = () => {
     if (ready.length > 0) return void runPeerSync(ws);
@@ -66,7 +67,7 @@ export function PeerRibbonButton({ onSettings }: { onSettings: () => void }) {
       onClick={press}
     >
       <RefreshCw size={18} className={syncing ? "gh-spin" : undefined} />
-      {!syncing && failed && <span className="gh-ribbon-dot is-error" />}
+      {!syncing && (failed || changed) && <span className={`gh-ribbon-dot ${failed ? "is-error" : "is-warning"}`} />}
     </button>
   );
 }

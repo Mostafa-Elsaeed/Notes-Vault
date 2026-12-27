@@ -152,4 +152,4 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | GET · POST `keys` · POST `connect` | `/api/admin/peers` | Admin: linked servers, new key, link to a server |
 | PATCH/DELETE · POST `/sync` | `/api/admin/peers/{id}` | Admin: change, remove, sync a link |
 | POST `/sync/start` · GET `/sync/status` | `/api/admin/peers/{id}` | Admin: sync apart from the request, and how far it is |
-| POST `hello` · GET `changes` · POST `apply` · POST `news` | `/api/peer/*` | Server to server (bearer key), not for browsers |
+| POST `hello` · GET `changes` · POST `apply` · POST `news` · GET `entry` · POST `finish` | `/api/peer/*` | Server to server (bearer key), not for browsers |

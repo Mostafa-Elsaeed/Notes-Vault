@@ -15,7 +15,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227112119_SharedSyncTime";
+    public override string LastMigrationId => "20261227114549_OneWaySync";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -195,6 +195,9 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<DateTime?>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("DeleteAfter")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("Email")
@@ -436,6 +439,50 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("handwriting_parts");
             });
 
+        modelBuilder.Entity("NotesVault.Data.KeptFile", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<byte[]>("BinaryContent")
+                    .HasColumnType("BLOB");
+
+                b.Property<string>("Content")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("KeptAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Path")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Reason")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("Size")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("VaultId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("VaultName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OwnerId", "KeptAt");
+
+                b.ToTable("kept_files");
+            });
+
         modelBuilder.Entity("NotesVault.Data.McpKey", b =>
             {
                 b.Property<Guid>("Id")
@@ -515,6 +562,12 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("EncryptedKey")
                     .HasColumnType("TEXT");
 
+                b.Property<int>("Flow")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("FlowPending")
+                    .HasColumnType("INTEGER");
+
                 b.Property<int>("IntervalMinutes")
                     .HasColumnType("INTEGER");
 
@@ -531,6 +584,9 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<bool?>("LastSyncOk")
                     .HasColumnType("INTEGER");
+
+                b.Property<DateTime?>("MirroredAt")
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -933,6 +989,15 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("NotesVault.Data.HandwritingFile", null)
                     .WithMany("Parts")
                     .HasForeignKey("EntryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("NotesVault.Data.KeptFile", b =>
+            {
+                b.HasOne("NotesVault.Data.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

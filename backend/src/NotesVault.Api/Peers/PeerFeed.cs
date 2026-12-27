@@ -85,7 +85,9 @@ public class PeerFeed(NotesDbContext db)
 					stamp => tombs.Where(t => t.SyncStamp == stamp).Select(t => new Row(t.Id, t.SyncStamp, 128)).ToListAsync(ct),
 					since);
 				var rows = await db.SyncTombstones.AsNoTracking().Where(t => ids.Contains(t.Id)).ToListAsync(ct);
-				return new PeerPage(rows.OrderBy(t => t.SyncStamp).Select(t => new PeerItem
+				return new PeerPage(rows.OrderBy(t => t.SyncStamp)
+					.ThenByDescending(t => t.Path?.Length ?? 0) // what is in a folder before the folder
+					.Select(t => new PeerItem
 				{
 					Type = "delete", Id = t.EntityId, Stamp = t.SyncStamp, DeletedType = t.Kind.ToString().ToLowerInvariant(),
 					VaultId = t.VaultId, Path = t.Path,
@@ -108,6 +110,13 @@ public class PeerFeed(NotesDbContext db)
 		CreatedAt = e.CreatedAt,
 		ModifiedAt = e.ModifiedAt,
 	};
+
+	/// <summary>The item without the file's content: enough to tell whether the other server has the same.</summary>
+	public static PeerItem WithoutContent(PeerItem item) =>
+		item.Type == "entry" && !item.IsFolder ? item with { Text = null, Bytes = null, Light = true } : item;
+
+	public async Task<PeerPage> ReadEntryAsync(Guid id, CancellationToken ct) =>
+		new((await db.Entries.AsNoTracking().Where(e => e.Id == id).ToListAsync(ct)).Select(ToItem).ToList(), 0, false);
 
 	/// <summary>Picks the ids of the next page and the stamp to continue after.</summary>
 	private static async Task<(List<Guid> Ids, long Next, bool More)> SelectAsync(

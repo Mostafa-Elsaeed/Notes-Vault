@@ -4,7 +4,7 @@ import { Archive, FilePlus2, RefreshCw, Server } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Logo } from "@/components/Logo";
-import { api, type PeerSyncStatus, type VaultInfo } from "@/lib/api";
+import { api, type PeerFlow, type PeerSyncStatus, type VaultInfo } from "@/lib/api";
 import { loadVaults } from "@/lib/firstVault";
 import { accountsText, serverLabel, syncPeer } from "@/lib/peerSync";
 
@@ -16,6 +16,7 @@ export function LinkSetup({ email }: { email: string }) {
   const [step, setStep] = useState<Step>("choose");
   const [url, setUrl] = useState("");
   const [key, setKey] = useState("");
+  const [flow, setFlow] = useState<PeerFlow>("both");
   const [status, setStatus] = useState<PeerSyncStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [vaults, setVaults] = useState<VaultInfo[]>([]);
@@ -45,7 +46,7 @@ export function LinkSetup({ email }: { email: string }) {
       for (const old of (await api.admin.peers()).links) {
         if (old.direction === "outgoing" && !old.lastSyncOk) await api.admin.deletePeer(old.id);
       }
-      const made = await api.admin.connectPeer({ url, key, intervalMinutes: 15 });
+      const made = await api.admin.connectPeer({ url, key, intervalMinutes: 15, flow });
       setServer(serverLabel(made));
       const result = await syncPeer(made.id, setStatus);
       const accounts = accountsText(result.accounts, serverLabel(made));
@@ -77,7 +78,7 @@ export function LinkSetup({ email }: { email: string }) {
           <button type="button" className="setup-choice" disabled={busy} onClick={() => setStep("link")}>
             <Server size={20} />
             <strong>Sync with another server</strong>
-            <span>Bring over all accounts, vaults and notes, and keep both servers in step.</span>
+            <span>Bring over all accounts, vaults and notes, and keep both servers in step or this one as a backup.</span>
           </button>
           {error && <p className="login-error" role="alert">{error}</p>}
           <p className="login-hint">You can also link servers later, in the settings.</p>
@@ -103,6 +104,13 @@ export function LinkSetup({ email }: { email: string }) {
           <label>
             Key
             <input required type="password" autoComplete="off" placeholder="nvp_…" value={key} onChange={(e) => setKey(e.target.value)} />
+          </label>
+          <label>
+            Direction
+            <select className="dropdown" value={flow} onChange={(e) => setFlow(e.target.value as PeerFlow)}>
+              <option value="both">Both ways</option>
+              <option value="receive">Backup: this server only receives</option>
+            </select>
           </label>
           <p className="setup-text">
             If <b>{email}</b> has an account there, the two become one, with the password of the other server.
@@ -144,7 +152,7 @@ export function LinkSetup({ email }: { email: string }) {
             </p>
           )}
           {notes.map((n) => <p key={n} className="setup-text">{n}</p>)}
-          <p className="login-hint">The servers sync every 15 minutes. You can change that under Settings → Linked servers.</p>
+          <p className="login-hint">{flow === "receive" ? "This server gets the changes every 15 minutes." : "The servers sync every 15 minutes."} You can change that under Settings → Linked servers.</p>
           <button type="button" className="mod-cta" disabled={busy} onClick={() => void startNew()}>
             {vaults.length > 0 ? "Open my notes" : "Start with a new vault"}
           </button>

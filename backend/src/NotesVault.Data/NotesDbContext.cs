@@ -27,6 +27,7 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<SyncTombstone> SyncTombstones => Set<SyncTombstone>();
 	public DbSet<PeerLink> PeerLinks => Set<PeerLink>();
 	public DbSet<PeerEntryBase> PeerEntryBases => Set<PeerEntryBase>();
+	public DbSet<KeptFile> KeptFiles => Set<KeptFile>();
 	public DbSet<PeerUserAlias> PeerUserAliases => Set<PeerUserAlias>();
 
 	/// <summary>
@@ -246,6 +247,15 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.Property(x => x.Hash).HasMaxLength(64);
 			e.Property(x => x.Path).HasMaxLength(1024);
 			e.HasOne<PeerLink>().WithMany().HasForeignKey(x => x.LinkId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<KeptFile>(e =>
+		{
+			e.ToTable("kept_files");
+			e.Property(x => x.VaultName).HasMaxLength(200);
+			e.Property(x => x.Path).HasMaxLength(1024);
+			e.HasIndex(x => new { x.OwnerId, x.KeptAt });
+			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
 		});
 
 		builder.Entity<PeerUserAlias>(e =>

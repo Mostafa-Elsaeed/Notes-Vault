@@ -48,7 +48,32 @@ B can sit behind NAT. To sync at once, press the sync icon in the left
 bar of either server. The sync time is the same on both, too, and can be changed on either: B asks A for news every
 20 seconds. To link more servers, repeat this; changes travel along the links (A ↔ B ↔ C).
 
-What is synced, both ways:
+### Direction
+
+Each link has a direction, which can be changed on either server:
+
+| Direction | What happens |
+| --- | --- |
+| **Both ways** (default) | Changes go in both directions. |
+| **Other → this server** | This server only receives, for example as a **backup**. Nothing that happens here reaches the other one. |
+| **This server → other** | The opposite. |
+
+The sending server refuses changes by itself, so a mistake on the backup cannot reach it. An admin of either server can change the direction, though.
+Both servers need a version of Quanta with this feature.
+
+On the server that only receives:
+
+- **Deleted notes and vaults are kept for 30 days.** Every user finds their own under **Settings → Vaults → Kept notes** and can
+  restore them, on this server only. A deleted account is disabled, and deleted with its vaults after 30 days unless an admin enables it again.
+- **Changes made here stay here**, and the admin sees a warning. When the other server changes the same note, its version gets the name, and
+  the one from here is saved next to it as a conflict copy.
+- **Revert** makes notes, vault names and passwords the same as on the other server again. The changed and added notes go to the kept notes.
+  Vaults that the other server does not have are left alone.
+- After going back to *Both ways*, changes and deletions that were made here in the meantime go to the other server. Revert first to avoid that.
+
+A one-way link is no replacement for backups of the database: an overwritten attachment has no older version.
+
+### What is synced
 
 - **Accounts**: email, password, disabled state. Someone who has an account on both servers with the same email ends up
   with one account that sees the vaults from both. The password of A, the server that was linked to, is the one that counts. Admin rights stay per server, and an admin of a server is never

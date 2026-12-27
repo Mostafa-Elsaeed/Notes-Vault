@@ -13,28 +13,31 @@ public class PeerSyncJobs(IServiceScopeFactory scopes, IHostApplicationLifetime 
 		_jobs.GetValueOrDefault(id) ?? new PeerSyncStatus(false, 0, 0, Error: "The sync was interrupted. Start it again.");
 
 	/// <summary>Starts a sync, or joins the one that is running.</summary>
-	public PeerSyncStatus Start(Guid id)
+	/// <param name="revert">Also undo what was changed on the server that only receives.</param>
+	public PeerSyncStatus Start(Guid id, bool revert = false)
 	{
 		lock (_gate)
 		{
 			if (_jobs.TryGetValue(id, out var current) && current.Running)
 			{
-				return current;
+				return revert ? throw Busy() : current;
 			}
 
 			var started = _jobs[id] = new PeerSyncStatus(true, 0, 0);
-			_ = Task.Run(() => RunAsync(id));
+			_ = Task.Run(() => RunAsync(id, revert));
 			return started;
 		}
 	}
 
-	private async Task RunAsync(Guid id)
+	public static VaultException Busy() => new(VaultError.Conflict, "A sync is running. Try again when it is done.");
+
+	private async Task RunAsync(Guid id, bool revert)
 	{
 		try
 		{
 			await using var scope = scopes.CreateAsyncScope();
 			var result = await scope.ServiceProvider.GetRequiredService<PeerSyncService>().SyncAsync(id, lifetime.ApplicationStopping,
-				(received, sent) => _jobs[id] = new PeerSyncStatus(true, received, sent));
+				(received, sent) => _jobs[id] = new PeerSyncStatus(true, received, sent), revert);
 			_jobs[id] = new PeerSyncStatus(false, result.Received, result.Sent, result);
 		}
 		catch (Exception e)
