@@ -186,7 +186,7 @@ but its features act on Obsidian's own tag pane, which this app does not have.
 `android/` is a small app around the web app, for Android 8 and newer (and Huawei tablets that can install APK files). Its first
 screen asks for the server's address, your email and your password; after that it opens your notes straight away.
 
-**[Download quanta.apk](https://github.com/Mostafa-Elsaeed/Notes-Vault/raw/main/android/quanta.apk)**, open it on the device and allow the
+**[Download quanta.apk](https://github.com/cloudcodes-uk/Notes-Vault/raw/main/android/quanta.apk)**, open it on the device and allow the
 installation. Install a newer one over the old one to update.
 
 - Without `http://` or `https://` in front of the address, the app tries HTTPS first and asks before it uses an unencrypted connection.
