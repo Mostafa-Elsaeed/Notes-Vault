@@ -19,6 +19,9 @@ public static class Roles
 /// </summary>
 public class SetupState
 {
+	/// <summary>What everyone is told until then.</summary>
+	public const string NotReady = "This server is not set up yet. Create the admin account first.";
+
 	private readonly Lock _gate = new();
 	private string? _token;
 

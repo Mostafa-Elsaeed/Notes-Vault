@@ -1,8 +1,7 @@
 using System.Security.Claims;
-using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.RateLimiting;
 using NotesVault.Api.Admin;
 using NotesVault.Api.Ai;
+using NotesVault.Api.Demo;
 using NotesVault.Api.Vaults;
 
 namespace NotesVault.Api.Handwriting;
@@ -19,16 +18,14 @@ public static class HandwritingEndpoints
 		services.AddScoped<HandwritingService>();
 		services.AddSingleton<HandwritingReads>();
 		// Apart from the limit for what the user asks for, which must not wait for this.
-		services.Configure<RateLimiterOptions>(o => o.AddPolicy(ReadPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
-			http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "",
-			_ => new FixedWindowRateLimiterOptions { PermitLimit = ReadsPerMinute, Window = TimeSpan.FromMinutes(1) })));
+		services.AddPerMinuteLimit(ReadPolicy, ReadsPerMinute);
 		return services;
 	}
 
 	public static IEndpointRouteBuilder MapHandwriting(this IEndpointRouteBuilder app)
 	{
 		var group = app.MapGroup("/api/vaults/{vaultId:guid}/handwriting").RequireAuthorization().WithTags("Handwriting")
-			.RequireFeature(Features.HandwritingSearch);
+			.RequireFeature(Features.HandwritingSearch).NotInDemo();
 
 		group.MapGet("/", (Guid vaultId, ClaimsPrincipal user, HandwritingService svc, CancellationToken ct) =>
 			svc.ListAsync(VaultEndpoints.UserId(user), vaultId, ct));

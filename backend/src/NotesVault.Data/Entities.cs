@@ -34,6 +34,9 @@ public class AppUser : IdentityUser<Guid>, ISyncTracked
 	/// <summary>Whether the AI may read this user's handwriting, so that search finds it.</summary>
 	public bool ReadHandwriting { get; set; }
 
+	/// <summary>Set for a demo account: when it is deleted, with everything in it. Demos are not synced to linked servers.</summary>
+	public DateTime? DemoUntil { get; set; }
+
 	public List<Vault> Vaults { get; set; } = [];
 }
 

@@ -30,7 +30,7 @@ public class PeerFeed(NotesDbContext db)
 		{
 			case PeerTable.Users:
 			{
-				var users = db.Users.AsNoTracking().Where(u => u.SyncSource == null || u.SyncSource != exclude);
+				var users = db.Users.AsNoTracking().Where(u => u.DemoUntil == null && (u.SyncSource == null || u.SyncSource != exclude));
 				var (ids, next, more) = await SelectAsync(
 					(after, take) => users.Where(u => u.SyncStamp > after).OrderBy(u => u.SyncStamp).Take(take)
 						.Select(u => new Row(u.Id, u.SyncStamp, 1024)).ToListAsync(ct),
@@ -46,7 +46,7 @@ public class PeerFeed(NotesDbContext db)
 
 			case PeerTable.Vaults:
 			{
-				var vaults = db.Vaults.AsNoTracking().Where(v => v.SyncSource == null || v.SyncSource != exclude);
+				var vaults = db.Vaults.AsNoTracking().Where(v => v.Owner!.DemoUntil == null && (v.SyncSource == null || v.SyncSource != exclude));
 				var (ids, next, more) = await SelectAsync(
 					(after, take) => vaults.Where(v => v.SyncStamp > after).OrderBy(v => v.SyncStamp).Take(take)
 						.Select(v => new Row(v.Id, v.SyncStamp, 512)).ToListAsync(ct),
@@ -61,7 +61,7 @@ public class PeerFeed(NotesDbContext db)
 
 			case PeerTable.Entries:
 			{
-				var entries = db.Entries.AsNoTracking().Where(e => e.SyncSource == null || e.SyncSource != exclude);
+				var entries = db.Entries.AsNoTracking().Where(e => e.Vault!.Owner!.DemoUntil == null && (e.SyncSource == null || e.SyncSource != exclude));
 				var (ids, next, more) = await SelectAsync(
 					(after, take) => entries.Where(e => e.SyncStamp > after).OrderBy(e => e.SyncStamp).Take(take)
 						.Select(e => new Row(e.Id, e.SyncStamp, e.Size + 512)).ToListAsync(ct),
