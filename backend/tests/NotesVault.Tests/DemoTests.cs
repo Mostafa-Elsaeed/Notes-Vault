@@ -53,7 +53,7 @@ public sealed class DemoTests : IDisposable
 
 	private record Me(string Email, bool IsAdmin, DateTime? DemoUntil, Dictionary<string, bool> Features);
 
-	private record Options(bool Landing, bool Demo, bool NeedsSetup);
+	private record Options(bool Demo, bool NeedsSetup);
 
 	public void Dispose() => _server.Dispose();
 
@@ -94,18 +94,15 @@ public sealed class DemoTests : IDisposable
 	{
 		var visitor = _server.CreateClient();
 		Assert.Equal(HttpStatusCode.Forbidden, (await visitor.PostAsync("/api/demo", null)).StatusCode);
-		Assert.Equal(new Options(false, false, true), await visitor.GetFromJsonAsync<Options>("/api/auth/options"));
+		Assert.Equal(new Options(false, true), await visitor.GetFromJsonAsync<Options>("/api/auth/options"));
 
 		var admin = await _server.AdminClientAsync();
-		Assert.Equal(new Options(false, true, false), await visitor.GetFromJsonAsync<Options>("/api/auth/options"));
+		Assert.Equal(new Options(true, false), await visitor.GetFromJsonAsync<Options>("/api/auth/options"));
 
-		foreach (var (id, on) in new[] { ("demo", false), ("landing", true) })
-		{
-			(await admin.PutAsJsonAsync($"/api/admin/features/{id}", new { on })).EnsureSuccessStatusCode();
-		}
+		(await admin.PutAsJsonAsync("/api/admin/features/demo", new { on = false })).EnsureSuccessStatusCode();
 
 		Assert.Equal(HttpStatusCode.Forbidden, (await visitor.PostAsync("/api/demo", null)).StatusCode);
-		Assert.Equal(new Options(true, false, false), await visitor.GetFromJsonAsync<Options>("/api/auth/options"));
+		Assert.Equal(new Options(false, false), await visitor.GetFromJsonAsync<Options>("/api/auth/options"));
 	}
 
 	[Fact]
@@ -114,7 +111,7 @@ public sealed class DemoTests : IDisposable
 		var demo = await _server.DemoClientAsync();
 		var vault = await VaultAsync(demo);
 		var features = (await demo.GetFromJsonAsync<Me>("/api/auth/me"))!.Features;
-		Assert.Equal(Features.All.Where(f => !f.InDemo || f == Features.Landing).Select(f => f.Id), features.Where(f => !f.Value).Select(f => f.Key));
+		Assert.Equal(Features.All.Where(f => !f.InDemo).Select(f => f.Id), features.Where(f => !f.Value).Select(f => f.Key));
 
 		HttpResponseMessage[] refused =
 		[

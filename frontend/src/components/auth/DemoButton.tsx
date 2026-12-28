@@ -6,7 +6,6 @@ import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/Button";
 import { Message } from "@/components/ui/Message";
 import { api } from "@/lib/api";
-import { SIGNED_IN } from "@/lib/visitor";
 import { useSubmit } from "./useSubmit";
 import styles from "./DemoButton.module.css";
 
@@ -17,8 +16,6 @@ export function DemoButton({ children = "Try the demo", ...look }: Partial<Pick<
     async () => {
       await api.auth.startDemo();
       router.push("/");
-      // The visitor may be on "/" already, looking at the landing page.
-      window.dispatchEvent(new Event(SIGNED_IN));
     },
     (e) => (e.status === 429 ? "Many people are starting the demo right now. Try again in a minute." : e.message),
   );

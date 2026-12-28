@@ -29,12 +29,8 @@ public sealed class FeatureTests(ApiFactory server) : IClassFixture<ApiFactory>
 		var admin = await server.AdminClientAsync();
 		var user = await server.UserClientAsync();
 		// What is for strangers has to be turned on.
-		Feature[] forVisitors = [Features.Landing, Features.Demo];
-		Assert.Equal(forVisitors.Select(f => f.Id), (await SeenByAsync(user)).Where(f => !f.Value).Select(f => f.Key));
-		foreach (var feature in forVisitors)
-		{
-			await SetAsync(admin, feature.Id, true);
-		}
+		Assert.Equal([Features.Demo.Id], (await SeenByAsync(user)).Where(f => !f.Value).Select(f => f.Key));
+		await SetAsync(admin, Features.Demo.Id, true);
 		Assert.Equal(Features.All.Select(f => f.Id), (await SeenByAsync(user)).Keys);
 
 		foreach (var feature in Features.All)

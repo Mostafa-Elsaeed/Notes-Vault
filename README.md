@@ -49,11 +49,8 @@ docker compose logs notes-vault | grep -A3 "setup token"
 
 Open `http://<server>:3000`, paste the token, and choose the admin's email and password. Then start with a new
 vault, or [bring everything over from another Quanta server](docs/integrations.md#linked-servers).
-From then on, everyone signs in at that address. For a public server, `Features__Landing: "true"` shows visitors a page about Quanta
-first. To let people try the app without an account, turn on
-[demo accounts](docs/deployment.md#landing-page-and-demo-accounts).
-
-<p align="center"><img src="docs/screenshots/landing.webp" alt="The landing page, with a button to try the demo" width="720"></p>
+From then on, everyone signs in at that address. To let people try the app without an account, turn on
+[demo accounts](docs/deployment.md#demo-accounts).
 
 To update: `docker compose pull && docker compose up -d`.
 

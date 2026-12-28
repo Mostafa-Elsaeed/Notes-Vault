@@ -31,7 +31,6 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Feature (switch) | Backend | Frontend | Relies on |
 | --- | --- | --- | --- |
 | Accounts, setup, admin | `Auth/`, `Admin/` | `components/auth/`, `components/Home`, `ws/AdminSettings` | ASP.NET Core Identity |
-| Landing page (`landing`) | | `app/page`, `components/landing/`, `components/site/`, `lib/backend` | |
 | Demo accounts (`demo`) | `Demo/` (its vault in `Demo/Sample/`) | `auth/DemoButton`, `components/DemoBanner`, `lib/visitor` | `NotInDemo()` on every feature that costs money or reaches others |
 | Files, folders, search | `Vaults/VaultService` | `lib/vault/VaultStore`, `ws/FileExplorer`, `ws/Sidebars` | |
 | Version history (`history`) | `Vaults/VaultService` | `ws/TimeTravel`, `lib/diff` | |
@@ -57,7 +56,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Linked servers (`peers`) | `Peers/` | `lib/peerSync`, `lib/peerLinks`, `ws/PeerSettings`, `ws/PeerButton`, `ws/KeptFiles`, `auth/LinkSetup` | Sync stamps, tombstones |
 | Android app | | `lib/androidApp` | `android/`: sign-in, fingerprint, downloads |
 
-**Parts to use again:** `components/ui/` has the building blocks without knowledge of the app (buttons, fields, cards, tabs, lists to choose from), each with its
+**Parts to use again:** `components/ui/` has the building blocks without knowledge of the app (buttons, fields, lists to choose from), each with its
 styles beside it (`Button.tsx`, `Button.module.css`). `components/site/` is the frame of the pages before signing in, `components/auth/` their forms.
 Backend: `PeriodicWorker` for work at an interval, `AddPerMinuteLimit` for limits, `RequireFeature` and `NotInDemo` for endpoints.
 

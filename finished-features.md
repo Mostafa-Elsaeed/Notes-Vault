@@ -16,16 +16,13 @@ What is still to come is in [future-features.md](future-features.md).
 - Disabled accounts are signed out within about a minute.
 - Attachments are served with a sandbox Content-Security-Policy.
 
-## Landing page and demo
+## Demo accounts
 
-- **Landing page** (off at first) at `/` for visitors who are not signed in: what Quanta is, examples of what can be made with it as pictures of the real app, the features,
-  shortcuts, the Android app, a compose file to copy, and a link to its maker, [CloudCodes](https://cloudcodes.uk). For phone, tablet and
-  computer, dark and light. It is made on the server, so that search engines can read it. The Android app skips it.
-- **Demo accounts** (off at first): "Try the demo" on the landing and sign-in page opens an account of the visitor's own at once, with a vault of
+- **Demo accounts** (off at first): "Try the demo" on the sign-in page opens an account of the visitor's own at once, with a vault of
   examples: books with covers, projects, meetings, study notes and a whiteboard. It is deleted after 24 hours.
 - A demo has room for 20 MB and 500 files. AI, voice notes, clipper, sharing, plugins, connected apps and GitHub do not work in it, and it is not
   synced to linked servers. At most 100 at a time and 20 new ones per minute.
-- Both have a switch in the server settings and an environment variable (`LANDING_PAGE`, `DEMO_ACCOUNTS`). The overview counts demos apart from users.
+- They have a switch in the server settings and an environment variable (`DEMO_ACCOUNTS`). The overview counts demos apart from users.
 
 ## First run and admin panel
 
@@ -38,10 +35,10 @@ What is still to come is in [future-features.md](future-features.md).
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
-- **Server settings**: allow sign-ups, and a switch for each of 26 features, for everyone on the server: supertags, version
+- **Server settings**: allow sign-ups, and a switch for each of 25 features, for everyone on the server: supertags, version
   history, split view, tiles and workspaces, arranging tools, own keyboard shortcuts, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
   save as PDF, search in handwriting, AI, AI chat, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
-  public sharing, community plugins, the landing page and demo accounts.
+  public sharing, community plugins, and demo accounts.
 - Turning a feature off hides it and never deletes anything: boards, keys, links and fields are there when it is turned on
   again, and locked folders can still be opened. Other open devices follow when they are looked at again.
 - **Linked servers**: server-to-server sync (see below).
