@@ -51,6 +51,16 @@ export function placeBy(field: Box, size: Size, view: Size): Place {
   };
 }
 
+/** Next to a button at an edge of the screen, on the side with more room. */
+export function placeBeside(button: Box, size: Size, view: Size): Place {
+  const onLeft = button.left + button.width / 2 < view.width / 2;
+  return {
+    left: between(MARGIN, onLeft ? button.left + button.width + MARGIN : button.left - size.width - MARGIN, view.width - size.width - MARGIN),
+    top: between(MARGIN, button.top, view.height - size.height - MARGIN),
+    maxHeight: view.height - 2 * MARGIN,
+  };
+}
+
 /** The line a key goes to, or null if the key does not move. Lines without a name, such as separators, are left out. */
 export function moveTo(key: string, at: number, names: (string | undefined)[]): number | null {
   const lines = names.flatMap((name, i) => (name === undefined ? [] : [i]));

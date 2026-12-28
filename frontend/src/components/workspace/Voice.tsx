@@ -12,7 +12,8 @@ import { type Backup, findBackups, holdBackup, readBackup, removeBackup } from "
 import { convertToWav, serverCanRead } from "@/lib/voice/convert";
 import { addJob, cancelJob, editNote, followJobs, refreshVoiceStatus, retryJob, useVoiceJobs, useVoiceStatus } from "@/lib/voice/jobs";
 import { refreshFeatures } from "@/lib/features";
-import { append, besideRecording, canHoldText, clock, dailyNote, recordingName, RECORDINGS, removePlaceholder, soundExtension, waitingLine } from "@/lib/voice/notes";
+import { dailyNotes, readDailySettings } from "@/lib/dailyNote";
+import { append, besideRecording, canHoldText, clock, recordingName, RECORDINGS, removePlaceholder, soundExtension, waitingLine } from "@/lib/voice/notes";
 import {
   describeMicrophoneError,
   finish,
@@ -111,8 +112,7 @@ async function chooseNote(ws: Workspace, target: VoiceTarget, audio: string, ope
   const { vault } = ws;
   if (target === "open" && canHoldText(vault, open)) return open;
   if (target === "new") return besideRecording(audio);
-  const config = ".obsidian/daily-notes.json";
-  return dailyNote(vault, vault.exists(config) ? await vault.read(config).catch(() => "{}") : "{}");
+  return dailyNotes(vault, await readDailySettings(vault))(new Date());
 }
 
 /** Saves the recording, marks its place in the note, and asks the server for the text. */

@@ -5,6 +5,7 @@
 import {
   ArrowLeftRight,
   Bot,
+  CalendarDays,
   ChevronsUpDown,
   EyeOff,
   FilePlus,
@@ -33,6 +34,7 @@ import { isOn, useFeatures } from "@/lib/features";
 import { useSettings } from "@/lib/settings";
 import { type Bar, barOf, currentOrder, opposite, placeTool, saveOrder, showTool, type Side, sideOf, swapSides, withPlugins } from "@/lib/tools";
 import { useVoiceStatus } from "@/lib/voice/jobs";
+import { CalendarRibbonButton } from "./Calendar";
 import { SuggestionsRibbonButton } from "./ConnectedApps";
 import { GitHubRibbonButton } from "./GitHubSettings";
 import { PeerRibbonButton } from "./PeerButton";
@@ -55,6 +57,7 @@ const TOOLS: Record<string, [string, typeof Files, string?]> = {
   switcher: ["Open quick switcher", ChevronsUpDown, "Quick switcher"],
   note: ["Create new note", FilePlus, "New note"],
   board: ["Create new whiteboard", PenTool, "Whiteboard"],
+  calendar: ["Calendar", CalendarDays],
   voice: ["Record a voice note", Mic, "Voice note"],
   commands: ["Open command palette", Terminal, "Commands"],
   clip: ["Clip web page", Globe, "Web clipper"],
@@ -94,6 +97,7 @@ export function useTools() {
 
   const off: Record<string, boolean> = {
     board: !isOn("whiteboards", features),
+    calendar: !isOn("calendar", features),
     voice: !voice,
     clip: !isOn("clipper", features),
     github: !isOn("github", features),
@@ -230,6 +234,8 @@ export function Ribbon({ side, onClip, onReview }: { side: Side; onClip: () => v
         return button(id, () => void ws.newNote());
       case "board":
         return button(id, () => void ws.newBoard());
+      case "calendar":
+        return <CalendarRibbonButton />;
       case "voice":
         return <VoiceRibbonButton />;
       case "commands":

@@ -8,7 +8,7 @@ How to run Quanta on your own server. The short version is in the [README](../RE
 - [PostgreSQL](#postgresql)
 - [Configuration](#configuration)
 - [Using the repository's compose file](#using-the-repositorys-compose-file)
-- [A dev server with Dokploy](#a-dev-server-with-dokploy)
+- [Automatic updates with Dokploy](#automatic-updates-with-dokploy)
 - [Publishing to Docker Hub as well](#publishing-to-docker-hub-as-well)
 
 ## The image
@@ -120,7 +120,7 @@ The database tables are created and upgraded automatically when the container st
 | `Clipper__AllowPrivateAddresses` | `false` | Let users clip pages from the server's own network, such as a local wiki. Every user can then read web pages on that network |
 | `Mcp__Enabled` | `true` | Default for the admin's "Connected AI apps" switch |
 | `Features__Demo` | `false` | Default for the "Demo accounts" switch. `true` lets anyone who can open the server try it without an account |
-| `Features__<name>` | `true` | Defaults for the other feature switches under *Server settings*: `Ai`, `Chat`, `Voice`, `HandwritingSearch`, `Live`, `History`, `Whiteboards`, `PdfInk`, `PdfExport`, `LockedFolders`, `Supertags`, `Citing`, `Split`, `PullDown` |
+| `Features__<name>` | `true` | Defaults for the other feature switches under *Server settings*: `Ai`, `Chat`, `Voice`, `HandwritingSearch`, `Live`, `History`, `Whiteboards`, `PdfInk`, `PdfExport`, `LockedFolders`, `Supertags`, `Calendar`, `Citing`, `Split`, `PullDown` |
 | `Voice__Path` | `/data/voice` in the image | Where the speech models are kept |
 | `Ai__Mode` | `personal` | Default for who provides the AI key: `shared` (one key for all), `personal` (each user's own) or `off` |
 
@@ -153,26 +153,38 @@ docker compose --profile postgres up -d    # PostgreSQL: first set DB_PROVIDER /
 Inside the container one ASP.NET Core server listens on port 3000. It sends the web app, which Next.js built as plain files, and
 answers `/api`. It runs as the unprivileged `app` user.
 
-## A dev server with Dokploy
+## Automatic updates with Dokploy
 
-Every push to the `dev` branch is tested, published as `ghcr.io/cloudcodes-uk/quanta-vault:dev`, and then deployed by
-[Dokploy](https://dokploy.com). `main` and the `latest` image are not touched. When a test fails, the dev server stays as it is.
+Every push is tested and published as an image, and then [Dokploy](https://dokploy.com) is told to deploy it:
 
-In Dokploy, create a **Compose** service:
+| Branch | Image | Servers |
+| --- | --- | --- |
+| `dev` | `ghcr.io/cloudcodes-uk/quanta-vault:dev` | dev |
+| `main` | `ghcr.io/cloudcodes-uk/quanta-vault:latest` | demo and production |
+
+When a test fails, the servers stay as they are. A new version can change the database when it starts, so let Dokploy back up the
+`/data` volume of the production server on a schedule.
+
+For the dev server, create a **Compose** service in Dokploy:
 
 1. Source: GitHub, this repository, branch `dev`, compose path `./docker-compose.dev.yml`.
 2. Turn **Autodeploy** off. It would deploy at the push, minutes before the new image exists; GitHub tells Dokploy when it is ready.
 3. Add a domain for the service `quanta-dev`, port `3000`, with HTTPS (sign-in needs it).
 
-Then add three secrets to the repository on GitHub (Settings → Secrets and variables → Actions):
+The demo and production servers are Compose services, too, with the `latest` image. Under `image:`, their compose file needs
+`pull_policy: always`; without it, Dokploy starts the old image again. Turn Autodeploy off for them as well.
+
+Then add these secrets to the repository on GitHub (Settings → Secrets and variables → Actions):
 
 | Secret | Value |
 | --- | --- |
 | `DOKPLOY_URL` | Address of Dokploy, such as `https://dokploy.example.com`. GitHub must be able to reach it |
-| `DOKPLOY_API_KEY` | From Dokploy → Settings → Profile → API keys. Limit it to this project |
-| `DOKPLOY_COMPOSE_ID` | In the address of the Compose service in Dokploy, the part after `service=` (or after `/compose/`) |
+| `DOKPLOY_API_KEY` | From Dokploy → Settings → Profile → API keys. Limit it to this project; it needs access to every server below |
+| `DOKPLOY_COMPOSE_ID` | The dev server: in the address of the Compose service in Dokploy, the part after `service=` (or after `/compose/`) |
+| `DOKPLOY_DEMO_COMPOSE_ID` | The same for the demo server |
+| `DOKPLOY_PRODUCTION_COMPOSE_ID` | The same for the production server |
 
-Without the secrets, the image is published but not deployed. The setup token for the first start is in the logs of the service. New
+Without its secret, a server is left out, with a warning in the run. The setup token for the first start is in the logs of the service. On the dev server, new
 accounts are off; set `ALLOW_REGISTRATION=true` in the service's environment to allow them. Demo accounts are on here; `DEMO_ACCOUNTS=false` turns them off.
 
 ## Publishing to Docker Hub as well

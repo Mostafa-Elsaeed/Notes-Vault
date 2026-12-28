@@ -12,6 +12,7 @@ import { editorViews } from "@/lib/plugins/editors";
 import { getSettings, updateSettings } from "@/lib/settings";
 import { currentOrder, saveOrder, swapSides } from "@/lib/tools";
 import { isMarkdown, parentOf, stem } from "@/lib/vault/paths";
+import { openDailyNote, toggleCalendar } from "./Calendar";
 import type { Section } from "./SettingsModal";
 import type { Command, Layout, Panel, Workspace } from "./WorkspaceContext";
 
@@ -90,6 +91,8 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
       name: "Close all other tabs",
       run: () => ws.setLayout((l) => ({ ...l, leaves: l.leaves.filter((x) => x.id === l.activeId), tiles: undefined })),
     },
+    { id: "calendar:toggle", name: "Calendar: Open or close", keys: ["Alt+Shift+C"], run: toggleCalendar, available: () => isOn("calendar") },
+    { id: "calendar:today", name: "Calendar: Open today's daily note", run: () => void openDailyNote(ws, new Date()), available: () => isOn("calendar") },
     { id: "file-explorer:new-folder", name: "Create new folder", run: () => void ws.newFolder(parentOf(path())) },
     { id: "file:move", name: "Move current file to a folder", run: () => void ws.moveEntry(path()), available: hasFile },
     { id: "file:copy", name: "Make a copy of the current file", run: () => void ws.copyEntry(path()), available: hasFile },

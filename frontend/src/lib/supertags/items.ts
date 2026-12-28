@@ -85,27 +85,6 @@ export function columnsOf(items: Item[], field: Field): Column[] {
   return field.type === "checkbox" ? columns : [none, ...columns];
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-/** In the time zone of the device, unlike toISOString */
-export const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-
-/** The days on the page of a month, in whole weeks. @param firstDay 0 for Sunday */
-export function monthDays(year: number, month: number, firstDay: number): Date[] {
-  const before = (new Date(year, month, 1).getDay() - firstDay + 7) % 7;
-  const weeks = Math.ceil((before + new Date(year, month + 1, 0).getDate()) / 7);
-  return Array.from({ length: weeks * 7 }, (_, i) => new Date(year, month, 1 - before + i));
-}
-
-/** 0 for Sunday. Saturday in much of the Arab world, Sunday in America, Monday in Europe. */
-export function firstWeekday(language: string) {
-  try {
-    const locale = new Intl.Locale(language) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
-    return ((locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay ?? 1) % 7;
-  } catch {
-    return 1;
-  }
-}
-
 export function byDay(items: Item[], field: Field) {
   const days = new Map<string, Item[]>();
   const undated: Item[] = [];

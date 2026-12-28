@@ -3,7 +3,8 @@
 import { useSyncExternalStore } from "react";
 import { cleanAnswer, getAiStatus, readAnswer } from "@/lib/ai";
 import { api } from "@/lib/api";
-import { day, NoteSearch } from "@/lib/noteSearch";
+import { isoDay } from "@/lib/days";
+import { NoteSearch } from "@/lib/noteSearch";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 
 // The chat about the open vault. It lives outside the panel, so an answer keeps coming while the panel is closed or
@@ -143,7 +144,7 @@ export async function ask(vault: VaultStore, question: string, openPath: string 
         messages: [...history(before.turns), { role: "user", content: question }],
         notes,
         openNote: open?.path ?? null,
-        today: day(Date.now()),
+        today: isoDay(new Date()),
       },
       controller.signal,
     );

@@ -1,23 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { renderAnswer, renderMarkdown } from "@/lib/markdown";
 import { serverCanRead, toWav } from "./convert";
-import { append, dailyNote, insertText, placeholder, recordingName, removePlaceholder, waitingLine } from "./notes";
+import { append, insertText, placeholder, recordingName, removePlaceholder, waitingLine } from "./notes";
 import { withDuration } from "./webm";
 
 const ID = "0b7c1c0e-1111-4222-8333-444455556666";
 
 describe("where the text goes", () => {
-  const vault = (...paths: string[]) => ({ getMarkdownFiles: () => paths.map((path) => ({ path })) as never });
   const date = new Date(2026, 11, 5, 9, 7);
-
-  it("finds the daily note or names a new one like Obsidian", () => {
-    expect(dailyNote(vault(), "{}", date)).toBe("2026-12-05.md");
-    expect(dailyNote(vault("Diary/2026/2026-12-05.md", "Diary/2026-12-05.md"), "{}", date)).toBe("Diary/2026-12-05.md");
-    expect(dailyNote(vault(), '{"folder":"/Diary/"}', date)).toBe("Diary/2026-12-05.md");
-    expect(dailyNote(vault(), '{"folder":"D","format":"YYYY/MM/DD-MM-YYYY"}', date)).toBe("D/2026/12/05-12-2026.md");
-    expect(dailyNote(vault(), '{"format":"dddd"}', date)).toBe("2026-12-05.md");
-    for (const damaged of ["", "null", "{"]) expect(dailyNote(vault(), damaged, date)).toBe("2026-12-05.md");
-  });
 
   it("names recordings without characters that files cannot have", () => {
     expect(recordingName(date.getTime())).toBe("2026-12-05 09.07");
