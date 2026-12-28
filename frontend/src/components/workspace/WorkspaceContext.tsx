@@ -48,12 +48,14 @@ export interface Command {
 /** Something opened on top of a note: its version slider, the share dialog or the AI dialog. */
 export type NoteTool = { kind: "history" | "share" | "ai"; path: string };
 
-/** Where a tab has to go to: a passage of a page or PDF, or the place in a note where a link is. A new object each time. */
+/** Where a tab has to go to: a passage of a page or PDF, or the place in a note where a link or a task is. A new object each time. */
 export interface Jump {
   leafId: string;
   path: string;
   place?: Place;
   link?: string;
+  /** Which task of the note, counted from 0. */
+  task?: number;
 }
 
 const handled = new WeakSet<Jump>();

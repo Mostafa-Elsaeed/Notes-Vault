@@ -40,6 +40,7 @@ import { Panes } from "./Panes";
 import { DeskSwitcher, focusOpened, longSide, SplitButton, tilingCommands, TilingHelp } from "./tiling";
 import { Prompt } from "./Prompt";
 import { comboOfPlugin } from "@/lib/shortcuts";
+import { CalendarPanel } from "./Calendar";
 import { CheatSheet } from "./CheatSheet";
 import { useMoreCommands } from "./commands";
 import { useShortcuts } from "./useShortcuts";
@@ -958,6 +959,7 @@ export function Workspace({
       </div>
 
       <VoicePanel />
+      <CalendarPanel />
       <div className="pull-hint" ref={pullHint} aria-hidden="true">
         <Terminal size={16} /> Commands
       </div>

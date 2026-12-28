@@ -1,6 +1,8 @@
 // Finds the parts of the vault that a question is about, to send along with it. Works on words, in the browser, so it
 // needs no index on the server and no AI model of its own.
 
+import { isoDay } from "@/lib/days";
+
 export interface NoteText {
   path: string;
   text: string;
@@ -100,7 +102,7 @@ export class NoteSearch {
       const all = this.index.get(path)!.sections;
       const order = [...set].sort((a, b) => a - b);
       const text = order.map((i, n) => (n > 0 ? (order[n - 1] === i - 1 ? "" : GAP) : i > 0 ? GAP : "") + all[i].text).join("");
-      return { path, text: order.at(-1)! < all.length - 1 ? text + GAP : text, modified: day(byPath.get(path)!.mtime) };
+      return { path, text: order.at(-1)! < all.length - 1 ? text + GAP : text, modified: isoDay(new Date(byPath.get(path)!.mtime)) };
     });
   }
 
@@ -147,9 +149,4 @@ export class NoteSearch {
     // What only shares a common word with the question would crowd out the rest.
     return ranked.filter(([, score]) => score > best / 5).map(([s]) => s);
   }
-}
-
-export function day(time: number) {
-  const d = new Date(time);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }

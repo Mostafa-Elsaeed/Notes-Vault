@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import type { Article } from "@/lib/clip/article";
 import { clipFolders, saveClip, savePage } from "@/lib/clip/save";
 import { renderAnswer } from "@/lib/markdown";
-import { day } from "@/lib/noteSearch";
+import { isoDay } from "@/lib/days";
 import { type ClipAs, getSettings, updateSettings } from "@/lib/settings";
 import { validateName } from "@/lib/vault/paths";
 import { Modal } from "./ui";
@@ -77,7 +77,7 @@ export function ClipDialog({ onClose }: { onClose: () => void }) {
       const name = title.trim() || clip.article.title;
       const saved =
         as === "article"
-          ? await saveClip(vault, clip.article, { title: name, folder: target, images, today: day(Date.now()) }, (done, total) =>
+          ? await saveClip(vault, clip.article, { title: name, folder: target, images, today: isoDay(new Date()) }, (done, total) =>
               setBusy(`Saving images: ${done} of ${total}…`),
             )
           : await savePage(vault, clip.article.url, { title: name, folder: target, view: as });
