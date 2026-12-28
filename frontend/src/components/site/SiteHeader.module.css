@@ -9,7 +9,7 @@
 .row {
   display: flex;
   align-items: center;
-  gap: 24px;
+  justify-content: space-between;
   max-width: 1160px;
   min-height: 64px;
   margin: 0 auto;
@@ -19,35 +19,8 @@
   border-radius: var(--radius-m);
   text-decoration: none;
 }
-.links {
-  display: flex;
-  gap: 24px;
-  margin-left: 16px;
-}
-.links a {
-  padding: 8px 0;
-  color: var(--text-muted);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.links a:hover {
-  color: var(--text-normal);
-}
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-@media (max-width: 900px) {
-  .links {
-    display: none;
-  }
-}
 @media (max-width: 700px) {
   .row {
-    gap: 8px;
     padding: 0 16px;
   }
 }

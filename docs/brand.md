@@ -15,7 +15,7 @@
 - **Mark:** a hexagon of six interlaced ribbons, and the tail of the Q. Use it as it is: not in one colour (but for Android's themed icons), not turned.
 - **App icon:** the mark on a dark tile.
 - **Motif:** connected dots on a grid, for empty screens and the pages before signing in, never behind a note.
-- **Headings** of the landing and sign-in pages: Wix Madefor Display (`frontend/src/fonts`, SIL Open Font License). Everything else uses the system's font.
+- **Headings** of the sign-in, sign-up and setup pages: Wix Madefor Display (`frontend/src/fonts`, SIL Open Font License). Everything else uses the system's font.
 - **In the app:** the gradient marks the active tab; the mark is on the sign-in, loading and empty screens, next to the vault's name, and at the end of public notes.
 
 All pictures come from one drawing: `python3 docs/logo.py` writes the SVG files and the Android icon. The PNG files and

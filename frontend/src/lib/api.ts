@@ -205,8 +205,6 @@ export interface Me {
 export interface AuthOptions {
   allowRegistration: boolean;
   needsSetup: boolean;
-  /** Whether visitors see the page about Quanta first. */
-  landing: boolean;
   demo: boolean;
 }
 

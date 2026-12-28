@@ -1,14 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { timeLeft, waysIn } from "./visitor";
-
-describe("ways in for a visitor", () => {
-  const server = { needsSetup: false, landing: true };
-
-  it("start with the demo, and always end with signing in", () => {
-    expect(waysIn({ ...server, demo: true, allowRegistration: true })).toEqual(["demo", "register", "login"]);
-    expect(waysIn({ ...server, demo: false, allowRegistration: false })).toEqual(["login"]);
-  });
-});
+import { timeLeft } from "./visitor";
 
 describe("the time a demo has left", () => {
   it("is in hours, and at the end in minutes", () => {

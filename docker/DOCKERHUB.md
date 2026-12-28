@@ -99,7 +99,6 @@ thing driven by a `.env` file.
 | `ConnectionStrings__Notes` | `Data Source=/data/notes.db` | Connection string for the chosen provider |
 | `Auth__AllowRegistration` | `true` | Set to `false` after your accounts exist to stop new sign-ups |
 | `Auth__SecureCookie` | `false` | Set to `true` when users reach the app over HTTPS |
-| `Features__Landing` | `false` | Default for the "Landing page" switch. `true`: visitors first see a page about Quanta, not the sign-in page |
 | `Features__Demo` | `false` | Default for the "Demo accounts" switch. `true` lets anyone who can open the server try it without an account |
 | `Database__MigrateOnStartup` | `true` | Create and upgrade the database schema at startup |
 

@@ -54,7 +54,7 @@ no note content is shown without sanitising it.
 12. **`GitHubSyncService.RunAsync` (174 lines)** has the same shape as 1. Do it after 1, and only share code if it really is the same.
 13. **`VaultStore` (974 lines)** also does folder locks. `lib/vault/crypto.ts` has the cryptography, but adding, opening and removing a lock could be a class of its own.
 14. **18 exceptions to `react-hooks/exhaustive-deps`.** Most run something once on purpose, but only some say so. Give a reason with each new one, or use a ref.
-15. **`globals.css` is one file for the whole app.** Its sections have headings. New parts in `components/ui`, `site`, `auth` and `landing` have
+15. **`globals.css` is one file for the whole app.** Its sections have headings. New parts in `components/ui`, `site` and `auth` have
     CSS modules beside them, with the same variables. The dialogs of the workspace still use the global classes; move them over when you touch them.
 16. **In the `[[` completion, the cursor stays before `]]`** when the brackets are already closed (`wikilinkCompletion` in `MarkdownEditor.tsx`).
 17. **Unused pictures** from the Next.js template: `frontend/public/{file,globe,next,vercel,window}.svg`.

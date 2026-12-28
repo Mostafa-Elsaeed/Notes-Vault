@@ -128,13 +128,11 @@ public static class AuthSetup
 		auth.MapGet("/options", async (ServerSettingsService settings, SetupState setup, CancellationToken ct) =>
 		{
 			var needsSetup = setup.NeedsSetup;
-			var features = await settings.GetFeaturesAsync(ct);
 			return Results.Ok(new
 			{
 				allowRegistration = !needsSetup && (await settings.GetAsync(ct)).AllowRegistration,
 				needsSetup,
-				landing = features[Features.Landing.Id],
-				demo = !needsSetup && features[Features.Demo.Id],
+				demo = !needsSetup && await settings.IsOnAsync(Features.Demo, ct),
 			});
 		});
 
