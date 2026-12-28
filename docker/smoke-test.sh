@@ -23,7 +23,12 @@ echo "health: $(curl -fsS "$base/api/health")"
 # awk reads to the end: exiting early would cut off docker logs, and pipefail would count that as a failure.
 token=$(docker logs "$container" 2>&1 | awk '/enter this setup token/ { found = 1; next } found && NF && !done { print $1; done = 1 }')
 if [ -z "$token" ]; then echo "no setup token in the log"; exit 1; fi
+docker exec "$container" /entrypoint.sh health
 curl -fsS "$base/setup" >/dev/null
+# The pages and files of the web app. The page of a shared note is there for any token.
+for path in / /register /s/any-token /manifest.webmanifest /pdfjs/pdf.worker.min.mjs; do curl -fsS "$base$path" >/dev/null; done
+test "$(curl -s -o /dev/null -w '%{http_code}' "$base/nothing")" = 404
+echo "web app is there"
 curl -fsS -X POST "$base/api/setup" -H 'Content-Type: application/json' \
 	-d "{\"token\":\"$token\",\"email\":\"admin-$email\",\"password\":\"$password\"}" >/dev/null
 echo "setup done"

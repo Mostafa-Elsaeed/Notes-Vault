@@ -1,5 +1,8 @@
 import type { MetadataRoute } from "next";
 
+/** Made once, by the build. */
+export const dynamic = "force-static";
+
 /** For "Add to home screen" */
 export default function manifest(): MetadataRoute.Manifest {
   return {

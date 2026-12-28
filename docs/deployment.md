@@ -150,8 +150,8 @@ docker compose up -d                       # SQLite, data in the notes-data volu
 docker compose --profile postgres up -d    # PostgreSQL: first set DB_PROVIDER / DB_CONNECTION / POSTGRES_PASSWORD in .env
 ```
 
-Inside the container the API only listens on `127.0.0.1:5213`; the Next.js server on port 3000 serves the UI
-and proxies `/api` to it, so there is a single port to expose. Both run as the unprivileged `app` user.
+Inside the container one ASP.NET Core server listens on port 3000. It sends the web app, which Next.js built as plain files, and
+answers `/api`. It runs as the unprivileged `app` user.
 
 ## A dev server with Dokploy
 

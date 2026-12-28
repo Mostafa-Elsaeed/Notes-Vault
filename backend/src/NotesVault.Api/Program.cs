@@ -45,6 +45,7 @@ builder.Services.AddVoiceNotes();
 builder.Services.AddLiveUpdates();
 builder.Services.AddHandwriting();
 builder.Services.AddDemo();
+builder.Services.AddWebApp();
 builder.Services.AddRateLimiter(o => o.RejectionStatusCode = StatusCodes.Status429TooManyRequests);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<VaultExceptionHandler>();
@@ -59,6 +60,7 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseWebApp();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

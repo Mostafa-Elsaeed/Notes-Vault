@@ -36,7 +36,7 @@ npm run dev                                                       # UI on http:/
 ```
 
 Open http://localhost:3000 and create an account. The first sign-in creates a "My Vault" with a welcome note.
-The frontend proxies `/api/*` to the backend (`BACKEND_URL`, default `http://localhost:5213`), so the browser
+In development, the frontend proxies `/api/*` to the backend (`BACKEND_URL`, default `http://localhost:5213`), so the browser
 only ever talks to one origin.
 
 ## Choosing the database

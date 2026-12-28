@@ -1,7 +1,7 @@
 # Quanta (repository: Quanta-Vault)
 
-Self-hosted, multi-user Markdown knowledge base modelled on Obsidian. One Docker image holds a Next.js frontend and an
-ASP.NET Core API. An Android app wraps the web app. The product is called **Quanta**; code and package names still
+Self-hosted, multi-user Markdown knowledge base modelled on Obsidian. One Docker image holds an ASP.NET Core server
+with the API and the Next.js frontend, built as plain files. An Android app wraps the web app. The product is called **Quanta**; code and package names still
 say *NotesVault* on purpose (see "Must not").
 
 ## Read when needed
@@ -21,7 +21,7 @@ backend/src/NotesVault.Api/<Feature>/      endpoints + services, one folder per 
 backend/src/NotesVault.Data/               entities, NotesDbContext
 backend/src/NotesVault.Migrations.{Sqlite,Postgres}/   generated, one project per database
 backend/tests/NotesVault.Tests/            xUnit, the real app over HTTP on a throw-away SQLite file
-frontend/src/app/                          routes: / (workspace), login, setup, s/[token] (public note)
+frontend/src/app/                          routes: / (workspace), login, setup, s (public note, /s/<token>)
 frontend/src/components/{workspace,editor}/   React UI, CodeMirror extensions
 frontend/src/lib/                          logic without UI, tests next to the code
 android/                                   Java, WebView wrapper, no libraries
@@ -63,6 +63,7 @@ Needs the .NET 11 SDK and Node.js 26. `dotnet ef`: run `dotnet tool restore` in 
 - Call the API through `lib/api.ts`. Read and write files through `VaultStore`, and editor text through `SaveQueue`.
 - Put logic into `lib/` with a test next to it; keep components for display.
 - Check every screen at phone, tablet and desktop size, in the dark and light theme. Use the CSS variables of `globals.css`.
+- Pages are plain files: nothing in `frontend/` may need Node.js when the app runs (see "The big picture" in `docs/architecture.md`).
 - Read `frontend/AGENTS.md`: this Next.js version differs from what you may remember.
 
 **Every feature**
