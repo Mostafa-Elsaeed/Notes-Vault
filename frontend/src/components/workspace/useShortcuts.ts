@@ -7,7 +7,7 @@ import { comboOf, joinLabels, keyLabel, keysOf, mainKey, type Shortcuts } from "
 import { type Command, useWorkspace } from "./WorkspaceContext";
 
 /** What the user changed, as long as that is allowed. */
-function useChanged(): Shortcuts | undefined {
+export function useChanged(): Shortcuts | undefined {
   const { shortcuts } = useSettings();
   return useFeature("shortcuts") ? shortcuts : undefined;
 }

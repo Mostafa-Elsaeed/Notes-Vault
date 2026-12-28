@@ -221,7 +221,7 @@ export function TilingHelp({ onClose }: { onClose: () => void }) {
           <dl>
             {rows.map(([ids, what]) => (
               <div key={what}>
-                <dt>{group(ids) ? <kbd>{group(ids).replace("1 2 3 4 5 6 7 8 9", "1 – 9")}</kbd> : "–"}</dt>
+                <dt>{group(ids) ? <kbd>{group(ids)}</kbd> : "–"}</dt>
                 <dd>{what}</dd>
               </div>
             ))}
