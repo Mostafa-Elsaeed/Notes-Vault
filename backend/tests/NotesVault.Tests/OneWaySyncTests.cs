@@ -87,6 +87,25 @@ public abstract class OneWaySyncTests(bool receiverRunsTheSync) : IAsyncLifetime
 	}
 
 	[Fact]
+	public async Task The_order_of_the_vaults_follows_the_main_server_but_a_name_given_on_the_backup_stays()
+	{
+		var (main, backup, vault) = await LinkedUserAsync(("Note.md", "x"));
+		var second = (await (await main.PostAsJsonAsync("/api/vaults", new { name = "Second" })).Content.ReadFromJsonAsync<VaultDto>())!;
+		await FlowAsync(_adminBackup, _backupLink, "receive");
+		await SyncAsync();
+
+		await backup.PatchAsJsonAsync($"/api/vaults/{vault}", new { name = "Mine" });
+		foreach (var ids in new[] { new[] { second.Id, vault }, [vault, second.Id] })
+		{
+			await main.PutAsJsonAsync("/api/vaults/order", new { ids });
+			await SyncAsync();
+			var there = (await backup.GetFromJsonAsync<List<VaultDto>>("/api/vaults"))!;
+			Assert.Equal(ids, there.Select(v => v.Id));
+			Assert.Equal("Mine", there.Single(v => v.Id == vault).Name);
+		}
+	}
+
+	[Fact]
 	public async Task Reverting_makes_the_backup_the_same_again_and_keeps_what_it_removes()
 	{
 		var (main, backup, vault) = await LinkedUserAsync(("A.md", "a"), ("B.md", "b"), ("Dir/C.md", "c"), ("Dir/D.md", "d"));

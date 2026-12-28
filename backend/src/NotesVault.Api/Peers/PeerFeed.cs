@@ -55,7 +55,7 @@ public class PeerFeed(NotesDbContext db)
 				var rows = await db.Vaults.AsNoTracking().Where(v => ids.Contains(v.Id)).ToListAsync(ct);
 				return new PeerPage(rows.OrderBy(v => v.SyncStamp).Select(v => new PeerItem
 				{
-					Type = "vault", Id = v.Id, Stamp = v.SyncStamp, OwnerId = v.OwnerId, Name = v.Name, CreatedAt = v.CreatedAt,
+					Type = "vault", Id = v.Id, Stamp = v.SyncStamp, OwnerId = v.OwnerId, Name = v.Name, Position = v.Position, CreatedAt = v.CreatedAt,
 				}).ToList(), next, more);
 			}
 

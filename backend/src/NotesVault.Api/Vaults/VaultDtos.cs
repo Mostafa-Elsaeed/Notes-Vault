@@ -4,6 +4,9 @@ public record VaultDto(Guid Id, string Name, DateTime CreatedAt);
 
 public record VaultNameRequest(string Name);
 
+/// <param name="Ids">The vaults in the order the user wants them.</param>
+public record VaultOrderRequest(List<Guid>? Ids);
+
 /// <summary>Mirrors Obsidian's <c>Stat</c> (ctime/mtime in unix milliseconds) plus path, kind and version.</summary>
 public record EntryStatDto(string Path, string Kind, long Size, long Ctime, long Mtime, int Version, bool Binary);
 

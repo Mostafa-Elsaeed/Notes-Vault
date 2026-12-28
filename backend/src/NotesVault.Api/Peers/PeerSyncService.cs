@@ -536,6 +536,11 @@ public class PeerSyncService(
 				var page = await GetAsync<PeerPage>(client, $"api/peer/changes?table={table}&since={since}", ct);
 				foreach (var item in page.Items)
 				{
+					if (!receives && await applier.IsOutdatedVaultAsync(item, cursors, ct))
+					{
+						continue;
+					}
+
 					var @base = await BaseAsync(linkId, item.Id, ct);
 					var result = receives
 						? await applier.MirrorAsync(item, linkId, full: false, force: false, ct)

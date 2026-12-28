@@ -467,6 +467,7 @@ export const api = {
   },
   vaults: {
     list: () => request<VaultInfo[]>("/api/vaults"),
+    arrange: (ids: string[]) => request<VaultInfo[]>("/api/vaults/order", { method: "PUT", body: json({ ids }) }),
     create: (name: string) => request<VaultInfo>("/api/vaults", { method: "POST", body: json({ name }) }),
     rename: (id: string, name: string) =>
       request<VaultInfo>(`/api/vaults/${id}`, { method: "PATCH", body: json({ name }) }),
