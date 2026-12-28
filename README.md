@@ -5,9 +5,9 @@
 Write on your PC, draw on your tablet, and add a thought from your phone. Everything is in one place, on a server that belongs to
 you, and your notes stay plain Markdown.
 
-[![Tests and image](https://github.com/cloudcodes-uk/Notes-Vault/actions/workflows/docker.yml/badge.svg?branch=main)](https://github.com/cloudcodes-uk/Notes-Vault/actions/workflows/docker.yml)
+[![Tests and image](https://github.com/cloudcodes-uk/Quanta-Vault/actions/workflows/docker.yml/badge.svg?branch=main)](https://github.com/cloudcodes-uk/Quanta-Vault/actions/workflows/docker.yml)
 
-**[Quick start](#quick-start)** · **[Features](#features)** · **[Compare](#how-it-compares)** · **[Android app](#android-app)** · **[Documentation](#documentation)** · **[Download the APK](https://github.com/cloudcodes-uk/Notes-Vault/raw/main/android/quanta.apk)**
+**[Quick start](#quick-start)** · **[Features](#features)** · **[Compare](#how-it-compares)** · **[Android app](#android-app)** · **[Documentation](#documentation)** · **[Download the APK](https://github.com/cloudcodes-uk/Quanta-Vault/raw/main/android/quanta.apk)**
 
 ![Demo of all features: writing and linking notes, tag views, version history, whiteboard, PDFs, quotes, web clipper, voice notes, AI, live updates, sharing, locked folders, sync, plugins and the admin panel](docs/screenshots/demo.gif)
 
@@ -31,7 +31,7 @@ You need a server with [Docker](https://docs.docker.com/get-docker/). Save this 
 ```yaml
 services:
   notes-vault:
-    image: ghcr.io/cloudcodes-uk/notes-vault:latest
+    image: ghcr.io/cloudcodes-uk/quanta-vault:latest
     container_name: notes-vault
     restart: unless-stopped
     ports:
@@ -274,7 +274,7 @@ Quanta is young. **Choose Quanta if** you want everything on your own server, in
 
 ## Android app
 
-**[Download quanta.apk](https://github.com/cloudcodes-uk/Notes-Vault/raw/main/android/quanta.apk)** for Android 8 and newer, including
+**[Download quanta.apk](https://github.com/cloudcodes-uk/Quanta-Vault/raw/main/android/quanta.apk)** for Android 8 and newer, including
 Huawei tablets. Open it on the device, allow the installation, and enter your server's address, email and password. After that it opens
 your notes straight away, or after your **fingerprint** if you turn that on in *Settings → Account*.
 
@@ -305,7 +305,7 @@ are kept in a database takes ideas from [Trilium](https://github.com/TriliumNext
 
 ## Good to know
 
-- Quanta was called *Notes Vault* before. The Docker image, the repository and some settings still have the name `notes-vault`, so
+- Quanta was called *Notes Vault* before. The container in the examples and some settings still have the name `notes-vault`, so
   existing servers update as usual.
 - Quanta is an independent project and is not connected with Obsidian.
 - The notes in the pictures and the demo are made up, and the AI's answers in them are examples.

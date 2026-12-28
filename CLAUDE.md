@@ -1,7 +1,7 @@
-# Quanta (repository: Notes-Vault)
+# Quanta (repository: Quanta-Vault)
 
 Self-hosted, multi-user Markdown knowledge base modelled on Obsidian. One Docker image holds a Next.js frontend and an
-ASP.NET Core API. An Android app wraps the web app. The product is called **Quanta**; code, image and package names still
+ASP.NET Core API. An Android app wraps the web app. The product is called **Quanta**; code and package names still
 say *NotesVault* on purpose (see "Must not").
 
 ## Read when needed
