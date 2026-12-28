@@ -12,6 +12,8 @@ import android.content.SharedPreferences;
 import android.os.Looper;
 import android.view.View;
 import android.webkit.JsPromptResult;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.widget.EditText;
 import android.widget.TextView;
 import java.net.InetAddress;
@@ -108,6 +110,36 @@ public class FingerprintTest {
     private void launch() {
         app = Robolectric.buildActivity(TestActivity.class).setup();
         idle();
+    }
+
+    /** What the page of a proxy looks like to the app while no Quanta runs behind it. */
+    private void answers(int status, boolean mainFrame) {
+        WebResourceRequest request = (WebResourceRequest) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {WebResourceRequest.class},
+                (proxy, method, arguments) -> method.getName().equals("isForMainFrame") ? mainFrame : null);
+        shadowOf(app.get().web).getWebViewClient().onReceivedHttpError(app.get().web, request,
+                new WebResourceResponse("text/plain", "utf-8", status, "Error", java.util.Map.of(), null));
+        idle();
+    }
+
+    @Test
+    public void aServerWithoutQuantaDoesNotTrapTheUser() throws Exception {
+        type("Right-1!");
+        press(R.id.sign_in);
+        until("signed in", () -> app.get().web != null);
+        answers(404, false);
+        assertFalse("a picture that is missing is no problem", shows(R.id.problem));
+
+        answers(404, true);
+        assertTrue(shows(R.id.problem));
+        assertTrue(this.<TextView>view(R.id.problem_text).getText().toString().contains("404"));
+        press(R.id.retry);
+        assertFalse("tries again", shows(R.id.problem));
+
+        answers(502, true);
+        press(R.id.change_server);
+        assertTrue(shows(R.id.login));
+        assertFalse(settings().getBoolean("signedIn", true));
+        assertNull("signed out here too", android.webkit.CookieManager.getInstance().getCookie(url));
     }
 
     private static void idle() {

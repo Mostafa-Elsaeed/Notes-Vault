@@ -26,8 +26,8 @@ import { useState } from "react";
 import { useScreen } from "@/lib/screen";
 import { setFingerprint, useFingerprint } from "@/lib/androidApp";
 import { api } from "@/lib/api";
-import { forgetChats } from "@/lib/chat";
 import { type FeatureId, isOn, useFeatures } from "@/lib/features";
+import { signOut } from "@/lib/signOut";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { KeptFiles } from "./KeptFiles";
 import { AdminAiSettings, AiSettings } from "./Ai";
@@ -355,10 +355,12 @@ function AccountSettings() {
       <Setting name="Signed in as" description={ws.email}>
         <button
           onClick={async () => {
-            await ws.saves.flush();
-            await api.auth.logout();
-            forgetChats();
-            router.replace("/login");
+            try {
+              await signOut(ws.saves);
+              router.replace("/login");
+            } catch (e) {
+              ws.notice((e as Error).message);
+            }
           }}
         >
           Log out

@@ -31,6 +31,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -125,7 +126,11 @@ public class MainActivity extends Activity {
             return true;
         });
         findViewById(R.id.retry).setOnClickListener(v -> open(origin, "/"));
-        findViewById(R.id.change_server).setOnClickListener(v -> showLogin(null));
+        findViewById(R.id.change_server).setOnClickListener(v -> {
+            // The server cannot do it now.
+            CookieManager.getInstance().removeAllCookies(null);
+            showLogin(null);
+        });
 
         server.setText(settings.getString("server", ""));
         email.setText(settings.getString("email", ""));
@@ -560,6 +565,12 @@ public class MainActivity extends Activity {
         web.loadUrl(at + path);
     }
 
+    private void showProblem(String message) {
+        ((TextView) findViewById(R.id.problem_text)).setText(message);
+        paint(getColor(R.color.background));
+        problem.setVisibility(View.VISIBLE);
+    }
+
     private void closeWeb() {
         webArea.setVisibility(View.GONE);
         leaveFullScreen();
@@ -662,10 +673,13 @@ public class MainActivity extends Activity {
 
         @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError e) {
-            if (!request.isForMainFrame() || view != web) return;
-            ((TextView) findViewById(R.id.problem_text)).setText(getString(R.string.page_problem, origin, e.getDescription()));
-            paint(getColor(R.color.background));
-            problem.setVisibility(View.VISIBLE);
+            if (request.isForMainFrame() && view == web) showProblem(getString(R.string.page_problem, origin, e.getDescription()));
+        }
+
+        /** A web proxy answers with a page of its own while no Quanta runs behind it. Nobody could get away from that page. */
+        @Override
+        public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+            if (request.isForMainFrame() && view == web) showProblem(getString(R.string.page_missing, origin, response.getStatusCode()));
         }
 
         @Override

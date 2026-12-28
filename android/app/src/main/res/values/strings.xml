@@ -22,7 +22,7 @@
     <string name="cancel">Cancel</string>
     <string name="go_on">Continue</string>
     <string name="retry">Try again</string>
-    <string name="change_server">Change server</string>
+    <string name="change_server">Sign out or change server</string>
 
     <string name="fingerprint_sign_in">Sign in with fingerprint</string>
     <string name="fingerprint_turn_on">Turn on fingerprint sign-in</string>
@@ -55,6 +55,7 @@
     <string name="problem_server">The server could not do this: %1$s</string>
     <string name="problem_cookie">The server\'s sign-in works only over HTTPS. Use its https:// address.</string>
     <string name="page_problem">%1$s cannot be reached.\n%2$s</string>
+    <string name="page_missing">Quanta is not running at %1$s right now (error %2$d).\n\nIf the server is being updated, try again in a minute. If it has a new address, change the server. Your notes on the server are safe.</string>
     <string name="signed_out">You are signed out.</string>
 
     <string name="download_wait">Getting the file…</string>
