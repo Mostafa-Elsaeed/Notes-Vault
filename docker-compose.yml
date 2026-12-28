@@ -8,7 +8,7 @@
 
 services:
   notes-vault:
-    image: ${NOTES_VAULT_IMAGE:-ghcr.io/cloudcodes-uk/notes-vault:latest}
+    image: ${NOTES_VAULT_IMAGE:-ghcr.io/cloudcodes-uk/quanta-vault:latest}
     restart: unless-stopped
     ports:
       - "${PORT:-3000}:3000"

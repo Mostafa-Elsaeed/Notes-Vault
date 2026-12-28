@@ -107,7 +107,7 @@ the smoke test of the image in CI.
 ## From a branch to the image
 
 A pull request runs all tests and builds the image for both processors, with a smoke test on SQLite and PostgreSQL. A merge into `main` does the same and
-then publishes `ghcr.io/cloudcodes-uk/notes-vault`, which takes about ten minutes. When a test fails on `main`, nothing is published, and servers
+then publishes `ghcr.io/cloudcodes-uk/quanta-vault`, which takes about ten minutes. When a test fails on `main`, nothing is published, and servers
 keep getting the version before.
 
 Migrations run when a server starts, so a released migration can only be followed by another one, never changed.
