@@ -1,6 +1,15 @@
 #!/bin/bash
-# Starts the API and the web server; if either one stops, the container stops (and Docker restarts it).
+# Starts the server. With "health": asks the running server whether it works, for Docker's health check.
 set -uo pipefail
+
+if [ "${1:-}" = health ]; then
+	# The image has no curl; bash can open the connection itself.
+	exec 3<>"/dev/tcp/127.0.0.1/${PORT:-3000}" || exit 1
+	printf 'GET /api/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
+	read -r _ status _ <&3
+	[ "$status" = 200 ]
+	exit
+fi
 
 # Started as root (the default): make sure the app user owns /data, which may be a host folder or a volume
 # created by someone else, then restart this script as that user. Started with --user: use /data as it is.
@@ -18,19 +27,4 @@ if [ ! -w /data ]; then
 	exit 1
 fi
 
-(cd /app/api && ASPNETCORE_URLS=http://127.0.0.1:5213 exec dotnet NotesVault.Api.dll) &
-api=$!
-
-(cd /app/web && HOSTNAME=0.0.0.0 exec node server.js) &
-web=$!
-
-shutdown() {
-	kill -TERM "$api" "$web" 2>/dev/null
-}
-trap shutdown TERM INT
-
-wait -n "$api" "$web"
-status=$?
-shutdown
-wait
-exit "$status"
+cd /app && ASPNETCORE_URLS="http://*:${PORT:-3000}" exec dotnet NotesVault.Api.dll

@@ -1,7 +1,6 @@
 "use client";
 
-import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { FormCard } from "@/components/auth/FormCard";
 import { useSubmit } from "@/components/auth/useSubmit";
 import { Button } from "@/components/ui/Button";
@@ -9,11 +8,19 @@ import { Logo } from "@/components/ui/Logo";
 import { PasswordField } from "@/components/ui/PasswordField";
 import { applyTheme } from "@/lib/theme";
 import { api, type PublicNote } from "@/lib/api";
+import { tokenIn } from "@/lib/shares";
 import { NoteArticle } from "./NoteArticle";
 import { SharedFolder } from "./SharedFolder";
 
+const neverChanges = () => () => {};
+
 export function SharedNote() {
-  const { token } = useParams<{ token: string }>();
+  // The page is made before anyone asks for it, so the token is there only in the browser.
+  const token = useSyncExternalStore(neverChanges, () => tokenIn(location.pathname), () => null);
+  return token === null ? <div className="app-loading">Loading…</div> : <Shared token={token} />;
+}
+
+function Shared({ token }: { token: string }) {
   const [note, setNote] = useState<PublicNote | null>(null);
   const [error, setError] = useState<string | null>(null);
 
