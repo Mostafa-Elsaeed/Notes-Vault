@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using NotesVault.Api.Admin;
+using NotesVault.Api.Demo;
 using NotesVault.Api.Vaults;
 
 namespace NotesVault.Api.Voice;
@@ -20,7 +21,7 @@ public static class VoiceEndpoints
 
 	public static IEndpointRouteBuilder MapVoiceNotes(this IEndpointRouteBuilder app)
 	{
-		var voice = app.MapGroup("/api/voice").RequireAuthorization().WithTags("Voice notes");
+		var voice = app.MapGroup("/api/voice").RequireAuthorization().WithTags("Voice notes").NotInDemo();
 
 		voice.MapGet("/", (VoiceService svc, CancellationToken ct) => svc.GetStatusAsync(ct));
 
@@ -47,7 +48,7 @@ public static class VoiceEndpoints
 		});
 
 		app.MapPost("/api/vaults/{vaultId:guid}/voice/jobs", (Guid vaultId, VoiceJobRequest body, ClaimsPrincipal user, VoiceService svc,
-			CancellationToken ct) => svc.AddAsync(VaultEndpoints.UserId(user), vaultId, body, ct)).RequireAuthorization().WithTags("Voice notes");
+			CancellationToken ct) => svc.AddAsync(VaultEndpoints.UserId(user), vaultId, body, ct)).RequireAuthorization().WithTags("Voice notes").NotInDemo();
 
 		var admin = app.MapGroup("/api/admin/voice").RequireAuthorization(Roles.AdminPolicy).WithTags("Voice notes");
 

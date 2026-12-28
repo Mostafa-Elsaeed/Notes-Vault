@@ -76,6 +76,8 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 					entry.Entity.SyncStamp = now;
 					entry.Entity.SyncSource = SendBack.Contains(entry.Entity.Id) ? null : ApplyingFromPeer;
 					break;
+				case EntityState.Deleted when entry.Entity is AppUser { DemoUntil: not null }:
+					break; // other servers never had it
 				case EntityState.Deleted:
 					var kind = entry.Entity switch
 					{
@@ -97,7 +99,11 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	{
 		base.OnModelCreating(builder);
 
-		builder.Entity<AppUser>(e => e.HasIndex(u => u.SyncStamp));
+		builder.Entity<AppUser>(e => 
+		{
+			e.HasIndex(u => u.SyncStamp);
+			e.HasIndex(u => u.DemoUntil);
+		});
 
 		builder.Entity<Vault>(e =>
 		{

@@ -49,9 +49,8 @@ docker compose logs notes-vault | grep -A3 "setup token"
 
 Open `http://<server>:3000`, paste the token, and choose the admin's email and password. Then start with a new
 vault, or [bring everything over from another Quanta server](docs/integrations.md#linked-servers).
-From then on, everyone signs in here:
-
-<p align="center"><img src="docs/screenshots/login.webp" alt="The sign-in page" width="560"></p>
+From then on, everyone signs in at that address. To let people try the app without an account, turn on
+[demo accounts](docs/deployment.md#demo-accounts).
 
 To update: `docker compose pull && docker compose up -d`.
 
@@ -65,8 +64,8 @@ To update: `docker compose pull && docker compose up -d`.
 
 - **Backlinks**, also for mentions that are not linked yet, outgoing links, an outline and a list of tags beside each note.
 - Links find their note the way Obsidian does. A click on a link without a note creates it.
-- **Full-text search** in names and contents, and a quick switcher (<kbd>Ctrl</kbd> <kbd>O</kbd>).
-- The **command palette** (<kbd>Ctrl</kbd> <kbd>P</kbd>) runs everything. On a touch screen, pull a note down from its top.
+- **Full-text search** in names and contents, and a quick switcher (<kbd>Alt</kbd> <kbd>O</kbd>).
+- The **command palette** (<kbd>Alt</kbd> <kbd>P</kbd>) runs everything. On a touch screen, pull a note down from its top.
 
 ![The command palette with its keyboard shortcuts](docs/screenshots/palette.webp)
 
@@ -244,6 +243,7 @@ have been tried and do. [What plugins can use](docs/integrations.md#community-pl
 <summary><b>Accounts and administration</b>: users, storage and a switch for every larger feature</summary>
 
 - Each user has their own vaults, which no other user can open. Sign-ups can be closed.
+- **Demo accounts**, if you want them: visitors try the app with a vault of examples, which is deleted after 24 hours.
 - The admin sees users, storage and versions, and can disable accounts or reset passwords.
 - **Every larger feature has a switch**, so you can start small and turn on what you trust. Turning one off deletes nothing.
 
@@ -310,3 +310,5 @@ are kept in a database takes ideas from [Trilium](https://github.com/TriliumNext
 - Quanta is an independent project and is not connected with Obsidian.
 - The notes in the pictures and the demo are made up, and the AI's answers in them are examples.
 - The demo shows the real app at the size of a PC, a tablet and a phone. Waiting times are cut, and the frames around the devices are drawn.
+
+<p align="center"><sub>Developed by <a href="https://cloudcodes.uk">CloudCodes</a></sub></p>

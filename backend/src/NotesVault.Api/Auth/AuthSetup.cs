@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using NotesVault.Api.Admin;
+using NotesVault.Api.Demo;
 using NotesVault.Data;
 
 namespace NotesVault.Api.Auth;
@@ -19,7 +20,8 @@ public static class AuthSetup
 				o.Lockout.MaxFailedAccessAttempts = 10;
 			})
 			.AddRoles<IdentityRole<Guid>>()
-			.AddEntityFrameworkStores<NotesDbContext>();
+			.AddEntityFrameworkStores<NotesDbContext>()
+			.AddClaimsPrincipalFactory<DemoClaims>();
 
 		// Sessions are re-checked against the database every minute, so disabling or deleting a user,
 		// or changing their password, ends their open sessions quickly.
@@ -74,8 +76,7 @@ public static class AuthSetup
 			{
 				if (http.RequestServices.GetRequiredService<SetupState>().NeedsSetup)
 				{
-					return Results.Problem("This server is not set up yet. Create the admin account first.",
-						statusCode: StatusCodes.Status403Forbidden);
+					return Results.Problem(SetupState.NotReady, statusCode: StatusCodes.Status403Forbidden);
 				}
 
 				var settings = await http.RequestServices.GetRequiredService<ServerSettingsService>().GetAsync(http.RequestAborted);
@@ -113,7 +114,8 @@ public static class AuthSetup
 				id = user.Id,
 				email = user.Email,
 				isAdmin = await users.IsInRoleAsync(user, Roles.Admin),
-				features = await settings.GetFeaturesAsync(ct),
+				features = (await settings.GetFeaturesAsync(ct)).For(user),
+				demoUntil = user.DemoUntil,
 			});
 		}).RequireAuthorization();
 
@@ -130,6 +132,7 @@ public static class AuthSetup
 			{
 				allowRegistration = !needsSetup && (await settings.GetAsync(ct)).AllowRegistration,
 				needsSetup,
+				demo = !needsSetup && await settings.IsOnAsync(Features.Demo, ct),
 			});
 		});
 

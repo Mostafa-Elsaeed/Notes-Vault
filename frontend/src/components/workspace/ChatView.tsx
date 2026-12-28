@@ -2,6 +2,7 @@
 
 import { ArrowUp, Copy, RotateCcw, Square, SquarePen } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
+import { Select } from "@/components/ui/Select";
 import { unavailableText, useAiStatus } from "@/lib/ai";
 import { ask, type ChatScope, type ChatTurn, clearChat, retry, stopChat, updateChat, useChat } from "@/lib/chat";
 import { useCodeColors } from "@/lib/code/useCodeColors";
@@ -116,15 +117,15 @@ export function ChatView() {
           }}
         />
         <div className="chat-composer-row">
-          <select
-            className="dropdown"
+          <Select
             aria-label="Which notes to use"
             value={chat.scope}
-            onChange={(e) => updateChat(vault.id, { scope: e.target.value as ChatScope })}
-          >
-            <option value="vault">Whole vault</option>
-            <option value="note">Open note only</option>
-          </select>
+            options={[
+              { value: "vault", label: "Whole vault" },
+              { value: "note", label: "Open note only" },
+            ]}
+            onChange={(scope: ChatScope) => updateChat(vault.id, { scope })}
+          />
           {chat.turns.length > 0 && (
             <button type="button" className="clickable-icon" aria-label="New chat" title="New chat" onClick={() => clearChat(vault.id)}>
               <SquarePen size={16} />

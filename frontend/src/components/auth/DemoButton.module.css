@@ -1,0 +1,9 @@
+.demo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.demo[data-wide="true"] {
+  align-items: stretch;
+}

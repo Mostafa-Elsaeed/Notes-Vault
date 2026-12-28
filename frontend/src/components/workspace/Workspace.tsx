@@ -16,12 +16,13 @@ import { codeToText, formatAsCode, runInEditor } from "@/components/editor/codeF
 import { editorViews } from "@/lib/plugins/editors";
 import { PluginHost } from "@/lib/plugins/PluginHost";
 import { getSettings, useSettings } from "@/lib/settings";
+import { applyTheme } from "@/lib/theme";
 import { isMarkdown, isSameOrInside, join, key, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
 import { parseLinktext } from "@/lib/vault/metadata";
 import { isPdf, isSource, parsePlace } from "@/lib/cite/place";
 import { placeBlock, quoteBlock } from "@/lib/cite/quote";
 import { currentOrder, reveal } from "@/lib/tools";
-import { addTile, allLeaves, closeTab, fromTwoPanes, joinDesks, mapLeaves, others, settle, showBeside, shown, tiled } from "@/lib/tiles";
+import { layoutKey, newLeaf, addTile, allLeaves, closeTab, fromTwoPanes, joinDesks, mapLeaves, others, settle, showBeside, shown, tiled } from "@/lib/tiles";
 import { editNote } from "@/lib/voice/jobs";
 import { BOARD_EXTENSION, isBoard, mergeBoards, parseBoard, writeBoard } from "@/lib/board/file";
 import { followVault, saveNote } from "@/lib/vault/live";
@@ -78,21 +79,11 @@ import {
   useWorkspace,
 } from "./WorkspaceContext";
 
-const newLeaf = (path: string | null = null): Leaf => ({
-  id: Math.random().toString(36).slice(2),
-  path,
-  mode: "source",
-  history: [path],
-  index: 0,
-});
-
 /** A panel is shown in the sidebar where the user has it. */
 const withPanel = (l: Layout, panel: Panel, tool: string = panel): Layout => ({ ...l, ...reveal(panel, tool) }) as Layout;
 
 /** Panels that open notes: as a drawer, they lie over the note that was opened. */
 const FINDERS: Panel[] = ["files", "search", "tags"];
-
-const layoutKey = (vaultId: string) => `notesvault.workspace.${vaultId}`;
 
 function loadLayout(vaultId: string): Layout {
   const fallback = newLeaf();
@@ -503,20 +494,20 @@ export function Workspace({
     const showPanel = (panel: Panel) => setLayout((l) => withPanel(l, panel));
 
     const commands: Command[] = [
-      { id: "file-explorer:new-file", name: "Create new note", keys: ["Mod+N", "Alt+N"], run: () => void createNote(parentOf(activeLeaf.path ?? "")) },
+      { id: "file-explorer:new-file", name: "Create new note", keys: ["Alt+N"], run: () => void createNote(parentOf(activeLeaf.path ?? "")) },
       { id: "board:new", name: "Create new whiteboard", run: () => void createBoard(parentOf(activePath() ?? "")), available: () => isOn("whiteboards", features) },
-      { id: "workspace:new-tab", name: "New tab", keys: ["Mod+T", "Alt+T"], run: () => api.newTab() },
+      { id: "workspace:new-tab", name: "New tab", keys: ["Alt+T"], run: () => api.newTab() },
       { id: "workspace:split", name: "Split view: Show two tabs or one", run: () => toggleSplit(), available: () => isOn("split", features) },
-      { id: "command-palette:open", name: "Command palette: Open command palette", keys: ["Mod+P"], opensPrompt: true, run: () => setPrompt("commands") },
-      { id: "switcher:open", name: "Quick switcher: Open quick switcher", keys: ["Mod+O"], opensPrompt: true, run: () => setPrompt("switcher") },
-      { id: "global-search:open", name: "Search: Search in all files", keys: ["Mod+Shift+F"], run: () => api.showSearch("") },
-      { id: "markdown:toggle-preview", name: "Toggle reading view", keys: ["Mod+E"], run: () => toggleMode() },
+      { id: "command-palette:open", name: "Command palette: Open command palette", keys: ["Alt+P"], opensPrompt: true, run: () => setPrompt("commands") },
+      { id: "switcher:open", name: "Quick switcher: Open quick switcher", keys: ["Alt+O"], opensPrompt: true, run: () => setPrompt("switcher") },
+      { id: "global-search:open", name: "Search: Search in all files", keys: ["Alt+Shift+F"], run: () => api.showSearch("") },
+      { id: "markdown:toggle-preview", name: "Toggle reading view", keys: ["Alt+E"], run: () => toggleMode() },
       { id: "editor:format-code", name: "Code: Format as code", run: () => runInEditor(layoutRef.current.activeId, formatAsCode, notice), available: () => activeLeaf.mode === "source" && hasNote() },
       { id: "editor:unformat-code", name: "Code: Turn a code block into normal text", run: () => runInEditor(layoutRef.current.activeId, codeToText, notice), available: () => activeLeaf.mode === "source" && hasNote() },
-      { id: "workspace:close", name: "Close current tab", keys: ["Mod+W", "Alt+W"], run: () => api.closeLeaf(layoutRef.current.activeId) },
+      { id: "workspace:close", name: "Close current tab", keys: ["Alt+W"], run: () => api.closeLeaf(layoutRef.current.activeId) },
       { id: "app:toggle-left-sidebar", name: "Toggle left sidebar", run: () => setLayout((l) => ({ ...l, leftOpen: !l.leftOpen })) },
       { id: "app:toggle-right-sidebar", name: "Toggle right sidebar", run: () => setLayout((l) => ({ ...l, rightOpen: !l.rightOpen })) },
-      { id: "app:open-settings", name: "Open settings", keys: ["Mod+,"], run: () => setSettingsOpen("editor") },
+      { id: "app:open-settings", name: "Open settings", keys: ["Alt+,"], run: () => setSettingsOpen("editor") },
       { id: "app:arrange-tools", name: "Arrange tools and panels", run: () => setSettingsOpen("tools"), available: () => isOn("arrangeTools", features) },
       { id: "github:sync", name: "GitHub: Sync now", run: () => void runGitHubSync(api), available: () => isOn("github", features) },
       { id: "peers:sync", name: "Linked servers: Sync now", run: () => void runPeerSync(api), available: () => isAdmin && isOn("peers", features) },
@@ -779,7 +770,7 @@ export function Workspace({
         showPanel("search");
       },
       notice,
-      showMenu: (event, items) => setMenu({ x: event.clientX, y: event.clientY, items }),
+      showMenu: (event, items, title) => setMenu({ x: event.clientX, y: event.clientY, items, title }),
       askText,
       askConfirm,
       openPrompt: setPrompt,
@@ -814,8 +805,7 @@ export function Workspace({
   // ---------- theme ----------
 
   useEffect(() => {
-    document.body.classList.toggle("theme-dark", settings.theme === "dark");
-    document.body.classList.toggle("theme-light", settings.theme === "light");
+    applyTheme(settings.theme);
     document.body.style.setProperty("--font-text-size", `${settings.fontSize}px`);
     document.body.style.setProperty("--interactive-accent", settings.accentColor);
     document.body.style.setProperty("--text-accent", settings.accentColor);

@@ -36,7 +36,7 @@ npm run dev                                                       # UI on http:/
 ```
 
 Open http://localhost:3000 and create an account. The first sign-in creates a "My Vault" with a welcome note.
-The frontend proxies `/api/*` to the backend (`BACKEND_URL`, default `http://localhost:5213`), so the browser
+In development, the frontend proxies `/api/*` to the backend (`BACKEND_URL`, default `http://localhost:5213`), so the browser
 only ever talks to one origin.
 
 ## Choosing the database
@@ -50,6 +50,7 @@ Configuration uses the normal ASP.NET Core sources (`appsettings.json`, environm
 | `Database:MigrateOnStartup` | `Database__MigrateOnStartup` | `true` (default): apply migrations at startup |
 | `Auth:AllowRegistration` | `Auth__AllowRegistration` | `false` to close sign-ups once your accounts exist |
 | `Auth:SecureCookie` | `Auth__SecureCookie` | `true` behind HTTPS: always mark the login cookie Secure |
+| `Features:Demo` | `Features__Demo` | demo accounts (`false`); default for the admin's switch |
 | `DataProtection:KeysPath` | `DataProtection__KeysPath` | folder that keeps login cookies valid across restarts |
 
 Each provider has its own migrations project, because SQLite and PostgreSQL generate different SQL:
@@ -173,6 +174,8 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | PUT/DELETE/POST | `/api/admin/ai/connection` · `/models` | The connection shared by all users |
 | GET | `/api/vaults/{id}/search?q=` | Search names and content |
 | GET/PUT/DELETE | `/api/vaults/{id}/github` · POST `/github/sync` | GitHub link settings / sync now |
+| GET | `/api/auth/options` | For visitors: sign-ups, setup needed, demo |
+| POST | `/api/demo` | Make a demo account and sign in to it |
 | GET/POST | `/api/setup` | First-run status / create the admin with the setup token |
 | GET | `/api/admin/stats` · `/api/admin/users` | Admin: overview, users (admin role required) |
 | PATCH/DELETE | `/api/admin/users/{id}` · POST `/password` | Admin: role, disable, delete, reset password |

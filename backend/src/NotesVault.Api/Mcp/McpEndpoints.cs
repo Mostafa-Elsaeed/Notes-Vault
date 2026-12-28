@@ -1,8 +1,7 @@
 using System.Security.Claims;
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.RateLimiting;
 using ModelContextProtocol.AspNetCore;
+using NotesVault.Api.Demo;
 using NotesVault.Api.Vaults;
 
 namespace NotesVault.Api.Mcp;
@@ -31,9 +30,7 @@ public static class McpEndpoints
 		services.AddAuthorizationBuilder()
 			.AddPolicy(KeyPolicy, p => p.AddAuthenticationSchemes(McpKeyHandler.SchemeName).RequireClaim(McpKeyHandler.VaultClaim))
 			.AddPolicy(SuggestPolicy, p => p.RequireClaim(McpKeyHandler.SuggestClaim));
-		services.Configure<RateLimiterOptions>(o => o.AddPolicy(RatePolicy, http => RateLimitPartition.GetFixedWindowLimiter(
-			http.User.FindFirstValue(McpKeyHandler.KeyClaim) ?? "",
-			_ => new FixedWindowRateLimiterOptions { PermitLimit = RequestsPerMinute, Window = TimeSpan.FromMinutes(1) })));
+		services.AddPerMinuteLimit(RatePolicy, RequestsPerMinute, http => http.User.FindFirstValue(McpKeyHandler.KeyClaim));
 		services.AddMcpServer(o =>
 			{
 				o.ServerInfo = new() { Name = "notes-vault", Title = "Quanta", Version = "1.0" };
@@ -50,7 +47,7 @@ public static class McpEndpoints
 	{
 		app.MapMcp("/api/mcp").RequireAuthorization(KeyPolicy).RequireRateLimiting(RatePolicy);
 
-		var keys = app.MapGroup("/api/mcp-keys").RequireAuthorization().WithTags("Connected AI apps");
+		var keys = app.MapGroup("/api/mcp-keys").RequireAuthorization().WithTags("Connected AI apps").NotInDemo();
 
 		keys.MapGet("/", (ClaimsPrincipal user, McpKeyService svc, CancellationToken ct) => svc.ListAsync(VaultEndpoints.UserId(user), ct));
 

@@ -4,6 +4,7 @@
 
 import { ArrowDownLeft, ArrowUpRight, KeyRound, TriangleAlert, Undo2, Link2, MoreVertical, RefreshCw, Server, Unlink } from "lucide-react";
 import { Fragment, useState } from "react";
+import { Select } from "@/components/ui/Select";
 import { api, type PeerFlow, type PeerLink } from "@/lib/api";
 import { refreshPeerLinks } from "@/lib/peerLinks";
 import { accountsText, changesText, countChanges, flowWarning, serverLabel, syncPeer } from "@/lib/peerSync";
@@ -214,33 +215,27 @@ export function PeerSettings() {
                       <div className="peer-options">
                         <label>
                           Direction
-                          <select
+                          <Select
                             aria-label={`Direction with ${link.name}`}
-                            className="dropdown"
-                            value={link.flow}
+                            value={link.flow as PeerFlow}
                             disabled={busy !== null || !enabled}
-                            onChange={(e) => void changeFlow(link, e.target.value as PeerFlow)}
-                          >
-                            <option value="both">Both ways</option>
-                            <option value="receive">{`${serverLabel(link)} → this server`}</option>
-                            <option value="send">{`This server → ${serverLabel(link)}`}</option>
-                          </select>
+                            options={[
+                              { value: "both", label: "Both ways" },
+                              { value: "receive", label: `${serverLabel(link)} → this server` },
+                              { value: "send", label: `This server → ${serverLabel(link)}` },
+                            ]}
+                            onChange={(flow) => void changeFlow(link, flow)}
+                          />
                         </label>
                         <label>
                           Sync
-                          <select
+                          <Select
                             aria-label={`Sync time with ${link.name}`}
-                            className="dropdown"
                             value={link.intervalMinutes}
                             disabled={busy !== null || !enabled}
-                            onChange={(e) => changeInterval(link, Number(e.target.value))}
-                          >
-                            {INTERVALS.map((i) => (
-                              <option key={i.value} value={i.value}>
-                                {i.label}
-                              </option>
-                            ))}
-                          </select>
+                            options={INTERVALS}
+                            onChange={(minutes) => changeInterval(link, minutes)}
+                          />
                         </label>
                       </div>
                     ) : (
@@ -322,20 +317,19 @@ export function PeerSettings() {
               />
             </Setting>
             <Setting name="Direction">
-              <select className="dropdown" aria-label="Direction" value={flow} onChange={(e) => setFlow(e.target.value as PeerFlow)}>
-                <option value="both">Both ways</option>
-                <option value="receive">Other server → this server (backup)</option>
-                <option value="send">This server → other server</option>
-              </select>
+              <Select
+                aria-label="Direction"
+                value={flow}
+                options={[
+                  { value: "both", label: "Both ways" },
+                  { value: "receive", label: "Other server → this server (backup)" },
+                  { value: "send", label: "This server → other server" },
+                ]}
+                onChange={setFlow}
+              />
             </Setting>
             <Setting name="Sync automatically">
-              <select className="dropdown" value={interval} onChange={(e) => setSyncInterval(Number(e.target.value))}>
-                {INTERVALS.map((i) => (
-                  <option key={i.value} value={i.value}>
-                    {i.label}
-                  </option>
-                ))}
-              </select>
+              <Select aria-label="Sync automatically" value={interval} options={INTERVALS} onChange={setSyncInterval} />
             </Setting>
             {formError && <p className="setting-error">{formError}</p>}
             <div className="setting-actions">

@@ -1,0 +1,59 @@
+.choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  height: auto;
+  padding: 16px;
+  border-radius: 12px;
+  text-align: left;
+  white-space: normal;
+}
+.choice:not(:disabled):hover {
+  border-color: var(--interactive-accent);
+}
+.choice svg {
+  grid-row: 1 / 3;
+  margin-top: 1px;
+  color: var(--text-accent);
+}
+.choice span {
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.steps {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.steps b {
+  color: var(--text-normal);
+}
+.direction {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.direction button {
+  height: 44px;
+  border-radius: var(--radius-m);
+  font-weight: 400;
+}
+.vaults {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 200px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.vaults li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

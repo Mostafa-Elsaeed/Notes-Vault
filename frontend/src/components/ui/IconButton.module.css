@@ -1,0 +1,20 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-m);
+  color: var(--text-muted);
+}
+.button:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+}

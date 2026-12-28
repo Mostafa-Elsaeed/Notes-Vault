@@ -68,17 +68,18 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
   const canPdf = () => isOn("pdfExport") && hasFile() && (isBoard(path()) || isPdf(path()));
   const size = (by: number) => updateSettings({ fontSize: Math.min(30, Math.max(10, getSettings().fontSize + by)) });
 
+  // Alt, so that the browser keeps its own keys with Ctrl. Bold and italic are the same in every editor.
   return [
     write("bold", "Bold", (v) => toggleMark(v, "**"), ["Mod+B"]),
     write("italic", "Italic", (v) => toggleMark(v, "*"), ["Mod+I"]),
-    write("strike", "Strikethrough", (v) => toggleMark(v, "~~"), ["Mod+Shift+X"]),
-    write("highlight", "Highlight", (v) => toggleMark(v, "=="), ["Mod+Shift+H"]),
-    write("code", "Code within a line", (v) => toggleMark(v, "`"), ["Mod+`"]),
-    write("link", "Link", insertLink, ["Mod+K"]),
-    write("task", "Task, done or open", toggleTask, ["Mod+L"]),
-    write("bullets", "Bullet list", (v) => toggleList(v, "bullet"), ["Mod+Shift+8"]),
-    write("numbers", "Numbered list", (v) => toggleList(v, "number"), ["Mod+Shift+7"]),
-    write("quote", "Quote", toggleQuote, ["Mod+Shift+9"]),
+    write("strike", "Strikethrough", (v) => toggleMark(v, "~~"), ["Alt+Shift+X"]),
+    write("highlight", "Highlight", (v) => toggleMark(v, "=="), ["Alt+M"]),
+    write("code", "Code within a line", (v) => toggleMark(v, "`"), ["Alt+C"]),
+    write("link", "Link", insertLink, ["Alt+U"]),
+    write("task", "Task, done or open", toggleTask, ["Alt+X"]),
+    write("bullets", "Bullet list", (v) => toggleList(v, "bullet"), ["Alt+."]),
+    write("numbers", "Numbered list", (v) => toggleList(v, "number"), ["Alt+Shift+."]),
+    write("quote", "Quote", toggleQuote, ["Alt+'"]),
     ...[1, 2, 3, 4, 5, 6].map((n) => write(`heading-${n}`, `Heading ${n}`, (v) => setHeading(v, n), [`Mod+Alt+${n}`])),
     write("heading-0", "No heading", (v) => setHeading(v, 0), ["Mod+Alt+0"]),
 
@@ -121,7 +122,7 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     ...PAGES.map(([section, name]) => ({
       id: `settings:${section}`,
       name: `Settings: ${name}`,
-      keys: section === "shortcuts" ? ["Mod+/"] : undefined,
+      keys: section === "shortcuts" ? ["Alt+Shift+,"] : undefined,
       available: () => section !== "shortcuts" || isOn("shortcuts"),
       run: () => ws.openSettings(section),
     })),

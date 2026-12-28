@@ -1,0 +1,56 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field label {
+  color: var(--text-normal);
+  font-size: 13px;
+  font-weight: 600;
+}
+.box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.icon {
+  position: absolute;
+  left: 13px;
+  display: flex;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-m);
+  /* Smaller, and iPhones zoom in when a field is tapped. */
+  font-size: 16px;
+}
+.input[data-icon="true"] {
+  padding-left: 42px;
+}
+.input[data-end="true"] {
+  padding-right: 48px;
+}
+.input::placeholder {
+  color: var(--text-faint);
+}
+.input[aria-invalid="true"] {
+  border-color: var(--text-error);
+}
+.end {
+  position: absolute;
+  right: 2px;
+  display: flex;
+}
+.hint,
+.error {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.error {
+  color: var(--text-error);
+}

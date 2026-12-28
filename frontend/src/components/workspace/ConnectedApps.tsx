@@ -2,6 +2,7 @@
 
 import { Bot, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Select } from "@/components/ui/Select";
 import { api, type McpKey, type SuggestionReview } from "@/lib/api";
 import { copyText } from "@/lib/shares";
 import { refreshSuggestions, useSuggestions } from "@/lib/suggestions";
@@ -185,13 +186,7 @@ export function ConnectedAppsSettings() {
             </label>
             <label className="gh-field">
               <span>Vault</span>
-              <select className="dropdown" value={vaultId} onChange={(e) => setVaultId(e.target.value)}>
-                {ws.vaults.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                  </option>
-                ))}
-              </select>
+              <Select aria-label="Vault" value={vaultId} options={ws.vaults.map((v) => ({ value: v.id, label: v.name }))} onChange={setVaultId} />
             </label>
           </div>
           <label className="admin-checkbox">

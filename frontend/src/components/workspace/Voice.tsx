@@ -4,6 +4,7 @@
 
 import { AudioLines, Check, CircleAlert, LoaderCircle, Mic, Pause, Play, RotateCcw, Square, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Select } from "@/components/ui/Select";
 import { api, type VoiceJob } from "@/lib/api";
 import { useAiStatus } from "@/lib/ai";
 import { updateSettings, useSettings, type VoiceSettings, type VoiceTarget } from "@/lib/settings";
@@ -272,22 +273,27 @@ function SaveCard({ item }: { item: Pending }) {
       </div>
       <label className="voice-field">
         <span>Put the text in</span>
-        <select className="dropdown" value={target} disabled={!!step} onChange={(e) => change({ target: e.target.value as VoiceTarget })}>
-          <option value="today">Today&apos;s note</option>
-          {open && <option value="open">{`Open note: ${stem(open)}`}</option>}
-          <option value="new">New note</option>
-        </select>
+        <Select
+          aria-label="Put the text in"
+          value={target}
+          disabled={!!step}
+          options={[
+            { value: "today", label: "Today's note" },
+            ...(open ? [{ value: "open" as const, label: `Open note: ${stem(open)}` }] : []),
+            { value: "new", label: "New note" },
+          ]}
+          onChange={(to) => change({ target: to })}
+        />
       </label>
       <label className="voice-field">
         <span>Language</span>
-        <select className="dropdown" value={voice.language} disabled={!!step} onChange={(e) => change({ language: e.target.value })}>
-          <option value="">Detect</option>
-          {LANGUAGES.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
+        <Select
+          aria-label="Language"
+          value={voice.language}
+          disabled={!!step}
+          options={[{ value: "", label: "Detect" }, ...LANGUAGES.map(([id, name]) => ({ value: id as string, label: name }))]}
+          onChange={(language) => change({ language })}
+        />
       </label>
       <div className="voice-field">
         <span>Label the speakers</span>
@@ -454,13 +460,7 @@ export function AdminVoiceSettings() {
             <Toggle value={data.enabled} onChange={(enabled) => save({ enabled })} />
           </Setting>
           <Setting name="Speech model" description={model?.description}>
-            <select className="dropdown" aria-label="Speech model" value={data.model} onChange={(e) => save({ model: e.target.value })}>
-              {data.models.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name} ({formatBytes(m.bytes)})
-                </option>
-              ))}
-            </select>
+            <Select aria-label="Speech model" value={data.model} options={data.models.map((m) => ({ value: m.id, label: m.name, note: formatBytes(m.bytes) }))} onChange={(id) => save({ model: id })} />
           </Setting>
           {model && !model.downloaded && (
             <p className="setting-item-description">

@@ -56,6 +56,9 @@ export function useShareLoader(vault: VaultStore) {
 export const shareAround = (shares: NoteShare[], path: string) =>
   shares.find((s) => s.isFolder && key(s.path) !== key(path) && isSameOrInside(path, s.path));
 
+/** The token in the address of a shared page, /s/<token> */
+export const tokenIn = (pathname: string) => pathname.split("/")[2] ?? "";
+
 export const shareUrl = (share: NoteShare) => `${location.origin}/s/${share.token}`;
 
 /** Copies text; also works on plain-HTTP servers, where browsers do not offer the clipboard API. */

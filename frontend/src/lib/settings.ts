@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { Paper } from "@/lib/board/file";
 import type { FingerMode } from "@/lib/board/fingers";
 import type { Shortcuts } from "@/lib/shortcuts";
+import type { Theme } from "@/lib/theme";
 import type { ToolOrder } from "@/lib/tools";
 
 /** Which sidebar the AI chat is in. */
@@ -35,7 +36,7 @@ export interface BoardSettings {
 }
 
 export interface AppSettings {
-  theme: "dark" | "light";
+  theme: Theme;
   livePreview: boolean;
   readableLineLength: boolean;
   fontSize: number;

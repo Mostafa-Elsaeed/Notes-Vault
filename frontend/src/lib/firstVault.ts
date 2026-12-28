@@ -1,13 +1,16 @@
 import { api, ApiError, type VaultInfo } from "@/lib/api";
+import { layoutKey, newLeaf } from "@/lib/tiles";
 
+const WELCOME_NOTE = "Welcome.md";
 const WELCOME = `# Welcome to Quanta
 
 This is your new vault. Notes are stored in the server's database, one vault per user.
 
 ## Things to try
-- Press **Ctrl + N** to create a note and **Ctrl + O** to jump between notes.
+- Press **Alt + N** to create a note and **Alt + O** to jump between notes.
 - Link notes with [[Second note]]: clicking an unresolved link creates the note.
-- Press **Ctrl + P** for the command palette and **Ctrl + E** to toggle reading view.
+- Press **Alt + P** for the command palette and **Alt + E** to toggle reading view.
+- Hold **Alt** to see all shortcuts.
 - Add #tags, ==highlights== and tasks:
   - [ ] Write my first note
   - [x] Open this vault
@@ -15,6 +18,13 @@ This is your new vault. Notes are stored in the server's database, one vault per
 > [!tip] Live preview
 > Markdown syntax is hidden except on the line you are editing.
 `;
+
+/** Shows the welcome note instead of an empty tab when a vault is opened on this device for the first time. */
+export function openWelcome(vaultId: string) {
+  if (localStorage.getItem(layoutKey(vaultId))) return;
+  const leaf = newLeaf(WELCOME_NOTE);
+  localStorage.setItem(layoutKey(vaultId), JSON.stringify({ leaves: [leaf], activeId: leaf.id }));
+}
 
 /**
  * Loads the user's vaults, creating a first vault on first sign-in. Shared across calls so a double-run effect
@@ -27,7 +37,8 @@ export function loadVaults() {
     if (vaults.length > 0) return vaults;
     try {
       const vault = await api.vaults.create("My Vault");
-      await api.files.write(vault.id, "Welcome.md", WELCOME);
+      await api.files.write(vault.id, WELCOME_NOTE, WELCOME);
+      openWelcome(vault.id);
       return [vault];
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) return api.vaults.list();

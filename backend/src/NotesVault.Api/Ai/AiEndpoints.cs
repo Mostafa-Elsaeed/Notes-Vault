@@ -2,9 +2,8 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.RateLimiting;
 using NotesVault.Api.Admin;
+using NotesVault.Api.Demo;
 using NotesVault.Api.Vaults;
 
 namespace NotesVault.Api.Ai;
@@ -34,15 +33,13 @@ public static class AiEndpoints
 			});
 		services.AddScoped<AiService>();
 		services.AddSingleton<AiClient>();
-		services.Configure<RateLimiterOptions>(o => o.AddPolicy(RunPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
-			http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "",
-			_ => new FixedWindowRateLimiterOptions { PermitLimit = RunsPerMinute, Window = TimeSpan.FromMinutes(1) })));
+		services.AddPerMinuteLimit(RunPolicy, RunsPerMinute);
 		return services;
 	}
 
 	public static IEndpointRouteBuilder MapAiEndpoints(this IEndpointRouteBuilder app)
 	{
-		var ai = app.MapGroup("/api/ai").RequireAuthorization().WithTags("AI");
+		var ai = app.MapGroup("/api/ai").RequireAuthorization().WithTags("AI").NotInDemo();
 
 		ai.MapGet("/", (ClaimsPrincipal user, AiService svc, CancellationToken ct) => svc.GetStatusAsync(VaultEndpoints.UserId(user), ct));
 

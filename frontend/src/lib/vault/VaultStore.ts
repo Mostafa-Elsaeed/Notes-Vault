@@ -116,6 +116,8 @@ export class VaultStore extends Events {
     const notes = entries.filter((e) => e.kind === "file" && isMarkdown(e.path) && !isHidden(e.path));
     await runLimited(notes, 6, async (e) => {
       const { content } = await this.fetchText(e.path);
+      // Saved, renamed or deleted here while it was loading: this text is old already.
+      if (this.getEntry(e.path)?.version !== e.version) return;
       this.contents.set(key(e.path), content);
       this.metadata.set(key(e.path), parseMetadata(content));
     });
@@ -446,9 +448,7 @@ export class VaultStore extends Events {
     this.keyFor(path); // throws while it is locked
     const cached = this.contents.get(key(path));
     if (cached !== undefined) return cached;
-    const file = await this.fetchText(path);
-    this.contents.set(key(path), file.content);
-    return file.content;
+    return this.refresh(path);
   }
 
   /** Gets the text from the server, in case another device has changed it. Save pending changes first. */

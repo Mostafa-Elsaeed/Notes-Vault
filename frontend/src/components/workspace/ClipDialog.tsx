@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { SuggestInput } from "@/components/ui/Select";
 import { api } from "@/lib/api";
 import type { Article } from "@/lib/clip/article";
 import { clipFolders, saveClip, savePage } from "@/lib/clip/save";
@@ -153,12 +154,7 @@ export function ClipDialog({ onClose }: { onClose: () => void }) {
             </label>
             <label className="gh-field">
               <span>Folder</span>
-              <input list="clip-folders" value={folder} placeholder="Top of the vault" onChange={(e) => setFolder(e.target.value)} />
-              <datalist id="clip-folders">
-                {folders.map((f) => (
-                  <option key={f} value={f} />
-                ))}
-              </datalist>
+              <SuggestInput suggestions={folders} value={folder} placeholder="Top of the vault" onChange={(e) => setFolder(e.target.value)} />
             </label>
           </div>
           {as === "article" && count > 0 && (

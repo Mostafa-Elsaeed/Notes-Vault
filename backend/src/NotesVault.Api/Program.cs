@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.DataProtection;
+using NotesVault.Api.Demo;
 using NotesVault.Api;
 using NotesVault.Api.Admin;
 using NotesVault.Api.Ai;
@@ -43,6 +44,9 @@ builder.Services.AddWebClipper();
 builder.Services.AddVoiceNotes();
 builder.Services.AddLiveUpdates();
 builder.Services.AddHandwriting();
+builder.Services.AddDemo();
+builder.Services.AddWebApp();
+builder.Services.AddRateLimiter(o => o.RejectionStatusCode = StatusCodes.Status429TooManyRequests);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<VaultExceptionHandler>();
 
@@ -56,6 +60,7 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseWebApp();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -80,6 +85,7 @@ app.MapWebClipper();
 app.MapVoiceNotes();
 app.MapLiveUpdates();
 app.MapHandwriting();
+app.MapDemo();
 
 await app.MigrateNotesDatabaseAsync();
 await app.InitializeSetupAsync();

@@ -12,6 +12,7 @@ services:
     environment:
       Auth__AllowRegistration: ${ALLOW_REGISTRATION:-false}
       Auth__SecureCookie: "true"
+      Features__Demo: ${DEMO_ACCOUNTS:-true}
     volumes:
       - quanta-dev-data:/data
 

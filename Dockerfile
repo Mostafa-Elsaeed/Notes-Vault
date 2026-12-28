@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 #
 # One image with both parts of Quanta:
-#   - the ASP.NET Core API, listening only inside the container on 127.0.0.1:5213
-#   - the Next.js server on port 3000, which serves the UI and proxies /api to the API
+#   - the ASP.NET Core server on port 3000, with the API under /api
+#   - the web app, which Next.js turns into plain files for that server to send. Node.js is only needed to build it.
 # Data (SQLite database, login cookie keys) lives in /data.
 
 # ---------- API ----------
@@ -22,26 +22,14 @@ WORKDIR /src
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
-# Rewrites are baked in at build time: point /api at the API inside the container.
-ENV BACKEND_URL=http://127.0.0.1:5213 \
-    NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
-
-FROM node:26-trixie-slim AS node-runtime
 
 # ---------- runtime ----------
 FROM mcr.microsoft.com/dotnet/aspnet:11.0
-# Node.js 26 links against libatomic, which the .NET base image does not ship.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends libatomic1 util-linux \
-    && rm -rf /var/lib/apt/lists/*
-COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
-
 WORKDIR /app
-COPY --from=api-build /out ./api
-COPY --from=web-build /src/.next/standalone ./web
-COPY --from=web-build /src/.next/static ./web/.next/static
-COPY --from=web-build /src/public ./web/public
+COPY --from=api-build /out ./
+COPY --from=web-build /src/out ./wwwroot
 COPY docker/entrypoint.sh /entrypoint.sh
 
 RUN chmod +x /entrypoint.sh \
@@ -54,16 +42,14 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
     DataProtection__KeysPath=/data/keys \
     Voice__Path=/data/voice \
     Auth__AllowRegistration=true \
-    NODE_ENV=production \
-    NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000
 
-# The entrypoint starts as root only to fix the owner of /data, then runs both servers as "app", the
+# The entrypoint starts as root only to fix the owner of /data, then runs the server as "app", the
 # unprivileged user that ships with the .NET images (setpriv comes from util-linux).
 VOLUME ["/data"]
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD ["/entrypoint.sh", "health"]
 
 ENTRYPOINT ["/entrypoint.sh"]

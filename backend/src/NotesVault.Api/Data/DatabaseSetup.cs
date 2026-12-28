@@ -1,3 +1,4 @@
+using NotesVault.Api.Demo;
 using NotesVault.Api.Live;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
@@ -36,7 +37,7 @@ public static class DatabaseSetup
 
 		services.AddDbContext<NotesDbContext>((provided, options) =>
 		{
-			options.AddInterceptors(provided.GetRequiredService<VaultFeedInterceptor>());
+			options.AddInterceptors(provided.GetRequiredService<VaultFeedInterceptor>(), provided.GetRequiredService<DemoLimitInterceptor>());
 			switch (provider)
 			{
 				case DatabaseProvider.Sqlite:

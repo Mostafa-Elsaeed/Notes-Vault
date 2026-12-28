@@ -115,35 +115,24 @@ public static class PeerEndpoints
 
 /// <summary>Every few seconds, asks linked servers for news and syncs each outgoing link whose interval has passed.</summary>
 public class PeerSyncScheduler(IServiceScopeFactory scopes, IConfiguration config, TimeProvider time,
-	ILogger<PeerSyncScheduler> logger) : BackgroundService
+	ILogger<PeerSyncScheduler> logger) : PeriodicWorker(time, logger)
 {
-	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+	private DateTimeOffset _purged = DateTimeOffset.MinValue;
+
+	protected override TimeSpan Interval => TimeSpan.FromSeconds(20);
+
+	protected override bool Enabled => config.GetValue("Peers:BackgroundSync", true);
+
+	protected override async Task RunOnceAsync(CancellationToken ct)
 	{
-		if (!config.GetValue("Peers:BackgroundSync", true))
+		if (Time.GetUtcNow() - _purged > TimeSpan.FromHours(1))
 		{
-			return;
+			_purged = Time.GetUtcNow();
+			await using var scope = scopes.CreateAsyncScope();
+			await scope.ServiceProvider.GetRequiredService<KeptFileService>().PurgeAsync(ct);
 		}
 
-		var purged = DateTimeOffset.MinValue;
-		using var timer = new PeriodicTimer(TimeSpan.FromSeconds(20), time);
-		while (await timer.WaitForNextTickAsync(stoppingToken))
-		{
-			try
-			{
-				if (time.GetUtcNow() - purged > TimeSpan.FromHours(1))
-				{
-					purged = time.GetUtcNow();
-					await using var scope = scopes.CreateAsyncScope();
-					await scope.ServiceProvider.GetRequiredService<KeptFileService>().PurgeAsync(stoppingToken);
-				}
-
-				await RunDueSyncsAsync(stoppingToken);
-			}
-			catch (Exception e) when (e is not OperationCanceledException)
-			{
-				logger.LogError(e, "Scheduled server sync failed");
-			}
-		}
+		await RunDueSyncsAsync(ct);
 	}
 
 	private async Task RunDueSyncsAsync(CancellationToken ct)
@@ -157,7 +146,7 @@ public class PeerSyncScheduler(IServiceScopeFactory scopes, IConfiguration confi
 			}
 
 			var db = scope.ServiceProvider.GetRequiredService<NotesDbContext>();
-			var now = time.GetUtcNow().UtcDateTime;
+			var now = Time.GetUtcNow().UtcDateTime;
 			var links = await db.PeerLinks.AsNoTracking()
 				.Where(l => l.Direction == PeerDirection.Outgoing)
 				.Select(l => new { l.Id, l.IntervalMinutes, l.LastSyncAt })

@@ -1,0 +1,26 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: color-mix(in srgb, var(--background-primary) 86%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 1160px;
+  min-height: 64px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+.home {
+  border-radius: var(--radius-m);
+  text-decoration: none;
+}
+@media (max-width: 700px) {
+  .row {
+    padding: 0 16px;
+  }
+}

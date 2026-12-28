@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { SharedNote } from "./SharedNote";
 
 export const metadata: Metadata = {
@@ -10,10 +9,7 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
+/** One page for every link: the server sends it for /s/<token>, and the browser reads the token from the address. */
 export default function SharedNotePage() {
-  return (
-    <Suspense fallback={<div className="app-loading">Loading…</div>}>
-      <SharedNote />
-    </Suspense>
-  );
+  return <SharedNote />;
 }

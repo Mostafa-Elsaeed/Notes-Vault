@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NotesVault.Api.Admin;
+using NotesVault.Api.Demo;
 using NotesVault.Api.Vaults;
 using NotesVault.Data;
 
@@ -19,7 +20,7 @@ public static class GitHubEndpoints
 
 	public static IEndpointRouteBuilder MapGitHubEndpoints(this IEndpointRouteBuilder app)
 	{
-		var github = app.MapGroup("/api/vaults/{vaultId:guid}/github").RequireAuthorization().WithTags("GitHub sync");
+		var github = app.MapGroup("/api/vaults/{vaultId:guid}/github").RequireAuthorization().WithTags("GitHub sync").NotInDemo();
 
 		github.MapGet("/", (Guid vaultId, ClaimsPrincipal user, GitHubSyncService svc, CancellationToken ct) =>
 			svc.GetLinkAsync(VaultEndpoints.UserId(user), vaultId, ct));
@@ -42,30 +43,13 @@ public static class GitHubEndpoints
 
 /// <summary>Runs the automatic syncs: every minute, each linked vault whose interval has passed is synced.</summary>
 public class GitHubSyncScheduler(IServiceScopeFactory scopes, IConfiguration config, TimeProvider time,
-	ILogger<GitHubSyncScheduler> logger) : BackgroundService
+	ILogger<GitHubSyncScheduler> logger) : PeriodicWorker(time, logger)
 {
-	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-	{
-		if (!config.GetValue("GitHub:BackgroundSync", true))
-		{
-			return;
-		}
+	protected override TimeSpan Interval => TimeSpan.FromMinutes(1);
 
-		using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), time);
-		while (await timer.WaitForNextTickAsync(stoppingToken))
-		{
-			try
-			{
-				await RunDueSyncsAsync(stoppingToken);
-			}
-			catch (Exception e) when (e is not OperationCanceledException)
-			{
-				logger.LogError(e, "Scheduled GitHub sync failed");
-			}
-		}
-	}
+	protected override bool Enabled => config.GetValue("GitHub:BackgroundSync", true);
 
-	private async Task RunDueSyncsAsync(CancellationToken ct)
+	protected override async Task RunOnceAsync(CancellationToken ct)
 	{
 		List<Guid> due;
 		await using (var scope = scopes.CreateAsyncScope())
@@ -76,7 +60,7 @@ public class GitHubSyncScheduler(IServiceScopeFactory scopes, IConfiguration con
 			}
 
 			var db = scope.ServiceProvider.GetRequiredService<NotesDbContext>();
-			var now = time.GetUtcNow().UtcDateTime;
+			var now = Time.GetUtcNow().UtcDateTime;
 			var links = await db.GitHubLinks.AsNoTracking()
 				.Where(l => l.IntervalMinutes > 0)
 				.Select(l => new { l.VaultId, l.IntervalMinutes, l.LastSyncAt })

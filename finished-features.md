@@ -8,12 +8,21 @@ What is still to come is in [future-features.md](future-features.md).
 ## Accounts and security
 
 - Register (the password is typed twice), sign in and sign out with an HttpOnly, SameSite=Strict cookie. The cookie can be HTTPS-only.
+- "Keep me signed in on this device" can be switched off; the session then ends with the browser. A new password shows which rules it already meets.
 - The admin can close sign-ups.
 - Each user can have several vaults. Every query is limited to the signed-in owner, so another user's vault answers 404.
 - **Order of the vaults:** drag them in the menu with the vault's name (hold with a finger or pen), or press Shift+↑/↓. Saved in the account, so it is the
   same on every device and on linked servers. New vaults come last. Belongs to the switch "Arrange tools".
 - Disabled accounts are signed out within about a minute.
 - Attachments are served with a sandbox Content-Security-Policy.
+
+## Demo accounts
+
+- **Demo accounts** (off at first): "Try the demo" on the sign-in page opens an account of the visitor's own at once, with a vault of
+  examples: books with covers, projects, meetings, study notes and a whiteboard. It is deleted after 24 hours.
+- A demo has room for 20 MB and 500 files. AI, voice notes, clipper, sharing, plugins, connected apps and GitHub do not work in it, and it is not
+  synced to linked servers. At most 100 at a time and 20 new ones per minute.
+- They have a switch in the server settings and an environment variable (`DEMO_ACCOUNTS`). The overview counts demos apart from users.
 
 ## First run and admin panel
 
@@ -26,10 +35,10 @@ What is still to come is in [future-features.md](future-features.md).
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
-- **Server settings**: allow sign-ups, and a switch for each of 24 features, for everyone on the server: supertags, version
+- **Server settings**: allow sign-ups, and a switch for each of 25 features, for everyone on the server: supertags, version
   history, split view, tiles and workspaces, arranging tools, own keyboard shortcuts, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
   save as PDF, search in handwriting, AI, AI chat, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
-  public sharing and community plugins.
+  public sharing, community plugins, and demo accounts.
 - Turning a feature off hides it and never deletes anything: boards, keys, links and fields are there when it is turned on
   again, and locked folders can still be opened. Other open devices follow when they are looked at again.
 - **Linked servers**: server-to-server sync (see below).
@@ -48,15 +57,18 @@ What is still to come is in [future-features.md](future-features.md).
   forward. Saved per device and vault.
 - Dark and light themes and an accent colour.
 - File explorer: drag and drop, context menus, rename and move folders with everything inside them.
+- **Menus and select boxes** have one design in both themes. On a phone they open as a sheet at the bottom. With the keyboard: ↑ ↓, Home, End, Enter,
+  Escape, or the first letters of a line.
 - **Long-press menu** for fingers and pens on files and folders (right-click with a mouse): open in a new tab, share,
   version history, download, rename, copy, move to another folder, delete.
-- Quick switcher (Ctrl+O) and command palette (Ctrl+P).
-- **Own keyboard shortcuts:** Settings → Keyboard shortcuts (Ctrl+/) lists every command, also those of plugins, with its keys. Add, remove or reset
+- Quick switcher (Alt+O) and command palette (Alt+P). Shortcuts use Alt, so that Ctrl keys such as Ctrl+P and Ctrl+L stay with the browser.
+- **Own keyboard shortcuts:** Settings → Keyboard shortcuts (Alt+Shift+,) lists every command, also those of plugins, with its keys. Add, remove or reset
   keys, search by name or by pressing keys. Keys that another command has are only taken after asking; keys for typing, copying and those that browsers
   keep are refused. Works in every keyboard language. Saved per device. Whiteboards and text editing also have fixed keys of their own.
 - **Cheat sheet:** hold Alt for half a second to see all shortcuts with their current keys, until you let go. Pale ones do nothing at that moment. Can be
   turned off in Settings → Keyboard shortcuts.
-- Commands for writing: bold (Ctrl+B), italic (Ctrl+I), strikethrough, highlight, code, link (Ctrl+K), task (Ctrl+L), lists, quote, headings
+- Commands for writing: bold (Ctrl+B), italic (Ctrl+I), strikethrough (Alt+Shift+X), highlight (Alt+M), code (Alt+C), link (Alt+U),
+  task (Alt+X), bullet list (Alt+.), numbered list (Alt+Shift+.), quote (Alt+'), headings
   (Ctrl+Alt+1 to 6). Also for tabs (Alt+N, Alt+T, Alt+W, Alt+[ and ]), files, text size, vaults and the pages of the settings.
 
 ## Name and look

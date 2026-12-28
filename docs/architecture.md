@@ -13,7 +13,7 @@ How the parts fit together and where to find them. Rules are in [CLAUDE.md](../C
 ## The big picture
 
 ```
-Browser / Android WebView ── Next.js :3000 ──/api/*──> ASP.NET Core 127.0.0.1:5213 ──> SQLite or PostgreSQL
+Browser / Android WebView ──> ASP.NET Core :3000 (web app as plain files, API under /api) ──> SQLite or PostgreSQL
         │                                                      ├─ background: GitHub sync, server sync, voice worker
         └─ VaultStore: the whole tree and all Markdown         └─ separate process: Whisper transcription
            of the open vault in memory
@@ -22,7 +22,9 @@ Browser / Android WebView ── Next.js :3000 ──/api/*──> ASP.NET Core 
 - The browser talks to one origin only, so the login cookie can be `SameSite=Strict` and no CORS is needed.
 - **Everything is a file in a vault**: notes, whiteboards (`.excalidraw`), ink on PDFs (`Paper.pdf.ink`), plugins, settings (`.obsidian/`),
   supertag fields (`.obsidian/supertags.json`), folder locks (`.locked.json`). So sync, history and live updates work for new kinds of content by themselves.
-- Both processes run in one container (`docker/entrypoint.sh`); if one stops, the container stops.
+- The image has no Node.js. Next.js only builds the web app (`output: "export"`), and `WebApp.cs` sends the files. So pages cannot run code on
+  a server: no route handlers, no server functions, no `cookies()`. A page with a variable part in its address, like `/s/<token>`, needs a line in
+  `WebApp.cs` and in the rewrites of `next.config.ts`, which stand in for it during development.
 
 ## Feature map
 
@@ -30,7 +32,8 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 
 | Feature (switch) | Backend | Frontend | Relies on |
 | --- | --- | --- | --- |
-| Accounts, setup, admin | `Auth/`, `Admin/` | `app/login`, `app/setup`, `ws/AdminSettings` | ASP.NET Core Identity |
+| Accounts, setup, admin | `Auth/`, `Admin/` | `components/auth/`, `components/Home`, `ws/AdminSettings` | ASP.NET Core Identity |
+| Demo accounts (`demo`) | `Demo/` (its vault in `Demo/Sample/`) | `auth/DemoButton`, `components/DemoBanner`, `lib/visitor` | `NotInDemo()` on every feature that costs money or reaches others |
 | Files, folders, search | `Vaults/VaultService` | `lib/vault/VaultStore`, `ws/FileExplorer`, `ws/Sidebars` | |
 | Version history (`history`) | `Vaults/VaultService` | `ws/TimeTravel`, `lib/diff` | |
 | Editor, reading view | | `components/editor/`, `ws/NoteView`, `lib/markdown` | CodeMirror, marked |
@@ -48,12 +51,16 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Handwriting search (`handwritingSearch`) | `Handwriting/` | `lib/handwriting/` | AI with pictures, boards, ink |
 | Connected AI apps (`mcp`) | `Mcp/` | `ws/ConnectedApps`, `lib/suggestions` | Vault search, diff review |
 | Voice notes (`voice`) | `Voice/` | `lib/voice/`, `ws/Voice` | AI for summaries |
-| Public sharing (`sharing`) | `Sharing/` | `app/s/[token]`, `ws/Sharing`, `lib/publicVault` | `lib/markdown` |
+| Public sharing (`sharing`) | `Sharing/` | `app/s`, `ws/Sharing`, `lib/publicVault` | `lib/markdown` |
 | Live updates (`live`) | `Live/` | `lib/vault/live`, `lib/merge` | `SaveChanges` interceptor |
 | Community plugins (`plugins`) | `Plugins/` (download only) | `lib/plugins/`, `ws/plugins` | |
 | GitHub sync (`github`) | `GitHub/` | `lib/githubSync`, `ws/GitHubSettings` | |
-| Linked servers (`peers`) | `Peers/` | `lib/peerSync`, `lib/peerLinks`, `ws/PeerSettings`, `ws/PeerButton`, `ws/KeptFiles`, `app/setup/LinkSetup` | Sync stamps, tombstones |
+| Linked servers (`peers`) | `Peers/` | `lib/peerSync`, `lib/peerLinks`, `ws/PeerSettings`, `ws/PeerButton`, `ws/KeptFiles`, `auth/LinkSetup` | Sync stamps, tombstones |
 | Android app | | `lib/androidApp` | `android/`: sign-in, fingerprint, downloads |
+
+**Parts to use again:** `components/ui/` has the building blocks without knowledge of the app (buttons, fields, lists to choose from), each with its
+styles beside it (`Button.tsx`, `Button.module.css`). `components/site/` is the frame of the pages before signing in, `components/auth/` their forms.
+Backend: `PeriodicWorker` for work at an interval, `AddPerMinuteLimit` for limits, `RequireFeature` and `NotInDemo` for endpoints.
 
 ## How a change travels
 

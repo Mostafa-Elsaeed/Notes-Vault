@@ -1,7 +1,7 @@
 "use client";
 
 import { LayoutList, Star } from "lucide-react";
-import { useId } from "react";
+import { Select, SuggestInput } from "@/components/ui/Select";
 import { dayOf, onDay, setProperty, textOf, type Value, valueOf } from "@/lib/supertags/properties";
 import { type Field, hasTag } from "@/lib/supertags/schema";
 import { useSupertags } from "@/lib/supertags/store";
@@ -24,9 +24,6 @@ export async function setField({ vault, saves, notice }: Pick<Workspace, "vault"
 
 /** Where the value of a field is typed or chosen. Text counts when the cursor leaves it, or with Enter. */
 export function FieldInput({ field, value, onChange, label }: { field: Field; value: Value; onChange: (value: Value) => void; label: string }) {
-  const { vault } = useWorkspace();
-  const list = useId();
-
   if (field.type === "checkbox") return <input type="checkbox" className="field-check" aria-label={label} checked={value === true} onChange={(e) => onChange(e.target.checked)} />;
 
   if (field.type === "rating") {
@@ -49,12 +46,13 @@ export function FieldInput({ field, value, onChange, label }: { field: Field; va
     const known = options.find((o) => o.toLowerCase() === text.toLowerCase());
     if (text && !known) options.push(text);
     return (
-      <select className={text ? "" : "is-empty"} aria-label={label} value={known ?? text} onChange={(e) => onChange(e.target.value || null)}>
-        <option value="">Empty</option>
-        {options.map((o) => (
-          <option key={o}>{o}</option>
-        ))}
-      </select>
+      <Select
+        className={text ? "" : "is-empty"}
+        aria-label={label}
+        value={known ?? text}
+        options={[{ value: "", label: "Empty" }, ...options.map((o) => ({ value: o, label: o }))]}
+        onChange={(o) => onChange(o || null)}
+      />
     );
   }
 
@@ -68,37 +66,27 @@ export function FieldInput({ field, value, onChange, label }: { field: Field; va
     return typed.trim() || null;
   };
   const picture = field.type === "image";
-  return (
-    <>
-      <input
-        // Shows what another device or the editor has changed.
-        key={text}
-        dir="auto"
-        aria-label={label}
-        defaultValue={text}
-        inputMode={field.type === "number" ? "decimal" : undefined}
-        placeholder={field.type === "list" ? "Empty (a, b, c)" : picture ? "Empty (picture or address)" : "Empty"}
-        list={picture ? list : undefined}
-        spellCheck={false}
-        onBlur={(e) => e.target.value !== text && onChange(read(e.target.value))}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") e.currentTarget.value = text;
-          if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
-        }}
-      />
-      {picture && (
-        <datalist id={list}>
-          {vault
-            .getFiles()
-            .filter((f) => isImage(f.path))
-            .slice(0, 300)
-            .map((f) => (
-              <option key={f.path} value={`[[${vault.linkText(f.path, "")}]]`} />
-            ))}
-        </datalist>
-      )}
-    </>
-  );
+  const props = {
+    dir: "auto",
+    "aria-label": label,
+    defaultValue: text,
+    placeholder: field.type === "list" ? "Empty (a, b, c)" : picture ? "Empty (picture or address)" : "Empty",
+    spellCheck: false,
+    onBlur: (e: React.FocusEvent<HTMLInputElement>) => e.target.value !== text && onChange(read(e.target.value)),
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === "Escape") e.currentTarget.value = text;
+      if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+    },
+  };
+  // The key shows what another device or the editor has changed.
+  return picture ? <PictureInput key={text} {...props} /> : <input key={text} inputMode={field.type === "number" ? "decimal" : undefined} {...props} />;
+}
+
+function PictureInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  const { vault } = useWorkspace();
+  useVaultSnapshot(vault);
+  const pictures = vault.getFiles().filter((f) => isImage(f.path)).map((f) => `[[${vault.linkText(f.path, "")}]]`);
+  return <SuggestInput suggestions={pictures} {...props} />;
 }
 
 /** The fields that a note has because of its supertags. An empty one is not in the note until something is put in. */

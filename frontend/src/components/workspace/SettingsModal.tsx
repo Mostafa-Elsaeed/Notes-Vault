@@ -6,11 +6,12 @@ import {
   ChevronLeft,
   ChevronRight,
   FolderOpen,
+  GitBranch,
   Globe,
   Keyboard,
-  GitBranch,
   LayoutDashboard,
   Mic,
+  Moon,
   Network,
   Palette,
   PenLine,
@@ -18,16 +19,18 @@ import {
   ServerCog,
   SlidersHorizontal,
   Sparkles,
+  Sun,
   UserRound,
   Users,
   X,
 } from "lucide-react";
 import { useState } from "react";
+import { Select } from "@/components/ui/Select";
 import { useScreen } from "@/lib/screen";
 import { setFingerprint, useFingerprint } from "@/lib/androidApp";
 import { api } from "@/lib/api";
-import { forgetChats } from "@/lib/chat";
 import { type FeatureId, isOn, useFeatures } from "@/lib/features";
+import { signOut } from "@/lib/signOut";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { KeptFiles } from "./KeptFiles";
 import { AdminAiSettings, AiSettings } from "./Ai";
@@ -219,12 +222,17 @@ function EditorSettings() {
         <Toggle value={s.showInlineTitle} onChange={(showInlineTitle) => updateSettings({ showInlineTitle })} />
       </Setting>
       <Setting name="Lock folders again after" description="For folders with a passphrase, when the app is not used. Closing or reloading the page always locks them.">
-        <select className="dropdown" value={s.lockAfter} onChange={(e) => updateSettings({ lockAfter: Number(e.target.value) })}>
-          <option value={5}>5 minutes</option>
-          <option value={15}>15 minutes</option>
-          <option value={60}>1 hour</option>
-          <option value={0}>Never</option>
-        </select>
+        <Select
+          aria-label="Lock folders again after"
+          value={s.lockAfter}
+          options={[
+            { value: 5, label: "5 minutes" },
+            { value: 15, label: "15 minutes" },
+            { value: 60, label: "1 hour" },
+            { value: 0, label: "Never" },
+          ]}
+          onChange={(lockAfter) => updateSettings({ lockAfter })}
+        />
       </Setting>
     </>
   );
@@ -236,10 +244,15 @@ function AppearanceSettings() {
     <>
       <h2>Appearance</h2>
       <Setting name="Base color scheme">
-        <select className="dropdown" value={s.theme} onChange={(e) => updateSettings({ theme: e.target.value as "dark" | "light" })}>
-          <option value="dark">Dark</option>
-          <option value="light">Light</option>
-        </select>
+        <Select
+          aria-label="Base color scheme"
+          value={s.theme}
+          options={[
+            { value: "dark", label: "Dark", icon: <Moon size={16} /> },
+            { value: "light", label: "Light", icon: <Sun size={16} /> },
+          ]}
+          onChange={(theme) => updateSettings({ theme })}
+        />
       </Setting>
       <Setting name="Accent color">
         <input type="color" value={s.accentColor} onChange={(e) => updateSettings({ accentColor: e.target.value })} />
@@ -355,10 +368,12 @@ function AccountSettings() {
       <Setting name="Signed in as" description={ws.email}>
         <button
           onClick={async () => {
-            await ws.saves.flush();
-            await api.auth.logout();
-            forgetChats();
-            router.replace("/login");
+            try {
+              await signOut(ws.saves);
+              router.replace("/login");
+            } catch (e) {
+              ws.notice((e as Error).message);
+            }
           }}
         >
           Log out
