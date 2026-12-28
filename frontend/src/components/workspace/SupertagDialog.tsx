@@ -2,10 +2,13 @@
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { Select } from "@/components/Select";
 import { cleanTag, type Field, FIELD_TYPES, fieldProblem, type FieldType, type Supertag, tagProblem, TEMPLATES } from "@/lib/supertags/schema";
 import { removeSupertag, saveSupertag, useSupertags } from "@/lib/supertags/store";
 import { Modal } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
+
+const KINDS = Object.entries(FIELD_TYPES).map(([value, label]) => ({ value: value as FieldType, label }));
 
 type Row = { id: number; name: string; type: FieldType; options: string };
 let nextId = 0;
@@ -112,13 +115,7 @@ export function SupertagDialog({ tag, onClose }: { tag: string | null; onClose: 
           {rows.map((row, i) => (
             <div key={row.id} className="supertag-row" role="group" aria-label={row.name || "New field"}>
               <input value={row.name} aria-label="Name of the field" placeholder="Name" dir="auto" spellCheck={false} autoFocus={!row.name && !!rows.length && i === rows.length - 1} onChange={(e) => edit(row.id, { name: e.target.value })} />
-              <select className="dropdown" aria-label="Kind of field" value={row.type} onChange={(e) => edit(row.id, { type: e.target.value as FieldType })}>
-                {Object.entries(FIELD_TYPES).map(([type, label]) => (
-                  <option key={type} value={type}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+              <Select aria-label="Kind of field" value={row.type} options={KINDS} onChange={(type) => edit(row.id, { type })} />
               <button type="button" className="clickable-icon" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
                 <ArrowUp size={16} />
               </button>
@@ -139,13 +136,12 @@ export function SupertagDialog({ tag, onClose }: { tag: string | null; onClose: 
         </div>
         <label className="supertag-line">
           <span>New notes go to</span>
-          <select className="dropdown" value={folder} onChange={(e) => setFolder(e.target.value)}>
-            <option value="">Top of the vault</option>
-            {folder && !folders.includes(folder) && <option>{folder}</option>}
-            {folders.map((f) => (
-              <option key={f}>{f}</option>
-            ))}
-          </select>
+          <Select
+            aria-label="New notes go to"
+            value={folder}
+            options={[{ value: "", label: "Top of the vault" }, ...(folder && !folders.includes(folder) ? [folder] : []).concat(folders).map((f) => ({ value: f, label: f }))]}
+            onChange={setFolder}
+          />
         </label>
         {before && <p className="setting-item-description">When you rename or remove a field, notes keep what they have under its old name.</p>}
         {problem && <p className="setting-error" role="alert">{problem}</p>}

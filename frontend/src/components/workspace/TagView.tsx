@@ -2,6 +2,7 @@
 
 import { CalendarDays, ChevronLeft, ChevronRight, ImageIcon, LayoutGrid, MoreVertical, Plus, SquareKanban, Star, Table2, Trash2, ListPlus, SquareSplitHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Select } from "@/components/Select";
 import { BY_CHANGE, BY_TITLE, byDay, canGroup, columnsOf, firstWeekday, isoDay, type Item, itemsOf, matches, monthDays, type Order, pictureOf, sorted } from "@/lib/supertags/items";
 import { dayOf, newNoteText, onDay, textOf, type Value, valueOf } from "@/lib/supertags/properties";
 import type { Field } from "@/lib/supertags/schema";
@@ -194,13 +195,14 @@ export function TagView({ tag }: { tag: string }) {
 
 function Pick({ label, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (value: string) => void }) {
   return (
-    <select className="dropdown tag-view-pick" aria-label={label} title={label} value={options.some(([v]) => v === value) ? value : options[0][0]} onChange={(e) => onChange(e.target.value)}>
-      {options.map(([v, name]) => (
-        <option key={v} value={v}>
-          {label}: {name}
-        </option>
-      ))}
-    </select>
+    <Select
+      className="tag-view-pick"
+      aria-label={label}
+      prefix={label}
+      value={options.some(([v]) => v === value) ? value : options[0][0]}
+      options={options.map(([v, name]) => ({ value: v, label: name }))}
+      onChange={onChange}
+    />
   );
 }
 

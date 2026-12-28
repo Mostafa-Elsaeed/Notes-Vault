@@ -233,7 +233,7 @@ export function FileExplorer() {
           ]
         : []),
       ...(entry && !locked && ws.plugins ? withSeparator(pluginMenuItems(ws.plugins.fileMenu(entry.path, "file-explorer-context-menu"))) : []),
-    ]);
+    ], entry ? basename(entry.path) : undefined);
   };
 
   const renderNode = (node: TreeNode, depth: number) => {

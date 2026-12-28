@@ -1,6 +1,8 @@
 "use client";
 
+import { EyeOff, PanelLeft, PanelRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Select } from "@/components/Select";
 import { api, type AiAction, type AiConnection, type AiConnectionInput, type AiProvider } from "@/lib/api";
 import {
   applyActionItems,
@@ -305,11 +307,16 @@ export function AiSettings() {
       {status?.available && readingOn && <HandwritingSetting on={status.readHandwriting} provider={status.provider === "custom" ? "your AI server" : AI_PROVIDERS[status.provider!].name} />}
       {status && status.mode !== "off" && chatOn && (
         <Setting name="Chat panel" description="Where the chat about your notes is, on this device. Its tab has a speech bubble icon.">
-          <select className="dropdown" value={chatPlace} onChange={(e) => placeChat(e.target.value as ChatPlace)}>
-            <option value="right">Right sidebar</option>
-            <option value="left">Left sidebar</option>
-            <option value="hidden">Hidden</option>
-          </select>
+          <Select
+            aria-label="Chat panel"
+            value={chatPlace}
+            options={[
+              { value: "right", label: "Right sidebar", icon: <PanelRight size={16} /> },
+              { value: "left", label: "Left sidebar", icon: <PanelLeft size={16} /> },
+              { value: "hidden", label: "Hidden", icon: <EyeOff size={16} /> },
+            ]}
+            onChange={placeChat}
+          />
         </Setting>
       )}
     </>
@@ -381,13 +388,7 @@ export function AdminAiSettings() {
       {data && (
         <>
           <Setting name="Who provides the AI key" description={MODES.find((m) => m.id === data.mode)?.description}>
-            <select className="dropdown" aria-label="Who provides the AI key" value={data.mode} onChange={(e) => save({ mode: e.target.value })}>
-              {MODES.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+            <Select aria-label="Who provides the AI key" value={data.mode as string} options={MODES.map((m) => ({ value: m.id as string, label: m.name, note: m.description }))} onChange={(mode) => save({ mode })} />
           </Setting>
           {data.mode === "personal" && (
             <Setting
@@ -470,25 +471,19 @@ function ConnectionForm({
     >
       <label className="gh-field">
         <span>Provider</span>
-        <select
-          className="dropdown"
+        <Select
+          aria-label="Provider"
           value={provider}
-          onChange={(e) => {
-            const next = e.target.value as AiProvider;
+          options={(Object.keys(AI_PROVIDERS) as AiProvider[])
+            .filter((p) => p !== "custom" || allowCustomUrl || provider === "custom")
+            .map((p) => ({ value: p, label: AI_PROVIDERS[p].name }))}
+          onChange={(next) => {
             setProvider(next);
             setModels(null);
             setApiKey("");
             setModel(current?.provider === next ? current.model : AI_PROVIDERS[next].model);
           }}
-        >
-          {(Object.keys(AI_PROVIDERS) as AiProvider[])
-            .filter((p) => p !== "custom" || allowCustomUrl || provider === "custom")
-            .map((p) => (
-              <option key={p} value={p}>
-                {AI_PROVIDERS[p].name}
-              </option>
-            ))}
-        </select>
+        />
       </label>
       {provider === "custom" && (
         <label className="gh-field">
@@ -516,11 +511,7 @@ function ConnectionForm({
         <span>Model</span>
         <div className="ai-instruction">
           {models?.length ? (
-            <select className="dropdown" aria-label="Model" value={model} onChange={(e) => setModel(e.target.value)}>
-              {models.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
+            <Select aria-label="Model" value={model} options={models.map((m) => ({ value: m, label: m }))} onChange={setModel} />
           ) : (
             <input aria-label="Model" required value={model} placeholder="Model name" onChange={(e) => setModel(e.target.value)} />
           )}

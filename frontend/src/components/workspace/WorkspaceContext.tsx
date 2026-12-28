@@ -126,7 +126,7 @@ export interface Workspace {
   notice: (message: string) => void;
   /** To save a whiteboard, or a PDF with what is written on it, as a PDF. `getBoard` gives what is on the screen. */
   pdfItems: (path: string, getBoard?: () => BoardFile) => MenuItem[];
-  showMenu: (event: { clientX: number; clientY: number }, items: MenuItem[]) => void;
+  showMenu: (event: { clientX: number; clientY: number }, items: MenuItem[], title?: string) => void;
   askText: (title: string, value?: string, message?: string) => Promise<string | null>;
   askConfirm: (title: string, message: string, confirmText?: string) => Promise<boolean>;
   openPrompt: (kind: "switcher" | "commands") => void;

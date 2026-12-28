@@ -58,6 +58,10 @@ body.theme-dark {
   --color-purple: #a882ff;
   --color-pink: #fa99cd;
   --shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
+  --menu-background: #1d2230;
+  --menu-border: #323a4e;
+  --menu-active: rgba(138, 92, 245, 0.2);
+  --menu-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 12px 32px rgba(0, 0, 0, 0.5);
   --link-unresolved-opacity: 0.7;
 }
 
@@ -88,6 +92,10 @@ body.theme-light {
   --color-purple: #7852ee;
   --color-pink: #d53984;
   --shadow: 0 10px 40px rgba(0, 0, 0, 0.18);
+  --menu-background: #ffffff;
+  --menu-border: #e3e7f1;
+  --menu-active: rgba(138, 92, 245, 0.11);
+  --menu-shadow: 0 12px 32px rgba(30, 40, 90, 0.18), 0 2px 6px rgba(30, 40, 90, 0.08);
   --link-unresolved-opacity: 0.7;
 }
 
@@ -1105,10 +1113,10 @@ kbd {
 }
 
 .cm-tooltip {
-  background: var(--background-secondary) !important;
-  border: 1px solid var(--background-modifier-border) !important;
+  background: var(--menu-background) !important;
+  border: 1px solid var(--menu-border) !important;
   border-radius: var(--radius-m);
-  box-shadow: var(--shadow);
+  box-shadow: var(--menu-shadow);
   overflow: hidden;
 }
 .cm-tooltip-autocomplete > ul > li {
@@ -1116,7 +1124,7 @@ kbd {
   color: var(--text-normal);
 }
 .cm-tooltip-autocomplete > ul > li[aria-selected] {
-  background: var(--background-modifier-active-hover) !important;
+  background: var(--menu-active) !important;
   color: var(--text-normal) !important;
 }
 .cm-completionDetail {
@@ -1337,47 +1345,158 @@ body {
 
 /* ---------- menus, modals, prompts, notices ---------- */
 
+/* Everything that pops up as a list: Popup.tsx, the menus of plugins, the vaults and the suggestions of the editor. */
+.menu,
+.vault-switcher-menu,
+.suggestion-container {
+  padding: 5px;
+  background: var(--menu-background);
+  border: 1px solid var(--menu-border);
+  border-radius: var(--radius-l);
+  box-shadow: var(--menu-shadow);
+  font-size: var(--font-ui-small);
+  scrollbar-width: thin;
+}
 .menu {
   position: fixed;
   z-index: 100;
-  min-width: 200px;
-  padding: 4px;
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
-  box-shadow: var(--shadow);
-  font-size: var(--font-ui-small);
+  min-width: 210px;
+  max-width: min(380px, calc(100vw - 16px));
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: menu-in 0.12s ease-out;
+}
+.menu.is-select,
+.menu.is-suggest {
+  min-width: 0;
+}
+.menu.is-up {
+  --menu-from: 4px;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--menu-from, -4px)) scale(0.985);
+  }
 }
 .menu-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 10px;
-  border-radius: var(--radius-s);
+  gap: 10px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  line-height: 1.35;
   cursor: pointer;
 }
-.menu-item:hover {
-  background: var(--background-modifier-hover);
+.menu-item.is-active,
+.menu:not(.popup) .menu-item:hover {
+  background: var(--menu-active);
 }
 .menu-item-icon {
   display: flex;
-  color: var(--text-muted);
+  flex: none;
+  justify-content: center;
   width: 16px;
+  color: var(--text-muted);
 }
-.menu-item.is-warning {
+.menu-item.is-active .menu-item-icon,
+.menu:not(.popup) .menu-item:hover .menu-item-icon {
+  color: var(--interactive-accent);
+}
+.menu-item-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.menu-item-title small {
+  display: block;
+  margin-top: 1px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.menu-item.is-chosen {
+  font-weight: 600;
+}
+.menu-item.is-chosen small {
+  font-weight: 400;
+}
+.menu-item-check {
+  flex: none;
+  color: var(--interactive-accent);
+}
+.menu-item.is-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.menu .menu-item.is-warning,
+.menu .menu-item.is-warning .menu-item-icon {
   color: var(--text-error);
 }
-.menu-item.is-warning .menu-item-icon {
-  color: var(--text-error);
+.menu .menu-item.is-warning:is(.is-active, :hover) {
+  background: color-mix(in srgb, var(--color-red) 13%, transparent);
+}
+.menu-separator {
+  height: 1px;
+  margin: 5px 10px;
+  background: var(--menu-border);
+}
+
+/* On a phone it comes up from the bottom, where the thumb is. */
+.popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0, 0, 0, 0.5);
+  animation: drawer-fade 0.15s ease-out;
+}
+.menu.is-sheet {
+  left: 8px;
+  right: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  max-width: none;
+  max-height: 75dvh;
+  padding: 6px;
+  border-radius: 18px;
+  font-size: 15px;
+  animation: sheet-in 0.2s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes sheet-in {
+  from { transform: translateY(calc(100% + 8px)); }
+}
+.popup-title {
+  position: sticky;
+  top: -6px;
+  z-index: 1;
+  margin: -6px -6px 4px;
+  padding: 14px 18px 10px;
+  overflow: hidden;
+  background: var(--menu-background);
+  border-bottom: 1px solid var(--menu-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.is-sheet .menu-item {
+  min-height: 46px;
+  padding: 8px 14px;
+  gap: 14px;
+  border-radius: 12px;
 }
 @media (pointer: coarse) {
-  .menu {
+  .menu:not(.is-select, .is-suggest) {
     min-width: 230px;
   }
-  .menu-item {
-    padding: 10px 12px;
+  .menu:not(.is-sheet) .menu-item {
+    min-height: 42px;
+  }
+  .setting-item-control > .dropdown,
+  .gh-field .dropdown,
+  .voice-field .dropdown {
+    min-height: 40px;
   }
   /* A long press opens the menu, not the browser's text selection or link preview. */
   .nav-files-container .tree-item-self {
@@ -1386,10 +1505,66 @@ body {
     -webkit-touch-callout: none;
   }
 }
-.menu-separator {
-  height: 1px;
-  margin: 4px -4px;
-  background: var(--background-modifier-border);
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .popup-backdrop {
+    animation: none;
+  }
+}
+
+/* A field to choose from a list. Plugins have the browser's own, which gets the same look while it is closed. */
+.dropdown {
+  height: 32px;
+  padding: 4px 10px;
+  color: var(--text-normal);
+  background-color: var(--background-modifier-form-field);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  font-size: var(--font-ui-small);
+}
+button.dropdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+button.dropdown > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+.dropdown-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dropdown:not(:disabled):hover {
+  background-color: var(--background-modifier-form-field);
+  border-color: color-mix(in srgb, var(--interactive-accent) 50%, var(--background-modifier-border));
+}
+.dropdown:not(:disabled):is(:focus-visible, [aria-expanded="true"]) {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 2px var(--background-modifier-active-hover);
+  outline: none;
+}
+.dropdown-arrow {
+  transition: transform 0.15s;
+}
+[aria-expanded="true"] > .dropdown-arrow {
+  transform: rotate(180deg);
+}
+select.dropdown {
+  appearance: none;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%238a93a8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+}
+.setting-item-control > button.dropdown {
+  min-width: 150px;
 }
 
 .modal-container {
@@ -1646,7 +1821,7 @@ body {
   gap: 8px;
 }
 .ai-instruction input,
-.ai-instruction select {
+.ai-instruction .dropdown {
   flex: 1;
   min-width: 0;
 }
@@ -2642,12 +2817,6 @@ body {
   max-width: 420px;
   max-height: 320px;
   overflow-y: auto;
-  padding: 4px;
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
-  box-shadow: var(--shadow);
-  font-size: var(--font-ui-small);
 }
 .suggestion-container .prompt-instructions:empty {
   display: none;
@@ -3029,7 +3198,7 @@ body {
 .gh-form { display: flex; flex-direction: column; gap: 14px; }
 .gh-field { display: flex; flex-direction: column; gap: 5px; flex: 1; }
 .gh-field > span { font-weight: 500; font-size: var(--font-ui-small, 14px); }
-.gh-field input, .gh-field select { width: 100%; }
+.gh-field input, .gh-field .dropdown { width: 100%; }
 .gh-field small { color: var(--text-muted); font-size: 12px; }
 .gh-field-row { display: flex; gap: 14px; }
 .gh-panel .setting-actions { margin: 0 -20px; padding: 12px 20px; }
@@ -3066,13 +3235,10 @@ body {
   right: 8px;
   bottom: calc(100% + 4px);
   z-index: 40;
-  padding: 6px;
   max-height: 60vh;
   overflow-y: auto;
-  background: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  animation: menu-in 0.12s ease-out;
+  --menu-from: 4px;
 }
 .vault-switcher-title {
   padding: 4px 8px 6px;
@@ -3085,11 +3251,10 @@ body {
 .vault-switcher-row {
   display: flex;
   align-items: center;
-  border-radius: 5px;
+  border-radius: 7px;
 }
-.vault-switcher-row:hover,
-.vault-switcher-row.is-active {
-  background: var(--background-modifier-hover);
+.vault-switcher-row:hover {
+  background: var(--menu-active);
 }
 .vault-switcher-grip {
   flex: none;
@@ -3098,7 +3263,7 @@ body {
   cursor: grab;
 }
 .vault-switcher-row.is-ghost {
-  background: var(--background-secondary);
+  background: var(--menu-background);
 }
 /* Where it will be: above, or below when it comes from above. */
 .vault-switcher-row.is-over:not(.is-moving) {
@@ -3125,11 +3290,11 @@ body {
 }
 .vault-switcher-action {
   width: 100%;
-  border-radius: 5px;
+  border-radius: 7px;
   color: var(--text-muted);
 }
 .vault-switcher-action:hover {
-  background: var(--background-modifier-hover);
+  background: var(--menu-active);
   color: var(--text-normal);
 }
 .vault-switcher-check {
@@ -3437,9 +3602,6 @@ body {
     margin-top: 10px;
     max-width: calc(100vw - 20px);
   }
-  .menu {
-    max-width: calc(100vw - 16px);
-  }
 
   /* Settings: full screen, list of sections, then one section with a back button. */
   .modal.mod-settings {
@@ -3468,11 +3630,12 @@ body {
     flex-wrap: wrap;
     justify-content: flex-end;
   }
-  .setting-item-control:has(.setting-input, select, .slider, .setting-error) {
+  .setting-item-control:has(.setting-input, .dropdown, .slider, .setting-error) {
     flex-basis: 100%;
     justify-content: flex-start;
   }
   .setting-input,
+  .setting-item-control > .dropdown,
   .vertical-tab-content .dropdown {
     width: 100%;
   }
@@ -3554,8 +3717,7 @@ body {
     opacity: 1;
   }
   .vault-switcher-open,
-  .vault-switcher-action,
-  .menu-item {
+  .vault-switcher-action {
     padding-top: 10px;
     padding-bottom: 10px;
   }
@@ -3767,7 +3929,7 @@ body {
 }
 
 /* Values look like text until they are pointed at. */
-:is(.note-field, .tag-table td) :is(input:not([type="checkbox"]), select) {
+:is(.note-field, .tag-table td) :is(input:not([type="checkbox"]), .dropdown) {
   width: 100%;
   min-width: 0;
   height: 30px;
@@ -3779,16 +3941,17 @@ body {
   border: 1px solid transparent;
   border-radius: var(--radius-s);
 }
-:is(.note-field, .tag-table td) :is(input, select):hover {
+:is(.note-field, .tag-table td) :is(input, .dropdown):hover {
   background: var(--background-modifier-hover);
 }
-:is(.note-field, .tag-table td) :is(input, select):focus-visible {
+:is(.note-field, .tag-table td) :is(input, .dropdown):focus-visible {
   background: var(--background-modifier-form-field);
   border-color: var(--interactive-accent);
   outline: none;
 }
-:is(.note-field, .tag-table td) option {
-  background: var(--background-primary);
+/* The arrow shows on the way to it. */
+:is(.note-field, .tag-table td) .dropdown:not(:hover, :focus-visible, [aria-expanded="true"]) .dropdown-arrow {
+  opacity: 0;
 }
 :is(.note-field, .tag-table td) .is-empty,
 :is(.note-field, .tag-table td) input::placeholder {
@@ -4282,7 +4445,7 @@ body.is-dragging-card * {
 }
 
 @media (max-width: 700px) {
-  .tag-view-bar > :is(input, select) {
+  .tag-view-bar > :is(input, .dropdown) {
     flex: 1 1 80px;
     order: 1;
     width: 80px;

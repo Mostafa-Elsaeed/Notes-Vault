@@ -48,6 +48,8 @@ What is still to come is in [future-features.md](future-features.md).
   forward. Saved per device and vault.
 - Dark and light themes and an accent colour.
 - File explorer: drag and drop, context menus, rename and move folders with everything inside them.
+- **Menus and select boxes** have one design in both themes. On a phone they open as a sheet at the bottom. With the keyboard: ↑ ↓, Home, End, Enter,
+  Escape, or the first letters of a line.
 - **Long-press menu** for fingers and pens on files and folders (right-click with a mouse): open in a new tab, share,
   version history, download, rename, copy, move to another folder, delete.
 - Quick switcher (Alt+O) and command palette (Alt+P). Shortcuts use Alt, so that Ctrl keys such as Ctrl+P and Ctrl+L stay with the browser.
