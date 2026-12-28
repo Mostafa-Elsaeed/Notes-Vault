@@ -127,7 +127,7 @@ export function Popup({ items, at, kind, title, selected = -1, id, onPick, onClo
       <div
         ref={box}
         className={`menu popup is-${kind}${sheet ? " is-sheet" : ""}${place?.up ? " is-up" : ""}`}
-        style={sheet ? undefined : place ? { left: place.left, top: place.top, width: place.width, maxHeight: place.maxHeight } : { left: 0, top: 0, visibility: "hidden" }}
+        style={sheet ? undefined : place ? { left: place.left, top: place.top, width: place.width, maxWidth: place.width, maxHeight: place.maxHeight } : { left: 0, top: 0, visibility: "hidden" }}
       >
         {sheet && title && <div className="popup-title" dir="auto">{title}</div>}
         <div ref={list} id={id} role={kind === "menu" ? "menu" : "listbox"} aria-label={title}>
