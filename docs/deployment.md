@@ -119,9 +119,25 @@ The database tables are created and upgraded automatically when the container st
 | `Clipper__Enabled` | `true` | Default for the admin's "Web clipper" switch |
 | `Clipper__AllowPrivateAddresses` | `false` | Let users clip pages from the server's own network, such as a local wiki. Every user can then read web pages on that network |
 | `Mcp__Enabled` | `true` | Default for the admin's "Connected AI apps" switch |
+| `Features__Landing` | `true` | Default for the "Landing page" switch. `false`: visitors go straight to the sign-in page |
+| `Features__Demo` | `false` | Default for the "Demo accounts" switch. `true` lets anyone who can open the server try it without an account |
 | `Features__<name>` | `true` | Defaults for the other feature switches under *Server settings*: `Ai`, `Chat`, `Voice`, `HandwritingSearch`, `Live`, `History`, `Whiteboards`, `PdfInk`, `PdfExport`, `LockedFolders`, `Supertags`, `Citing`, `Split`, `PullDown` |
 | `Voice__Path` | `/data/voice` in the image | Where the speech models are kept |
 | `Ai__Mode` | `personal` | Default for who provides the AI key: `shared` (one key for all), `personal` (each user's own) or `off` |
+
+### Landing page and demo accounts
+
+Visitors who are not signed in first see a page about Quanta. For a server that is only for you, turn it off: set `LANDING_PAGE=false` in `.env`
+(or `Features__Landing: "false"` in your own compose file), or use the switch under Settings → Server settings. The admin's switch counts more
+than the variable once it was used.
+
+With `DEMO_ACCOUNTS=true` (`Features__Demo: "true"`) the landing page and the sign-in page get a button **Try the demo**. Every visitor gets an account of
+their own with a vault of examples:
+
+- It is deleted after 24 hours, with everything in it.
+- It holds up to 20 MB and 500 files. There are at most 100 demos at a time; when full, one that was not used for an hour makes room.
+- It cannot use AI, voice notes, the web clipper, sharing, plugins, connected apps or GitHub, so nobody can publish something or cost you money.
+- It is never copied to linked servers.
 
 To update: `docker compose pull && docker compose up -d`.
 
@@ -158,7 +174,7 @@ Then add three secrets to the repository on GitHub (Settings → Secrets and var
 | `DOKPLOY_COMPOSE_ID` | In the address of the Compose service in Dokploy, the part after `service=` (or after `/compose/`) |
 
 Without the secrets, the image is published but not deployed. The setup token for the first start is in the logs of the service. New
-accounts are off; set `ALLOW_REGISTRATION=true` in the service's environment to allow them.
+accounts are off; set `ALLOW_REGISTRATION=true` in the service's environment to allow them. Demo accounts are on; `DEMO_ACCOUNTS=false` turns them off.
 
 ## Publishing to Docker Hub as well
 

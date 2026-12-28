@@ -2,7 +2,7 @@
 
 import { EyeOff, PanelLeft, PanelRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Select } from "@/components/Select";
+import { Select } from "@/components/ui/Select";
 import { api, type AiAction, type AiConnection, type AiConnectionInput, type AiProvider } from "@/lib/api";
 import {
   applyActionItems,

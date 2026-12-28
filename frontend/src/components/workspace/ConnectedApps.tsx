@@ -2,7 +2,7 @@
 
 import { Bot, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Select } from "@/components/Select";
+import { Select } from "@/components/ui/Select";
 import { api, type McpKey, type SuggestionReview } from "@/lib/api";
 import { copyText } from "@/lib/shares";
 import { refreshSuggestions, useSuggestions } from "@/lib/suggestions";

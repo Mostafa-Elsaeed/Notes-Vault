@@ -1,7 +1,7 @@
 "use client";
 
 import { LayoutList, Star } from "lucide-react";
-import { Select, SuggestInput } from "@/components/Select";
+import { Select, SuggestInput } from "@/components/ui/Select";
 import { dayOf, onDay, setProperty, textOf, type Value, valueOf } from "@/lib/supertags/properties";
 import { type Field, hasTag } from "@/lib/supertags/schema";
 import { useSupertags } from "@/lib/supertags/store";

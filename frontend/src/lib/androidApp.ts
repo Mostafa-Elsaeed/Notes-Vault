@@ -13,6 +13,12 @@ function subscribe(changed: () => void) {
   return () => window.removeEventListener(EVENT, changed);
 }
 
+/** Runs `found` when this is the Android app, which says so a moment after the page has loaded. */
+export function whenInAndroidApp(found: () => void) {
+  if ("quantaApp" in window) found();
+  return subscribe(found);
+}
+
 const read = () => (window as { quantaApp?: { fingerprint?: FingerprintState } }).quantaApp?.fingerprint ?? "none";
 
 /** "none" in a browser, too. */

@@ -197,10 +197,22 @@ export interface Me {
   isAdmin: boolean;
   /** Which features the admin has turned on. */
   features: Record<string, boolean>;
+  /** Set for a demo account: when it is deleted. */
+  demoUntil?: string | null;
+}
+
+/** What the server tells everyone, also before signing in. */
+export interface AuthOptions {
+  allowRegistration: boolean;
+  needsSetup: boolean;
+  /** Whether visitors see the page about Quanta first. */
+  landing: boolean;
+  demo: boolean;
 }
 
 export interface AdminStats {
   users: number;
+  demos: number;
   admins: number;
   disabledUsers: number;
   vaults: number;
@@ -406,12 +418,14 @@ const q = (path: string) => encodeURIComponent(path);
 export const api = {
   auth: {
     me: () => request<Me>("/api/auth/me"),
-    options: () => request<{ allowRegistration: boolean; needsSetup: boolean }>("/api/auth/options"),
-    login: (email: string, password: string) =>
-      request<void>("/api/auth/login?useCookies=true", { method: "POST", body: json({ email, password }) }),
+    options: () => request<AuthOptions>("/api/auth/options"),
+    /** @param stay also after the browser was closed */
+    login: (email: string, password: string, stay = true) =>
+      request<void>(`/api/auth/login?${stay ? "useCookies" : "useSessionCookies"}=true`, { method: "POST", body: json({ email, password }) }),
     register: (email: string, password: string) =>
       request<void>("/api/auth/register", { method: "POST", body: json({ email, password }) }),
     logout: () => request<void>("/api/auth/logout", { method: "POST" }),
+    startDemo: () => request<void>("/api/demo", { method: "POST" }),
   },
   setup: (token: string, email: string, password: string) =>
     request<void>("/api/setup", { method: "POST", body: json({ token, email, password }) }),

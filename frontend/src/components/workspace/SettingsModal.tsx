@@ -25,7 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
-import { Select } from "@/components/Select";
+import { Select } from "@/components/ui/Select";
 import { useScreen } from "@/lib/screen";
 import { setFingerprint, useFingerprint } from "@/lib/androidApp";
 import { api } from "@/lib/api";

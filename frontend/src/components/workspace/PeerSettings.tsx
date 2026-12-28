@@ -4,7 +4,7 @@
 
 import { ArrowDownLeft, ArrowUpRight, KeyRound, TriangleAlert, Undo2, Link2, MoreVertical, RefreshCw, Server, Unlink } from "lucide-react";
 import { Fragment, useState } from "react";
-import { Select } from "@/components/Select";
+import { Select } from "@/components/ui/Select";
 import { api, type PeerFlow, type PeerLink } from "@/lib/api";
 import { refreshPeerLinks } from "@/lib/peerLinks";
 import { accountsText, changesText, countChanges, flowWarning, serverLabel, syncPeer } from "@/lib/peerSync";

@@ -49,6 +49,13 @@ export const FEATURE_GROUPS = [
       { id: "plugins", name: "Community plugins", description: "Obsidian plugins. When off, none can be installed, and installed ones do not run from the next time the app is opened." },
     ],
   },
+  {
+    title: "For visitors",
+    features: [
+      { id: "landing", name: "Landing page", description: "Who is not signed in first sees what Quanta is. When off, the sign-in page comes at once." },
+      { id: "demo", name: "Demo accounts", description: "Anyone who can open this server can try the app with a vault of examples, without signing up. A demo is deleted after 24 hours. It has no AI, sharing, plugins or sync, and room for 20 MB." },
+    ],
+  },
 ] as const;
 
 export type FeatureId = (typeof FEATURE_GROUPS)[number]["features"][number]["id"];

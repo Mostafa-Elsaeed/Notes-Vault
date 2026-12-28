@@ -4,7 +4,7 @@
 
 import { AudioLines, Check, CircleAlert, LoaderCircle, Mic, Pause, Play, RotateCcw, Square, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Select } from "@/components/Select";
+import { Select } from "@/components/ui/Select";
 import { api, type VoiceJob } from "@/lib/api";
 import { useAiStatus } from "@/lib/ai";
 import { updateSettings, useSettings, type VoiceSettings, type VoiceTarget } from "@/lib/settings";

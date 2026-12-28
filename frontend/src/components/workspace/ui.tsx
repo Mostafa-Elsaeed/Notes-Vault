@@ -4,8 +4,8 @@
 // Menu (context menus), Notice (toasts) and Modal.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Popup, type PopupItem } from "@/components/Popup";
-import { Select } from "@/components/Select";
+import { Popup, type PopupItem } from "@/components/ui/Popup";
+import { Select } from "@/components/ui/Select";
 
 // ---------- Menu ----------
 

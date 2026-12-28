@@ -10,6 +10,17 @@ export interface Leaf {
   index: number;
 }
 
+export const newLeaf = (path: string | null = null): Leaf => ({
+  id: Math.random().toString(36).slice(2),
+  path,
+  mode: "source",
+  history: [path],
+  index: 0,
+});
+
+/** Where this device remembers what was open in a vault. */
+export const layoutKey = (vaultId: string) => `notesvault.workspace.${vaultId}`;
+
 /** "row": next to each other. "column": one above the other. `share` is what `a` gets, from 0 to 1. */
 export type Direction = "row" | "column";
 export type Tiles = string | { dir: Direction; share: number; a: Tiles; b: Tiles };

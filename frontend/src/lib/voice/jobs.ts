@@ -77,7 +77,9 @@ export function followJobs(vault: VaultStore, saves: SaveQueue, notice: (message
         changed();
       }
     } catch (error) {
-      console.error("Could not look after recordings", error);
+      // Not for this account, as in a demo.
+      if (error instanceof ApiError && error.status === 403) stopped = true;
+      else console.error("Could not look after recordings", error);
     } finally {
       busy = false;
       if (!stopped && jobs.some((j) => j.status !== "failed")) timer = setTimeout(() => void check(), POLL_MS);

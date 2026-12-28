@@ -2,7 +2,7 @@
 
 import { CalendarDays, ChevronLeft, ChevronRight, ImageIcon, LayoutGrid, MoreVertical, Plus, SquareKanban, Star, Table2, Trash2, ListPlus, SquareSplitHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Select } from "@/components/Select";
+import { Select } from "@/components/ui/Select";
 import { BY_CHANGE, BY_TITLE, byDay, canGroup, columnsOf, firstWeekday, isoDay, type Item, itemsOf, matches, monthDays, type Order, pictureOf, sorted } from "@/lib/supertags/items";
 import { dayOf, newNoteText, onDay, textOf, type Value, valueOf } from "@/lib/supertags/properties";
 import type { Field } from "@/lib/supertags/schema";

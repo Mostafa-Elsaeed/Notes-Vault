@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { SuggestInput } from "@/components/Select";
+import { SuggestInput } from "@/components/ui/Select";
 import { api } from "@/lib/api";
 import type { Article } from "@/lib/clip/article";
 import { clipFolders, saveClip, savePage } from "@/lib/clip/save";
