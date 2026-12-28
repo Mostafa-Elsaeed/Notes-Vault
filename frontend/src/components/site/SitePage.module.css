@@ -1,0 +1,32 @@
+/* The app itself never scrolls as a whole, so these pages scroll in their own frame. */
+.page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden auto;
+  scroll-behavior: smooth;
+  scroll-padding-top: 80px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  user-select: text;
+}
+.backdrop {
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(100%, 900px);
+  background: url("/network.svg") top / cover no-repeat;
+  mask-image: linear-gradient(#000 40%, transparent);
+  pointer-events: none;
+}
+.main {
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page {
+    scroll-behavior: auto;
+  }
+}

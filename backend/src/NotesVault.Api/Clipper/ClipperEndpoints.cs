@@ -1,6 +1,5 @@
 using System.Security.Claims;
-using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.RateLimiting;
+using NotesVault.Api.Demo;
 using NotesVault.Api.Vaults;
 
 namespace NotesVault.Api.Clipper;
@@ -22,21 +21,14 @@ public static class ClipperEndpoints
 			.ConfigurePrimaryHttpMessageHandler(s =>
 				PublicWeb.CreateHandler(s.GetRequiredService<IConfiguration>().GetValue("Clipper:AllowPrivateAddresses", false)));
 		services.AddScoped<WebClipper>();
-		services.Configure<RateLimiterOptions>(o =>
-		{
-			foreach (var (policy, limit) in new[] { (RatePolicy, DownloadsPerMinute), (PageRatePolicy, WholePagesPerMinute) })
-			{
-				o.AddPolicy(policy, http => RateLimitPartition.GetFixedWindowLimiter(
-					http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "",
-					_ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1) }));
-			}
-		});
+		services.AddPerMinuteLimit(RatePolicy, DownloadsPerMinute);
+		services.AddPerMinuteLimit(PageRatePolicy, WholePagesPerMinute);
 		return services;
 	}
 
 	public static IEndpointRouteBuilder MapWebClipper(this IEndpointRouteBuilder app)
 	{
-		var clip = app.MapGroup("/api").RequireAuthorization().WithTags("Web clipper");
+		var clip = app.MapGroup("/api").RequireAuthorization().WithTags("Web clipper").NotInDemo();
 
 		clip.MapPost("/clip/page", (ClipPageRequest body, WebClipper clipper, CancellationToken ct) => clipper.GetPageAsync(body.Url, ct))
 			.RequireRateLimiting(RatePolicy);

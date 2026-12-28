@@ -83,7 +83,7 @@ public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 	}
 
 	private bool IsOn(Dictionary<string, string> values, Feature feature) =>
-		Bool(values, feature.Key, config.GetValue(feature.ConfigKey, true)) && (feature != Features.Ai || AiMode(values) != AiModes.Off);
+		Bool(values, feature.Key, config.GetValue(feature.ConfigKey, feature.Default)) && (feature != Features.Ai || AiMode(values) != AiModes.Off);
 
 	private string AiMode(Dictionary<string, string> values)
 	{

@@ -16,12 +16,13 @@ import { codeToText, formatAsCode, runInEditor } from "@/components/editor/codeF
 import { editorViews } from "@/lib/plugins/editors";
 import { PluginHost } from "@/lib/plugins/PluginHost";
 import { getSettings, useSettings } from "@/lib/settings";
+import { applyTheme } from "@/lib/theme";
 import { isMarkdown, isSameOrInside, join, key, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
 import { parseLinktext } from "@/lib/vault/metadata";
 import { isPdf, isSource, parsePlace } from "@/lib/cite/place";
 import { placeBlock, quoteBlock } from "@/lib/cite/quote";
 import { currentOrder, reveal } from "@/lib/tools";
-import { addTile, allLeaves, closeTab, fromTwoPanes, joinDesks, mapLeaves, others, settle, showBeside, shown, tiled } from "@/lib/tiles";
+import { layoutKey, newLeaf, addTile, allLeaves, closeTab, fromTwoPanes, joinDesks, mapLeaves, others, settle, showBeside, shown, tiled } from "@/lib/tiles";
 import { editNote } from "@/lib/voice/jobs";
 import { BOARD_EXTENSION, isBoard, mergeBoards, parseBoard, writeBoard } from "@/lib/board/file";
 import { followVault, saveNote } from "@/lib/vault/live";
@@ -78,21 +79,11 @@ import {
   useWorkspace,
 } from "./WorkspaceContext";
 
-const newLeaf = (path: string | null = null): Leaf => ({
-  id: Math.random().toString(36).slice(2),
-  path,
-  mode: "source",
-  history: [path],
-  index: 0,
-});
-
 /** A panel is shown in the sidebar where the user has it. */
 const withPanel = (l: Layout, panel: Panel, tool: string = panel): Layout => ({ ...l, ...reveal(panel, tool) }) as Layout;
 
 /** Panels that open notes: as a drawer, they lie over the note that was opened. */
 const FINDERS: Panel[] = ["files", "search", "tags"];
-
-const layoutKey = (vaultId: string) => `notesvault.workspace.${vaultId}`;
 
 function loadLayout(vaultId: string): Layout {
   const fallback = newLeaf();
@@ -814,8 +805,7 @@ export function Workspace({
   // ---------- theme ----------
 
   useEffect(() => {
-    document.body.classList.toggle("theme-dark", settings.theme === "dark");
-    document.body.classList.toggle("theme-light", settings.theme === "light");
+    applyTheme(settings.theme);
     document.body.style.setProperty("--font-text-size", `${settings.fontSize}px`);
     document.body.style.setProperty("--interactive-accent", settings.accentColor);
     document.body.style.setProperty("--text-accent", settings.accentColor);

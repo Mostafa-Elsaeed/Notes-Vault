@@ -2,7 +2,7 @@
 
 import { ArrowUp, Copy, RotateCcw, Square, SquarePen } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
-import { Select } from "@/components/Select";
+import { Select } from "@/components/ui/Select";
 import { unavailableText, useAiStatus } from "@/lib/ai";
 import { ask, type ChatScope, type ChatTurn, clearChat, retry, stopChat, updateChat, useChat } from "@/lib/chat";
 import { useCodeColors } from "@/lib/code/useCodeColors";

@@ -4,31 +4,39 @@ namespace NotesVault.Api.Admin;
 /// <param name="Id">The name that the app and the setting <c>Features__Name</c> use.</param>
 /// <param name="Key">Where the choice is stored.</param>
 /// <param name="ConfigKey">The setting that gives the default.</param>
-public record Feature(string Id, string Key, string ConfigKey);
+/// <param name="Default">When that setting is not there.</param>
+/// <param name="InDemo">Whether demo accounts have it: not what costs money, reaches other servers or publishes something.</param>
+public record Feature(string Id, string Key, string ConfigKey, bool Default = true, bool InDemo = true);
 
 public static class Features
 {
 	// These had a switch before there was a list of all; they keep their names.
-	public static readonly Feature GitHub = new("github", "github.enabled", "GitHub:Enabled");
-	public static readonly Feature Peers = new("peers", "peers.enabled", "Peers:Enabled");
-	public static readonly Feature Plugins = new("plugins", "plugins.enabled", "Plugins:Enabled");
-	public static readonly Feature Sharing = new("sharing", "sharing.enabled", "Sharing:Enabled");
-	public static readonly Feature Mcp = new("mcp", "mcp.enabled", "Mcp:Enabled");
-	public static readonly Feature Clipper = new("clipper", "clipper.enabled", "Clipper:Enabled");
-	public static readonly Feature Voice = new("voice", "voice.enabled", "Features:Voice");
+	public static readonly Feature GitHub = new("github", "github.enabled", "GitHub:Enabled", InDemo: false);
+	public static readonly Feature Peers = new("peers", "peers.enabled", "Peers:Enabled", InDemo: false);
+	public static readonly Feature Plugins = new("plugins", "plugins.enabled", "Plugins:Enabled", InDemo: false);
+	public static readonly Feature Sharing = new("sharing", "sharing.enabled", "Sharing:Enabled", InDemo: false);
+	public static readonly Feature Mcp = new("mcp", "mcp.enabled", "Mcp:Enabled", InDemo: false);
+	public static readonly Feature Clipper = new("clipper", "clipper.enabled", "Clipper:Enabled", InDemo: false);
+	public static readonly Feature Voice = new("voice", "voice.enabled", "Features:Voice", InDemo: false);
 
 	/// <summary>Is off, too, when the AI mode is off: see <see cref="ServerSettingsService.IsOnAsync"/>.</summary>
-	public static readonly Feature Ai = new("ai", "ai.enabled", "Features:Ai");
+	public static readonly Feature Ai = new("ai", "ai.enabled", "Features:Ai", InDemo: false);
 
-	public static readonly Feature Chat = Named("chat");
-	public static readonly Feature HandwritingSearch = Named("handwritingSearch");
+	public static readonly Feature Chat = Named("chat") with { InDemo = false };
+	public static readonly Feature HandwritingSearch = Named("handwritingSearch") with { InDemo = false };
 	public static readonly Feature Live = Named("live");
 	public static readonly Feature History = Named("history");
+
+	/// <summary>The page about Quanta for those who are not signed in. Most servers are private and do not need one.</summary>
+	public static readonly Feature Landing = Named("landing") with { Default = false };
+
+	/// <summary>Lets everyone in who can reach the server, so the admin has to want it.</summary>
+	public static readonly Feature Demo = Named("demo") with { Default = false };
 
 	/// <summary>The rest is work of the app alone: the server only keeps the switch.</summary>
 	public static readonly IReadOnlyList<Feature> All =
 	[
-		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, HandwritingSearch, Live, History,
+		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, HandwritingSearch, Live, History, Landing, Demo,
 		Named("whiteboards"), Named("pdfInk"), Named("pdfExport"), Named("lockedFolders"), Named("supertags"), Named("citing"),
 		Named("split"), Named("pullDown"), Named("codeDetection"), Named("arrangeTools"), Named("tiling"), Named("shortcuts"),
 	];

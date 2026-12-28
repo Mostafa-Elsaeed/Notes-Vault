@@ -1,0 +1,30 @@
+.tabs {
+  display: flex;
+  gap: 6px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 3px;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.tab[aria-selected="true"] {
+  background: var(--background-modifier-active-hover);
+  border-color: color-mix(in srgb, var(--interactive-accent) 55%, transparent);
+  color: var(--text-normal);
+}
+.tab:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+}

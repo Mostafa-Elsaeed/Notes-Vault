@@ -18,6 +18,11 @@
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The notes of a new demo. The path in the vault is the end of the name. -->
+    <EmbeddedResource Include="Demo\Sample\**\*" LogicalName="demo/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

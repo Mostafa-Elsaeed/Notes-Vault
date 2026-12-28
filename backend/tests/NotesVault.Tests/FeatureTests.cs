@@ -24,11 +24,17 @@ public sealed class FeatureTests(ApiFactory server) : IClassFixture<ApiFactory>
 		$"/api/vaults/{(await (await client.PostAsJsonAsync("/api/vaults", new { name = "V" })).Content.ReadFromJsonAsync<VaultDto>())!.Id}";
 
 	[Fact]
-	public async Task Every_feature_starts_on_and_can_be_turned_off_for_everyone()
+	public async Task Every_feature_starts_as_planned_and_can_be_turned_off_for_everyone()
 	{
 		var admin = await server.AdminClientAsync();
 		var user = await server.UserClientAsync();
-		Assert.All(await SeenByAsync(user), f => Assert.True(f.Value, f.Key));
+		// What is for strangers has to be turned on.
+		Feature[] forVisitors = [Features.Landing, Features.Demo];
+		Assert.Equal(forVisitors.Select(f => f.Id), (await SeenByAsync(user)).Where(f => !f.Value).Select(f => f.Key));
+		foreach (var feature in forVisitors)
+		{
+			await SetAsync(admin, feature.Id, true);
+		}
 		Assert.Equal(Features.All.Select(f => f.Id), (await SeenByAsync(user)).Keys);
 
 		foreach (var feature in Features.All)
@@ -38,6 +44,8 @@ public sealed class FeatureTests(ApiFactory server) : IClassFixture<ApiFactory>
 			Assert.False((await SeenByAsync(user))[feature.Id]);
 			Assert.All(await SetAsync(admin, feature.Id, true), f => Assert.True(f.Value, f.Key));
 		}
+
+		await SetAsync(admin, Features.Demo.Id, false);
 	}
 
 	[Fact]

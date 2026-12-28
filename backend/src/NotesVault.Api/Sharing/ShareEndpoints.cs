@@ -1,6 +1,5 @@
 using System.Security.Claims;
-using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.RateLimiting;
+using NotesVault.Api.Demo;
 using NotesVault.Api.Vaults;
 
 namespace NotesVault.Api.Sharing;
@@ -17,19 +16,13 @@ public static class ShareEndpoints
 		services.AddScoped<ShareService>();
 
 		// Slows down password guessing. Counted per link: behind the web server every visitor has the same address.
-		services.AddRateLimiter(o =>
-		{
-			o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-			o.AddPolicy(UnlockPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
-				http.Request.RouteValues["token"]?.ToString() ?? "",
-				_ => new FixedWindowRateLimiterOptions { PermitLimit = UnlockAttemptsPerMinute, Window = TimeSpan.FromMinutes(1) }));
-		});
+		services.AddPerMinuteLimit(UnlockPolicy, UnlockAttemptsPerMinute, http => http.Request.RouteValues["token"]?.ToString());
 		return services;
 	}
 
 	public static IEndpointRouteBuilder MapShareEndpoints(this IEndpointRouteBuilder app)
 	{
-		var shares = app.MapGroup("/api/vaults/{vaultId:guid}/shares").RequireAuthorization().WithTags("Public sharing");
+		var shares = app.MapGroup("/api/vaults/{vaultId:guid}/shares").RequireAuthorization().WithTags("Public sharing").NotInDemo();
 
 		shares.MapGet("/", (Guid vaultId, ClaimsPrincipal user, ShareService svc, CancellationToken ct) =>
 			svc.ListAsync(VaultEndpoints.UserId(user), vaultId, ct));

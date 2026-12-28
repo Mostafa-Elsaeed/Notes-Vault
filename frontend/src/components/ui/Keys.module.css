@@ -1,0 +1,19 @@
+.keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.keys kbd {
+  min-width: 28px;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: 12px;
+  text-align: center;
+}

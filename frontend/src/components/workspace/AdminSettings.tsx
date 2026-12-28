@@ -65,7 +65,7 @@ export function AdminOverview() {
 
 function OverviewContent({ stats }: { stats: AdminStats }) {
   const tiles: { label: string; value: string; note?: string }[] = [
-    { label: "Users", value: String(stats.users), note: `${stats.admins} admin, ${stats.disabledUsers} disabled` },
+    { label: "Users", value: String(stats.users), note: `${stats.admins} admin, ${stats.disabledUsers} disabled${stats.demos ? `, and ${stats.demos} trying the demo` : ""}` },
     { label: "Vaults", value: String(stats.vaults) },
     { label: "Notes and files", value: String(stats.files), note: `${stats.folders} folders` },
     { label: "Storage", value: formatBytes(stats.storageBytes) },

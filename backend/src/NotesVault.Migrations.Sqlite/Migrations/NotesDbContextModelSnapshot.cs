@@ -15,7 +15,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228090443_VaultOrder";
+    public override string LastMigrationId => "20261228144259_DemoAccounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -200,6 +200,9 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("DeleteAfter")
                     .HasColumnType("TEXT");
 
+                b.Property<DateTime?>("DemoUntil")
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Email")
                     .HasMaxLength(256)
                     .HasColumnType("TEXT");
@@ -256,6 +259,8 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.HasKey("Id");
+
+                b.HasIndex("DemoUntil");
 
                 b.HasIndex("NormalizedEmail")
                     .HasDatabaseName("EmailIndex");

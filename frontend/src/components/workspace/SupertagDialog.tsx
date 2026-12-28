@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Select } from "@/components/Select";
+import { Select } from "@/components/ui/Select";
 import { cleanTag, type Field, FIELD_TYPES, fieldProblem, type FieldType, type Supertag, tagProblem, TEMPLATES } from "@/lib/supertags/schema";
 import { removeSupertag, saveSupertag, useSupertags } from "@/lib/supertags/store";
 import { Modal } from "./ui";

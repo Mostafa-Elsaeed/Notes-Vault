@@ -5,7 +5,7 @@
 
 import { CircleAlert, CircleCheck, CircleDashed, ExternalLink, FolderGit2, GitBranch, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Select } from "@/components/Select";
+import { Select } from "@/components/ui/Select";
 import { api, type GitHubLink } from "@/lib/api";
 import { intervalLabel, setGitHubLink, refreshGitHub, SYNC_INTERVALS, syncGitHub, useGitHub } from "@/lib/githubSync";
 import { formatAgo } from "./AdminSettings";

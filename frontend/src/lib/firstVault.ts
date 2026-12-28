@@ -1,5 +1,7 @@
 import { api, ApiError, type VaultInfo } from "@/lib/api";
+import { layoutKey, newLeaf } from "@/lib/tiles";
 
+const WELCOME_NOTE = "Welcome.md";
 const WELCOME = `# Welcome to Quanta
 
 This is your new vault. Notes are stored in the server's database, one vault per user.
@@ -17,6 +19,13 @@ This is your new vault. Notes are stored in the server's database, one vault per
 > Markdown syntax is hidden except on the line you are editing.
 `;
 
+/** Shows the welcome note instead of an empty tab when a vault is opened on this device for the first time. */
+export function openWelcome(vaultId: string) {
+  if (localStorage.getItem(layoutKey(vaultId))) return;
+  const leaf = newLeaf(WELCOME_NOTE);
+  localStorage.setItem(layoutKey(vaultId), JSON.stringify({ leaves: [leaf], activeId: leaf.id }));
+}
+
 /**
  * Loads the user's vaults, creating a first vault on first sign-in. Shared across calls so a double-run effect
  * (React strict mode) creates it once; if another tab won the race the 409 is answered by listing again.
@@ -28,7 +37,8 @@ export function loadVaults() {
     if (vaults.length > 0) return vaults;
     try {
       const vault = await api.vaults.create("My Vault");
-      await api.files.write(vault.id, "Welcome.md", WELCOME);
+      await api.files.write(vault.id, WELCOME_NOTE, WELCOME);
+      openWelcome(vault.id);
       return [vault];
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) return api.vaults.list();

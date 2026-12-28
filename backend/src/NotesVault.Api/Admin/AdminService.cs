@@ -9,6 +9,7 @@ namespace NotesVault.Api.Admin;
 
 public record AdminStatsDto(
 	int Users,
+	int Demos,
 	int Admins,
 	int DisabledUsers,
 	int Vaults,
@@ -62,7 +63,8 @@ public class AdminService(
 		var storage = await db.Entries.SumAsync(e => (long?)e.Size, ct) ?? 0;
 
 		return new AdminStatsDto(
-			Users: await db.Users.CountAsync(ct),
+			Users: await db.Users.CountAsync(u => u.DemoUntil == null, ct),
+			Demos: await db.Users.CountAsync(u => u.DemoUntil != null, ct),
 			Admins: await db.CountAdminsAsync(ct),
 			DisabledUsers: await db.Users.CountAsync(u => u.IsDisabled, ct),
 			Vaults: await db.Vaults.CountAsync(ct),
@@ -89,7 +91,8 @@ public class AdminService(
 			.Select(g => new { g.Key, Files = g.Count(), Bytes = g.Sum(e => e.Size) })
 			.ToDictionaryAsync(x => x.Key, ct);
 
-		var rows = await db.Users.AsNoTracking()
+		// Demos come and go by themselves.
+		var rows = await db.Users.AsNoTracking().Where(u => u.DemoUntil == null)
 			.Select(u => new { u.Id, u.Email, u.IsDisabled, u.CreatedAt, u.LastSeenAt })
 			.ToListAsync(ct);
 
@@ -118,7 +121,7 @@ public class AdminService(
 
 		if (update.IsAdmin is { } isAdmin && isAdmin != await users.IsInRoleAsync(user, Roles.Admin))
 		{
-			Check(isAdmin ? await users.AddToRoleAsync(user, Roles.Admin) : await users.RemoveFromRoleAsync(user, Roles.Admin));
+			(isAdmin ? await users.AddToRoleAsync(user, Roles.Admin) : await users.RemoveFromRoleAsync(user, Roles.Admin)).ThrowIfFailed();
 		}
 
 		if (update.IsDisabled is { } disabled && disabled != user.IsDisabled)
@@ -126,9 +129,9 @@ public class AdminService(
 			user.IsDisabled = disabled;
 			user.DeleteAfter = null;
 			// Lockout is what Identity's sign-in checks; a new security stamp ends the user's open sessions.
-			Check(await users.SetLockoutEnabledAsync(user, true));
-			Check(await users.SetLockoutEndDateAsync(user, disabled ? DateTimeOffset.MaxValue : null));
-			Check(await users.UpdateSecurityStampAsync(user));
+			(await users.SetLockoutEnabledAsync(user, true)).ThrowIfFailed();
+			(await users.SetLockoutEndDateAsync(user, disabled ? DateTimeOffset.MaxValue : null)).ThrowIfFailed();
+			(await users.UpdateSecurityStampAsync(user)).ThrowIfFailed();
 		}
 	}
 
@@ -147,10 +150,10 @@ public class AdminService(
 		}
 
 		var user = new AppUser { Id = Guid.NewGuid(), UserName = email, Email = email };
-		Check(await users.CreateAsync(user, request.Password ?? ""));
+		(await users.CreateAsync(user, request.Password ?? "")).ThrowIfFailed();
 		if (request.IsAdmin)
 		{
-			Check(await users.AddToRoleAsync(user, Roles.Admin));
+			(await users.AddToRoleAsync(user, Roles.Admin)).ThrowIfFailed();
 		}
 
 		return user.Id;
@@ -160,7 +163,7 @@ public class AdminService(
 	{
 		var user = await FindAsync(userId);
 		var token = await users.GeneratePasswordResetTokenAsync(user);
-		Check(await users.ResetPasswordAsync(user, token, password ?? ""));
+		(await users.ResetPasswordAsync(user, token, password ?? "")).ThrowIfFailed();
 	}
 
 	public async Task DeleteUserAsync(Guid actingUserId, Guid userId, CancellationToken ct = default)
@@ -171,19 +174,11 @@ public class AdminService(
 		}
 
 		// Vaults, notes and history are removed by the database's cascading deletes.
-		Check(await users.DeleteAsync(await FindAsync(userId)));
+		(await users.DeleteAsync(await FindAsync(userId))).ThrowIfFailed();
 	}
 
 	private async Task<AppUser> FindAsync(Guid userId) =>
 		await users.FindByIdAsync(userId.ToString()) ?? throw new VaultException(VaultError.NotFound, "User not found.");
-
-	private static void Check(IdentityResult result)
-	{
-		if (!result.Succeeded)
-		{
-			throw new VaultException(VaultError.BadRequest, string.Join(" ", result.Errors.Select(e => e.Description)));
-		}
-	}
 
 	private static long? Ms(DateTime? value) => value is { } v
 		? new DateTimeOffset(DateTime.SpecifyKind(v, DateTimeKind.Utc)).ToUnixTimeMilliseconds()

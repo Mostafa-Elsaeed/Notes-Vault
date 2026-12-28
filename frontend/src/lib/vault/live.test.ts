@@ -60,6 +60,22 @@ describe("changes from other devices", () => {
     expect(vault.getFiles().map((f) => f.path)).toEqual(["Travel/Rome.md"]);
   });
 
+  it("does not bring back an old text when a slow answer comes after saving", async () => {
+    const real = fetch;
+    const slow = new VaultStore("v1", "Test");
+    let first = true;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      const answer = await real(url, init);
+      if (first && url.includes("path=A.md")) {
+        first = false;
+        await slow.modify("A.md", "just typed");
+      }
+      return answer;
+    });
+    await slow.load();
+    expect(slow.cachedRead("A.md")).toBe("just typed");
+  });
+
   it("does not remove what was written here while the list was loading", async () => {
     const list = server.stat("A.md");
     const real = fetch;
