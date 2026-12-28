@@ -35,6 +35,9 @@ public record PeerItem
 	public Guid? OwnerId { get; init; }
 	public string? Name { get; init; }
 
+	/// <summary>Null from servers that do not know of it, and for vaults that were never arranged.</summary>
+	public int? Position { get; init; }
+
 	// entry
 	public Guid? VaultId { get; init; }
 	public string? Path { get; init; }

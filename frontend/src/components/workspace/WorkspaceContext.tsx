@@ -132,6 +132,8 @@ export interface Workspace {
   openPrompt: (kind: "switcher" | "commands") => void;
   openSettings: (section?: Section) => void;
   switchVault: (id: string) => void;
+  /** Shows them in another order. */
+  setVaults: (vaults: VaultInfo[]) => void;
   manageVaults: () => void;
 }
 

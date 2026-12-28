@@ -36,7 +36,7 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 	public async Task<List<VaultDto>> ListVaultsAsync(Guid userId, CancellationToken ct = default) =>
 		await db.Vaults.AsNoTracking()
 			.Where(v => v.OwnerId == userId)
-			.OrderBy(v => v.Name)
+			.OrderBy(v => v.Position == null).ThenBy(v => v.Position).ThenBy(v => v.Name)
 			.Select(v => new VaultDto(v.Id, v.Name, v.CreatedAt))
 			.ToListAsync(ct);
 
@@ -66,6 +66,23 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 		vault.Name = clean;
 		await SaveAsync(ct);
 		return new VaultDto(vault.Id, vault.Name, vault.CreatedAt);
+	}
+
+	/// <summary>Puts the user's vaults in an order. Those that are not named, such as one just made on another device, follow as they were.</summary>
+	public async Task<List<VaultDto>> ArrangeVaultsAsync(Guid userId, List<Guid> ids, CancellationToken ct = default)
+	{
+		var vaults = await db.Vaults.Where(v => v.OwnerId == userId)
+			.OrderBy(v => v.Position == null).ThenBy(v => v.Position).ThenBy(v => v.Name)
+			.ToListAsync(ct);
+		var wanted = ids.Distinct().Select(id => vaults.Find(v => v.Id == id)).OfType<Vault>().ToList();
+		var place = 0;
+		foreach (var vault in wanted.Concat(vaults.Except(wanted)))
+		{
+			vault.Position = place++;
+		}
+
+		await SaveAsync(ct);
+		return await ListVaultsAsync(userId, ct);
 	}
 
 	public async Task DeleteVaultAsync(Guid userId, Guid vaultId, CancellationToken ct = default)

@@ -69,6 +69,13 @@ public partial class PeerApplier
 		if (!force)
 		{
 			var news = known is null || known.Path != name;
+			// Another order is news as well, but no reason to take back a name that was changed here.
+			if (vault is not null && !full && !news && item.Position is { } place && place != vault.Position)
+			{
+				vault.Position = place;
+				return Applied(item.Id);
+			}
+
 			if (vault is null ? await DeletedHereAsync(SyncKind.Vault, item.Id, ct) : full || !news)
 			{
 				return new PeerItemResult(item.Id, Held);
@@ -84,14 +91,16 @@ public partial class PeerApplier
 
 		if (vault is null)
 		{
-			vault = new Vault { Id = item.Id, OwnerId = ownerId, Name = name, CreatedAt = item.CreatedAt ?? Now };
+			vault = new Vault { Id = item.Id, OwnerId = ownerId, Name = name, Position = item.Position, CreatedAt = item.CreatedAt ?? Now };
 			db.Vaults.Add(vault);
 			return Applied(item.Id);
 		}
 
-		var same = vault.Name == name && vault.OwnerId == ownerId;
+		var position = item.Position ?? vault.Position;
+		var same = vault.Name == name && vault.OwnerId == ownerId && vault.Position == position;
 		vault.OwnerId = ownerId;
 		vault.Name = name;
+		vault.Position = position;
 		return same ? new PeerItemResult(item.Id, Unchanged) : Applied(item.Id);
 	}
 

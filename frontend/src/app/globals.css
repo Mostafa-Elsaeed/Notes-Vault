@@ -3091,6 +3091,22 @@ body {
 .vault-switcher-row.is-active {
   background: var(--background-modifier-hover);
 }
+.vault-switcher-grip {
+  flex: none;
+  margin-right: 4px;
+  color: var(--text-faint);
+  cursor: grab;
+}
+.vault-switcher-row.is-ghost {
+  background: var(--background-secondary);
+}
+/* Where it will be: above, or below when it comes from above. */
+.vault-switcher-row.is-over:not(.is-moving) {
+  box-shadow: 0 -2px 0 var(--interactive-accent);
+}
+.vault-switcher-row.is-moving ~ .vault-switcher-row.is-over {
+  box-shadow: 0 2px 0 var(--interactive-accent);
+}
 .vault-switcher-open,
 .vault-switcher-action {
   flex: 1;

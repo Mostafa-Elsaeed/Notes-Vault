@@ -180,6 +180,21 @@ public partial class PeerApplier(NotesDbContext db, VaultService vaults, TimePro
 		return Applied(item.Id) with { Message = merged && newPassword ? PasswordTaken : null };
 	}
 
+	/// <summary>
+	/// Recent changes are read again in every sync. A vault that was renamed or moved here in the meantime, and not sent
+	/// yet, must not go back to what the other server had before.
+	/// </summary>
+	public async Task<bool> IsOutdatedVaultAsync(PeerItem item, PeerCursors cursors, CancellationToken ct)
+	{
+		if (item.Type != "vault" || item.Stamp.Ticks > cursors.Pull.GetValueOrDefault(PeerTable.Vaults))
+		{
+			return false;
+		}
+
+		var sent = new DateTime(cursors.Push.GetValueOrDefault(PeerTable.Vaults), DateTimeKind.Utc);
+		return await db.Vaults.AnyAsync(v => v.Id == item.Id && v.SyncSource == null && v.SyncStamp > sent, ct);
+	}
+
 	private async Task<PeerItemResult> ApplyVaultAsync(PeerItem item, CancellationToken ct)
 	{
 		var ownerId = await LocalUserIdAsync(item.OwnerId ?? Guid.Empty, ct);
@@ -221,6 +236,7 @@ public partial class PeerApplier(NotesDbContext db, VaultService vaults, TimePro
 
 		vault.OwnerId = ownerId;
 		vault.Name = name;
+		vault.Position = item.Position ?? vault.Position;
 		return Applied(item.Id);
 	}
 

@@ -162,6 +162,35 @@ public sealed class PeerSyncTests : IAsyncLifetime
 		Assert.Equal("Already up to date", (await SyncAsync()).Message);
 	}
 
+	private static Task Arrange(HttpClient client, params Guid[] ids) => client.PutAsJsonAsync("/api/vaults/order", new { ids });
+
+	private static async Task<string> Names(HttpClient client) =>
+		string.Join(" ", (await client.GetFromJsonAsync<List<VaultDto>>("/api/vaults"))!.Select(v => v.Name));
+
+	[Fact]
+	public async Task The_order_of_the_vaults_is_the_same_on_both_servers()
+	{
+		var email = $"order-{Guid.NewGuid():N}@example.test";
+		var onA = await _a.UserClientAsync(email);
+		var (x, y, z) = ((await VaultAsync(onA, "X")).Id, (await VaultAsync(onA, "Y")).Id, (await VaultAsync(onA, "Z")).Id);
+		await Arrange(onA, z, x, y);
+		await SyncAsync();
+		var onB = await _b.SignInAsync(email);
+		Assert.Equal("Z X Y", await Names(onB));
+
+		// Right after a sync, which reads the last changes of the other server again.
+		await Arrange(onB, y, z, x);
+		await onB.PatchAsJsonAsync($"/api/vaults/{x}", new { name = "New" });
+		await SyncAsync();
+		Assert.Equal("Y Z New", await Names(onA));
+		Assert.Equal("Y Z New", await Names(onB));
+
+		await Arrange(onA, x, y, z);
+		await SyncAsync();
+		Assert.Equal("New Y Z", await Names(onB));
+		Assert.Equal("Already up to date", (await SyncAsync()).Message);
+	}
+
 	[Fact]
 	public async Task A_note_changed_on_both_servers_keeps_both_versions()
 	{

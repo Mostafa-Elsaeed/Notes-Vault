@@ -155,7 +155,7 @@ Then add three secrets to the repository on GitHub (Settings → Secrets and var
 | --- | --- |
 | `DOKPLOY_URL` | Address of Dokploy, such as `https://dokploy.example.com`. GitHub must be able to reach it |
 | `DOKPLOY_API_KEY` | From Dokploy → Settings → Profile → API keys. Limit it to this project |
-| `DOKPLOY_COMPOSE_ID` | The last part of the address of the Compose service in Dokploy |
+| `DOKPLOY_COMPOSE_ID` | In the address of the Compose service in Dokploy, the part after `service=` (or after `/compose/`) |
 
 Without the secrets, the image is published but not deployed. The setup token for the first start is in the logs of the service. New
 accounts are off; set `ALLOW_REGISTRATION=true` in the service's environment to allow them.

@@ -118,11 +118,13 @@ function loadLayout(vaultId: string): Layout {
 export function Workspace({
   vaultInfo,
   vaults,
+  setVaults,
   email,
   isAdmin,
 }: {
   vaultInfo: VaultInfo;
   vaults: VaultInfo[];
+  setVaults: (vaults: VaultInfo[]) => void;
   email: string;
   isAdmin: boolean;
 }) {
@@ -576,6 +578,7 @@ export function Workspace({
       vault,
       plugins,
       vaults,
+      setVaults,
       email,
       isAdmin,
       layout,

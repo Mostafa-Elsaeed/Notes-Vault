@@ -2,11 +2,14 @@
 
 // The vault name at the bottom of the left sidebar: a menu to open another vault, with a settings button per vault.
 
-import { Check, ChevronsUpDown, FolderCog, LogOut, Plus, Settings } from "lucide-react";
+import { Check, ChevronsUpDown, FolderCog, GripVertical, LogOut, Plus, Settings } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { moveTo } from "@/lib/arrange";
 import { forgetChats } from "@/lib/chat";
+import { useFeature } from "@/lib/features";
+import { useCardDrag } from "./useCardDrag";
 import { useWorkspace } from "./WorkspaceContext";
 
 export function VaultSwitcher({ onSettings, onAccount }: { onSettings: (vaultId?: string) => void; onAccount: () => void }) {
@@ -32,6 +35,8 @@ export function VaultSwitcher({ onSettings, onAccount }: { onSettings: (vaultId?
   useEffect(() => {
     if (!open) return;
     const close = (e: Event) => {
+      // Escape first puts back a vault that is being moved.
+      if (document.body.classList.contains("is-dragging-card")) return;
       if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
     };
     window.addEventListener("mousedown", close);
@@ -41,6 +46,37 @@ export function VaultSwitcher({ onSettings, onAccount }: { onSettings: (vaultId?
       window.removeEventListener("keydown", close);
     };
   }, [open]);
+
+  const canArrange = useFeature("arrangeTools") && ws.vaults.length > 1;
+  const move = async (id: string, target: string | undefined) => {
+    const before = ws.vaults;
+    const next = target ? moveTo(before, id, target) : before;
+    if (next === before) return;
+    ws.setVaults(next);
+    try {
+      await api.vaults.arrange(next.map((v) => v.id));
+    } catch (e) {
+      ws.setVaults(before);
+      ws.notice((e as Error).message);
+    }
+  };
+  const drag = useCardDrag((id, target) => void move(id, target));
+  /** ↑ and ↓ go through the menu, and with Shift they take the vault along. */
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const by = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (!by || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const focused = document.activeElement as HTMLElement | null;
+    const id = focused?.closest<HTMLElement>("[data-drop]")?.dataset.drop;
+    if (e.shiftKey) {
+      const at = ws.vaults.findIndex((v) => v.id === id);
+      if (canArrange && id) void move(id, ws.vaults[at + by]?.id);
+      return;
+    }
+    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    const at = id ? items.findIndex((x) => x.closest<HTMLElement>("[data-drop]")?.dataset.drop === id) : items.indexOf(focused!);
+    items[at < 0 ? (by > 0 ? 0 : items.length - 1) : (at + by + items.length) % items.length].focus();
+  };
 
   const settings = (vaultId?: string) => {
     setOpen(false);
@@ -61,16 +97,22 @@ export function VaultSwitcher({ onSettings, onAccount }: { onSettings: (vaultId?
   return (
     <div className="vault-switcher" ref={ref}>
       {open && (
-        <div className="vault-switcher-menu" role="menu" aria-label="Vaults">
+        <div className="vault-switcher-menu" role="menu" aria-label="Vaults" onKeyDown={onKeyDown}>
           <div className="vault-switcher-title">Vaults</div>
           {ws.vaults.map((v) => {
             const current = v.id === ws.vault.id;
             return (
-              <div key={v.id} className={`vault-switcher-row${current ? " is-active" : ""}`}>
+              <div
+                key={v.id}
+                className={`vault-switcher-row${current ? " is-active" : ""}`}
+                data-drop={v.id}
+                data-kind="vault"
+                onPointerDown={canArrange ? (e) => drag(e, v.id) : undefined}
+              >
                 <button
                   className="vault-switcher-open"
                   role="menuitem"
-                  title={current ? "The open vault" : `Open ${v.name}`}
+                  title={`${current ? "The open vault" : `Open ${v.name}`}${canArrange ? ". Drag to move it, or press Shift + ↑ ↓" : ""}`}
                   onClick={() => (current ? setOpen(false) : ws.switchVault(v.id))}
                 >
                   <span className="vault-switcher-check">{current && <Check size={14} />}</span>
@@ -84,6 +126,7 @@ export function VaultSwitcher({ onSettings, onAccount }: { onSettings: (vaultId?
                 >
                   <Settings size={15} />
                 </button>
+                {canArrange && <GripVertical className="vault-switcher-grip" size={15} aria-hidden="true" />}
               </div>
             );
           })}
