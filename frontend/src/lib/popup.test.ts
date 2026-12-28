@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findTyped, moveTo, placeAt, placeBy } from "./popup";
+import { findTyped, moveTo, placeAt, placeBeside, placeBy } from "./popup";
 
 const view = { width: 1000, height: 600 };
 
@@ -22,6 +22,19 @@ describe("the place of a list", () => {
     const long = { width: 120, height: 2000 };
     expect(placeBy({ left: 50, top: 100, bottom: 130, width: 100 }, long, view).maxHeight).toBe(380);
     expect(placeBy({ left: 950, top: 200, bottom: 230, width: 100 }, long, { width: 1000, height: 400 })).toMatchObject({ left: 872, top: 8, maxHeight: 188, up: true });
+  });
+});
+
+describe("the place of a panel", () => {
+  const button = { left: 4, top: 200, bottom: 230, width: 30 };
+  it("is beside its button, towards the middle", () => {
+    expect(placeBeside(button, { width: 300, height: 300 }, view)).toMatchObject({ left: 42, top: 200 });
+    expect(placeBeside({ ...button, left: 966 }, { width: 300, height: 300 }, view)).toMatchObject({ left: 658, top: 200 });
+  });
+
+  it("moves up when it would not fit, and never leaves the screen", () => {
+    expect(placeBeside({ ...button, top: 500 }, { width: 300, height: 300 }, view)).toMatchObject({ top: 292 });
+    expect(placeBeside(button, { width: 300, height: 900 }, view)).toMatchObject({ top: 8, maxHeight: 584 });
   });
 });
 

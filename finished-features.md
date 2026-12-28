@@ -35,7 +35,7 @@ What is still to come is in [future-features.md](future-features.md).
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
-- **Server settings**: allow sign-ups, and a switch for each of 25 features, for everyone on the server: supertags, version
+- **Server settings**: allow sign-ups, and a switch for each of 26 features, for everyone on the server: supertags, calendar, version
   history, split view, tiles and workspaces, arranging tools, own keyboard shortcuts, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
   save as PDF, search in handwriting, AI, AI chat, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
   public sharing, community plugins, and demo accounts.
@@ -100,6 +100,18 @@ What is still to come is in [future-features.md](future-features.md).
 
 - Backlinks (linked and unlinked mentions), outgoing links, outline and a tag pane.
 - Full-text search across file names and content, done on the server.
+
+## Calendar
+
+- A button in the icon bar (or Alt+Shift+C) opens a **small calendar** beside the notes. It stays open while you go from note to note; on a phone it
+  is a sheet at the bottom. The button can be moved or hidden like the others.
+- Dots show what a day has: its daily note or a note with that date in its properties, open tasks, late tasks in red, and what is done in grey.
+  Dates that only say when a note was written (`created`, `published`, `updated`) are left out.
+- A task counts for a day when its line has a date: `📅 2026-12-30`, `due:: 2026-12-30`, or just `2026-12-30` in the text.
+- Below the month is the chosen day: open or create its **daily note**, open a note, or go to the line of a task. The daily note has the folder and
+  date format from Obsidian's settings for daily notes.
+- Keyboard: arrows for days and weeks, Page Up and Page Down for months, Home and End for the week, Enter for the daily note, Escape to close.
+- Notes in locked folders are left out, as in the tag pane.
 
 ## Supertags and views
 

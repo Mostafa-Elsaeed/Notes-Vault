@@ -1,9 +1,10 @@
 "use client";
 
-import { CalendarDays, ChevronLeft, ChevronRight, ImageIcon, LayoutGrid, MoreVertical, Plus, SquareKanban, Star, Table2, Trash2, ListPlus, SquareSplitHorizontal } from "lucide-react";
+import { CalendarDays, ImageIcon, LayoutGrid, MoreVertical, Plus, SquareKanban, Star, Table2, Trash2, ListPlus, SquareSplitHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Select } from "@/components/ui/Select";
-import { BY_CHANGE, BY_TITLE, byDay, canGroup, columnsOf, firstWeekday, isoDay, type Item, itemsOf, matches, monthDays, type Order, pictureOf, sorted } from "@/lib/supertags/items";
+import { MonthBar, MonthDays } from "@/components/ui/Month";
+import { BY_CHANGE, BY_TITLE, byDay, canGroup, columnsOf, type Item, itemsOf, matches, type Order, pictureOf, sorted } from "@/lib/supertags/items";
 import { dayOf, newNoteText, onDay, textOf, type Value, valueOf } from "@/lib/supertags/properties";
 import type { Field } from "@/lib/supertags/schema";
 import { useSupertags } from "@/lib/supertags/store";
@@ -397,9 +398,6 @@ function ColumnCards({ items, card }: { items: Item[]; card: (item: Item) => Rea
 function Calendar({ items, date, open, change, add, menu }: ViewProps & { date: Field }) {
   const [shown, setShown] = useState(() => new Date());
   const { days, undated } = byDay(items, date);
-  const today = isoDay(new Date());
-  const cells = monthDays(shown.getFullYear(), shown.getMonth(), firstWeekday(navigator.language));
-  const turn = (by: number) => setShown((d) => new Date(d.getFullYear(), d.getMonth() + by, 1));
   const drag = useCardDrag((id, day) => {
     const item = items.find((i) => i.path === id);
     if (!item) return;
@@ -425,33 +423,18 @@ function Calendar({ items, date, open, change, add, menu }: ViewProps & { date: 
   );
   return (
     <div className="tag-calendar" data-scroll="y">
-      <div className="tag-calendar-bar">
-        <button className="clickable-icon" aria-label="Month before" onClick={() => turn(-1)}>
-          <ChevronLeft size={18} />
-        </button>
-        <h2 aria-live="polite">{shown.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>
-        <button className="clickable-icon" aria-label="Next month" onClick={() => turn(1)}>
-          <ChevronRight size={18} />
-        </button>
-        <button onClick={() => setShown(new Date())}>Today</button>
-      </div>
+      <MonthBar shown={shown} onShow={setShown} onToday={() => setShown(new Date())} />
       <div className="tag-days">
-        {cells.slice(0, 7).map((d) => (
-          <div key={d.getDay()} className="tag-weekday">
-            {d.toLocaleDateString(undefined, { weekday: "short" })}
-          </div>
-        ))}
-        {cells.map((d) => {
-          const day = isoDay(d);
-          return (
-            <div key={day} data-drop={day} className={`tag-day${d.getMonth() !== shown.getMonth() ? " is-outside" : ""}${day === today ? " is-today" : ""}`}>
+        <MonthDays shown={shown}>
+          {({ date: d, day, state }) => (
+            <div data-drop={day} className={`tag-day${state}`}>
               <button className="tag-day-number" aria-label={`New note on ${d.toLocaleDateString()}`} title="New note on this day" onClick={() => add({ [date.name]: day })}>
                 {d.getDate()}
               </button>
               {days.get(day)?.map(chip)}
             </div>
-          );
-        })}
+          )}
+        </MonthDays>
       </div>
       <section className="tag-undated" data-drop="" aria-label={`Without ${date.name}`}>
         <h3 dir="auto">

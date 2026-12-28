@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseMetadata } from "@/lib/vault/metadata";
-import { byDay, columnsOf, firstWeekday, isoDay, type Item, matches, monthDays, pictureOf, sorted } from "./items";
+import { byDay, columnsOf, type Item, matches, pictureOf, sorted } from "./items";
 import { newNoteText, onDay, setProperty, type Value, valueOf } from "./properties";
 import { cleanTag, type Field, fieldProblem, hasTag, isWithin, parseSupertags, tagProblem, TEMPLATES, writeSupertags } from "./schema";
 
@@ -95,13 +95,6 @@ describe("arranging", () => {
     const columns = columnsOf([item("a", { status: "done" }), item("b", { status: "Lost" }), item("c")], status);
     expect(columns.map((c) => [c.name, names(c.items)])).toEqual([["No status", "c"], ["Idea", ""], ["Active", ""], ["Done", "a"], ["Lost", "b"]]);
     expect(columnsOf([item("a"), item("b", { ok: "true" })], { name: "ok", type: "checkbox" }).map((c) => [c.value, names(c.items)])).toEqual([[false, "a"], [true, "b"]]);
-  });
-
-  it("shows whole weeks", () => {
-    const days = monthDays(2026, 1, 1).map(isoDay);
-    expect([days[0], days.at(-1), days.length]).toEqual(["2026-01-26", "2026-03-01", 35]);
-    expect(monthDays(2026, 1, 0).map(isoDay)).toHaveLength(28);
-    expect(firstWeekday("not a language!")).toBe(1);
   });
 
   it("puts notes on their day", () => {

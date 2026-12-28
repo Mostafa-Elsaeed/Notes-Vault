@@ -7,6 +7,7 @@ import { type EditorHandle, MarkdownEditor } from "@/components/editor/MarkdownE
 import { Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { api } from "@/lib/api";
+import { tasksOf, toggleTask } from "@/lib/tasks";
 import { isPdf } from "@/lib/cite/place";
 import { isBoard } from "@/lib/board/file";
 import { renderMarkdown } from "@/lib/markdown";
@@ -286,18 +287,21 @@ function MarkdownLeaf({
     return () => component.unload();
   }, [html, plugins, pluginVersion, path, loaded]);
 
-  // Go to a link in this note: the one that a highlight in a page belongs to.
-  const jump = ws.jump?.leafId === leaf.id && ws.jump.link && key(ws.jump.path) === key(path) ? ws.jump : null;
+  // Go to a link in this note, the one that a highlight in a page belongs to, or to a task.
+  const jump = ws.jump?.leafId === leaf.id && (ws.jump.link || ws.jump.task !== undefined) && key(ws.jump.path) === key(path) ? ws.jump : null;
   useEffect(() => {
     if (!jump || loaded?.path !== path || !takeJump(jump)) return;
     const view = leaf.mode === "source" ? editorHandle.current?.view : null;
     if (view) {
-      const at = view.state.doc.toString().indexOf(`[[${jump.link}`);
+      const text = view.state.doc.toString();
+      const line = jump.task === undefined ? undefined : tasksOf(text)[jump.task]?.line;
+      const at = jump.link ? text.indexOf(`[[${jump.link}`) : line === undefined ? -1 : view.state.doc.line(line + 1).from;
       if (at < 0) return;
       view.dispatch({ selection: { anchor: view.state.doc.lineAt(at).to }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
     } else {
-      const links = [...(renderedRef.current?.querySelectorAll<HTMLElement>("a.internal-link") ?? [])];
-      links.find((a) => a.dataset.href === jump.link)?.scrollIntoView({ block: "center" });
+      const all = (selector: string) => [...(renderedRef.current?.querySelectorAll<HTMLElement>(selector) ?? [])];
+      const target = jump.task === undefined ? all("a.internal-link").find((a) => a.dataset.href === jump.link) : all(".task-list-item-checkbox")[jump.task];
+      target?.scrollIntoView({ block: "center" });
     }
   }, [jump, loaded, path, leaf.mode]);
 
@@ -578,20 +582,4 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
       </div>
     </div>
   );
-}
-
-function toggleTask(source: string, index: number): string | null {
-  const lines = source.split("\n");
-  let seen = -1;
-  let fence = false;
-  for (let i = 0; i < lines.length; i++) {
-    if (/^\s*(```|~~~)/.test(lines[i])) fence = !fence;
-    if (fence) continue;
-    const m = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\])/.exec(lines[i]);
-    if (m && ++seen === index) {
-      lines[i] = m[1] + (m[2] === " " ? "x" : " ") + m[3] + lines[i].slice(m[0].length);
-      return lines.join("\n");
-    }
-  }
-  return null;
 }
