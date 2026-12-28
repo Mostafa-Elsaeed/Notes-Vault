@@ -119,7 +119,7 @@ The database tables are created and upgraded automatically when the container st
 | `Clipper__Enabled` | `true` | Default for the admin's "Web clipper" switch |
 | `Clipper__AllowPrivateAddresses` | `false` | Let users clip pages from the server's own network, such as a local wiki. Every user can then read web pages on that network |
 | `Mcp__Enabled` | `true` | Default for the admin's "Connected AI apps" switch |
-| `Features__Landing` | `true` | Default for the "Landing page" switch. `false`: visitors go straight to the sign-in page |
+| `Features__Landing` | `false` | Default for the "Landing page" switch. `true`: visitors first see a page about Quanta, not the sign-in page |
 | `Features__Demo` | `false` | Default for the "Demo accounts" switch. `true` lets anyone who can open the server try it without an account |
 | `Features__<name>` | `true` | Defaults for the other feature switches under *Server settings*: `Ai`, `Chat`, `Voice`, `HandwritingSearch`, `Live`, `History`, `Whiteboards`, `PdfInk`, `PdfExport`, `LockedFolders`, `Supertags`, `Citing`, `Split`, `PullDown` |
 | `Voice__Path` | `/data/voice` in the image | Where the speech models are kept |
@@ -127,8 +127,8 @@ The database tables are created and upgraded automatically when the container st
 
 ### Landing page and demo accounts
 
-Visitors who are not signed in first see a page about Quanta. For a server that is only for you, turn it off: set `LANDING_PAGE=false` in `.env`
-(or `Features__Landing: "false"` in your own compose file), or use the switch under Settings → Server settings. The admin's switch counts more
+Visitors who are not signed in see the sign-in page. For a public server, a page about Quanta can come first: set `LANDING_PAGE=true` in `.env`
+(or `Features__Landing: "true"` in your own compose file), or use the switch under Settings → Server settings. The admin's switch counts more
 than the variable once it was used.
 
 With `DEMO_ACCOUNTS=true` (`Features__Demo: "true"`) the landing page and the sign-in page get a button **Try the demo**. Every visitor gets an account of
@@ -174,7 +174,7 @@ Then add three secrets to the repository on GitHub (Settings → Secrets and var
 | `DOKPLOY_COMPOSE_ID` | In the address of the Compose service in Dokploy, the part after `service=` (or after `/compose/`) |
 
 Without the secrets, the image is published but not deployed. The setup token for the first start is in the logs of the service. New
-accounts are off; set `ALLOW_REGISTRATION=true` in the service's environment to allow them. Demo accounts are on; `DEMO_ACCOUNTS=false` turns them off.
+accounts are off; set `ALLOW_REGISTRATION=true` in the service's environment to allow them. The landing page and demo accounts are on here; `LANDING_PAGE=false` and `DEMO_ACCOUNTS=false` turn them off.
 
 ## Publishing to Docker Hub as well
 

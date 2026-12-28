@@ -27,8 +27,8 @@ public static class Features
 	public static readonly Feature Live = Named("live");
 	public static readonly Feature History = Named("history");
 
-	/// <summary>The page about Quanta for those who are not signed in.</summary>
-	public static readonly Feature Landing = Named("landing");
+	/// <summary>The page about Quanta for those who are not signed in. Most servers are private and do not need one.</summary>
+	public static readonly Feature Landing = Named("landing") with { Default = false };
 
 	/// <summary>Lets everyone in who can reach the server, so the admin has to want it.</summary>
 	public static readonly Feature Demo = Named("demo") with { Default = false };

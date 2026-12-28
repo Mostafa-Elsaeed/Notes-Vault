@@ -18,7 +18,7 @@ What is still to come is in [future-features.md](future-features.md).
 
 ## Landing page and demo
 
-- **Landing page** at `/` for visitors who are not signed in: what Quanta is, examples of what can be made with it as pictures of the real app, the features,
+- **Landing page** (off at first) at `/` for visitors who are not signed in: what Quanta is, examples of what can be made with it as pictures of the real app, the features,
   shortcuts, the Android app, a compose file to copy, and a link to its maker, [CloudCodes](https://cloudcodes.uk). For phone, tablet and
   computer, dark and light. It is made on the server, so that search engines can read it. The Android app skips it.
 - **Demo accounts** (off at first): "Try the demo" on the landing and sign-in page opens an account of the visitor's own at once, with a vault of
