@@ -15,7 +15,7 @@ import { Component } from "@/lib/plugins/obsidian";
 import { useAiStatus } from "@/lib/ai";
 import { useCodeColors } from "@/lib/code/useCodeColors";
 import { type FeatureId, isOn, useFeature, useFeatures } from "@/lib/features";
-import { useShares } from "@/lib/shares";
+import { shareAround, useShares } from "@/lib/shares";
 import { useSettings } from "@/lib/settings";
 import { basename, extension, isImage, isMarkdown, isSound, join, key, parentOf, stem, validateName } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/api";
@@ -509,8 +509,10 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
   const features = useFeatures();
   const on = <T,>(id: FeatureId, item: T) => (isOn(id, features) ? [item] : []);
   const shares = useShares(ws.vault.id);
-  const shared = isOn("sharing", features) && shares.some((s) => path && key(s.path) === key(path));
+  const own = path && shares.find((s) => key(s.path) === key(path));
   const locked = !!path && ws.vault.lockOf(path) !== null;
+  const around = path && !locked ? shareAround(shares, path) : undefined;
+  const shared = isOn("sharing", features) && !!(own || around);
   const aiOff = useAiStatus()?.mode === "off" || locked;
 
   const more = (e: React.MouseEvent) => {
@@ -524,7 +526,7 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
       ...on("history", { title: "Version history", icon: <History size={16} />, onClick: () => ws.setNoteTool({ kind: "history", path }) }),
       ...(locked
         ? [{ title: "Lock folder now", icon: <Lock size={16} />, onClick: () => void ws.lockFolder(ws.vault.lockOf(path)!) }]
-        : on("sharing", { title: shared ? "Sharing options…" : "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path }) })),
+        : on("sharing", { title: own ? "Sharing options…" : "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path }) })),
       { title: "Find in vault", icon: <Search size={16} />, onClick: () => ws.showSearch(stem(path)) },
       { title: "Copy file path", icon: <Copy size={16} />, onClick: () => navigator.clipboard.writeText(path) },
       { title: "New note in this folder", icon: <FilePlus size={16} />, onClick: () => ws.newNote(parentOf(path)) },
@@ -553,7 +555,7 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
           <button
             className="clickable-icon view-action is-shared"
             aria-label="This note is public. Sharing options"
-            title="This note is public"
+            title={own || !around ? "This note is public" : `This is public with the folder "${around.path}"`}
             onClick={() => ws.setNoteTool({ kind: "share", path })}
           >
             <Globe size={18} />

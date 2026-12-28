@@ -28,6 +28,7 @@ import { isBoard } from "@/lib/board/file";
 import { type FeatureId, isOn, useFeatures } from "@/lib/features";
 import { isPdf } from "@/lib/cite/place";
 import { inkPath } from "@/lib/pdf/files";
+import { useShares } from "@/lib/shares";
 import { basename, extension, isMarkdown, isSameOrInside, isSound, join, key, parentOf, stem } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/vault/VaultStore";
 import { useVoiceStatus } from "@/lib/voice/jobs";
@@ -102,6 +103,7 @@ export function FileExplorer() {
     });
 
   const features = useFeatures();
+  const shares = useShares(vault.id);
   const startUpload = (folder: string) => {
     uploadFolder.current = folder;
     upload.current?.click();
@@ -180,6 +182,8 @@ export function FileExplorer() {
     ];
   };
 
+  const isShared = (path: string) => isOn("sharing", features) && shares.some((s) => key(s.path) === key(path));
+
   const openMenu = (at: { clientX: number; clientY: number }, entry: EntryStat | null) => {
     const folder = entry ? (entry.kind === "folder" ? entry.path : parentOf(entry.path)) : "";
     const closed = entry !== null && vault.isClosed(entry.path);
@@ -190,8 +194,8 @@ export function FileExplorer() {
         ? [{ title: "Open in new tab", icon: <SquareSplitHorizontal size={16} />, onClick: () => ws.openFile(entry.path, { newLeaf: true }) },
            ...on("split", { title: "Open beside", icon: <Columns2 size={16} />, onClick: () => ws.openBeside(entry.path, ws.activeLeaf.id) })]
         : []),
-      ...(note && !locked
-        ? on("sharing", { title: "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path: entry.path }) })
+      ...((note || entry?.kind === "folder") && !locked
+        ? on("sharing", { title: isShared(entry.path) ? "Sharing options…" : "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path: entry.path }) })
         : []),
       ...(note && isOn("history", features)
         ? [
@@ -286,6 +290,11 @@ export function FileExplorer() {
             </span>
           )}
           <span className="tree-item-inner">{name}</span>
+          {isFolder && isShared(entry.path) && (
+            <span className="nav-folder-lock" title="This folder is public">
+              <Globe size={13} />
+            </span>
+          )}
           {isLock && (
             <span className="nav-folder-lock" title={closed ? "Locked" : "Encrypted, open now"}>
               {closed ? <Lock size={13} /> : <LockOpen size={13} />}

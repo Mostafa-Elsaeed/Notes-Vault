@@ -93,6 +93,12 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     { id: "file:move", name: "Move current file to a folder", run: () => void ws.moveEntry(path()), available: hasFile },
     { id: "file:copy", name: "Make a copy of the current file", run: () => void ws.copyEntry(path()), available: hasFile },
     { id: "file:download", name: "Download current file", run: () => void ws.download(path()), available: hasFile },
+    {
+      id: "publish:share-folder",
+      name: "Share the folder of the current file to web",
+      run: () => ws.setNoteTool({ kind: "share", path: parentOf(path()) }),
+      available: () => isOn("sharing") && parentOf(path()) !== "" && ws.vault.lockOf(path()) === null,
+    },
     { id: "file:upload", name: "Upload attachment", run: () => upload(ws) },
     { id: "file:copy-path", name: "Copy path of the current file", run: () => void navigator.clipboard.writeText(path()), available: hasFile },
     { id: "file:find", name: "Find the current file's name in the vault", run: () => ws.showSearch(stem(path())), available: hasFile },

@@ -197,9 +197,9 @@ a linked GitHub repository only get the encrypted files. File names, sizes and d
 </details>
 
 <details>
-<summary><b>Public sharing</b>: one note as a web page</summary>
+<summary><b>Public sharing</b>: a note or a whole folder as a web page</summary>
 
-Turn one note into a read-only web page, open to anyone with the link or protected with a password. Only this note and its images can
+Turn a note, or a folder with everything in it, into a read-only web page, open to anyone with the link or protected with a password. Only this and the images in it can
 be seen, and you can end the link at any time.
 
 ![A shared note as visitors see it](docs/screenshots/share.webp)

@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using NotesVault.Api.Sharing;
 using NotesVault.Api.Vaults;
+using NotesVault.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace NotesVault.Tests;
 
@@ -164,6 +167,134 @@ public class SharingTests(ApiFactory factory) : IClassFixture<ApiFactory>
 		Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(url, new { path = "p.png" })).StatusCode);
 		Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(url, new { path = ".obsidian/n.md" })).StatusCode);
 		Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(url, new { path = "n.md", password = "short" })).StatusCode);
+	}
+
+	[Fact]
+	public async Task A_shared_folder_shows_what_is_in_it_and_nothing_else()
+	{
+		var owner = await factory.UserClientAsync();
+		var vault = await VaultAsync(owner);
+		await WriteAsync(owner, vault, "Work/Client/Start.md",
+			"---\nsecret: 1\n---\n[[Plan]] [[Sub/Deep|x]] [m](Sub/Deep.md) [[Private]] [[Twin]] ![[out.png]] ![[doc.pdf]] `[[Late]]` [w](https://a.example/Plan)");
+		await WriteAsync(owner, vault, "Work/Client/Plan.md", "plan");
+		await WriteAsync(owner, vault, "Work/Client/Sub/Deep.md", "deep [[Start]]");
+		await WriteAsync(owner, vault, "Work/Client/Sub/Twin.md", "the shared one");
+		await WriteAsync(owner, vault, "Twin.md", "the private one, which the link means");
+		await WriteAsync(owner, vault, "Work/Client2/Other.md", "a folder with a similar name");
+		await WriteAsync(owner, vault, "Work/Client/.hidden/h.md", "hidden");
+		await WriteAsync(owner, vault, "Work/Client/doc.pdf.ink", "{}");
+		await WriteAsync(owner, vault, "Private.md", "private");
+		await UploadAsync(owner, vault, "Work/Client/doc.pdf", [5, 6]);
+		await UploadAsync(owner, vault, "Files/out.png", [7]);
+		await UploadAsync(owner, vault, "Files/private.png", [8]);
+		var share = await ShareAsync(owner, vault, "work/client");
+		Assert.True(share.IsFolder);
+		Assert.True(Assert.Single((await owner.GetFromJsonAsync<List<ShareDto>>($"/api/vaults/{vault}/shares"))!).IsFolder);
+
+		var visitor = factory.CreateClient();
+		var folder = await ReadAsync(visitor, share);
+		Assert.Equal("Client", folder.Title);
+		Assert.Null(folder.Content);
+		Assert.Equal(["Plan.md", "Start.md", "Sub/Deep.md", "Sub/Twin.md", "doc.pdf"], folder.Files!.Select(f => f.Path).Order(StringComparer.Ordinal));
+		Guid Id(string path) => folder.Files!.Single(f => f.Path == path).Id;
+
+		var url = $"/api/public/shares/{share.Token}";
+		var start = (await visitor.GetFromJsonAsync<PublicNoteDto>($"{url}/notes/{Id("Start.md")}"))!;
+		Assert.DoesNotContain("secret", start.Content);
+		Assert.Equal(["Plan", "Sub/Deep", "Sub/Deep.md", "doc.pdf"], start.Links!.Keys.Order(StringComparer.Ordinal));
+		Assert.Equal(Id("Sub/Deep.md"), start.Links["Sub/Deep"]);
+		Assert.Equal([7], await visitor.GetByteArrayAsync(start.Images!["out.png"]));
+
+		var file = await visitor.GetAsync($"{url}/files/{Id("doc.pdf")}");
+		Assert.Equal([5, 6], await file.Content.ReadAsByteArrayAsync());
+		Assert.Contains("sandbox", file.Headers.GetValues("Content-Security-Policy").Single());
+
+		// Not the raw note, which has the hidden parts, and nothing from outside, even with its id.
+		async Task NotFound(string address) => Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync(address)).StatusCode);
+		await NotFound($"{url}/files/{Id("Start.md")}");
+		await NotFound($"{url}/notes/{Id("doc.pdf")}");
+		foreach (var path in new[] { "", "Work/Client2", "Work/Client/.hidden", "Files" })
+		{
+			var ids = await IdsAsync(vault, path);
+			Assert.NotEmpty(ids);
+			foreach (var id in ids.Except(folder.Files!.Select(f => f.Id)))
+			{
+				await NotFound($"{url}/notes/{id}");
+				await NotFound($"{url}/files/{id}");
+				await NotFound($"{url}/images/{id}");
+			}
+		}
+
+		var privateImage = (await IdsAsync(vault, "Files")).Single(id => !start.Images["out.png"].EndsWith(id.ToString()));
+		await NotFound($"{url}/notes/{Id("Start.md")}/images/{privateImage}");
+
+		// What is added later is shared, and what is moved away is not.
+		await WriteAsync(owner, vault, "Work/Client/Late.md", "late");
+		(await owner.PostAsJsonAsync($"/api/vaults/{vault}/rename", new { from = "Work/Client/Plan.md", to = "Plan.md" })).EnsureSuccessStatusCode();
+		(await owner.PostAsJsonAsync($"/api/vaults/{vault}/rename", new { from = "Work/Client", to = "Done" })).EnsureSuccessStatusCode();
+		var later = await ReadAsync(visitor, share);
+		Assert.Equal("Done", later.Title);
+		Assert.Contains(later.Files!, f => f.Path == "Late.md");
+		await NotFound($"{url}/notes/{Id("Plan.md")}");
+	}
+
+	private async Task<List<Guid>> IdsAsync(Guid vault, string folder)
+	{
+		using var scope = factory.Services.CreateScope();
+		var db = scope.ServiceProvider.GetRequiredService<NotesDbContext>();
+		var prefix = folder.Length == 0 ? "" : folder.ToLowerInvariant() + "/";
+		return await db.Entries.Where(e => e.VaultId == vault && e.Kind == EntryKind.File && e.PathKey.StartsWith(prefix)).Select(e => e.Id).ToListAsync();
+	}
+
+	[Fact]
+	public async Task A_password_protects_everything_in_a_shared_folder()
+	{
+		var owner = await factory.UserClientAsync();
+		var vault = await VaultAsync(owner);
+		await WriteAsync(owner, vault, "F/n.md", "hidden ![[p.png]]");
+		await UploadAsync(owner, vault, "F/p.png", [1]);
+		var open = await ReadAsync(factory.CreateClient(), await ShareAsync(owner, vault, "F"));
+		var share = await ShareAsync(owner, vault, "F", "open sesame");
+		var url = $"/api/public/shares/{share.Token}";
+		var note = $"{url}/notes/{open.Files!.Single(f => f.Path == "n.md").Id}";
+		var picture = open.Files!.Single(f => f.Path == "p.png").Id;
+
+		var visitor = factory.CreateClient();
+		var locked = await ReadAsync(visitor, share);
+		Assert.True(locked.Locked);
+		Assert.Null(locked.Title);
+		Assert.Null(locked.Files);
+		var lockedNote = (await visitor.GetFromJsonAsync<PublicNoteDto>(note))!;
+		Assert.True(lockedNote.Locked);
+		Assert.Null(lockedNote.Content);
+		Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync($"{url}/files/{picture}")).StatusCode);
+		Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync($"{note}/images/{picture}")).StatusCode);
+
+		(await visitor.PostAsJsonAsync($"{url}/unlock", new { password = "open sesame" })).EnsureSuccessStatusCode();
+		Assert.Equal("hidden ![[p.png]]", (await visitor.GetFromJsonAsync<PublicNoteDto>(note))!.Content);
+		Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync($"{url}/files/{picture}")).StatusCode);
+	}
+
+	[Fact]
+	public async Task Locked_folders_stay_out_of_a_shared_folder_and_locking_ends_its_link()
+	{
+		var owner = await factory.UserClientAsync();
+		var vault = await VaultAsync(owner);
+		await WriteAsync(owner, vault, "F/n.md", "x");
+		await WriteAsync(owner, vault, "F/Secret/s.md", "s");
+		var share = await ShareAsync(owner, vault, "F");
+		var inner = await ShareAsync(owner, vault, "F/Secret");
+		var visitor = factory.CreateClient();
+		Assert.Equal(2, (await ReadAsync(visitor, share)).Files!.Count);
+
+		await WriteAsync(owner, vault, "F/Secret/.locked.json", "{}");
+		Assert.Equal("n.md", Assert.Single((await ReadAsync(visitor, share)).Files!).Path);
+		Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(visitor, inner));
+		Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync($"/api/vaults/{vault}/shares", new { path = "F/Secret" })).StatusCode);
+
+		// Nor does the link work again after the lock is removed.
+		(await owner.DeleteAsync($"/api/vaults/{vault}/entries?path=F/Secret/.locked.json")).EnsureSuccessStatusCode();
+		Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(visitor, inner));
 	}
 
 	[Fact]

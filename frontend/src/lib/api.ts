@@ -68,9 +68,10 @@ export interface VoiceAdmin {
   models: { id: string; name: string; description: string; bytes: number; downloaded: boolean }[];
 }
 
-/** A public link to one note. */
+/** A public link to a note, or to a folder with everything in it. */
 export interface NoteShare {
   path: string;
+  isFolder: boolean;
   token: string;
   hasPassword: boolean;
   createdAt: number;
@@ -83,6 +84,17 @@ export interface PublicNote {
   modifiedAt?: number | null;
   /** Embed target as written in the note → address of the image. */
   images?: Record<string, string> | null;
+  /** Of a shared folder: everything in it. */
+  files?: PublicFile[] | null;
+  /** Of a note in a shared folder: link target as written → id of the file. */
+  links?: Record<string, string> | null;
+}
+
+export interface PublicFile {
+  id: string;
+  /** From the shared folder on. */
+  path: string;
+  modifiedAt: number;
 }
 
 export type AiProvider = "anthropic" | "openai" | "gemini" | "custom";
@@ -543,6 +555,9 @@ export const api = {
   /** For visitors of a shared note: no sign-in. */
   publicShares: {
     read: (token: string) => request<PublicNote>(`/api/public/shares/${q(token)}`),
+    /** What is in a shared folder. */
+    readNote: (token: string, id: string) => request<PublicNote>(`/api/public/shares/${q(token)}/notes/${q(id)}`),
+    fileUrl: (token: string, id: string) => `/api/public/shares/${q(token)}/files/${q(id)}`,
     unlock: (token: string, password: string) =>
       request<void>(`/api/public/shares/${q(token)}/unlock`, { method: "POST", body: json({ password }) }),
   },

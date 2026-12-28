@@ -452,6 +452,7 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 				throw new VaultException(VaultError.BadRequest, "A locked folder cannot be inside another one.");
 			}
 
+			await EndFolderSharesAsync(vaultId, folder, ct);
 			return;
 		}
 
@@ -511,6 +512,16 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 		db.HandwritingFiles.RemoveRange(await db.HandwritingFiles.Where(h => h.EntryId == entry.Id).ToListAsync(ct));
 	}
 
+	/// <summary>A folder that gets locked is private from then on: its public link must not come back with the end of the lock. Not saved.</summary>
+	/// <param name="prefix">The folder's key, with a slash at the end.</param>
+	private async Task EndFolderSharesAsync(Guid vaultId, string prefix, CancellationToken ct)
+	{
+		var folder = prefix.TrimEnd('/');
+		db.PublicShares.RemoveRange(await db.PublicShares
+			.Where(s => s.Entry!.VaultId == vaultId && s.Entry.Kind == EntryKind.Folder && (s.Entry.PathKey == folder || s.Entry.PathKey.StartsWith(prefix)))
+			.ToListAsync(ct));
+	}
+
 	// ---------- sync support (GitHub and server sync; the caller has already checked access) ----------
 
 	/// <summary>Writes a file pulled from a sync source, keeping a revision of overwritten text. Not saved.</summary>
@@ -523,6 +534,10 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 			await EnsureFoldersAsync(vaultId, path, ct);
 			entry = NewEntry(vaultId, path, EntryKind.File);
 			db.Entries.Add(entry);
+			if (LockedFolder.IsMarker(entry.PathKey))
+			{
+				await EndFolderSharesAsync(vaultId, entry.PathKey[..^LockedFolder.Marker.Length], ct);
+			}
 		}
 		else
 		{

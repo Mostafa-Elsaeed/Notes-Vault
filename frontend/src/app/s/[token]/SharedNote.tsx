@@ -1,12 +1,11 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { api, ApiError, type PublicNote } from "@/lib/api";
-import { useCodeColors } from "@/lib/code/useCodeColors";
-import { renderMarkdown } from "@/lib/markdown";
-import { publicVault } from "@/lib/publicVault";
+import { NoteArticle } from "./NoteArticle";
+import { SharedFolder } from "./SharedFolder";
 
 export function SharedNote() {
   const { token } = useParams<{ token: string }>();
@@ -38,11 +37,6 @@ export function SharedNote() {
     return () => dark.removeEventListener("change", apply);
   }, []);
 
-  const html = useMemo(() => (note && !note.locked ? renderMarkdown(note.content ?? "", "", publicVault(note.images ?? {})) : ""), [note]);
-
-  const article = useRef<HTMLDivElement>(null);
-  useCodeColors(article, html, true);
-
   if (error) {
     return (
       <div className="app-loading">
@@ -53,18 +47,12 @@ export function SharedNote() {
   if (!note) return <div className="app-loading">Loading…</div>;
   if (note.locked) return <UnlockForm token={token} onUnlocked={load} />;
 
+  if (note.files) return <SharedFolder token={token} folder={note} onLocked={load} />;
+
   return (
     <main className="shared-note-page">
       <title>{note.title ?? "Shared note"}</title>
-      <article className="shared-note-content markdown-rendered">
-        <h1 className="inline-title">{note.title}</h1>
-        <div ref={article} dangerouslySetInnerHTML={{ __html: html }} />
-        {note.modifiedAt && <footer className="shared-note-footer">Last changed {new Date(note.modifiedAt).toLocaleString()}</footer>}
-        <div className="shared-note-footer shared-note-brand">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/quanta.svg" alt="" width={20} height={20} /> Shared with Quanta
-        </div>
-      </article>
+      <NoteArticle note={note} />
     </main>
   );
 }
@@ -92,14 +80,14 @@ function UnlockForm({ token, onUnlocked }: { token: string; onUnlocked: () => Pr
     <div className="login-screen">
       <form className="login-card" onSubmit={submit}>
         <Logo />
-        <h1>This note is protected</h1>
+        <h1>This page is protected</h1>
         <label>
           Password
           <input type="password" autoComplete="off" required autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         {error && <p className="login-error">{error}</p>}
         <button className="mod-cta" type="submit" disabled={busy}>
-          {busy ? "Please wait…" : "Open note"}
+          {busy ? "Please wait…" : "Open"}
         </button>
       </form>
     </div>

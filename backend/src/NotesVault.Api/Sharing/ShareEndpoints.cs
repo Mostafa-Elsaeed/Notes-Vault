@@ -63,6 +63,23 @@ public static class ShareEndpoints
 			return VaultEndpoints.SandboxedFile(http, bytes, path);
 		});
 
+		// What is in a shared folder.
+		visitors.MapGet("/notes/{noteId:guid}", (string token, Guid noteId, HttpRequest request, ShareService svc, CancellationToken ct) =>
+			svc.ReadInFolderAsync(token, request.Cookies[TicketCookie], noteId, ct));
+
+		visitors.MapGet("/notes/{noteId:guid}/images/{imageId:guid}", async (string token, Guid noteId, Guid imageId, HttpContext http,
+			ShareService svc, CancellationToken ct) =>
+		{
+			var (bytes, path) = await svc.ReadImageInFolderAsync(token, http.Request.Cookies[TicketCookie], noteId, imageId, ct);
+			return VaultEndpoints.SandboxedFile(http, bytes, path);
+		});
+
+		visitors.MapGet("/files/{fileId:guid}", async (string token, Guid fileId, HttpContext http, ShareService svc, CancellationToken ct) =>
+		{
+			var (bytes, path) = await svc.ReadFileInFolderAsync(token, http.Request.Cookies[TicketCookie], fileId, ct);
+			return VaultEndpoints.SandboxedFile(http, bytes, path);
+		});
+
 		visitors.MapPost("/unlock", async (string token, UnlockRequest body, HttpContext http, ShareService svc,
 			IConfiguration config, CancellationToken ct) =>
 		{

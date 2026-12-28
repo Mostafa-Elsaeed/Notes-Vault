@@ -45,6 +45,32 @@ public static partial class ShareContent
 		return targets;
 	}
 
+	/// <summary>Targets of the links and embeds in a note ("Folder/Other"), as written, outside code.</summary>
+	public static HashSet<string> LinkTargets(string publicText)
+	{
+		var targets = new HashSet<string>();
+		foreach (var (part, isCode) in SplitCode(publicText))
+		{
+			if (isCode)
+			{
+				continue;
+			}
+
+			foreach (Match m in WikiLink().Matches(part))
+			{
+				targets.Add(m.Groups[1].Value.Split('|')[0].Split('#')[0].Trim());
+			}
+
+			foreach (Match m in MarkdownLink().Matches(part))
+			{
+				targets.Add(Uri.UnescapeDataString(m.Groups[1].Value).Split('#')[0].Trim());
+			}
+		}
+
+		targets.RemoveWhere(t => t.Length == 0 || t.Contains("://", StringComparison.Ordinal));
+		return targets;
+	}
+
 	/// <summary>
 	/// Finds the file a target means, by the same rules as the app's own links (VaultStore.getFirstLinkpathDest):
 	/// an explicit path wins, then a file with that name in the note's folder, then the shortest path.
@@ -113,6 +139,12 @@ public static partial class ShareContent
 
 	[GeneratedRegex(@"!\[\[([^\]\n]+?)\]\]")]
 	private static partial Regex WikiEmbed();
+
+	[GeneratedRegex(@"\[\[([^\]\n]+?)\]\]")]
+	private static partial Regex WikiLink();
+
+	[GeneratedRegex(@"(?<!!)\[[^\]\n]*\]\(\s*([^)\s]+)[^)\n]*\)")]
+	private static partial Regex MarkdownLink();
 
 	[GeneratedRegex(@"!\[[^\]\n]*\]\(\s*([^)\s]+)[^)\n]*\)")]
 	private static partial Regex MarkdownImage();
