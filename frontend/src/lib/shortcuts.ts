@@ -59,7 +59,7 @@ export function comboOfPlugin({ modifiers, key }: { modifiers: string[]; key: st
   return [...(has("Mod", "Ctrl", "Meta") ? ["Mod"] : []), ...(has("Alt") ? ["Alt"] : []), ...(has("Shift") ? ["Shift"] : []), name].join("+");
 }
 
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform ?? "");
+export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform ?? "");
 const SIGNS: Record<string, string> = { Mod: isMac ? "Cmd" : "Ctrl", Alt: isMac ? "Option" : "Alt", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓" };
 
 /** As people write it: "Ctrl + Shift + P". */
@@ -84,6 +84,9 @@ export function refusal(combo: string): string | null {
 }
 
 export const keysOf = (command: Bound, changed: Shortcuts = {}): string[] => (Array.isArray(changed[command.id]) ? changed[command.id] : (command.keys ?? []));
+
+/** Whether the user gave a command these keys, and not the app. */
+export const given = (command: Bound, combo: string, changed: Shortcuts = {}) => !!changed[command.id]?.includes(combo) && !command.keys?.includes(combo);
 
 /** The keys to show for a command: those that work in every browser come first. */
 export const mainKey = (keys: string[]): string | undefined => keys.find((k) => !isBrowserKey(k)) ?? keys[0];
