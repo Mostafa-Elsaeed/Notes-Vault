@@ -15,7 +15,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227114549_OneWaySync";
+    public override string LastMigrationId => "20261228090443_VaultOrder";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -725,6 +725,9 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid>("OwnerId")
                     .HasColumnType("TEXT");
+
+                b.Property<int?>("Position")
+                    .HasColumnType("INTEGER");
 
                 b.Property<Guid?>("SyncSource")
                     .HasColumnType("TEXT");

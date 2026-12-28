@@ -23,6 +23,9 @@ public static class VaultEndpoints
 			return Results.Created($"/api/vaults/{vault.Id}", vault);
 		});
 
+		vaults.MapPut("/order", (VaultOrderRequest body, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
+			svc.ArrangeVaultsAsync(UserId(user), body.Ids ?? [], ct));
+
 		vaults.MapPatch("/{vaultId:guid}", (Guid vaultId, VaultNameRequest body, ClaimsPrincipal user, VaultService svc,
 			CancellationToken ct) => svc.RenameVaultAsync(UserId(user), vaultId, body.Name, ct));
 

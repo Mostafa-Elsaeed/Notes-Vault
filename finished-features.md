@@ -10,6 +10,8 @@ What is still to come is in [future-features.md](future-features.md).
 - Register (the password is typed twice), sign in and sign out with an HttpOnly, SameSite=Strict cookie. The cookie can be HTTPS-only.
 - The admin can close sign-ups.
 - Each user can have several vaults. Every query is limited to the signed-in owner, so another user's vault answers 404.
+- **Order of the vaults:** drag them in the menu with the vault's name (hold with a finger or pen), or press Shift+↑/↓. Saved in the account, so it is the
+  same on every device and on linked servers. New vaults come last. Belongs to the switch "Arrange tools".
 - Disabled accounts are signed out within about a minute.
 - Attachments are served with a sandbox Content-Security-Policy.
 

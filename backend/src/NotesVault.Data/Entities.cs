@@ -56,6 +56,10 @@ public class Vault : ISyncTracked
 	public Guid OwnerId { get; set; }
 	public AppUser? Owner { get; set; }
 	public required string Name { get; set; }
+
+	/// <summary>Place in the owner's list. Null until they arrange it: then it comes after the others, by name.</summary>
+	public int? Position { get; set; }
+
 	public DateTime CreatedAt { get; set; }
 	public List<VaultEntry> Entries { get; set; } = [];
 }

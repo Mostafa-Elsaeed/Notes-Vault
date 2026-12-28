@@ -43,5 +43,5 @@ export default function Home() {
     );
   }
   if (!state) return <div className="app-loading">Loading…</div>;
-  return <Workspace key={state.current.id} vaultInfo={state.current} vaults={state.vaults} email={state.email} isAdmin={state.isAdmin} />;
+  return <Workspace key={state.current.id} vaultInfo={state.current} vaults={state.vaults} setVaults={(vaults) => setState((s) => s && { ...s, vaults })} email={state.email} isAdmin={state.isAdmin} />;
 }

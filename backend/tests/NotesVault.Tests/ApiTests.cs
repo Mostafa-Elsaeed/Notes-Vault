@@ -64,6 +64,24 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 	}
 
 	[Fact]
+	public async Task Vaults_keep_the_order_their_owner_gives_them()
+	{
+		var alice = await factory.UserClientAsync($"order-{Guid.NewGuid():N}@example.test");
+		var bob = await factory.UserClientAsync($"order-{Guid.NewGuid():N}@example.test");
+		var (a, b, c) = (await CreateVaultAsync(alice, "A"), await CreateVaultAsync(alice, "B"), await CreateVaultAsync(alice, "C"));
+		var other = await CreateVaultAsync(bob, "Other");
+
+		// Vaults of others and unknown ones are ignored, and those that are left out follow.
+		var response = await alice.PutAsJsonAsync("/api/vaults/order", new { ids = new[] { c.Id, other.Id, Guid.NewGuid(), a.Id, c.Id } });
+		Assert.Equal(["C", "A", "B"], (await response.Content.ReadFromJsonAsync<List<VaultDto>>())!.Select(v => v.Name));
+
+		// A new vault comes last, whatever its name is.
+		await CreateVaultAsync(alice, "0");
+		Assert.Equal(["C", "A", "B", "0"], (await alice.GetFromJsonAsync<List<VaultDto>>("/api/vaults"))!.Select(v => v.Name));
+		Assert.Equal(["Other"], (await bob.GetFromJsonAsync<List<VaultDto>>("/api/vaults"))!.Select(v => v.Name));
+	}
+
+	[Fact]
 	public async Task Path_traversal_is_rejected()
 	{
 		var client = await SignedInClientAsync();

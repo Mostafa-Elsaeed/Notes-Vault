@@ -140,6 +140,7 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | POST | `/api/auth/register`, `/api/auth/login?useCookies=true` | Identity endpoints |
 | GET | `/api/auth/me` · POST `/api/auth/logout` | Current user, sign out |
 | GET/POST | `/api/vaults` | List / create vaults |
+| PUT | `/api/vaults/order` | Put the vaults in an order (`ids`) |
 | PATCH/DELETE | `/api/vaults/{id}` | Rename / delete a vault |
 | GET | `/api/vaults/{id}/entries` | All files and folders (stat only) |
 | GET | `/api/vaults/{id}/changes?since=` | Stays open and reports every change (one JSON object per line) |
