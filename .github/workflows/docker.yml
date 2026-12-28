@@ -216,22 +216,29 @@ jobs:
           readme-filepath: ${{ runner.temp }}/DOCKERHUB.md
 
   # Dokploy only gets told once the tests have passed and the image is there. See docs/deployment.md.
-  deploy-dev:
+  deploy:
     needs: publish
-    if: github.ref == 'refs/heads/dev'
+    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions: {}
+    strategy:
+      # A problem with one server must not keep the other on an old version.
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.ref == 'refs/heads/dev'
+          && '[{"server":"dev","secret":"DOKPLOY_COMPOSE_ID"}]'
+          || '[{"server":"demo","secret":"DOKPLOY_DEMO_COMPOSE_ID"},{"server":"production","secret":"DOKPLOY_PRODUCTION_COMPOSE_ID"}]') }}
     env:
       DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
       DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
-      DOKPLOY_COMPOSE_ID: ${{ secrets.DOKPLOY_COMPOSE_ID }}
+      COMPOSE_ID: ${{ secrets[matrix.secret] }}
     steps:
-      - name: Deploy to the dev server
+      - name: Deploy to the ${{ matrix.server }} server
         run: |
-          if [ -z "$DOKPLOY_URL" ] || [ -z "$DOKPLOY_API_KEY" ] || [ -z "$DOKPLOY_COMPOSE_ID" ]; then
-            echo "::warning::Not deployed: the secrets DOKPLOY_URL, DOKPLOY_API_KEY and DOKPLOY_COMPOSE_ID are not all set."
+          if [ -z "$DOKPLOY_URL" ] || [ -z "$DOKPLOY_API_KEY" ] || [ -z "$COMPOSE_ID" ]; then
+            echo "::warning::${{ matrix.server }} not deployed: the secrets DOKPLOY_URL, DOKPLOY_API_KEY and ${{ matrix.secret }} are not all set."
             exit 0
           fi
           curl -sS --fail-with-body --retry 3 --max-time 60 -X POST "${DOKPLOY_URL%/}/api/compose.deploy" \
             -H "x-api-key: $DOKPLOY_API_KEY" -H "Content-Type: application/json" \
-            -d "{\"composeId\": \"$DOKPLOY_COMPOSE_ID\"}"
+            -d "{\"composeId\": \"$COMPOSE_ID\"}"
