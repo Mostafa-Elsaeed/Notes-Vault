@@ -44,6 +44,8 @@ export interface AppSettings {
   chatPlace: ChatPlace;
   /** Commands with other keys than at first. */
   shortcuts?: Shortcuts;
+  /** Whether holding Alt shows all shortcuts. */
+  cheatSheet: boolean;
   /** Once the user has moved or hidden a tool. */
   tools?: ToolOrder;
   /** Where clipped web pages go. */
@@ -64,6 +66,7 @@ const DEFAULTS: AppSettings = {
   showInlineTitle: true,
   accentColor: "#8a5cf5",
   chatPlace: "right",
+  cheatSheet: true,
   clipFolder: "Clippings",
   clipImages: true,
   clipAs: "article",

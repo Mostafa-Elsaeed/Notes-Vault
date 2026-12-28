@@ -39,6 +39,7 @@ import { Panes } from "./Panes";
 import { DeskSwitcher, focusOpened, longSide, SplitButton, tilingCommands, TilingHelp } from "./tiling";
 import { Prompt } from "./Prompt";
 import { comboOfPlugin } from "@/lib/shortcuts";
+import { CheatSheet } from "./CheatSheet";
 import { useMoreCommands } from "./commands";
 import { useShortcuts } from "./useShortcuts";
 import { ClipDialog } from "./ClipDialog";
@@ -986,6 +987,7 @@ export function Workspace({
           }}
         />
       )}
+      <CheatSheet />
       {tilingHelp && <TilingHelp onClose={() => setTilingHelp(false)} />}
       {clipping && <ClipDialog onClose={() => setClipping(false)} />}
       {reviewing && <SuggestionsDialog onClose={() => setReviewing(false)} />}

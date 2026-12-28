@@ -111,11 +111,14 @@ export function assign(commands: Bound[], changed: Shortcuts, id: string, keys?:
   return next;
 }
 
-/** "Alt + ← ↓ ↑ →" for keys that only differ in the last one. */
+const endsOf = (ends: string[]) =>
+  ends.length > 2 && ends.every((k, i) => /^\d$/.test(k) && Number(k) === Number(ends[0]) + i) ? `${ends[0]} – ${ends.at(-1)}` : ends.join(" ");
+
+/** "Alt + ← ↓ ↑ →" for keys that only differ in the last one, and "Alt + 1 – 9" for numbers in a row. */
 export function joinLabels(labels: string[]): string {
   const split = labels.map((l) => {
     const at = l.lastIndexOf(" + ");
     return at < 0 ? ["", l] : [l.slice(0, at + 3), l.slice(at + 3)];
   });
-  return split.every(([start]) => start === split[0][0]) ? (split[0]?.[0] ?? "") + split.map(([, end]) => end).join(" ") : labels.join(", ");
+  return split.every(([start]) => start === split[0][0]) ? (split[0]?.[0] ?? "") + endsOf(split.map(([, end]) => end)) : labels.join(", ");
 }

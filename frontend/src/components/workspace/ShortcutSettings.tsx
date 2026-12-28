@@ -6,18 +6,11 @@ import { Keyboard, Plus, RotateCcw, Search, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { getSettings, updateSettings, useSettings } from "@/lib/settings";
 import { assign, comboOf, isBrowserKey, keyLabel, keysOf, ownerOf, refusal, type Shortcuts } from "@/lib/shortcuts";
+import { groupCommands } from "./commandGroups";
+import { Setting, Toggle } from "./ui";
 import { type Command, useWorkspace } from "./WorkspaceContext";
 
-const GROUPS: [string, (c: Command) => boolean][] = [
-  ["Plugins", (c) => !!c.fromPlugin],
-  ["Writing", (c) => c.id.startsWith("editor:")],
-  ["Tiles", (c) => /^tiles:(?!desk-|send-)/.test(c.id)],
-  ["Workspaces", (c) => c.id.startsWith("tiles:")],
-  ["Notes and files", (c) => /^(?:file|file-explorer|board|pdf|publish|file-recovery|folder|clipper|voice|workspace:edit)/.test(c.id)],
-  ["App", () => true],
-];
 const NONE: Shortcuts = {};
-const ORDER = ["App", "Notes and files", "Writing", "Tiles", "Workspaces", "Plugins"];
 
 /** Waits for keys. Escape, or going somewhere else, ends it. */
 function Recorder({ onKeys, onEnd, label }: { onKeys: (combo: string) => void; onEnd: () => void; label: string }) {
@@ -43,7 +36,8 @@ function Recorder({ onKeys, onEnd, label }: { onKeys: (combo: string) => void; o
 
 export function ShortcutSettings() {
   const { commands, askConfirm } = useWorkspace();
-  const changed = useSettings().shortcuts ?? NONE;
+  const { shortcuts, cheatSheet } = useSettings();
+  const changed = shortcuts ?? NONE;
   const [query, setQuery] = useState("");
   /** Only what these keys do. */
   const [byKeys, setByKeys] = useState<string | null>(null);
@@ -53,15 +47,12 @@ export function ShortcutSettings() {
 
   const groups = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    const found = new Map<string, Command[]>();
-    for (const c of commands) {
+    const found = commands.filter((c) => {
       const keys = keysOf(c, changed);
       const text = `${c.name} ${keys.map(keyLabel).join(" ")}`.toLowerCase();
-      if (byKeys ? !keys.includes(byKeys) : !words.every((w) => text.includes(w))) continue;
-      const group = GROUPS.find(([, is]) => is(c))![0];
-      found.set(group, [...(found.get(group) ?? []), c]);
-    }
-    return ORDER.flatMap((name) => (found.has(name) ? [{ name, items: found.get(name)! }] : []));
+      return byKeys ? keys.includes(byKeys) : words.every((w) => text.includes(w));
+    });
+    return groupCommands(found);
   }, [commands, changed, query, byKeys]);
 
   const save = (id: string, keys?: string[]) => {
@@ -146,6 +137,9 @@ export function ShortcutSettings() {
     <div className="shortcut-settings" ref={list}>
       <h2>Keyboard shortcuts</h2>
       <p className="setting-item-description">Press + and then the keys. A command can have several. Browsers keep the crossed-out ones for themselves. Saved on this device.</p>
+      <Setting name="Hold Alt to see all shortcuts" description="They show for as long as you hold it.">
+        <Toggle value={cheatSheet} label="Hold Alt to see all shortcuts" onChange={(v) => updateSettings({ cheatSheet: v })} />
+      </Setting>
       <div className="shortcut-tools">
         <label className="shortcut-search">
           <Search size={16} />

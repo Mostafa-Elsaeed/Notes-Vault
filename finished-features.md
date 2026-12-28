@@ -52,6 +52,8 @@ What is still to come is in [future-features.md](future-features.md).
 - **Own keyboard shortcuts:** Settings → Keyboard shortcuts (Ctrl+/) lists every command, also those of plugins, with its keys. Add, remove or reset
   keys, search by name or by pressing keys. Keys that another command has are only taken after asking; keys for typing, copying and those that browsers
   keep are refused. Works in every keyboard language. Saved per device. Whiteboards and text editing also have fixed keys of their own.
+- **Cheat sheet:** hold Alt for half a second to see all shortcuts with their current keys, until you let go. Pale ones do nothing at that moment. Can be
+  turned off in Settings → Keyboard shortcuts.
 - Commands for writing: bold (Ctrl+B), italic (Ctrl+I), strikethrough, highlight, code, link (Ctrl+K), task (Ctrl+L), lists, quote, headings
   (Ctrl+Alt+1 to 6). Also for tabs (Alt+N, Alt+T, Alt+W, Alt+[ and ]), files, text size, vaults and the pages of the settings.
 
