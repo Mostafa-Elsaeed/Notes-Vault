@@ -13,8 +13,11 @@ How to run Quanta on your own server. The short version is in the [README](../RE
 ## The image
 
 Every push to `main` runs the tests, builds one image containing the API and the web server, smoke-tests it
-against SQLite and PostgreSQL, and publishes it as `ghcr.io/mostafa-elsaeed/notes-vault:latest`
+against SQLite and PostgreSQL, and publishes it as `ghcr.io/cloudcodes-uk/notes-vault:latest`
 (plus a `sha-…` tag, and a version tag for `v*` git tags). The image is multi-arch: `linux/amd64` and `linux/arm64` (Raspberry Pi 4/5 with a 64-bit OS, Ampere/Graviton, Apple silicon); Docker pulls the right one.
+
+> **Set up before 28 December 2026?** The project has moved, and the old image `ghcr.io/mostafa-elsaeed/notes-vault` gets no more updates.
+> Change only the `image:` line to the address above, then run `docker compose pull && docker compose up -d`. The data stays where it is.
 
 ## SQLite
 
@@ -24,7 +27,7 @@ The simplest setup: one container, with the database in a folder on the server. 
 ```yaml
 services:
   notes-vault:
-    image: ghcr.io/mostafa-elsaeed/notes-vault:latest
+    image: ghcr.io/cloudcodes-uk/notes-vault:latest
     container_name: notes-vault
     restart: unless-stopped
     ports:
@@ -66,7 +69,7 @@ owner of `./notes-data`, so the folder may be a host path or a named volume.
 ```yaml
 services:
   notes-vault:
-    image: ghcr.io/mostafa-elsaeed/notes-vault:latest
+    image: ghcr.io/cloudcodes-uk/notes-vault:latest
     container_name: notes-vault
     restart: unless-stopped
     ports:
