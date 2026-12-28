@@ -8,6 +8,7 @@ How to run Quanta on your own server. The short version is in the [README](../RE
 - [PostgreSQL](#postgresql)
 - [Configuration](#configuration)
 - [Using the repository's compose file](#using-the-repositorys-compose-file)
+- [A dev server with Dokploy](#a-dev-server-with-dokploy)
 - [Publishing to Docker Hub as well](#publishing-to-docker-hub-as-well)
 
 ## The image
@@ -136,6 +137,28 @@ docker compose --profile postgres up -d    # PostgreSQL: first set DB_PROVIDER /
 
 Inside the container the API only listens on `127.0.0.1:5213`; the Next.js server on port 3000 serves the UI
 and proxies `/api` to it, so there is a single port to expose. Both run as the unprivileged `app` user.
+
+## A dev server with Dokploy
+
+Every push to the `dev` branch is tested, published as `ghcr.io/cloudcodes-uk/quanta-vault:dev`, and then deployed by
+[Dokploy](https://dokploy.com). `main` and the `latest` image are not touched. When a test fails, the dev server stays as it is.
+
+In Dokploy, create a **Compose** service:
+
+1. Source: GitHub, this repository, branch `dev`, compose path `./docker-compose.dev.yml`.
+2. Turn **Autodeploy** off. It would deploy at the push, minutes before the new image exists; GitHub tells Dokploy when it is ready.
+3. Add a domain for the service `quanta-dev`, port `3000`, with HTTPS (sign-in needs it).
+
+Then add three secrets to the repository on GitHub (Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+| --- | --- |
+| `DOKPLOY_URL` | Address of Dokploy, such as `https://dokploy.example.com`. GitHub must be able to reach it |
+| `DOKPLOY_API_KEY` | From Dokploy → Settings → Profile → API keys. Limit it to this project |
+| `DOKPLOY_COMPOSE_ID` | The last part of the address of the Compose service in Dokploy |
+
+Without the secrets, the image is published but not deployed. The setup token for the first start is in the logs of the service. New
+accounts are off; set `ALLOW_REGISTRATION=true` in the service's environment to allow them.
 
 ## Publishing to Docker Hub as well
 
