@@ -1,19 +1,23 @@
 "use client";
 
-import { Copy, ExternalLink } from "lucide-react";
+import { Copy, ExternalLink, Globe } from "lucide-react";
 import { useState } from "react";
 import type { NoteShare } from "@/lib/api";
-import { copyText, removeShare, saveShare, shareUrl, useShares } from "@/lib/shares";
-import { key, stem } from "@/lib/vault/paths";
+import { copyText, removeShare, saveShare, shareAround, shareUrl, useShares } from "@/lib/shares";
+import { basename, isHidden, isMarkdown, isSameOrInside, key, stem } from "@/lib/vault/paths";
 import { Modal, Setting } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
 const MIN_PASSWORD = 8;
 
-/** Turns a note's public link on and off, and sets its password. */
+/** Turns the public link of a note or a folder on and off, and sets its password. */
 export function ShareDialog({ path, onClose }: { path: string; onClose: () => void }) {
   const ws = useWorkspace();
-  const share = useShares(ws.vault.id).find((s) => key(s.path) === key(path));
+  const shares = useShares(ws.vault.id);
+  const share = shares.find((s) => key(s.path) === key(path));
+  const around = shareAround(shares, path);
+  const isFolder = ws.vault.getEntry(path)?.kind === "folder";
+  const what = isFolder ? "see this folder" : "read this note";
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -43,17 +47,28 @@ export function ShareDialog({ path, onClose }: { path: string; onClose: () => vo
   const tooShort = password.length > 0 && password.length < MIN_PASSWORD;
 
   return (
-    <Modal title={`Share "${stem(path)}"`} onClose={onClose} className="mod-share">
+    <Modal title={`Share "${isFolder ? basename(path) : stem(path)}"`} onClose={onClose} className="mod-share">
+      {around && (
+        <p className="modal-message share-around">
+          <Globe size={16} />
+          <span>
+            Already public with the folder &quot;{around.path}&quot;.{" "}
+            <button className="mod-link" onClick={() => ws.setNoteTool({ kind: "share", path: around.path })}>
+              Options of that link
+            </button>
+          </span>
+        </p>
+      )}
       {share ? (
         <>
           <p className="modal-message">
-            {share.hasPassword ? "Anyone with the link and the password can read this note." : "Anyone with the link can read this note."} They
-            always see its latest text.
+            {share.hasPassword ? `Anyone with the link and the password can ${what}.` : `Anyone with the link can ${what}.`}{" "}
+            {isFolder ? "What you add to it later is public, too." : "They always see its latest text."}
           </p>
           <ShareLink share={share} />
           <Setting
             name={share.hasPassword ? "Change password" : "Add a password"}
-            description={share.hasPassword ? "Everyone has to enter the new one, also people who already opened the note." : "The link stays the same."}
+            description={share.hasPassword ? "Everyone has to enter the new one, also people who already opened it." : "The link stays the same."}
           >
             {passwordField}
             <button
@@ -77,8 +92,8 @@ export function ShareDialog({ path, onClose }: { path: string; onClose: () => vo
       ) : (
         <>
           <p className="modal-message">
-            Creates a read-only web page for this note and the images in it. Nothing else in the vault can be opened from it. Properties and
-            HTML comments are left out.
+            {isFolder ? <FolderContents folder={path} /> : "Creates a read-only web page for this note and the images in it. Nothing else in the vault can be opened from it."}{" "}
+            Properties and HTML comments are left out.
           </p>
           <Setting name="Password (optional)" description="Leave empty for a link that opens for everyone who has it.">
             {passwordField}
@@ -89,7 +104,7 @@ export function ShareDialog({ path, onClose }: { path: string; onClose: () => vo
               disabled={busy || tooShort}
               onClick={() =>
                 run(async () => {
-                  await ws.saves.flush(path);
+                  await ws.saves.flush(isFolder ? undefined : path);
                   await saveShare(ws.vault.id, path, password ? { password } : {});
                 })
               }
@@ -100,6 +115,23 @@ export function ShareDialog({ path, onClose }: { path: string; onClose: () => vo
         </>
       )}
     </Modal>
+  );
+}
+
+/** Says what is about to become public, so that nothing in a folder is forgotten. */
+function FolderContents({ folder }: { folder: string }) {
+  const { vault } = useWorkspace();
+  const inside = vault.getAllEntries().filter((e) => e.kind === "file" && key(e.path) !== key(folder) && isSameOrInside(e.path, folder) && !isHidden(e.path));
+  const open = inside.filter((e) => vault.lockOf(e.path) === null && !e.path.toLowerCase().endsWith(".pdf.ink"));
+  const notes = open.filter((e) => isMarkdown(e.path)).length;
+  const others = open.length - notes;
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  return (
+    <>
+      Creates a read-only website of this folder with its subfolders: <b>{[count(notes, "note"), ...(others ? [count(others, "other file")] : [])].join(" and ")}</b>, and
+      everything you add later. {inside.length > open.length && inside.some((e) => vault.lockOf(e.path) !== null) && "Locked folders in it stay private. "}
+      Links to notes outside of it do not work for visitors, but images from outside that a note shows are included.
+    </>
   );
 }
 
@@ -144,14 +176,15 @@ export function SharedNotesSettings() {
     <>
       <h2>Shared notes</h2>
       <p className="setting-item-description">
-        Notes in &quot;{ws.vault.name}&quot; that have a public link. To share one, open it and choose <b>Share to web</b> from its menu.
+        Notes and folders in &quot;{ws.vault.name}&quot; that have a public link. To share one, right-click it in the file list, or hold it with a finger, and choose{" "}
+        <b>Share to web</b>.
       </p>
       {shares.length === 0 && <p className="setting-item-description">Nothing is shared.</p>}
       {shares.map((share) => (
         <div key={share.token} className="shared-note">
           <Setting
             name={share.path}
-            description={`${share.hasPassword ? "Password protected" : "Open link"}, shared ${new Date(share.createdAt).toLocaleDateString()}`}
+            description={`${share.isFolder ? "Folder with everything in it. " : ""}${share.hasPassword ? "Password protected" : "Open link"}, shared ${new Date(share.createdAt).toLocaleDateString()}`}
           >
             <button className="mod-warning" onClick={() => stop(share.path)}>
               Stop sharing

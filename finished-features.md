@@ -139,8 +139,12 @@ What is still to come is in [future-features.md](future-features.md).
   open link or with a password. Visitors always see the latest text.
 - Only that note and the images embedded in it can be opened. Links to other notes and embedded notes appear as plain
   text, and properties (frontmatter) and HTML comments are left out.
-- The link follows the note when it is renamed. It ends when you stop sharing or delete the note.
-- A globe in the note's header shows that it is public, and Settings → Shared notes lists every link in the vault.
+- **Whole folders:** hold or right-click a folder → *Share to web*. Visitors get a small website: the list of files with subfolders, and the open file
+  next to it (one after the other on a phone). Links between its notes work, whiteboards are drawn, pictures and recordings are shown, and other files
+  can be downloaded. What you add later is public, too; what you move out is not. Hidden files, locked folders and handwriting on PDFs stay private.
+  The dialog says how many notes and files become public. Locking a folder ends its link for good.
+- The link follows the note or folder when it is renamed. It ends when you stop sharing or delete it.
+- A globe in the note's header shows that it is public, by itself or with its folder; shared folders have one in the file list, and Settings → Shared notes lists every link in the vault.
 - Password guessing is limited to 10 attempts a minute per link. Changing the password locks out earlier visitors.
 - The admin can turn public sharing off for the whole server, which stops all links at once.
 

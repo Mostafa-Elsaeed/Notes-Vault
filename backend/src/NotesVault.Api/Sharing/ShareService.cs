@@ -11,15 +11,23 @@ namespace NotesVault.Api.Sharing;
 
 public record ShareRequest(string Path, string? Password = null, bool RemovePassword = false);
 
-public record ShareDto(string Path, string Token, bool HasPassword, long CreatedAt);
+public record ShareDto(string Path, string Token, bool HasPassword, long CreatedAt, bool IsFolder = false);
 
 public record UnlockRequest(string? Password);
 
-/// <summary>What a visitor gets. A locked note says nothing about itself, not even its title.</summary>
-public record PublicNoteDto(bool Locked, string? Title = null, string? Content = null, long? ModifiedAt = null,
-	Dictionary<string, string>? Images = null);
+/// <param name="Path">From the shared folder on: the names of the folders around it are nobody's business.</param>
+public record PublicFileDto(Guid Id, string Path, long ModifiedAt);
 
-/// <summary>Public links to single notes. Nothing but the note and the images it embeds can be reached through one.</summary>
+/// <summary>What a visitor gets. A locked note says nothing about itself, not even its title.</summary>
+/// <param name="Files">For a folder: everything in it.</param>
+/// <param name="Links">For a note in a folder: the targets of its links that lead to something else in the folder.</param>
+public record PublicNoteDto(bool Locked, string? Title = null, string? Content = null, long? ModifiedAt = null,
+	Dictionary<string, string>? Images = null, List<PublicFileDto>? Files = null, Dictionary<string, Guid>? Links = null);
+
+/// <summary>
+/// Public links to notes and folders. Nothing but the note, or what is in the folder, and the images that are embedded
+/// can be reached through one. Hidden files, locked folders and handwriting on PDFs stay out of shared folders.
+/// </summary>
 public class ShareService(NotesDbContext db, VaultService vaults, ServerSettingsService settings, IDataProtectionProvider protection, TimeProvider time)
 {
 	public const int MinPasswordLength = 8;
@@ -38,12 +46,12 @@ public class ShareService(NotesDbContext db, VaultService vaults, ServerSettings
 		var rows = await db.PublicShares.AsNoTracking()
 			.Where(s => s.Entry!.VaultId == vaultId)
 			.OrderBy(s => s.Entry!.PathKey)
-			.Select(s => new { s.Entry!.Path, s.Token, HasPassword = s.PasswordHash != null, s.CreatedAt })
+			.Select(s => new { s.Entry!.Path, s.Token, HasPassword = s.PasswordHash != null, s.CreatedAt, s.Entry!.Kind })
 			.ToListAsync(ct);
-		return rows.Select(s => new ShareDto(s.Path, s.Token, s.HasPassword, Ms(s.CreatedAt))).ToList();
+		return rows.Select(s => new ShareDto(s.Path, s.Token, s.HasPassword, Ms(s.CreatedAt), s.Kind == EntryKind.Folder)).ToList();
 	}
 
-	/// <summary>Shares a note, or changes the password of its existing link (the link itself stays the same).</summary>
+	/// <summary>Shares a note or a folder, or changes the password of its existing link (the link itself stays the same).</summary>
 	public async Task<ShareDto> SaveAsync(Guid userId, Guid vaultId, ShareRequest request, CancellationToken ct)
 	{
 		if (!(await settings.GetAsync(ct)).SharingEnabled)
@@ -64,13 +72,17 @@ public class ShareService(NotesDbContext db, VaultService vaults, ServerSettings
 			.Select(e => new { e.Id, e.Path, e.Kind, IsText = e.BinaryContent == null })
 			.FirstOrDefaultAsync(ct)
 			?? throw new VaultException(VaultError.NotFound, $"'{path}' does not exist.");
-		if (entry.Kind != EntryKind.File || !entry.IsText || !key.EndsWith(".md", StringComparison.Ordinal)
-			|| key.Split('/').Any(s => s.StartsWith('.')))
+		if (IsHidden(key) || (entry.Kind == EntryKind.File && (!entry.IsText || !IsNote(key))))
 		{
-			throw new VaultException(VaultError.BadRequest, "Only notes can be shared.");
+			throw new VaultException(VaultError.BadRequest, "Only notes and folders can be shared.");
 		}
 
 		await vaults.EnsureNotLockedAsync(vaultId, path, ct);
+		if (entry.Kind == EntryKind.Folder && (await vaults.LockedPrefixesAsync(vaultId, ct)).Contains(key + "/"))
+		{
+			throw new VaultException(VaultError.BadRequest, $"'{path}' is a locked folder, which is private and encrypted.");
+		}
+
 		var share = await db.PublicShares.FirstOrDefaultAsync(s => s.EntryId == entry.Id, ct);
 		if (share is null)
 		{
@@ -99,10 +111,10 @@ public class ShareService(NotesDbContext db, VaultService vaults, ServerSettings
 		}
 		catch (DbUpdateException)
 		{
-			throw new VaultException(VaultError.Conflict, "The note was just shared or deleted elsewhere. Try again.");
+			throw new VaultException(VaultError.Conflict, "This was just shared or deleted elsewhere. Try again.");
 		}
 
-		return new ShareDto(entry.Path, share.Token, share.PasswordHash is not null, Ms(share.CreatedAt));
+		return new ShareDto(entry.Path, share.Token, share.PasswordHash is not null, Ms(share.CreatedAt), entry.Kind == EntryKind.Folder);
 	}
 
 	public async Task RemoveAsync(Guid userId, Guid vaultId, string? rawPath, CancellationToken ct)
@@ -123,18 +135,72 @@ public class ShareService(NotesDbContext db, VaultService vaults, ServerSettings
 		}
 
 		var entry = share.Entry!;
-		var text = ShareContent.PublicText(entry.Content ?? "");
-		var images = (await EmbeddedImagesAsync(entry, text, ct))
-			.ToDictionary(i => i.Key, i => $"/api/public/shares/{share.Token}/images/{i.Value}");
-		return new PublicNoteDto(false, Path.GetFileNameWithoutExtension(entry.Path), text, Ms(entry.ModifiedAt), images);
+		if (entry.Kind == EntryKind.Folder)
+		{
+			var files = (await FilesInAsync(share, ct))
+				.Select(f => new PublicFileDto(f.Id, f.Path[(entry.Path.Length + 1)..], Ms(f.ModifiedAt))).ToList();
+			return new PublicNoteDto(false, entry.Path.Split('/')[^1], Files: files);
+		}
+
+		return await PublicNoteAsync(entry, $"/api/public/shares/{share.Token}/images", ct);
+	}
+
+	/// <summary>A note in a shared folder.</summary>
+	public async Task<PublicNoteDto> ReadInFolderAsync(string token, string? ticket, Guid noteId, CancellationToken ct)
+	{
+		var share = await FindAsync(token, ct);
+		if (!IsUnlocked(share, ticket))
+		{
+			return new PublicNoteDto(Locked: true);
+		}
+
+		var files = await FilesInAsync(share, ct);
+		var note = await EntryInAsync(files, noteId, wantNote: true, ct);
+		var result = await PublicNoteAsync(note, $"/api/public/shares/{share.Token}/notes/{noteId}/images", ct);
+		return result with { Links = await LinksAsync(note, result.Content!, files, ct) };
+	}
+
+	/// <summary>An image, only while a note in the shared folder embeds it. It may be anywhere in the vault, as for a shared note.</summary>
+	public async Task<(byte[] Bytes, string Path)> ReadImageInFolderAsync(string token, string? ticket, Guid noteId, Guid imageId,
+		CancellationToken ct)
+	{
+		var share = await FindAsync(token, ct);
+		if (!IsUnlocked(share, ticket))
+		{
+			throw NotShared();
+		}
+
+		return await ImageOfAsync(await EntryInAsync(await FilesInAsync(share, ct), noteId, wantNote: true, ct), imageId, ct);
+	}
+
+	/// <summary>A file in a shared folder that is not a note. Notes have parts that visitors must not get.</summary>
+	public async Task<(byte[] Bytes, string Path)> ReadFileInFolderAsync(string token, string? ticket, Guid fileId, CancellationToken ct)
+	{
+		var share = await FindAsync(token, ct);
+		if (!IsUnlocked(share, ticket))
+		{
+			throw NotShared();
+		}
+
+		var file = await EntryInAsync(await FilesInAsync(share, ct), fileId, wantNote: false, ct);
+		return (VaultService.FileBytes(file), file.Path);
 	}
 
 	/// <summary>An image, only while the shared note embeds it.</summary>
 	public async Task<(byte[] Bytes, string Path)> ReadImageAsync(string token, string? ticket, Guid imageId, CancellationToken ct)
 	{
 		var share = await FindAsync(token, ct);
-		if (!IsUnlocked(share, ticket)
-			|| !(await EmbeddedImagesAsync(share.Entry!, ShareContent.PublicText(share.Entry!.Content ?? ""), ct)).ContainsValue(imageId))
+		if (!IsUnlocked(share, ticket) || share.Entry!.Kind != EntryKind.File)
+		{
+			throw NotShared();
+		}
+
+		return await ImageOfAsync(share.Entry, imageId, ct);
+	}
+
+	private async Task<(byte[] Bytes, string Path)> ImageOfAsync(VaultEntry note, Guid imageId, CancellationToken ct)
+	{
+		if (!(await EmbeddedImagesAsync(note, ShareContent.PublicText(note.Content ?? ""), ct)).ContainsValue(imageId))
 		{
 			throw NotShared();
 		}
@@ -200,6 +266,87 @@ public class ShareService(NotesDbContext db, VaultService vaults, ServerSettings
 			?? throw NotShared();
 	}
 
+	private async Task<PublicNoteDto> PublicNoteAsync(VaultEntry note, string imagesUrl, CancellationToken ct)
+	{
+		var text = ShareContent.PublicText(note.Content ?? "");
+		var images = (await EmbeddedImagesAsync(note, text, ct)).ToDictionary(i => i.Key, i => $"{imagesUrl}/{i.Value}");
+		return new PublicNoteDto(false, Path.GetFileNameWithoutExtension(note.Path), text, Ms(note.ModifiedAt), images);
+	}
+
+	private record FileInFolder(Guid Id, string Path, string PathKey, DateTime ModifiedAt);
+
+	/// <summary>What visitors of a shared folder may know of.</summary>
+	private async Task<List<FileInFolder>> FilesInAsync(PublicShare share, CancellationToken ct)
+	{
+		var folder = share.Entry!;
+		var prefix = folder.PathKey + "/";
+		var locked = await vaults.LockedPrefixesAsync(folder.VaultId, ct);
+		if (folder.Kind != EntryKind.Folder || locked.Any(l => prefix.StartsWith(l, StringComparison.Ordinal)))
+		{
+			throw NotShared();
+		}
+
+		return (await db.Entries.AsNoTracking()
+				.Where(e => e.VaultId == folder.VaultId && e.Kind == EntryKind.File && e.PathKey.StartsWith(prefix))
+				.OrderBy(e => e.PathKey)
+				.Select(e => new FileInFolder(e.Id, e.Path, e.PathKey, e.ModifiedAt))
+				.ToListAsync(ct))
+			.Where(f => !IsHidden(f.PathKey) && !HandwritingFiles.IsInk(f.Path) && !locked.Any(l => f.PathKey.StartsWith(l, StringComparison.Ordinal)))
+			.ToList();
+	}
+
+	private async Task<VaultEntry> EntryInAsync(List<FileInFolder> files, Guid id, bool wantNote, CancellationToken ct)
+	{
+		if (files.Find(f => f.Id == id) is not { } file || IsNote(file.PathKey) != wantNote)
+		{
+			throw NotShared();
+		}
+
+		var entry = await db.Entries.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, ct) ?? throw NotShared();
+		// It may have been moved into a locked folder, and encrypted, since the list was made.
+		if (LockedFolder.IsEncrypted(entry.Content) || LockedFolder.IsEncrypted(entry.BinaryContent))
+		{
+			throw NotShared();
+		}
+
+		return entry;
+	}
+
+	/// <summary>Links are looked up in the whole vault, or a link to a private note could lead to one here with the same name.</summary>
+	private async Task<Dictionary<string, Guid>> LinksAsync(VaultEntry note, string publicText, List<FileInFolder> files, CancellationToken ct)
+	{
+		var targets = ShareContent.LinkTargets(publicText);
+		if (targets.Count == 0)
+		{
+			return [];
+		}
+
+		var all = (await db.Entries.AsNoTracking()
+				.Where(e => e.VaultId == note.VaultId && e.Kind == EntryKind.File)
+				.OrderBy(e => e.PathKey)
+				.Select(e => new { e.Id, e.PathKey })
+				.ToListAsync(ct))
+			.Where(f => !IsHidden(f.PathKey))
+			.ToList();
+		var shared = files.Select(f => f.Id).ToHashSet();
+		var links = new Dictionary<string, Guid>();
+		foreach (var target in targets)
+		{
+			var file = (Path.HasExtension(target) ? ShareContent.Resolve(target, note.Path, all, f => f.PathKey) : null)
+				?? ShareContent.Resolve(target + ".md", note.Path, all, f => f.PathKey);
+			if (file is not null && shared.Contains(file.Id))
+			{
+				links[target] = file.Id;
+			}
+		}
+
+		return links;
+	}
+
+	private static bool IsNote(string pathKey) => pathKey.EndsWith(".md", StringComparison.Ordinal);
+
+	private static bool IsHidden(string path) => path.Split('/').Any(s => s.StartsWith('.'));
+
 	private async Task<Dictionary<string, Guid>> EmbeddedImagesAsync(VaultEntry note, string publicText, CancellationToken ct)
 	{
 		var targets = ShareContent.ImageTargets(publicText);
@@ -213,7 +360,7 @@ public class ShareService(NotesDbContext db, VaultService vaults, ServerSettings
 				.OrderBy(e => e.PathKey)
 				.Select(e => new { e.Id, e.Path })
 				.ToListAsync(ct))
-			.Where(f => ShareContent.IsImage(f.Path) && !f.Path.Split('/').Any(s => s.StartsWith('.')))
+			.Where(f => ShareContent.IsImage(f.Path) && !IsHidden(f.Path))
 			.ToList();
 
 		var images = new Dictionary<string, Guid>();
@@ -236,7 +383,7 @@ public class ShareService(NotesDbContext db, VaultService vaults, ServerSettings
 		}
 	}
 
-	private static VaultException NotShared() => new(VaultError.NotFound, "This note is not shared, or the link has been turned off.");
+	private static VaultException NotShared() => new(VaultError.NotFound, "This is not shared, or the link has been turned off.");
 
 	private static long Ms(DateTime value) =>
 		new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc)).ToUnixTimeMilliseconds();

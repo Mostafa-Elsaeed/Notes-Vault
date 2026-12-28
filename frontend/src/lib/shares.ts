@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { api, type NoteShare } from "@/lib/api";
+import { isSameOrInside, key } from "@/lib/vault/paths";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 
 // The open vault's public links, shared by the note header, the share dialog and the settings page.
@@ -50,6 +51,10 @@ export function useShareLoader(vault: VaultStore) {
     return () => refs.forEach((ref) => vault.offref(ref));
   }, [vault]);
 }
+
+/** The shared folder that makes this note or folder public as well. */
+export const shareAround = (shares: NoteShare[], path: string) =>
+  shares.find((s) => s.isFolder && key(s.path) !== key(path) && isSameOrInside(path, s.path));
 
 export const shareUrl = (share: NoteShare) => `${location.origin}/s/${share.token}`;
 

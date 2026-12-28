@@ -149,7 +149,8 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | DELETE | `/api/vaults/{id}/entries?path=` | Delete a file or folder |
 | GET | `/api/vaults/{id}/revisions?path=` · `/revisions/{revId}` | Version history |
 | GET/PUT/DELETE | `/api/vaults/{id}/shares` | Public links: list / share a note or change its password / stop |
-| GET | `/api/public/shares/{token}` · `/images/{imageId}` | A shared note and its images, for visitors |
+| GET | `/api/public/shares/{token}` · `/images/{imageId}` | A shared note and its images, or the list of files of a shared folder, for visitors |
+| GET | `/api/public/shares/{token}/notes/{noteId}` · `/images/{imageId}` · `/files/{fileId}` | A note in a shared folder, its images, and a file that is not a note |
 | POST | `/api/public/shares/{token}/unlock` | Open a password-protected note |
 | POST | `/api/vaults/{id}/voice/jobs` | Turn a recording into text in a note |
 | GET | `/api/voice` · `/api/voice/jobs` | Whether it is on · the user's recordings in progress (POST `/{id}/retry`, DELETE `/{id}`) |

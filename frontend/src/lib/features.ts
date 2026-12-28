@@ -45,7 +45,7 @@ export const FEATURE_GROUPS = [
       { id: "live", name: "Live updates between devices", description: "Changes show on other open devices within a second. When off, they show after reloading; notes changed on two devices are still merged." },
       { id: "github", name: "GitHub sync", description: "Link vaults to GitHub repositories. Turning it off stops all syncing; links are kept." },
       { id: "peers", name: "Linked servers", description: "Sync with other Quanta servers. Turning it off stops all syncing; links are kept." },
-      { id: "sharing", name: "Public sharing", description: "Share single notes as web pages. Turning it off stops every public link at once; they work again when it is turned back on." },
+      { id: "sharing", name: "Public sharing", description: "Share notes and folders as web pages. Turning it off stops every public link at once; they work again when it is turned back on." },
       { id: "plugins", name: "Community plugins", description: "Obsidian plugins. When off, none can be installed, and installed ones do not run from the next time the app is opened." },
     ],
   },

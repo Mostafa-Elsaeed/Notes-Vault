@@ -11,6 +11,8 @@ export interface RenderVault {
   cachedRead(path: string): string | undefined;
   /** Where to load an image from. */
   fileUrl?(path: string): string;
+  /** Where a link to a file leads on a page that is not the app. */
+  linkTo?(path: string): string;
   /** Links into the vault, tags and tasks cannot be used (public pages). */
   readOnly?: boolean;
 }
@@ -60,10 +62,11 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
           if (embed && dest && isSound(dest.path)) {
             return `<audio class="internal-embed audio-embed" controls preload="metadata" src="${escape(fileUrl(vault, dest.path))}" title="${escape(stem(dest.path))}"></audio>`;
           }
-          if (embed && dest && isMarkdown(dest.path)) {
+          if (embed && dest && isMarkdown(dest.path) && !vault.linkTo) {
             const text = vault.cachedRead(dest.path) ?? "";
             return `<div class="internal-embed markdown-embed"><div class="markdown-embed-title">${escape(stem(dest.path))}</div>${renderEmbedded(text, dest.path, vault)}</div>`;
           }
+          if (dest && vault.linkTo) return `<a class="internal-link" href="${escape(vault.linkTo(dest.path))}">${label}</a>`;
           if (vault.readOnly) return `<span class="private-link">${label}</span>`;
           const cls = dest ? "internal-link" : "internal-link is-unresolved";
           return `<a class="${cls}" data-href="${escape(path + subpath)}" href="#">${label}</a>`;
@@ -123,6 +126,8 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
         if (/^[a-z][a-z0-9+.-]*:/i.test(href)) {
           return `<a class="external-link" href="${escape(href)}" target="_blank" rel="noopener noreferrer"${title ? ` title="${escape(title)}"` : ""}>${text}</a>`;
         }
+        const dest = vault.linkTo && vault.getFirstLinkpathDest(decodeSafe(href), sourcePath);
+        if (dest) return `<a class="internal-link" href="${escape(vault.linkTo!(dest.path))}">${text}</a>`;
         if (vault.readOnly) return `<span class="private-link">${text}</span>`;
         return `<a class="internal-link" data-href="${escape(decodeSafe(href))}" href="#">${text}</a>`;
       },

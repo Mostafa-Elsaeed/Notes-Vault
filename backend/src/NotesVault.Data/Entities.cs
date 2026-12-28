@@ -139,7 +139,7 @@ public class HandwritingPart
 	public required string Text { get; set; }
 }
 
-/// <summary>A public, read-only link to one note. It follows the note when it is renamed and goes away with it.</summary>
+/// <summary>A public, read-only link to a note or a folder. It follows the entry when it is renamed and goes away with it.</summary>
 public class PublicShare
 {
 	public Guid Id { get; set; }
