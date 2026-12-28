@@ -3,6 +3,7 @@
 import { CalendarDays, ImageIcon, LayoutGrid, MoreVertical, Plus, SquareKanban, Star, Table2, Trash2, ListPlus, SquareSplitHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Select } from "@/components/ui/Select";
+import { useSome } from "@/components/ui/useSome";
 import { MonthBar, MonthDays } from "@/components/ui/Month";
 import { BY_CHANGE, BY_TITLE, byDay, canGroup, columnsOf, type Item, itemsOf, matches, type Order, pictureOf, sorted } from "@/lib/supertags/items";
 import { dayOf, newNoteText, onDay, textOf, type Value, valueOf } from "@/lib/supertags/properties";
@@ -40,8 +41,6 @@ function readLooks(vaultId: string): Record<string, Look> {
 
 const NEWEST: Order = { by: BY_CHANGE, down: true };
 
-/** Drawing thousands of notes at once takes long. */
-const AT_ONCE = 200;
 
 interface ViewProps {
   items: Item[];
@@ -217,16 +216,6 @@ function Hint({ text, children }: { text: string; children?: React.ReactNode }) 
 }
 
 /** Shows the first notes, and the rest when asked. */
-function useSome(items: Item[]) {
-  const [all, setAll] = useState(false);
-  const more = !all && items.length > AT_ONCE && (
-    <button className="tag-view-more" onClick={() => setAll(true)}>
-      Show all {items.length}
-    </button>
-  );
-  return { some: all ? items : items.slice(0, AT_ONCE), more };
-}
-
 const showDay = (day: string) => {
   const [y, m, d] = day.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: y === new Date().getFullYear() ? undefined : "numeric" });

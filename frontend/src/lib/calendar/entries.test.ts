@@ -1,27 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseMetadata } from "@/lib/vault/metadata";
-import { dueDay, entriesByDay, marksOf, plainTask } from "./entries";
-
-describe("the day of a task", () => {
-  it("is the one marked as due, or else the first in its text", () => {
-    expect(dueDay("Call before 2026-12-30")).toBe("2026-12-30");
-    expect(dueDay("About 2026-01-01 📅 2026-12-30")).toBe("2026-12-30");
-    expect(dueDay("Tiles [due:: 2026-12-30]")).toBe("2026-12-30");
-    expect(dueDay("No day")).toBeNull();
-  });
-
-  it("is not when it was made or done, and not a part of an address or number", () => {
-    expect(dueDay("Call ➕ 2026-12-01 📅 2026-12-30 ✅ 2026-12-29")).toBe("2026-12-30");
-    expect(dueDay("Call ➕ 2026-12-01")).toBeNull();
-    expect(dueDay("Read https://example.org/2026-12-01/news")).toBeNull();
-    expect(dueDay("Part 12026-12-011")).toBeNull();
-  });
-
-  it("is left out of its text, like the marks of Markdown", () => {
-    expect(plainTask("**Call** [[People/Omar|Omar]] about [this](x.md) ➕ 2026-12-01 📅 2026-12-30")).toBe("Call Omar about this");
-    expect(plainTask("Order [[Tiles]] (due: 2026-12-30)")).toBe("Order Tiles");
-  });
-});
+import { entriesByDay, marksOf } from "./entries";
 
 describe("the days of a vault", () => {
   const vault = (notes: Record<string, string>, locked = "") => {

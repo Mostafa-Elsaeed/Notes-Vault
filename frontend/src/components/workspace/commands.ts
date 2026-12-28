@@ -13,6 +13,7 @@ import { getSettings, updateSettings } from "@/lib/settings";
 import { currentOrder, saveOrder, swapSides } from "@/lib/tools";
 import { isMarkdown, parentOf, stem } from "@/lib/vault/paths";
 import { openDailyNote, toggleCalendar } from "./Calendar";
+import { askForTask, openTasks } from "./TaskDialogs";
 import type { Section } from "./SettingsModal";
 import type { Command, Layout, Panel, Workspace } from "./WorkspaceContext";
 
@@ -93,6 +94,8 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     },
     { id: "calendar:toggle", name: "Calendar: Open or close", keys: ["Alt+Shift+C"], run: toggleCalendar, available: () => isOn("calendar") },
     { id: "calendar:today", name: "Calendar: Open today's daily note", run: () => void openDailyNote(ws, new Date()), available: () => isOn("calendar") },
+    { id: "tasks:open", name: "Tasks: Show all tasks", keys: ["Alt+Shift+T"], run: () => openTasks(ws), available: () => isOn("tasks") },
+    { id: "tasks:add", name: "Tasks: New task", keys: ["Alt+A"], run: () => askForTask(), available: () => isOn("tasks") },
     { id: "file-explorer:new-folder", name: "Create new folder", run: () => void ws.newFolder(parentOf(path())) },
     { id: "file:move", name: "Move current file to a folder", run: () => void ws.moveEntry(path()), available: hasFile },
     { id: "file:copy", name: "Make a copy of the current file", run: () => void ws.copyEntry(path()), available: hasFile },

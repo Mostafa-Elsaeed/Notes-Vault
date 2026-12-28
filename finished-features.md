@@ -35,7 +35,7 @@ What is still to come is in [future-features.md](future-features.md).
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
-- **Server settings**: allow sign-ups, and a switch for each of 26 features, for everyone on the server: supertags, calendar, version
+- **Server settings**: allow sign-ups, and a switch for each of 27 features, for everyone on the server: supertags, calendar, tasks, version
   history, split view, tiles and workspaces, arranging tools, own keyboard shortcuts, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
   save as PDF, search in handwriting, AI, AI chat, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
   public sharing, community plugins, and demo accounts.
@@ -112,6 +112,20 @@ What is still to come is in [future-features.md](future-features.md).
   date format from Obsidian's settings for daily notes.
 - Keyboard: arrows for days and weeks, Page Up and Page Down for months, Home and End for the week, Enter for the daily note, Escape to close.
 - Notes in locked folders are left out, as in the tag pane.
+
+## Tasks
+
+- A page with the **tasks of all notes** (list icon in the icon bar, or Alt+Shift+T): Late, Today, Upcoming, No day and Done. Parts of a task are
+  below it. Ticking, changing, moving or deleting a task there changes the note it is in.
+- **Quick entry** on that page, from anywhere with Alt+A, or from a day in the calendar: `Call Omar tomorrow 5pm !high #work ~Clients` gets a date, a time,
+  a priority, a tag and a list. What was understood shows below while typing; a wrong date can be put back into the text. It understands English words:
+  today, tomorrow, friday, next friday, in 3 days, next week, 5 jan, 2027-01-05, 17:00, 9am.
+- New tasks go into the folder `Tasks`, where **each note is a list**: `Tasks/Inbox.md` when no other is chosen.
+- Show all notes, all lists or one list, and filter by words or a tag. The menu of a task has Today, Tomorrow, Next week and the priorities.
+- Tasks stay plain text, in the format of Obsidian's Tasks plugin: `- [ ] Call Omar #work ⏰ 17:00 ⏫ 📅 2026-12-29`. Its other marks are kept. The time is an
+  addition of Quanta. A task ticked on the page gets the day it was done (`✅`).
+- When another device changed the note, the task is looked for again, and nothing else is overwritten.
+- Notes in locked folders are left out.
 
 ## Supertags and views
 

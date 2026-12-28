@@ -10,9 +10,10 @@ import { useAiStatus } from "@/lib/ai";
 import { updateSettings, useSettings, type VoiceSettings, type VoiceTarget } from "@/lib/settings";
 import { type Backup, findBackups, holdBackup, readBackup, removeBackup } from "@/lib/voice/backup";
 import { convertToWav, serverCanRead } from "@/lib/voice/convert";
-import { addJob, cancelJob, editNote, followJobs, refreshVoiceStatus, retryJob, useVoiceJobs, useVoiceStatus } from "@/lib/voice/jobs";
+import { addJob, cancelJob, followJobs, refreshVoiceStatus, retryJob, useVoiceJobs, useVoiceStatus } from "@/lib/voice/jobs";
 import { refreshFeatures } from "@/lib/features";
 import { dailyNotes, readDailySettings } from "@/lib/dailyNote";
+import { editNote } from "@/lib/vault/edit";
 import { append, besideRecording, canHoldText, clock, recordingName, RECORDINGS, removePlaceholder, soundExtension, waitingLine } from "@/lib/voice/notes";
 import {
   describeMicrophoneError,

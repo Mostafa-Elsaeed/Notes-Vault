@@ -14,6 +14,7 @@ import {
   Globe,
   HelpCircle,
   Link2,
+  ListTodo,
   ListTree,
   MessageSquare,
   Mic,
@@ -40,6 +41,7 @@ import { GitHubRibbonButton } from "./GitHubSettings";
 import { PeerRibbonButton } from "./PeerButton";
 import { DomSlot, PluginIcon, usePluginHost } from "./plugins";
 import { swapLayout } from "./commands";
+import { TasksRibbonButton } from "./TaskDialogs";
 import { useKeyHint } from "./useShortcuts";
 import { useCardDrag } from "./useCardDrag";
 import { VoiceRibbonButton } from "./Voice";
@@ -58,6 +60,7 @@ const TOOLS: Record<string, [string, typeof Files, string?]> = {
   note: ["Create new note", FilePlus, "New note"],
   board: ["Create new whiteboard", PenTool, "Whiteboard"],
   calendar: ["Calendar", CalendarDays],
+  tasks: ["Tasks", ListTodo],
   voice: ["Record a voice note", Mic, "Voice note"],
   commands: ["Open command palette", Terminal, "Commands"],
   clip: ["Clip web page", Globe, "Web clipper"],
@@ -98,6 +101,7 @@ export function useTools() {
   const off: Record<string, boolean> = {
     board: !isOn("whiteboards", features),
     calendar: !isOn("calendar", features),
+    tasks: !isOn("tasks", features),
     voice: !voice,
     clip: !isOn("clipper", features),
     github: !isOn("github", features),
@@ -236,6 +240,8 @@ export function Ribbon({ side, onClip, onReview }: { side: Side; onClip: () => v
         return button(id, () => void ws.newBoard());
       case "calendar":
         return <CalendarRibbonButton />;
+      case "tasks":
+        return <TasksRibbonButton />;
       case "voice":
         return <VoiceRibbonButton />;
       case "commands":

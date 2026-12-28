@@ -6,7 +6,7 @@ import { dayOf, onDay, setProperty, textOf, type Value, valueOf } from "@/lib/su
 import { type Field, hasTag } from "@/lib/supertags/schema";
 import { useSupertags } from "@/lib/supertags/store";
 import { isImage } from "@/lib/vault/paths";
-import { editNote } from "@/lib/voice/jobs";
+import { editNote } from "@/lib/vault/edit";
 import { useVaultSnapshot } from "./hooks";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
 
