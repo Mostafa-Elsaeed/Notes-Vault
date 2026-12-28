@@ -44,11 +44,11 @@ export function tasksIn(vault: Pick<VaultStore, "cachedRead">, path: string, met
   return items;
 }
 
-/** Locked folders are left out, as in the list of tags. */
-export function allTasks(vault: Reading): TaskItem[] {
+/** Locked folders are left out, as in the list of tags. So are the folder with templates, and boxes without a text. */
+export function allTasks(vault: Reading, templates: string | null = null): TaskItem[] {
   return vault.getMarkdownFiles().flatMap(({ path }) => {
     const meta = vault.getFileCache(path);
-    return meta && vault.lockOf(path) === null ? tasksIn(vault, path, meta) : [];
+    return meta && vault.lockOf(path) === null && !(templates && isSameOrInside(path, templates)) ? tasksIn(vault, path, meta).filter((t) => t.text) : [];
   });
 }
 

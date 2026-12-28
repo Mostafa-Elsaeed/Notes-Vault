@@ -1,7 +1,7 @@
 // The notes with a tag, and how the views arrange them.
 
 import type { CachedMetadata } from "@/lib/vault/metadata";
-import { stem } from "@/lib/vault/paths";
+import { isSameOrInside, stem } from "@/lib/vault/paths";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import { dayOf, type Properties, textOf, type Value, valueOf } from "./properties";
 import { type Field, hasTag } from "./schema";
@@ -14,11 +14,11 @@ export interface Item {
   embeds: CachedMetadata["embeds"];
 }
 
-/** Locked folders are left out, as in the list of tags. */
-export function itemsOf(vault: VaultStore, tag: string): Item[] {
+/** Locked folders are left out, as in the list of tags, and so is the folder with templates. */
+export function itemsOf(vault: VaultStore, tag: string, templates: string | null = null): Item[] {
   return vault
     .getMarkdownFiles()
-    .filter((f) => !vault.lockOf(f.path) && hasTag(vault.getFileCache(f.path), tag))
+    .filter((f) => !vault.lockOf(f.path) && !(templates && isSameOrInside(f.path, templates)) && hasTag(vault.getFileCache(f.path), tag))
     .map((f) => {
       const meta = vault.getFileCache(f.path)!;
       return { path: f.path, title: stem(f.path), mtime: f.mtime, properties: meta.frontmatter ?? {}, embeds: meta.embeds };

@@ -12,6 +12,7 @@ import { allTasks, changeTask, groupTasks, idOf, INBOX, isList, listNames, listP
 import { key, stem, validateName } from "@/lib/vault/paths";
 import { useVaultSnapshot } from "./hooks";
 import { Chip, deleteTask, editTask, openTask, PRIORITIES, QuickAdd } from "./TaskDialogs";
+import { useTemplateFolder } from "./TemplateDialogs";
 import type { MenuItem } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -29,8 +30,9 @@ export function TasksView() {
   const now = new Date();
   const today = isoDay(now);
 
+  const templates = useTemplateFolder(vault);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
-  const [items, lists] = useMemo(() => [allTasks(vault), listNames(vault)], [vault, snapshot]);
+  const [items, lists] = useMemo(() => [allTasks(vault, templates), listNames(vault)], [vault, templates, snapshot]);
   const list = lists.includes(show) ? show : null;
   const groups = useMemo(() => {
     const words = filter.toLowerCase().split(/\s+/).filter(Boolean);

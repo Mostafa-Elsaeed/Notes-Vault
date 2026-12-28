@@ -2,20 +2,22 @@
 
 // The small calendar that a button or a command opens. It stays open next to the notes; on a phone it comes from the bottom.
 
-import { CalendarDays, CalendarPlus, FileText, Plus, Square, SquareCheck, X } from "lucide-react";
+import { CalendarDays, CalendarPlus, FilePlus, FileText, LayoutTemplate, Plus, Square, SquareCheck, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MonthBar, MonthDays } from "@/components/ui/Month";
 import { type Entry, entriesByDay, marksOf } from "@/lib/calendar/entries";
-import { DAILY_SETTINGS, dailyNotes, readDailySettings } from "@/lib/dailyNote";
+import { DAILY_SETTINGS, dailyNotes } from "@/lib/dailyNote";
 import { dayAfterKey, firstWeekday, isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
 import { type Place, placeBeside } from "@/lib/popup";
 import { useScreen } from "@/lib/screen";
 import { createStore } from "@/lib/store";
+import { ensureDailyNote } from "@/lib/templates";
 import type { VaultStore } from "@/lib/vault/VaultStore";
-import { useVaultSnapshot } from "./hooks";
+import { useVaultSettings, useVaultSnapshot } from "./hooks";
 import { askForTask } from "./TaskDialogs";
+import { chooseDailyTemplate, newFromTemplate, useTemplateFolder } from "./TemplateDialogs";
 import { useKeyHint } from "./useShortcuts";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
 
@@ -44,24 +46,14 @@ export function CalendarRibbonButton() {
 /** Opens the daily note of a day, which is made when there is none. */
 export async function openDailyNote({ vault, openFile, notice }: Pick<Workspace, "vault" | "openFile" | "notice">, date: Date, newLeaf = false) {
   try {
-    const path = dailyNotes(vault, await readDailySettings(vault))(date);
-    if (!vault.exists(path)) await vault.create(path, "");
-    openFile(path, { newLeaf });
+    openFile(await ensureDailyNote(vault, date), { newLeaf });
   } catch (error) {
     notice((error as Error).message);
   }
 }
 
 function useDailyNotes(vault: VaultStore, snapshot: number) {
-  const [settings, setSettings] = useState("{}");
-  const version = vault.getEntry(DAILY_SETTINGS)?.version;
-  useEffect(() => {
-    let cancelled = false;
-    void readDailySettings(vault).then((text) => !cancelled && setSettings(text));
-    return () => {
-      cancelled = true;
-    };
-  }, [vault, version]);
+  const settings = useVaultSettings(vault, DAILY_SETTINGS);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the files of the vault
   return useMemo(() => dailyNotes(vault, settings), [vault, settings, snapshot]);
 }
@@ -102,9 +94,10 @@ function Panel() {
   const [chosen, setChosen] = useState(() => new Date());
   const [shown, setShown] = useState(chosen);
   const canAdd = useFeature("tasks");
+  const templates = useTemplateFolder(vault);
   const dailyNote = useDailyNotes(vault, snapshot);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
-  const entries = useMemo(() => entriesByDay(vault), [vault, snapshot]);
+  const entries = useMemo(() => entriesByDay(vault, templates), [vault, templates, snapshot]);
   const today = isoDay(new Date());
   const chosenDay = isoDay(chosen);
 
@@ -155,6 +148,12 @@ function Panel() {
   const openDaily = (date: Date, newLeaf: boolean) => {
     void openDailyNote(ws, date, newLeaf);
     if (sheet) close();
+  };
+
+  /** Opens a window, which the sheet would cover. */
+  const ask = (open: () => void) => {
+    if (sheet) close();
+    open();
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -212,18 +211,25 @@ function Panel() {
       </div>
       <section className="calendar-agenda" aria-label="On this day">
         <h3>{chosen.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</h3>
-        <button className="calendar-entry" onClick={(e) => openDaily(chosen, e.ctrlKey || e.metaKey)}>
-          {hasDaily ? <CalendarDays size={16} /> : <CalendarPlus size={16} />}
-          <span>{hasDaily ? "Open daily note" : "Create daily note"}</span>
-        </button>
+        <div className="calendar-daily">
+          <button className="calendar-entry" onClick={(e) => openDaily(chosen, e.ctrlKey || e.metaKey)}>
+            {hasDaily ? <CalendarDays size={16} /> : <CalendarPlus size={16} />}
+            <span>{hasDaily ? "Open daily note" : "Create daily note"}</span>
+          </button>
+          {templates && (
+            <button className="clickable-icon" aria-label="Template for daily notes" title="Template for daily notes" onClick={() => ask(chooseDailyTemplate)}>
+              <LayoutTemplate size={16} />
+            </button>
+          )}
+        </div>
+        {templates && (
+          <button className="calendar-entry" onClick={() => ask(() => newFromTemplate(chosenDay))}>
+            <FilePlus size={16} />
+            <span>New note from template</span>
+          </button>
+        )}
         {canAdd && (
-          <button
-            className="calendar-entry"
-            onClick={() => {
-              askForTask(chosenDay);
-              if (sheet) close();
-            }}
-          >
+          <button className="calendar-entry" onClick={() => ask(() => askForTask(chosenDay))}>
             <Plus size={16} />
             <span>Add task</span>
           </button>

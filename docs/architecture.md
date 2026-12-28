@@ -43,6 +43,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Commands and their keys (`shortcuts`) | | `lib/shortcuts`, `ws/useShortcuts`, `ws/commands`, `ws/ShortcutSettings`, `ws/CheatSheet`, `lib/holdKey`, `editor/markdownFormat` | Settings of the device |
 | Supertags (`supertags`) | | `lib/supertags/`, `ws/TagView`, `ws/Fields`, `ws/SupertagDialog` | Properties in notes |
 | Calendar (`calendar`), daily notes | | `lib/calendar/`, `lib/dailyNote`, `lib/days`, `ws/Calendar`, `ui/Month` | Properties, tasks, supertag calendar, voice notes |
+| Templates (`templates`) | | `lib/templates`, `ws/TemplateDialogs` | Daily notes, calendar |
 | Tasks (`tasks`) | | `lib/tasks/`, `ws/TasksView`, `ws/TaskDialogs`, `lib/viewTab` | Boxes in notes, `lib/vault/edit` |
 | Locked folders (`lockedFolders`) | `Vaults/LockedFolder` (recognises, refuses) | `lib/vault/crypto`, `ws/FolderLock` | Every feature that reads content |
 | Whiteboards (`whiteboards`) | `Vaults/Whiteboard` (text for search) | `lib/board/`, `ws/Board`, `ws/BoardView`, `ws/InkTools` | Excalidraw |

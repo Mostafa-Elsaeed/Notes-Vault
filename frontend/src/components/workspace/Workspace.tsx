@@ -52,6 +52,7 @@ import { SettingsModal, type Section } from "./SettingsModal";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { ShareDialog } from "./Sharing";
 import { TaskDialogs } from "./TaskDialogs";
+import { TemplateDialogs } from "./TemplateDialogs";
 import { usePullDown } from "./usePullDown";
 import { SupertagDialog } from "./SupertagDialog";
 import { useSupertagLoader, useSupertags } from "@/lib/supertags/store";
@@ -963,6 +964,7 @@ export function Workspace({
       <VoicePanel />
       <CalendarPanel />
       <TaskDialogs />
+      <TemplateDialogs />
       <div className="pull-hint" ref={pullHint} aria-hidden="true">
         <Terminal size={16} /> Commands
       </div>
