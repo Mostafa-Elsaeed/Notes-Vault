@@ -65,8 +65,8 @@ To update: `docker compose pull && docker compose up -d`.
 
 - **Backlinks**, also for mentions that are not linked yet, outgoing links, an outline and a list of tags beside each note.
 - Links find their note the way Obsidian does. A click on a link without a note creates it.
-- **Full-text search** in names and contents, and a quick switcher (<kbd>Ctrl</kbd> <kbd>O</kbd>).
-- The **command palette** (<kbd>Ctrl</kbd> <kbd>P</kbd>) runs everything. On a touch screen, pull a note down from its top.
+- **Full-text search** in names and contents, and a quick switcher (<kbd>Alt</kbd> <kbd>O</kbd>).
+- The **command palette** (<kbd>Alt</kbd> <kbd>P</kbd>) runs everything. On a touch screen, pull a note down from its top.
 
 ![The command palette with its keyboard shortcuts](docs/screenshots/palette.webp)
 

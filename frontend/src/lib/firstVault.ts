@@ -5,9 +5,10 @@ const WELCOME = `# Welcome to Quanta
 This is your new vault. Notes are stored in the server's database, one vault per user.
 
 ## Things to try
-- Press **Ctrl + N** to create a note and **Ctrl + O** to jump between notes.
+- Press **Alt + N** to create a note and **Alt + O** to jump between notes.
 - Link notes with [[Second note]]: clicking an unresolved link creates the note.
-- Press **Ctrl + P** for the command palette and **Ctrl + E** to toggle reading view.
+- Press **Alt + P** for the command palette and **Alt + E** to toggle reading view.
+- Hold **Alt** to see all shortcuts.
 - Add #tags, ==highlights== and tasks:
   - [ ] Write my first note
   - [x] Open this vault
