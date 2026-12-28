@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { moveTo } from "@/lib/arrange";
-import { forgetChats } from "@/lib/chat";
+import { signOut as signOutOf } from "@/lib/signOut";
 import { useFeature } from "@/lib/features";
 import { useCardDrag } from "./useCardDrag";
 import { useWorkspace } from "./WorkspaceContext";
@@ -20,9 +20,7 @@ export function VaultSwitcher({ onSettings, onAccount }: { onSettings: (vaultId?
   const signOut = async () => {
     setSigningOut(true);
     try {
-      await ws.saves.flush();
-      await api.auth.logout();
-      forgetChats();
+      await signOutOf(ws.saves);
       router.replace("/login");
     } catch (e) {
       ws.notice((e as Error).message);
