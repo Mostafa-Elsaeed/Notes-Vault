@@ -4521,6 +4521,219 @@ body.is-dragging-card * {
   width: 100%;
 }
 
+/* ---------- tasks ---------- */
+.tasks-view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.tasks-page {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 16px 16px 64px;
+}
+.task-add-row,
+.tasks-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.task-add-row input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  font-size: 16px;
+}
+.task-add-row button {
+  height: 40px;
+}
+.task-add-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.task-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  padding: 2px 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+  white-space: nowrap;
+  background: var(--background-modifier-hover);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+}
+.task-chip .clickable-icon {
+  width: 24px;
+  min-width: 0;
+  height: 20px;
+  min-height: 0;
+  padding: 2px;
+  margin-inline-end: -6px;
+}
+button.task-chip,
+.task-from {
+  cursor: pointer;
+}
+.task-chip.is-late,
+.task-chip.is-high,
+.task-flag.is-high,
+.task-group.is-late h2 button {
+  color: var(--text-error);
+}
+.task-chip.is-medium,
+.task-flag.is-medium {
+  color: var(--color-orange);
+}
+.task-chip.is-low,
+.task-flag.is-low {
+  color: var(--color-blue);
+}
+.tasks-bar {
+  margin: 20px 0 8px;
+}
+.tasks-bar input {
+  flex: 1;
+  min-width: 0;
+  max-width: 260px;
+  height: 32px;
+}
+.tasks-empty {
+  margin: 32px 0;
+  color: var(--text-muted);
+  text-align: center;
+}
+.task-group h2 {
+  margin: 18px 0 4px;
+}
+.task-group h2 button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  padding: 4px 0;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+.task-group h2 svg {
+  color: var(--text-muted);
+  transition: transform 0.12s;
+}
+.task-group h2 svg.is-open {
+  transform: rotate(90deg);
+}
+.task-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.task-group ul ul {
+  padding-inline-start: 26px;
+}
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.task-row:hover {
+  background: var(--background-modifier-hover);
+}
+.task-row .task-list-item-checkbox {
+  flex: none;
+  margin: 0;
+}
+.task-title {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  min-width: 0;
+  height: auto;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+  color: var(--text-normal);
+  font-size: 15px;
+  text-align: start;
+  white-space: normal;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+.task-row.is-done .task-title {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+.task-marks {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 6px;
+}
+.task-from {
+  height: auto;
+  max-width: 160px;
+  padding: 2px 4px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.task-from:hover {
+  color: var(--text-accent);
+}
+.workspace.is-phone .task-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 10px;
+}
+.workspace.is-phone .task-marks {
+  grid-row: 2;
+  grid-column: 2;
+  justify-content: flex-start;
+}
+.workspace.is-phone .task-marks:empty {
+  display: none;
+}
+.task-edit-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.task-edit-fields > * {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.task-edit-fields :is(input, .dropdown) {
+  width: 100%;
+  height: 36px;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+}
+
 .tag-gallery {
   display: grid;
   flex: 1;

@@ -21,7 +21,19 @@ export function firstWeekday(language: string) {
   }
 }
 
-const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+/** The date of a written day. */
+export const dateOf = (day: string) => new Date(`${day}T00:00`);
+
+/** "Today", "Tomorrow", or the day in the language of the device, with the year when it is another one. */
+export function dayLabel(day: string, now = new Date()) {
+  const near = [-1, 0, 1].find((n) => isoDay(addDays(now, n)) === day);
+  if (near !== undefined) return ["Yesterday", "Today", "Tomorrow"][near + 1];
+  const date = dateOf(day);
+  if (Number.isNaN(date.getTime())) return day;
+  return date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", ...(date.getFullYear() !== now.getFullYear() && { year: "numeric" }) });
+}
 
 /** The same day of another month, or its last one when it is shorter. */
 export function addMonths(d: Date, n: number) {

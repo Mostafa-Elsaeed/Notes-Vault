@@ -1,0 +1,4 @@
+- [ ] Try the **Tasks** page: the list icon at the side, or Alt + Shift + T 📅 {{today}}
+- [ ] Call the plumber ⏰ 17:00 ⏫ 📅 {{today+1}}
+- [ ] Return the library books 🔼 📅 {{today-1}}
+- [ ] Find a present for Nour #family

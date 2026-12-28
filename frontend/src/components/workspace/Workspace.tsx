@@ -23,7 +23,7 @@ import { isPdf, isSource, parsePlace } from "@/lib/cite/place";
 import { placeBlock, quoteBlock } from "@/lib/cite/quote";
 import { currentOrder, reveal } from "@/lib/tools";
 import { layoutKey, newLeaf, addTile, allLeaves, closeTab, fromTwoPanes, joinDesks, mapLeaves, others, settle, showBeside, shown, tiled } from "@/lib/tiles";
-import { editNote } from "@/lib/voice/jobs";
+import { editNote } from "@/lib/vault/edit";
 import { BOARD_EXTENSION, isBoard, mergeBoards, parseBoard, writeBoard } from "@/lib/board/file";
 import { followVault, saveNote } from "@/lib/vault/live";
 import { mergeTexts } from "@/lib/merge";
@@ -51,10 +51,12 @@ import { runPeerSync } from "./PeerButton";
 import { SettingsModal, type Section } from "./SettingsModal";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { ShareDialog } from "./Sharing";
+import { TaskDialogs } from "./TaskDialogs";
 import { usePullDown } from "./usePullDown";
 import { SupertagDialog } from "./SupertagDialog";
 import { useSupertagLoader, useSupertags } from "@/lib/supertags/store";
-import { tabTag, tagTab } from "@/lib/supertags/tab";
+import { tagTab } from "@/lib/supertags/tab";
+import { viewTitle } from "@/lib/viewTab";
 import { getAiStatus, refreshAiStatus } from "@/lib/ai";
 import { followHandwriting } from "@/lib/handwriting/reader";
 import { useSuggestionLoader } from "@/lib/suggestions";
@@ -223,7 +225,7 @@ export function Workspace({
         if (cancelled) return;
         host = new PluginHost({
           vault,
-          activePath: () => (tabTag(current()?.path) === null ? (current()?.path ?? null) : null),
+          activePath: () => (viewTitle(current()?.path) === null ? (current()?.path ?? null) : null),
           activeLeafId: () => layoutRef.current.activeId,
           activeMode: () => current()?.mode ?? "source",
           activeEditorView: () => (current()?.mode === "source" ? (editorViews.get(layoutRef.current.activeId) ?? null) : null),
@@ -902,11 +904,11 @@ export function Workspace({
                         }}
                         onClick={() => ws.setActiveLeaf(leaf.id)}
                         onAuxClick={(e) => e.button === 1 && ws.closeLeaf(leaf.id)}
-                        title={tabTag(leaf.path) !== null ? `#${tabTag(leaf.path)}` : (leaf.path ?? "New tab")}
+                        title={viewTitle(leaf.path) ?? leaf.path ?? "New tab"}
                       >
                         <div className="workspace-tab-header-inner">
                           <div className="workspace-tab-header-inner-title">
-                            {tabTag(leaf.path) !== null ? `#${tabTag(leaf.path)}` : leaf.path ? (isMarkdown(leaf.path) || isBoard(leaf.path) ? stem(leaf.path) : basename(leaf.path)) : "New tab"}
+                            {viewTitle(leaf.path) ?? (leaf.path ? (isMarkdown(leaf.path) || isBoard(leaf.path) ? stem(leaf.path) : basename(leaf.path)) : "New tab")}
                           </div>
                           <div
                             className="workspace-tab-header-inner-close-button"
@@ -960,6 +962,7 @@ export function Workspace({
 
       <VoicePanel />
       <CalendarPanel />
+      <TaskDialogs />
       <div className="pull-hint" ref={pullHint} aria-hidden="true">
         <Terminal size={16} /> Commands
       </div>

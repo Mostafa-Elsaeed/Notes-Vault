@@ -2,8 +2,8 @@
 
 // The small calendar that a button or a command opens. It stays open next to the notes; on a phone it comes from the bottom.
 
-import { CalendarDays, CalendarPlus, FileText, Square, SquareCheck, X } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { CalendarDays, CalendarPlus, FileText, Plus, Square, SquareCheck, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MonthBar, MonthDays } from "@/components/ui/Month";
 import { type Entry, entriesByDay, marksOf } from "@/lib/calendar/entries";
@@ -12,29 +12,21 @@ import { dayAfterKey, firstWeekday, isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
 import { type Place, placeBeside } from "@/lib/popup";
 import { useScreen } from "@/lib/screen";
+import { createStore } from "@/lib/store";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import { useVaultSnapshot } from "./hooks";
+import { askForTask } from "./TaskDialogs";
 import { useKeyHint } from "./useShortcuts";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
 
-let isOpen = false;
-const listeners = new Set<() => void>();
-const subscribe = (fn: () => void) => {
-  listeners.add(fn);
-  return () => void listeners.delete(fn);
-};
-const setOpen = (open: boolean) => {
-  isOpen = open;
-  for (const fn of listeners) fn();
-};
-export const toggleCalendar = () => setOpen(!isOpen);
-const close = () => setOpen(false);
-const useOpen = () => useSyncExternalStore(subscribe, () => isOpen, () => false);
+const store = createStore(false);
+export const toggleCalendar = () => store.set(!store.get());
+const close = () => store.set(false);
 
 const BUTTON = "calendar-button";
 
 export function CalendarRibbonButton() {
-  const open = useOpen();
+  const open = store.use();
   const { hint } = useKeyHint();
   return (
     <button
@@ -77,7 +69,7 @@ function useDailyNotes(vault: VaultStore, snapshot: number) {
 export function CalendarPanel() {
   const { vault } = useWorkspace();
   const on = useFeature("calendar");
-  return useOpen() && on && vault.loaded ? <Panel key={vault.id} /> : null;
+  return store.use() && on && vault.loaded ? <Panel key={vault.id} /> : null;
 }
 
 /** Next to its button. When that is hidden, at the top right. */
@@ -109,6 +101,7 @@ function Panel() {
   const { box, place } = usePlace(sheet);
   const [chosen, setChosen] = useState(() => new Date());
   const [shown, setShown] = useState(chosen);
+  const canAdd = useFeature("tasks");
   const dailyNote = useDailyNotes(vault, snapshot);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
   const entries = useMemo(() => entriesByDay(vault), [vault, snapshot]);
@@ -223,6 +216,18 @@ function Panel() {
           {hasDaily ? <CalendarDays size={16} /> : <CalendarPlus size={16} />}
           <span>{hasDaily ? "Open daily note" : "Create daily note"}</span>
         </button>
+        {canAdd && (
+          <button
+            className="calendar-entry"
+            onClick={() => {
+              askForTask(chosenDay);
+              if (sheet) close();
+            }}
+          >
+            <Plus size={16} />
+            <span>Add task</span>
+          </button>
+        )}
         {list.map((e) => (
           <button
             key={`${e.path}:${e.task ?? ""}`}

@@ -7,7 +7,7 @@ import { type EditorHandle, MarkdownEditor } from "@/components/editor/MarkdownE
 import { Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { api } from "@/lib/api";
-import { tasksOf, toggleTask } from "@/lib/tasks";
+import { tasksOf, toggleTask } from "@/lib/tasks/lines";
 import { isPdf } from "@/lib/cite/place";
 import { isBoard } from "@/lib/board/file";
 import { renderMarkdown } from "@/lib/markdown";
@@ -28,6 +28,8 @@ import { PageView } from "./PageView";
 import { PdfView } from "./PdfView";
 import { pluginMenuItems } from "./plugins";
 import { TagView } from "./TagView";
+import { TasksView } from "./TasksView";
+import { TASKS_TAB } from "@/lib/viewTab";
 import { NoteFields } from "./Fields";
 import { tabTag } from "@/lib/supertags/tab";
 import { TileActions } from "./tiling";
@@ -53,6 +55,15 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
       <div className="workspace-leaf-content" data-type="tag">
         <ViewHeader leaf={leaf} title={`#${tag}`} />
         {isOn("supertags", features) ? <TagView key={tag} tag={tag} /> : <TurnedOff what="Views of tags are" safe="The notes and their fields are safe." />}
+      </div>
+    );
+  }
+
+  if (path === TASKS_TAB) {
+    return (
+      <div className="workspace-leaf-content" data-type="tasks">
+        <ViewHeader leaf={leaf} title="Tasks" />
+        {isOn("tasks", features) ? <TasksView /> : <TurnedOff what="The page with all tasks is" safe="The tasks are safe in the notes." />}
       </div>
     );
   }
