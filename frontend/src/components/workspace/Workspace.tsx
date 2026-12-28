@@ -779,7 +779,7 @@ export function Workspace({
         showPanel("search");
       },
       notice,
-      showMenu: (event, items) => setMenu({ x: event.clientX, y: event.clientY, items }),
+      showMenu: (event, items, title) => setMenu({ x: event.clientX, y: event.clientY, items, title }),
       askText,
       askConfirm,
       openPrompt: setPrompt,

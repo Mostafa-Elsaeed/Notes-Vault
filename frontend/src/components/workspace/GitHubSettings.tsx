@@ -5,6 +5,7 @@
 
 import { CircleAlert, CircleCheck, CircleDashed, ExternalLink, FolderGit2, GitBranch, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Select } from "@/components/Select";
 import { api, type GitHubLink } from "@/lib/api";
 import { intervalLabel, setGitHubLink, refreshGitHub, SYNC_INTERVALS, syncGitHub, useGitHub } from "@/lib/githubSync";
 import { formatAgo } from "./AdminSettings";
@@ -246,13 +247,7 @@ function LinkForm({ vaultId, link, onDone }: { vaultId: string; link: GitHubLink
         </label>
         <label className="gh-field">
           <span>Sync automatically</span>
-          <select className="dropdown" value={interval} onChange={(e) => setSyncInterval(Number(e.target.value))}>
-            {SYNC_INTERVALS.map((i) => (
-              <option key={i.value} value={i.value}>
-                {i.label}
-              </option>
-            ))}
-          </select>
+          <Select aria-label="Sync automatically" value={interval} options={SYNC_INTERVALS} onChange={setSyncInterval} />
         </label>
       </div>
       {error && <p className="setting-error">{error}</p>}

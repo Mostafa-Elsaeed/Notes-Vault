@@ -3,15 +3,13 @@
 // Small building blocks shared by the workspace, named after their Obsidian counterparts:
 // Menu (context menus), Notice (toasts) and Modal.
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Popup, type PopupItem } from "@/components/Popup";
+import { Select } from "@/components/Select";
 
 // ---------- Menu ----------
 
-export interface MenuItem {
-  title?: string;
-  icon?: ReactNode;
-  danger?: boolean;
-  separator?: boolean;
+export interface MenuItem extends PopupItem {
   onClick?: () => void;
 }
 
@@ -19,60 +17,15 @@ export interface MenuState {
   x: number;
   y: number;
   items: MenuItem[];
+  title?: string;
 }
 
 export function Menu({ menu, onClose }: { menu: MenuState; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ x: menu.x, y: menu.y });
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const { width, height } = el.getBoundingClientRect();
-    setPos({
-      x: Math.max(8, Math.min(menu.x, window.innerWidth - width - 8)),
-      y: Math.max(8, Math.min(menu.y, window.innerHeight - height - 8)),
-    });
-  }, [menu]);
-
-  useEffect(() => {
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent && e.key !== "Escape") return;
-      if (e.type === "mousedown" && ref.current?.contains(e.target as Node)) return;
-      onClose();
-    };
-    window.addEventListener("mousedown", close);
-    window.addEventListener("keydown", close);
-    window.addEventListener("blur", close);
-    return () => {
-      window.removeEventListener("mousedown", close);
-      window.removeEventListener("keydown", close);
-      window.removeEventListener("blur", close);
-    };
-  }, [onClose]);
-
-  return (
-    <div className="menu" ref={ref} style={{ left: pos.x, top: pos.y }} role="menu">
-      {menu.items.map((item, i) =>
-        item.separator ? (
-          <div key={i} className="menu-separator" />
-        ) : (
-          <div
-            key={i}
-            role="menuitem"
-            className={`menu-item${item.danger ? " is-warning" : ""}`}
-            onClick={() => {
-              onClose();
-              item.onClick?.();
-            }}
-          >
-            <span className="menu-item-icon">{item.icon}</span>
-            <span className="menu-item-title">{item.title}</span>
-          </div>
-        ),
-      )}
-    </div>
-  );
+  const pick = (i: number) => {
+    onClose();
+    menu.items[i].onClick?.();
+  };
+  return <Popup kind="menu" at={menu} items={menu.items} title={menu.title} onPick={pick} onClose={onClose} />;
 }
 
 // ---------- Notice ----------
@@ -171,13 +124,7 @@ export function Dialog({ request, onDone }: { request: DialogRequest; onDone: ()
           <input ref={input} className="modal-input" value={value} onChange={(e) => setValue(e.target.value)} />
         )}
         {request.kind === "choose" && (
-          <select className="dropdown modal-input" autoFocus aria-label={request.title} value={value} onChange={(e) => setValue(e.target.value)}>
-            {request.options?.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <Select className="modal-input" autoFocus aria-label={request.title} value={value} options={request.options ?? []} onChange={setValue} />
         )}
         <div className="modal-button-container">
           <button type="submit" className={request.danger ? "mod-warning" : "mod-cta"} autoFocus={request.kind === "confirm"}>

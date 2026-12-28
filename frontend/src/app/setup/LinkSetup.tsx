@@ -3,6 +3,7 @@
 import { Archive, FilePlus2, RefreshCw, Server } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Select } from "@/components/Select";
 import { Logo } from "@/components/Logo";
 import { api, type PeerFlow, type PeerSyncStatus, type VaultInfo } from "@/lib/api";
 import { loadVaults } from "@/lib/firstVault";
@@ -107,10 +108,14 @@ export function LinkSetup({ email }: { email: string }) {
           </label>
           <label>
             Direction
-            <select className="dropdown" value={flow} onChange={(e) => setFlow(e.target.value as PeerFlow)}>
-              <option value="both">Both ways</option>
-              <option value="receive">Backup: this server only receives</option>
-            </select>
+            <Select
+              value={flow}
+              options={[
+                { value: "both", label: "Both ways" },
+                { value: "receive", label: "Backup: this server only receives" },
+              ]}
+              onChange={setFlow}
+            />
           </label>
           <p className="setup-text">
             If <b>{email}</b> has an account there, the two become one, with the password of the other server.
