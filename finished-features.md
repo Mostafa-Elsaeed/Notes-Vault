@@ -52,13 +52,14 @@ What is still to come is in [future-features.md](future-features.md).
   Escape, or the first letters of a line.
 - **Long-press menu** for fingers and pens on files and folders (right-click with a mouse): open in a new tab, share,
   version history, download, rename, copy, move to another folder, delete.
-- Quick switcher (Ctrl+O) and command palette (Ctrl+P).
-- **Own keyboard shortcuts:** Settings → Keyboard shortcuts (Ctrl+/) lists every command, also those of plugins, with its keys. Add, remove or reset
+- Quick switcher (Alt+O) and command palette (Alt+P). Shortcuts use Alt, so that Ctrl keys such as Ctrl+P and Ctrl+L stay with the browser.
+- **Own keyboard shortcuts:** Settings → Keyboard shortcuts (Alt+Shift+,) lists every command, also those of plugins, with its keys. Add, remove or reset
   keys, search by name or by pressing keys. Keys that another command has are only taken after asking; keys for typing, copying and those that browsers
   keep are refused. Works in every keyboard language. Saved per device. Whiteboards and text editing also have fixed keys of their own.
 - **Cheat sheet:** hold Alt for half a second to see all shortcuts with their current keys, until you let go. Pale ones do nothing at that moment. Can be
   turned off in Settings → Keyboard shortcuts.
-- Commands for writing: bold (Ctrl+B), italic (Ctrl+I), strikethrough, highlight, code, link (Ctrl+K), task (Ctrl+L), lists, quote, headings
+- Commands for writing: bold (Ctrl+B), italic (Ctrl+I), strikethrough (Alt+Shift+X), highlight (Alt+M), code (Alt+C), link (Alt+U),
+  task (Alt+X), bullet list (Alt+.), numbered list (Alt+Shift+.), quote (Alt+'), headings
   (Ctrl+Alt+1 to 6). Also for tabs (Alt+N, Alt+T, Alt+W, Alt+[ and ]), files, text size, vaults and the pages of the settings.
 
 ## Name and look

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assign, comboOf, comboOfPlugin, joinLabels, keyLabel, keysOf, mainKey, ownerOf, refusal } from "./shortcuts";
+import { assign, comboOf, comboOfPlugin, given, joinLabels, keyLabel, keysOf, mainKey, ownerOf, refusal } from "./shortcuts";
 
 const press = (key: string, code: string, mods = "") => ({ key, code, ctrlKey: mods.includes("c"), metaKey: mods.includes("m"), altKey: mods.includes("a"), shiftKey: mods.includes("s") });
 
@@ -63,6 +63,13 @@ describe("assigning keys", () => {
     // And back, with the first keys.
     expect(keysOf(commands[3], assign(commands, l, "find"))).toEqual([]);
     expect(keysOf(commands[2], assign(commands, l, "find"))).toEqual(["Mod+F"]);
+  });
+
+  it("knows which keys the user gave", () => {
+    const changed = { find: ["Mod+F", "Alt+P"] };
+    expect(given(commands[2], "Alt+P", changed)).toBe(true);
+    expect(given(commands[2], "Mod+F", changed)).toBe(false);
+    expect(given(commands[1], "Alt+H", changed)).toBe(false);
   });
 
   it("leaves alone what two commands share from the start", () => {

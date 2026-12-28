@@ -30,7 +30,7 @@ interface Suggestion {
   run: (newLeaf: boolean) => void;
 }
 
-/** Quick switcher (Ctrl+O) and command palette (Ctrl+P). */
+/** Quick switcher (Alt+O) and command palette (Alt+P). */
 export function Prompt({ kind, onClose }: { kind: "switcher" | "commands"; onClose: () => void }) {
   const ws = useWorkspace();
   const { label } = useKeyHint();

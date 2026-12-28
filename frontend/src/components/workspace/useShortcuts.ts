@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useFeature } from "@/lib/features";
 import { useSettings } from "@/lib/settings";
-import { comboOf, joinLabels, keyLabel, keysOf, mainKey, type Shortcuts } from "@/lib/shortcuts";
+import { comboOf, given, isMac, joinLabels, keyLabel, keysOf, mainKey, type Shortcuts } from "@/lib/shortcuts";
 import { type Command, useWorkspace } from "./WorkspaceContext";
 
 /** What the user changed, as long as that is allowed. */
@@ -21,16 +21,17 @@ export function useShortcuts(commands: Command[]) {
       const combo = comboOf(e);
       const matches = combo ? commands.filter((c) => keysOf(c, changed).includes(combo)) : [];
       if (matches.length === 0) return;
-      // Behind a window nothing happens, and the browser does not print or save the page either. The prompts can follow each other.
+      // Behind a window nothing happens, and the browser does not print, save or open its menu either (on a Mac, Alt types letters). The prompts can follow each other.
       const inPrompt = !!document.querySelector(".prompt");
       if (!inPrompt && document.querySelector(".modal-container, .menu")) {
-        if (/^Mod\+(?:Shift\+)?[A-Z,]$/.test(combo!) && !(e.target as Element).closest?.(".is-recording")) e.preventDefault();
+        if ((isMac ? /^Mod\+(?:Shift\+)?[A-Z,]$/ : /^(?:Mod|Alt)\+(?:Shift\+)?[A-Z,]$/).test(combo!) && !(e.target as Element).closest?.(".is-recording")) e.preventDefault();
         return;
       }
       // What only applies sometimes comes first, when it does.
       const command = matches
         .filter((c) => (!inPrompt || c.opensPrompt) && (!c.available || c.available()) && (!c.when || c.when()))
-        .sort((a, b) => Number(!!b.when) - Number(!!a.when))[0];
+        // Keys that the user gave out win over those that another command got from the start in a later version.
+        .sort((a, b) => Number(given(b, combo!, changed)) - Number(given(a, combo!, changed)) || Number(!!b.when) - Number(!!a.when))[0];
       if (!command) return;
       e.preventDefault();
       if (!inPrompt) e.stopPropagation();
