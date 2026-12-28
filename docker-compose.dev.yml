@@ -1,0 +1,19 @@
+# The dev server: the newest build of the dev branch, run by Dokploy. See docs/deployment.md.
+# It has its own data. Never point it at the data of a server that is in use.
+
+services:
+  quanta-dev:
+    image: ghcr.io/cloudcodes-uk/quanta-vault:dev
+    # The tag stays the same, so ask for a newer image every time.
+    pull_policy: always
+    restart: unless-stopped
+    expose:
+      - "3000"
+    environment:
+      Auth__AllowRegistration: ${ALLOW_REGISTRATION:-false}
+      Auth__SecureCookie: "true"
+    volumes:
+      - quanta-dev-data:/data
+
+volumes:
+  quanta-dev-data:

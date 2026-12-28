@@ -2,10 +2,15 @@ name: Build and publish
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+
+# On dev only the newest push counts. Builds of main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/dev' && 'dev' || github.run_id }}
+  cancel-in-progress: true
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/quanta-vault
@@ -174,6 +179,7 @@ jobs:
             ${{ env.DOCKERHUB_REPO }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}
             type=semver,pattern={{version}}
             type=sha,format=short
 
@@ -208,3 +214,24 @@ jobs:
           repository: ${{ format('{0}/quanta-vault', secrets.DOCKERHUB_USERNAME) }}
           short-description: Self-hosted, multi-user note-taking app with an Obsidian-style UI. SQLite or PostgreSQL.
           readme-filepath: ${{ runner.temp }}/DOCKERHUB.md
+
+  # Dokploy only gets told once the tests have passed and the image is there. See docs/deployment.md.
+  deploy-dev:
+    needs: publish
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
+      DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+      DOKPLOY_COMPOSE_ID: ${{ secrets.DOKPLOY_COMPOSE_ID }}
+    steps:
+      - name: Deploy to the dev server
+        run: |
+          if [ -z "$DOKPLOY_URL" ] || [ -z "$DOKPLOY_API_KEY" ] || [ -z "$DOKPLOY_COMPOSE_ID" ]; then
+            echo "::warning::Not deployed: the secrets DOKPLOY_URL, DOKPLOY_API_KEY and DOKPLOY_COMPOSE_ID are not all set."
+            exit 0
+          fi
+          curl -sS --fail-with-body --retry 3 --max-time 60 -X POST "${DOKPLOY_URL%/}/api/compose.deploy" \
+            -H "x-api-key: $DOKPLOY_API_KEY" -H "Content-Type: application/json" \
+            -d "{\"composeId\": \"$DOKPLOY_COMPOSE_ID\"}"
