@@ -146,6 +146,6 @@ Add two repository secrets under GitHub → Settings → Secrets and variables �
 | `DOCKERHUB_USERNAME` | Your Docker Hub username |
 | `DOCKERHUB_TOKEN` | A Docker Hub personal access token with **Read, Write, Delete** scope (Delete is needed to update the description) |
 
-From then on every build also pushes `<username>/notes-vault` to Docker Hub with the same tags, and pushes to
+From then on every build also pushes `<username>/quanta-vault` to Docker Hub with the same tags, and pushes to
 `main` update the Docker Hub page from [`docker/DOCKERHUB.md`](../docker/DOCKERHUB.md). To use that image with
-compose, set `NOTES_VAULT_IMAGE=<username>/notes-vault:latest` in `.env`.
+compose, set `NOTES_VAULT_IMAGE=<username>/quanta-vault:latest` in `.env`.

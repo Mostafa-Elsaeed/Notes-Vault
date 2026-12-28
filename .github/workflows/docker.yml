@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/notes-vault
+  IMAGE: ghcr.io/${{ github.repository_owner }}/quanta-vault
 
 jobs:
   test:
@@ -57,7 +57,7 @@ jobs:
       packages: write
     env:
       # Docker Hub is used only when the DOCKERHUB_USERNAME and DOCKERHUB_TOKEN repository secrets are set.
-      DOCKERHUB_REPO: ${{ secrets.DOCKERHUB_USERNAME != '' && format('docker.io/{0}/notes-vault', secrets.DOCKERHUB_USERNAME) || '' }}
+      DOCKERHUB_REPO: ${{ secrets.DOCKERHUB_USERNAME != '' && format('docker.io/{0}/quanta-vault', secrets.DOCKERHUB_USERNAME) || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
@@ -76,7 +76,7 @@ jobs:
           platforms: ${{ matrix.platform }}
           build-args: VERSION=${{ env.VERSION }}
           load: true
-          tags: notes-vault:test
+          tags: quanta-vault:test
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
 
@@ -84,7 +84,7 @@ jobs:
         run: |
           # A host folder owned by another user, as with a bind mount on a server: the image must take it over.
           mkdir -p "$RUNNER_TEMP/smoke-data"
-          docker run -d --name app-sqlite -p 3000:3000 -v "$RUNNER_TEMP/smoke-data:/data" notes-vault:test
+          docker run -d --name app-sqlite -p 3000:3000 -v "$RUNNER_TEMP/smoke-data:/data" quanta-vault:test
           bash docker/smoke-test.sh http://localhost:3000 app-sqlite || { docker logs app-sqlite 2>&1 | tail -n 60 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=app-sqlite log::/"; echo; exit 1; }
           test -f "$RUNNER_TEMP/smoke-data/notes.db" || { echo "::error::notes.db was not written to the mounted folder"; exit 1; }
           docker top app-sqlite -eo pid,uid,args | awk '/NotesVault.Api.dll/ && $2 == 1654 { found = 1 } END { exit !found }' || { docker top app-sqlite -eo pid,uid,args; echo "::error::the API does not run as the app user (uid 1654)"; exit 1; }
@@ -100,7 +100,7 @@ jobs:
           docker run -d --name app-pg --network smoke -p 3001:3000 \
             -e Database__Provider=Postgres \
             -e "ConnectionStrings__Notes=Host=postgres;Database=notesvault;Username=notesvault;Password=smoke-test" \
-            notes-vault:test
+            quanta-vault:test
           bash docker/smoke-test.sh http://localhost:3001 app-pg || { docker logs app-pg 2>&1 | tail -n 60 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=app-pg log::/"; echo; exit 1; }
 
       - name: Log in to GitHub Container Registry
@@ -151,7 +151,7 @@ jobs:
       contents: read
       packages: write
     env:
-      DOCKERHUB_REPO: ${{ secrets.DOCKERHUB_USERNAME != '' && format('docker.io/{0}/notes-vault', secrets.DOCKERHUB_USERNAME) || '' }}
+      DOCKERHUB_REPO: ${{ secrets.DOCKERHUB_USERNAME != '' && format('docker.io/{0}/quanta-vault', secrets.DOCKERHUB_USERNAME) || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v5
@@ -205,6 +205,6 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-          repository: ${{ format('{0}/notes-vault', secrets.DOCKERHUB_USERNAME) }}
+          repository: ${{ format('{0}/quanta-vault', secrets.DOCKERHUB_USERNAME) }}
           short-description: Self-hosted, multi-user note-taking app with an Obsidian-style UI. SQLite or PostgreSQL.
           readme-filepath: ${{ runner.temp }}/DOCKERHUB.md
