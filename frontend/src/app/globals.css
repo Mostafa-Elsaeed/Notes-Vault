@@ -4646,7 +4646,7 @@ body.is-dragging-card * {
 }
 .template-badge {
   position: absolute;
-  top: 14px;
+  top: 130px;
   inset-inline-end: 14px;
   display: inline-flex;
   align-items: center;
