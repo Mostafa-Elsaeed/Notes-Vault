@@ -2,6 +2,7 @@
 
 import type { ReminderItem } from "@/lib/api";
 import { dateOf } from "@/lib/days";
+import { AT_ITS_TIME, before } from "./early";
 import type { Task } from "./format";
 import type { TaskItem } from "./vault";
 
@@ -15,9 +16,8 @@ export function reminderTime({ due, time, remind }: Pick<Task, "due" | "time" | 
   if (!due || (!time && remind === null)) return null;
   const at = dateOf(due);
   const [hours, minutes] = (time ?? MORNING).split(":").map(Number);
-  // By the clock: a day before is the same time, also when the clocks change in between.
-  at.setHours(hours, minutes - (remind ?? 0));
-  return Number.isNaN(at.getTime()) ? null : at;
+  at.setHours(hours, minutes);
+  return Number.isNaN(at.getTime()) ? null : before(at, remind ?? AT_ITS_TIME);
 }
 
 export function remindersOf(items: TaskItem[], now = new Date()): ReminderItem[] {

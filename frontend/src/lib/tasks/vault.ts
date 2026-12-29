@@ -9,7 +9,7 @@ import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import { parseTask, plain, type Task, tagsOf, withoutTags, writeTask } from "./format";
 import { changeHead, detailsOf, headOf, nameFor, noteFor, taskOf, withDetails } from "./note";
-import { appendTask, boxOf, changeLine, cutTask, type Status, tasksOf } from "./lines";
+import { addPart as addPartLine, appendTask, boxOf, changeLine, cutTask, type Status, tasksOf } from "./lines";
 
 export const TASKS_FOLDER = "Tasks";
 export const INBOX = "Inbox";
@@ -113,6 +113,9 @@ export function wholeTasks(items: TaskItem[]): { whole: TaskItem[]; parts: Parts
   });
   return { whole, parts };
 }
+
+/** What is directly below a task. */
+export const partsOf = (items: TaskItem[], { path, index }: TaskItem) => items.filter((i) => i.path === path && i.parent === index);
 
 const byPlace = (a: TaskItem, b: TaskItem) => a.path.localeCompare(b.path, undefined, { numeric: true }) || a.index - b.index;
 /** By day, time and priority; those without a day last. */
@@ -234,11 +237,25 @@ async function blockOf({ vault, saves }: Where, item: TaskItem) {
   return cut.block;
 }
 
-/** In the new list first: when something goes wrong, the task is there twice and not lost. */
+/** In the new list first: when something goes wrong, the task is there twice and not lost. @returns Where a note is now, and null for a line. */
 export async function moveToList(where: Where, item: TaskItem, list: string) {
-  if (isWhole(item)) return void (await moveNote(where, item, folderOf(list), stem(item.path)));
+  if (isWhole(item)) return moveNote(where, item, folderOf(list), stem(item.path));
   await addToList(where, list, await blockOf(where, item));
   await removeTask(where, item);
+  return null;
+}
+
+/** A list is a note, a folder with notes, or both. */
+export async function renameList({ vault, saves, renameTo }: Where, list: string, name: string) {
+  const moves = [
+    [listPath(list), listPath(name)],
+    [folderOf(list), folderOf(name)],
+  ].filter(([from]) => vault.exists(from));
+  const taken = moves.find(([, to]) => vault.exists(to) && key(list) !== key(name));
+  if (taken) throw new Error(`There is a list "${name}" already.`);
+  await saves.flush();
+  for (const [from, to] of moves) if (renameTo) await renameTo(from, to);
+    else await vault.rename(from, to);
 }
 
 /** Makes a note of a line, with what is below it as its details. A note that is no list keeps a link in its place. @returns The path of the new note. */
@@ -252,6 +269,12 @@ export async function makeNote(where: Where, item: TaskItem) {
   if (item.list !== null) await removeTask(where, item);
   else await edit(where, item, (source, index) => cutTask(source, index, `- [[${where.vault.linkText(path, item.path)}]]${task.block ? ` ${task.block}` : ""}`)?.rest ?? null);
   return path;
+}
+
+/** Adds a part to a task: a box in its note, or a line below its line. */
+export async function addPart(where: Where, item: TaskItem, text: string) {
+  if (!isWhole(item)) return edit(where, item, (source, index) => addPartLine(source, index, text));
+  await editNote(where.vault, where.saves, item.path, (source) => withDetails(source, appendTask(detailsOf(source), `- ${boxOf("todo")} ${text}`)));
 }
 
 /** What is written below the first line of a task's note. */

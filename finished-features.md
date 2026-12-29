@@ -126,8 +126,8 @@ What is still to come is in [future-features.md](future-features.md).
     dots show the days with tasks, and the tasks of the chosen day are below.
 - Cards move with a mouse, a finger or a pen; the menu of a task does the same without moving. Ticking, changing or deleting a task changes the note it is in.
 - **Quick entry** on that page, from anywhere with Alt+A, or from a day or column: `Call Omar tomorrow 5pm !high #work ~Clients` gets a date, a time, a priority,
-  a tag and a list. **Symbols bring suggestions**: `@` a day or time, `^` a reminder, `!` a priority, `~` a list, `#` a tag. Enter or Tab takes one, and buttons below the field
-  write the symbols. What was understood is coloured in the text and shown below it, where a cross takes it out.
+  a tag and a list. It can be said, too: "Call Omar today on 6pm and remind me 20 min before, high priority, in home list". **Symbols bring suggestions**: `@` a day or time, `^` a reminder, `!` a priority, `~` a list, `#` a tag. Enter or Tab takes one, and buttons below the field
+  write the symbols: Day, Time, Reminder, Priority, List and Tag. What was understood is coloured in the text and shown below it, where a cross takes it out.
 - It understands English words, with or without `@`: today, tomorrow, friday, next friday, in 3 days, next week, 5 jan, 2027-01-05, 1/2/2027 (the day first), 17:00, 9am.
   A list with spaces is written `~"New house"`. Several lines that are pasted become several tasks.
 - **A task is a note of its own**, in the folder `Tasks`, or in `Tasks/Clients` for the list *Clients*. Its name is the task, and there is room for details, which can be
@@ -136,7 +136,11 @@ What is still to come is in [future-features.md](future-features.md).
 - **The first line of such a note says the rest in plain words**: `high priority, remind me at 3 pm 1/1/2027 #work`, `Doing`, or `Done on 2026-12-29`. A note in the folder
   is a task when every word of its first line is understood; any other note there is a list. In the editor, "tomorrow" becomes a date when the line is left.
   Changing the task on the page writes that line anew, and leaves the rest of the note alone. Another text for the task is another name for the note.
-- Show all notes, all lists or one list, with the number of open tasks, and filter by words or a tag.
+- **Places at the side:** Today (with what is late), Next 7 days (day by day), all notes, each list, each tag, and what is done, with the number of open tasks. On a narrow
+  page they are in a field above the list. Each list has a colour, which can be chosen. A new task gets the day, the list or the tag of the place it is written at. The page can also be filtered by words.
+- **A task opens beside the list** when there is room, and in a window otherwise. Beside the list there is no button to save: changes are written by themselves. Subtasks can be
+  added and ticked there; they are boxes in the note.
+- A list whose name starts with an emoji has it as its icon: `🏠 Home`. A right click on a list changes its name, with its tasks, and its colour.
 - A task that was begun is `- [/] text`, as in many themes and plugins of Obsidian. It has a half full box on the page, in the editor and in the reading view.
 - Tasks stay plain text, in the format of Obsidian's Tasks plugin: `- [ ] Call Omar #work ⏰ 17:00 ⏫ 📅 2026-12-29`. Its other marks are kept. The time is an
   addition of Quanta. A task ticked on the page gets the day it was done (`✅`).
@@ -146,7 +150,8 @@ What is still to come is in [future-features.md](future-features.md).
 ## Reminders
 
 - A **notification at the time of a task**, on every device where it is turned on (*Settings → Reminders*, or the hint on the tasks page), also while Quanta is closed. Pressing it opens the note.
-- **Earlier than that:** `^10m`, `^1h` or `^1d` in a new task, "remind me 10 minutes before" in the first line of its note, or *Reminder* in the window of the task.
+- **Earlier than that:** `^10m` in a new task, "remind me 10 minutes before" in the first line of its note, or *Reminder* in the window of the task. Any mix of years, months, weeks,
+  days, hours and minutes works: `^1h10m`, `^1d2h30m`, `^1y3mo2d` (`mo` is a month, `m` a minute). Months and years are counted on the calendar.
   A task with only a day reminds you when you ask for it (`^0m`, `^1d`), at 9 in the morning.
 - **Browsers** get them through the service of their maker (Google, Mozilla, Apple), which cannot read them. They need an address with https://, and on an iPhone or iPad,
   Quanta on the home screen. **The Android app** fetches the list and sets the alarms itself: it needs no Google services, and reminds without a connection, too.

@@ -12,6 +12,7 @@ export interface Preset {
   day?: string;
   list?: string;
   priority?: Priority;
+  tag?: string;
   status?: Status;
 }
 

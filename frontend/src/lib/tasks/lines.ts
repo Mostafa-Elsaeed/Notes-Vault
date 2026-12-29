@@ -53,14 +53,32 @@ export function changeLine(source: string, index: number, change: (task: TaskLin
 /** Ticks a task or opens it again. */
 export const toggleTask = (source: string, index: number) => changeLine(source, index, (t) => ({ status: t.status === "done" ? "todo" : "done", text: t.text }));
 
+/** The line after a task and everything that is further in below it. */
+function endOf(lines: string[], from: number) {
+  const indent = indentOf(lines[from]);
+  let end = from + 1;
+  for (let i = end; i < lines.length && (!lines[i].trim() || indentOf(lines[i]) > indent); i++) if (lines[i].trim()) end = i + 1;
+  return end;
+}
+
+/** Adds a part at the end of a task, as far in as the others. */
+export function addPart(source: string, index: number, text: string): string | null {
+  const tasks = tasksOf(source);
+  const task = tasks[index];
+  if (!task) return null;
+  const lines = source.split("\n");
+  const part = tasks.find((t) => t.parent === index);
+  const space = part ? /^\s*/.exec(lines[part.line])![0] : `${/^\s*/.exec(lines[task.line])![0]}  `;
+  lines.splice(endOf(lines, task.line), 0, `${space}- ${boxOf("todo")} ${text}`);
+  return lines.join("\n");
+}
+
 /** Takes a task out, with everything that is further in below it. `block` starts at the left edge. @param instead A line for its place. */
 export function cutTask(source: string, index: number, instead?: string): { rest: string; block: string } | null {
   const task = tasksOf(source)[index];
   if (!task) return null;
   const lines = source.split("\n");
-  const indent = indentOf(lines[task.line]);
-  let end = task.line + 1;
-  for (let i = end; i < lines.length && (!lines[i].trim() || indentOf(lines[i]) > indent); i++) if (lines[i].trim()) end = i + 1;
+  const end = endOf(lines, task.line);
   const space = /^\s*/.exec(lines[task.line])![0];
   const block = lines.splice(task.line, end - task.line, ...(instead === undefined ? [] : [space + instead])).map((l) => (l.startsWith(space) ? l.slice(space.length) : l).trimEnd());
   return { rest: lines.join("\n"), block: block.join("\n") };

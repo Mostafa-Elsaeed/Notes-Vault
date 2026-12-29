@@ -14,6 +14,8 @@ import type { MenuItem } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
 export interface TaskActions {
+  /** Shows it with all its fields. */
+  open: (item: TaskItem) => void;
   isBusy: (item: TaskItem) => boolean;
   run: (item: TaskItem, work: () => Promise<unknown>) => Promise<void>;
   tick: (item: TaskItem) => void;
@@ -23,7 +25,8 @@ export interface TaskActions {
 
 const STATUS_ICONS: Record<Status, ReactNode> = { todo: <CircleDashed size={16} />, doing: <CircleDot size={16} />, done: <CircleCheck size={16} /> };
 
-export function useTaskActions(): TaskActions {
+/** @param open In a window, unless there is another place for it. */
+export function useTaskActions(open = editTask): TaskActions {
   const ws = useWorkspace();
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
 
@@ -54,7 +57,7 @@ export function useTaskActions(): TaskActions {
     ws.showMenu(
       at,
       [
-        { title: "Change…", icon: <Pencil size={16} />, onClick: () => editTask(item) },
+        { title: "Change…", icon: <Pencil size={16} />, onClick: () => open(item) },
         { title: "Open note", icon: <FileText size={16} />, onClick: () => openTask(ws, item) },
         ...(isWhole(item) ? [] : [{ title: "Make it a note", icon: <FilePlus size={16} />, onClick: () => void run(item, () => makeNote(ws, item)) }]),
         { separator: true },
@@ -78,6 +81,7 @@ export function useTaskActions(): TaskActions {
   };
 
   return {
+    open,
     isBusy: (item) => busy.has(idOf(item.path, item.index)),
     run,
     tick: (item) => void run(item, () => setStatus(ws, item, item.done ? "todo" : "done")),

@@ -2,21 +2,25 @@
 
 // One task: as a row of a list, as a card on the board, and the marks that both have.
 
-import { Bell, FileText, Flag, ListChecks, MoreVertical } from "lucide-react";
+import { Bell, ChevronRight, FileText, Flag, MoreVertical } from "lucide-react";
+import { useState } from "react";
 import { dayLabel, isoDay } from "@/lib/days";
 import { remindLabel } from "@/lib/tasks/suggest";
 import { idOf, isWhole, type TaskItem } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { Chip } from "./TaskAdd";
-import { editTask, openTask } from "./TaskDialogs";
+import { openTask } from "./TaskDialogs";
+import { type ColourOf, Dot } from "./TaskList";
 import type { TaskActions } from "./useTaskActions";
 import { useWorkspace } from "./WorkspaceContext";
 
 export interface TaskShown {
   actions: TaskActions;
   parts: Map<string, TaskItem[]>;
-  /** Shows only the tasks with these words. */
-  onFilter: (words: string) => void;
+  onTag: (tag: string) => void;
+  /** The one that is open beside the list. */
+  chosen?: string;
+  colourOf: ColourOf;
   /** All are in the same note, whose name does not have to be there each time. */
   inOneNote: boolean;
 }
@@ -43,7 +47,7 @@ function MoreButton({ item, actions }: { item: TaskItem; actions: TaskActions })
   );
 }
 
-function TaskMarks({ item, onFilter, inOneNote, done }: Pick<TaskShown, "onFilter" | "inOneNote"> & { item: TaskItem; done?: string }) {
+function TaskMarks({ item, onTag, inOneNote, colourOf }: Pick<TaskShown, "onTag" | "inOneNote" | "colourOf"> & { item: TaskItem }) {
   const ws = useWorkspace();
   const { due, time, priority, remind } = item.task;
   return (
@@ -56,36 +60,45 @@ function TaskMarks({ item, onFilter, inOneNote, done }: Pick<TaskShown, "onFilte
           {remind !== null && !item.done && <Bell size={12} role="img" aria-label={`Reminder: ${remindLabel(remind, !!time)}`} />}
         </Chip>
       )}
-      {done && <Chip icon={<ListChecks size={14} />}>{done}</Chip>}
       {[...new Set(item.tags)].map((tag) => (
-        <button key={tag} className="task-chip" onClick={(e) => (e.stopPropagation(), onFilter(`#${tag}`))}>
+        <button key={tag} className="task-chip" onClick={(e) => (e.stopPropagation(), onTag(tag))}>
           #{tag}
         </button>
       ))}
       {(isWhole(item) || (!inOneNote && item.parent === null)) && (
         <button className="task-from" aria-label={`Open ${item.path}`} title={`Open ${item.path}`} onClick={(e) => (e.stopPropagation(), openTask(ws, item, e.ctrlKey || e.metaKey))}>
-          {isWhole(item) && <FileText size={14} />}
-          {!inOneNote && (isWhole(item) ? item.list : stem(item.path))}
+          {item.list === null || inOneNote ? <FileText size={14} /> : <Dot colour={colourOf(item.list)} />}
+          {!inOneNote && (item.list ?? stem(item.path))}
         </button>
       )}
     </span>
   );
 }
 
+const doneOf = (parts: TaskItem[]) => `${parts.filter((p) => p.done).length}/${parts.length}`;
+
 export function TaskRow({ item, ...shown }: TaskShown & { item: TaskItem }) {
   const { actions, parts } = shown;
-  const below = parts.get(idOf(item.path, item.index)) ?? [];
+  const id = idOf(item.path, item.index);
+  const below = parts.get(id) ?? [];
+  const [isOpen, setOpen] = useState(false);
   return (
     <li>
-      <div className={`task-row${item.done ? " is-done" : ""}`} onContextMenu={(e) => actions.menu(item, e)}>
+      <div className={`task-row${item.done ? " is-done" : ""}${shown.chosen === id ? " is-chosen" : ""}`} onContextMenu={(e) => actions.menu(item, e)}>
         <TaskBox item={item} actions={actions} />
-        <button className="task-title" dir="auto" onClick={() => editTask(item)}>
+        <button className="task-title" dir="auto" onClick={() => actions.open(item)}>
           {item.title}
         </button>
+        {below.length > 0 && (
+          <button className="task-count" aria-expanded={isOpen} aria-label={`Parts of ${item.title}: ${doneOf(below)} done`} title="Show its parts" onClick={() => setOpen((o) => !o)}>
+            {doneOf(below)}
+            <ChevronRight size={14} />
+          </button>
+        )}
         <TaskMarks item={item} {...shown} />
         <MoreButton item={item} actions={actions} />
       </div>
-      {below.length > 0 && (
+      {isOpen && below.length > 0 && (
         <ul>
           {below.map((part) => (
             <TaskRow key={idOf(part.path, part.index)} item={part} {...shown} />
@@ -105,12 +118,12 @@ export function TaskCard({ item, drag, ...shown }: TaskShown & { item: TaskItem;
   const below = parts.get(id) ?? [];
   return (
     <div
-      className={`task-card${item.done ? " is-done" : ""}${actions.isBusy(item) ? " is-moving" : ""}${item.task.priority && !item.done ? ` is-${item.task.priority}` : ""}`}
+      className={`task-card${item.done ? " is-done" : ""}${actions.isBusy(item) ? " is-moving" : ""}${item.task.priority && !item.done ? ` is-${item.task.priority}` : ""}${shown.chosen === id ? " is-chosen" : ""}`}
       role="group"
       tabIndex={0}
       aria-label={item.title}
-      onClick={() => editTask(item)}
-      onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && editTask(item)}
+      onClick={() => actions.open(item)}
+      onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && actions.open(item)}
       onPointerDown={(e) => drag(e, id)}
       onContextMenu={(e) => actions.menu(item, e)}
     >
@@ -119,9 +132,10 @@ export function TaskCard({ item, drag, ...shown }: TaskShown & { item: TaskItem;
         <span className="task-card-title" dir="auto">
           {item.title}
         </span>
+        {below.length > 0 && <span className="task-count">{doneOf(below)}</span>}
         <MoreButton item={item} actions={actions} />
       </div>
-      <TaskMarks item={item} {...shown} done={below.length ? `${below.filter((p) => p.done).length}/${below.length}` : undefined} />
+      <TaskMarks item={item} {...shown} />
     </div>
   );
 }

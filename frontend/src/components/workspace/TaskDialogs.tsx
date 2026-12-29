@@ -4,17 +4,16 @@
 
 import { ListTodo } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Select } from "@/components/ui/Select";
 import { useFeature } from "@/lib/features";
 import { createStore } from "@/lib/store";
-import { type Preset, PRIORITIES, priorityOf, STATUSES } from "@/lib/tasks/board";
-import { REMINDERS, remindLabel } from "@/lib/tasks/suggest";
-import { minutesOf, plain, type Task, withDue, writeTask } from "@/lib/tasks/format";
+import type { Preset } from "@/lib/tasks/board";
+import { plain, type Task, writeTask } from "@/lib/tasks/format";
 import { setTasksLook, type TasksKind } from "@/lib/tasks/look";
 import { changeTask, finishedOn, isWhole, makeNote, moveToList, readDetails, removeTask, type TaskItem, writeDetails } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { TASKS_TAB } from "@/lib/viewTab";
-import { TaskAdd, useLists } from "./TaskAdd";
+import { TaskAdd } from "./TaskAdd";
+import { HERE, TaskFields } from "./TaskFields";
 import { Modal } from "./ui";
 import { useKeyHint } from "./useShortcuts";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
@@ -51,21 +50,8 @@ export function TaskDialogs() {
   );
 }
 
-/** What it is in when that is not a list. No list can have this name. */
-const HERE = "/";
-
-function reminderOptions({ due, time, remind }: Task) {
-  const none = { value: "none", label: "None" };
-  if (!due) return [none];
-  const minutes = [...new Set([...REMINDERS.map(minutesOf), ...(remind === null ? [] : [remind])])].sort((a, b) => a - b);
-  // A task with a time always has one. Hours before a morning make no sense.
-  const choices = minutes.filter((m) => time || m % 1440 === 0 || m === remind).map((m) => ({ value: String(m), label: remindLabel(m, !!time) }));
-  return time ? choices : [none, ...choices];
-}
-
 function EditTask({ item }: { item: TaskItem }) {
   const ws = useWorkspace();
-  const lists = useLists();
   const [task, setTask] = useState(item.task);
   const now = item.list ?? HERE;
   const [list, setList] = useState(now);
@@ -115,42 +101,7 @@ function EditTask({ item }: { item: TaskItem }) {
         }}
       >
         <input className="modal-input" dir="auto" aria-label="Text" autoFocus value={task.body} onChange={(e) => set({ body: e.target.value })} />
-        <div className="task-edit-fields">
-          <div>
-            Status
-            <Select aria-label="Status" value={status} options={STATUSES} onChange={setNewStatus} />
-          </div>
-          <label>
-            Day
-            <input type="date" value={task.due ?? ""} onChange={(e) => setTask((t) => withDue(t, e.target.value || null))} />
-          </label>
-          <label>
-            Time
-            <input type="time" value={task.time ?? ""} disabled={!task.due} onChange={(e) => set({ time: e.target.value || null })} />
-          </label>
-          <div>
-            Reminder
-            <Select
-              aria-label="Reminder"
-              value={task.due ? String(task.remind ?? (task.time ? 0 : "none")) : "none"}
-              options={reminderOptions(task)}
-              onChange={(value) => set({ remind: value === "none" || (value === "0" && task.time) ? null : Number(value) })}
-            />
-          </div>
-          <div>
-            Priority
-            <Select aria-label="Priority" value={task.priority ?? "none"} options={PRIORITIES} onChange={(p) => set({ priority: priorityOf(p) })} />
-          </div>
-          <div>
-            List
-            <Select
-              aria-label="List"
-              value={list}
-              options={[...(now === HERE ? [{ value: HERE, label: stem(item.path), note: "The note it is in" }] : []), ...lists.map((l) => ({ value: l, label: l }))]}
-              onChange={setList}
-            />
-          </div>
-        </div>
+        <TaskFields item={item} task={task} status={status} list={list} onTask={set} onStatus={setNewStatus} onList={setList} />
         {details && <textarea className="modal-input task-edit-details" dir="auto" aria-label="Details" placeholder="Details" rows={6} value={details.now} onChange={(e) => setDetails({ ...details, now: e.target.value })} />}
         <div className="modal-button-container">
           <button type="submit" className="mod-cta" disabled={busy || !task.body.trim()}>

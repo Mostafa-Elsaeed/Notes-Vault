@@ -1,0 +1,157 @@
+"use client";
+
+// A task beside the list. There is no button to save: what is changed is written after a moment, and when the field is left.
+
+import { CircleCheck, FilePlus, FileText, MoreHorizontal, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { TaskDraft } from "@/lib/tasks/draft";
+import { isWhole, type TaskItem } from "@/lib/tasks/vault";
+import { stem } from "@/lib/vault/paths";
+import { deleteTask, openTask } from "./TaskDialogs";
+import { HERE, TaskFields } from "./TaskFields";
+import { type ColourOf, Dot } from "./TaskList";
+import type { TaskActions } from "./useTaskActions";
+import { useWorkspace } from "./WorkspaceContext";
+
+/** Longer than giving a note another name takes. */
+const GONE_MS = 2000;
+
+interface TaskDetailProps {
+  /** Always the same task: another one gets a new pane. */
+  item: TaskItem;
+  /** It is in no note now: deleted, or on its way to another name. */
+  isGone: boolean;
+  parts: TaskItem[];
+  colourOf: ColourOf;
+  actions: TaskActions;
+  onMoved: (item: TaskItem | null) => void;
+  onClose: () => void;
+}
+
+export function TaskDetail({ item, isGone, parts, colourOf, actions, onMoved, onClose }: TaskDetailProps) {
+  const ws = useWorkspace();
+  const [draft] = useState(() => new TaskDraft(ws, item, (error) => ws.notice(error.message), onMoved));
+  const edits = useSyncExternalStore(draft.subscribe, draft.getEdits, draft.getEdits);
+  /** What is in the field with the details while it is written in. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const [newPart, setNewPart] = useState("");
+  // What was typed last is written when the pane goes away, too.
+  useEffect(() => () => void draft.save(), [draft]);
+  const latest = useRef(onClose);
+  useEffect(() => {
+    latest.current = onClose;
+  });
+  useEffect(() => {
+    if (!isGone) return;
+    const timer = setTimeout(() => latest.current(), GONE_MS);
+    return () => clearTimeout(timer);
+  }, [isGone]);
+  const task = { ...item.task, ...edits.task };
+
+  return (
+    <aside className="task-detail" aria-label="Task" onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && (e.stopPropagation(), onClose())} onBlur={() => Object.keys(draft.getEdits()).length > 0 && void draft.save()}>
+      <header>
+        <button className="task-from" title={`Open ${item.path}`} onClick={() => openTask(ws, item)}>
+          {item.list === null ? <FileText size={14} /> : <Dot colour={colourOf(item.list)} />}
+          {item.list ?? stem(item.path)}
+        </button>
+        <span />
+        <button className="clickable-icon" aria-label="Open note" title="Open note" onClick={() => openTask(ws, item)}>
+          <FileText size={18} />
+        </button>
+        <button className="clickable-icon" aria-label="Close the task" title="Close (Escape)" onClick={onClose}>
+          <X size={18} />
+        </button>
+      </header>
+      <textarea
+        className="task-detail-text"
+        dir="auto"
+        aria-label="Text"
+        rows={1}
+        value={task.body}
+        // The name of the note follows, so it is only written when the text is ready.
+        onChange={(e) => draft.change({ task: { body: e.target.value.replace(/\n/g, " ") } }, "left")}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          e.currentTarget.blur();
+        }}
+      />
+      <TaskFields
+        item={item}
+        task={task}
+        status={edits.status ?? item.status}
+        list={item.list ?? HERE}
+        onTask={(t) => draft.change({ task: t }, "due" in t || "time" in t ? "later" : "now")}
+        onStatus={(s) => draft.change({ status: s }, "now")}
+        onList={(l) => void draft.moveTo(l)}
+      />
+      <h3>
+        Subtasks {parts.length > 0 && <span className="tree-item-flair">{`${parts.filter((p) => p.done).length}/${parts.length}`}</span>}
+      </h3>
+      <ul className="task-detail-parts">
+        {parts.map((part) => (
+          <li key={part.index} className={part.done ? "is-done" : ""}>
+            <label dir="auto">
+              <input type="checkbox" className="task-list-item-checkbox" checked={part.done} disabled={actions.isBusy(part)} onChange={() => actions.tick(part)} />
+              {part.title}
+            </label>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="task-detail-add"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const text = newPart.replace(/\s+/g, " ").trim();
+          if (!text) return;
+          setNewPart("");
+          void draft.addPart(text);
+        }}
+      >
+        <Plus size={16} />
+        <input dir="auto" aria-label="New subtask" placeholder="Add a subtask" enterKeyHint="done" value={newPart} onChange={(e) => setNewPart(e.target.value)} />
+      </form>
+      {isWhole(item) ? (
+        <>
+          <h3>Details</h3>
+          <textarea
+            className="task-detail-notes"
+            dir="auto"
+            aria-label="Details"
+            placeholder="Write anything about this task"
+            value={typed ?? draft.details()}
+            onFocus={() => {
+              draft.startDetails();
+              setTyped(draft.details());
+            }}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              draft.setDetails(e.target.value);
+            }}
+            onBlur={() => {
+              draft.endDetails();
+              setTyped(null);
+            }}
+          />
+        </>
+      ) : (
+        <button className="task-detail-note" title="Gives it a note of its own" onClick={() => void draft.makeNote()}>
+          <FilePlus size={16} /> Add details
+        </button>
+      )}
+      <footer>
+        <button onClick={() => void draft.save().then(() => actions.tick(item))}>
+          {item.done ? <RotateCcw size={16} /> : <CircleCheck size={16} />} {item.done ? "Open again" : "Mark complete"}
+        </button>
+        <span />
+        <button className="clickable-icon" aria-label="Delete this task" title="Delete" onClick={() => void deleteTask(ws, item, (work) => actions.run(item, work))}>
+          <Trash2 size={18} />
+        </button>
+        <button className="clickable-icon" aria-label="More for this task" title="More" onClick={(e) => actions.menu(item, e)}>
+          <MoreHorizontal size={18} />
+        </button>
+      </footer>
+    </aside>
+  );
+}

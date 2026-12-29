@@ -4,9 +4,12 @@ import { Plus } from "lucide-react";
 import { useSome } from "@/components/ui/useSome";
 import { type BoardBy, type Column, columnsOf, moveToColumn, type Preset } from "@/lib/tasks/board";
 import { idOf, type TaskItem } from "@/lib/tasks/vault";
+import { Dot } from "./TaskList";
 import { type Drag, TaskCard, type TaskShown } from "./TaskParts";
 import { useCardDrag } from "./useCardDrag";
 import { useWorkspace } from "./WorkspaceContext";
+
+const DOTS: Record<string, string> = { doing: "blue", done: "green", high: "red", medium: "orange", low: "blue" };
 
 /** The tasks in columns. Moving a card to another one changes the task. */
 export function TaskBoard({ items, by, lists, onAdd, ...shown }: TaskShown & { items: TaskItem[]; by: BoardBy; lists: string[]; onAdd: (preset: Preset) => void }) {
@@ -22,6 +25,7 @@ export function TaskBoard({ items, by, lists, onAdd, ...shown }: TaskShown & { i
       {columns.map((column) => (
         <section key={column.id} className="task-column" data-drop={column.preset ? column.id : undefined} aria-label={column.name}>
           <header>
+            <Dot colour={column.preset?.list ? shown.colourOf(column.preset.list) : (DOTS[column.id] ?? "none")} />
             <h2 dir="auto">{column.name}</h2>
             <span className="tree-item-flair">{column.items.length}</span>
             {column.preset && column.id !== "done" && (

@@ -32,13 +32,16 @@ const ICONS: Record<Suggestion["kind"], ReactNode> = {
   tag: <Tag size={16} />,
 };
 /** For a finger, and to learn the symbols. */
-const BUTTONS: { symbol: Symbol; name: string; kind: Mark["kind"] }[] = [
-  { symbol: "@", name: "Day", kind: "day" },
+const BUTTONS: { symbol: Symbol; name: string; kind: Mark["kind"]; only?: "day" | "time" }[] = [
+  { symbol: "@", name: "Day", kind: "day", only: "day" },
+  { symbol: "@", name: "Time", kind: "time", only: "time" },
   { symbol: "^", name: "Reminder", kind: "remind" },
   { symbol: "!", name: "Priority", kind: "priority" },
   { symbol: "~", name: "List", kind: "list" },
   { symbol: "#", name: "Tag", kind: "tag" },
 ];
+
+const withTag = (title: string, tag?: string) => (!title || !tag || tagsOf(title).some((t) => key(t) === key(tag)) ? title : `${title} #${tag}`);
 
 /** @param preset What it gets when nothing else is written. */
 export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; autoFocus?: boolean; onAdded?: () => void }) {
@@ -58,19 +61,21 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
   const [skipDate, setSkipDate] = useState(false);
   const [busy, setBusy] = useState(false);
   const { asNote } = useTasksLook();
+  /** The button for a day or a time was used for the "@" at this place. */
+  const [asked, setAsked] = useState<{ from: number; only?: "day" | "time" } | null>(null);
   /** Where the cursor has to be once the field has its new text. */
   const next = useRef<number | null>(null);
 
-  const quick = useMemo(() => parseQuick(input, new Date(), skipDate), [input, skipDate]);
+  const quick = useMemo(() => parseQuick(input, new Date(), skipDate, lists), [input, skipDate, lists]);
   const typed = useMemo(() => (typing ? symbolAt(input, cursor) : null), [typing, input, cursor]);
-  const found = useMemo(() => (typed ? suggest(typed, { quick, lists, tags }) : []), [typed, quick, lists, tags]);
+  const found = useMemo(() => (typed ? suggest(typed, { quick, lists, tags, only: asked?.from === typed.from ? asked.only : undefined }) : []), [typed, quick, lists, tags, asked]);
   const items = useMemo(() => found.map(({ kind, title, note }) => ({ title, hint: note, icon: ICONS[kind] })), [found]);
   const close = useCallback(() => setTyping(false), []);
 
   /** What a task will be: written, or else from the place it is added at. */
   const resolve = (q: Quick) => ({
     list: (q.list && (lists.find((l) => key(l) === key(q.list!)) ?? q.list)) || (preset.list ?? INBOX),
-    task: { body: q.title, due: q.due ?? preset.day ?? null, time: q.time, remind: q.remind, priority: q.priority ?? preset.priority ?? null, finished: null, status: preset.status },
+    task: { body: withTag(q.title, preset.tag), due: q.due ?? preset.day ?? null, time: q.time, remind: q.remind, priority: q.priority ?? preset.priority ?? null, finished: null, status: preset.status },
   });
   const { list, task } = resolve(quick);
   const status = STATUSES.find((s) => s.value === preset.status && s.value !== "todo");
@@ -93,10 +98,11 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
     const before = input.slice(0, typed.from) + found[i].insert;
     write(`${before} ${input.slice(cursor).trimStart()}`, before.length + 1, false);
   };
-  const putSymbol = (symbol: Symbol) => {
+  const putSymbol = (symbol: Symbol, only?: "day" | "time") => {
     const before = input.slice(0, cursor);
     const start = before + (before && !/\s$/.test(before) ? " " : "") + symbol;
     const after = input.slice(cursor);
+    setAsked({ from: start.length - 1, only });
     write(start + (after && !/^\s/.test(after) ? " " : "") + after, start.length, true);
   };
   /** Takes the words of these kinds out of the text. */
@@ -138,7 +144,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
     if (lines.length < 2) return;
     e.preventDefault();
     const names = lines.slice(0, 5).map((l) => `"${l}"`).join(", ");
-    if (await ws.askConfirm(`Add ${lines.length} tasks`, `Make a task of each line: ${names}${lines.length > 5 ? ", …" : ""}?`, "Add")) await add(lines.map((l) => parseQuick(l)));
+    if (await ws.askConfirm(`Add ${lines.length} tasks`, `Make a task of each line: ${names}${lines.length > 5 ? ", …" : ""}?`, "Add")) await add(lines.map((l) => parseQuick(l, new Date(), false, lists)));
   };
 
   const written = (kind: Mark["kind"]) => quick.marks.some((m) => m.kind === kind);
@@ -158,7 +164,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
             autoFocus={autoFocus}
             dir="auto"
             aria-label="New task"
-            placeholder="Call Omar @tomorrow 5pm !high"
+            placeholder="Call Omar @today 6pm ^20m !high"
             enterKeyHint="done"
             autoComplete="off"
             role="combobox"
@@ -187,8 +193,13 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
         {task.due && (
           <Chip icon={<CalendarDays size={14} />} className="is-set">
             {dayLabel(task.due)}
-            {task.time && ` ${task.time}`}
-            {quick.due && <Cross label="This is not a date" title="Remove the date" onClick={() => remove("day", "time")} />}
+            {written("day") && <Cross label="This is not a date" title="Remove the date" onClick={() => remove("day", "time")} />}
+          </Chip>
+        )}
+        {task.time && (
+          <Chip icon={<Clock size={14} />} className="is-set">
+            {task.time}
+            <Cross label="Remove the time" title="Remove the time" onClick={() => remove("time")} />
           </Chip>
         )}
         {task.due && task.remind !== null && (
@@ -210,14 +221,14 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
             {written("list") && <Cross label="Remove the list" title="Remove the list" onClick={() => remove("list")} />}
           </Chip>
         )}
-        {tagsOf(quick.title).map((tag, i) => (
+        {tagsOf(quick.title || !preset.tag ? task.body : `#${preset.tag}`).map((tag, i) => (
           <Chip key={i} icon={<Tag size={14} />} className="is-set">
             {tag}
           </Chip>
         ))}
-        {BUTTONS.filter((b) => b.kind === "tag" || !written(b.kind)).map(({ symbol, name }) => (
+        {BUTTONS.filter((b) => b.kind === "tag" || !written(b.kind)).map(({ symbol, name, only }) => (
           // The field keeps the focus, and with it the keyboard on the screen.
-          <button key={symbol} type="button" className="task-add-symbol" title={`${name}: type ${symbol}`} onMouseDown={(e) => e.preventDefault()} onClick={() => putSymbol(symbol)}>
+          <button key={name} type="button" className="task-add-symbol" title={`${name}: type ${symbol}`} onMouseDown={(e) => e.preventDefault()} onClick={() => putSymbol(symbol, only)}>
             <kbd aria-hidden="true">{symbol}</kbd> {name}
           </button>
         ))}

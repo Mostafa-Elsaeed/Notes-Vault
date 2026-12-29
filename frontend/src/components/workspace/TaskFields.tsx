@@ -1,0 +1,89 @@
+"use client";
+
+// What a task has beside its text. In the window of a task, and beside the list.
+
+import { type Option, Select } from "@/components/ui/Select";
+import { PRIORITIES, priorityOf, STATUSES } from "@/lib/tasks/board";
+import { AT_ITS_TIME, isWholeDays, understandEarly } from "@/lib/tasks/early";
+import { type Task, withDue } from "@/lib/tasks/format";
+import type { Status } from "@/lib/tasks/lines";
+import { REMINDERS, remindLabel } from "@/lib/tasks/suggest";
+import type { TaskItem } from "@/lib/tasks/vault";
+import { stem } from "@/lib/vault/paths";
+import { useLists } from "./TaskAdd";
+import { useWorkspace } from "./WorkspaceContext";
+
+/** The place of a task that is in no list. No list can have this name. */
+export const HERE = "/";
+
+const ANOTHER = "another";
+
+function reminderOptions({ due, time, remind }: Task): Option<string>[] {
+  const none = { value: "none", label: "None" };
+  if (!due) return [none];
+  const all = [...new Set([...REMINDERS, ...(remind === null ? [] : [remind])])];
+  // A task with a time always has one. Hours before a morning make no sense.
+  const choices = all.filter((r) => time || isWholeDays(r) || r === remind).map((r) => ({ value: r, label: remindLabel(r, !!time) }));
+  return [...(time ? [] : [none]), ...choices, { value: ANOTHER, label: "Another…" }];
+}
+
+interface TaskFieldsProps {
+  item: TaskItem;
+  task: Task;
+  status: Status;
+  list: string;
+  onTask: (change: Partial<Task>) => void;
+  onStatus: (status: Status) => void;
+  onList: (list: string) => void;
+}
+
+export function TaskFields({ item, task, status, list, onTask, onStatus, onList }: TaskFieldsProps) {
+  const lists = useLists();
+  const { askText, notice } = useWorkspace();
+  const chooseReminder = async (value: string) => {
+    if (value !== ANOTHER) return onTask({ remind: value === "none" || (value === AT_ITS_TIME && task.time) ? null : value });
+    const text = await askText("Reminder", task.remind ?? "", "How long before? Such as 45m, 1h10m, 1d2h30m or 1y3mo2d.");
+    if (!text?.trim()) return;
+    const remind = understandEarly(text);
+    if (remind) onTask({ remind });
+    else notice(`"${text}" is not a length of time. Write it like 1h10m or 2d.`);
+  };
+  return (
+    <div className="task-edit-fields">
+      <div>
+        Status
+        <Select aria-label="Status" value={status} options={STATUSES} onChange={onStatus} />
+      </div>
+      <label>
+        Day
+        <input type="date" value={task.due ?? ""} onChange={(e) => onTask(withDue(task, e.target.value || null))} />
+      </label>
+      <label>
+        Time
+        <input type="time" value={task.time ?? ""} disabled={!task.due} onChange={(e) => onTask({ time: e.target.value || null })} />
+      </label>
+      <div>
+        Reminder
+        <Select
+          aria-label="Reminder"
+          value={task.due ? (task.remind ?? (task.time ? AT_ITS_TIME : "none")) : "none"}
+          options={reminderOptions(task)}
+          onChange={(value) => void chooseReminder(value)}
+        />
+      </div>
+      <div>
+        Priority
+        <Select aria-label="Priority" value={task.priority ?? "none"} options={PRIORITIES} onChange={(p) => onTask({ priority: priorityOf(p) })} />
+      </div>
+      <div>
+        List
+        <Select
+          aria-label="List"
+          value={list}
+          options={[...(item.list === null ? [{ value: HERE, label: stem(item.path), note: "The note it is in" }] : []), ...lists.map((l) => ({ value: l, label: l }))]}
+          onChange={onList}
+        />
+      </div>
+    </div>
+  );
+}

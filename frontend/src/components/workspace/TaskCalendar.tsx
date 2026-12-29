@@ -8,7 +8,6 @@ import { dateOf, isoDay } from "@/lib/days";
 import { useScreen } from "@/lib/screen";
 import type { Preset } from "@/lib/tasks/board";
 import { byDay, idOf, type TaskItem } from "@/lib/tasks/vault";
-import { editTask } from "./TaskDialogs";
 import { type Drag, TaskRow, type TaskShown } from "./TaskParts";
 import { useCardDrag } from "./useCardDrag";
 
@@ -107,8 +106,8 @@ function Event({ item, drag, actions }: Moving & { item: TaskItem }) {
       role="button"
       tabIndex={0}
       title={item.title}
-      onClick={(e) => (e.stopPropagation(), editTask(item))}
-      onKeyDown={(e) => e.key === "Enter" && editTask(item)}
+      onClick={(e) => (e.stopPropagation(), actions.open(item))}
+      onKeyDown={(e) => e.key === "Enter" && actions.open(item)}
       onPointerDown={(e) => drag(e, id)}
       onContextMenu={(e) => actions.menu(item, e)}
     >

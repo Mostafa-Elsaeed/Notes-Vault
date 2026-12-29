@@ -3,7 +3,8 @@
 
 import { FRONTMATTER } from "@/lib/ai";
 import { isoDay } from "@/lib/days";
-import { beforeLabel, plain, type Priority, TAG, tagsOf, type Task, withoutTags } from "./format";
+import { AT_ITS_TIME, beforeLabel } from "./early";
+import { plain, type Priority, TAG, tagsOf, type Task, withoutTags } from "./format";
 import { type Status, tasksOf } from "./lines";
 import { parseQuick } from "./quick";
 
@@ -12,7 +13,7 @@ export interface Head {
   due: string | null;
   time: string | null;
   priority: Priority;
-  remind: number | null;
+  remind: string | null;
   finished: string | null;
   tags: string[];
 }
@@ -53,7 +54,7 @@ function understand(line: string, now: Date): Understood | null {
   if (quick.title.replace(SMALL_WORDS, " ").replace(/[\s,.;:&!–-]+/g, "")) return null;
   const isSure = !!(done || doing || todo || level || quick.priority || quick.remind !== null || REMIND.test(line));
   // Whoever asks for a reminder on a day wants one, and with a time there is one anyway.
-  const remind = quick.due ? (quick.remind ?? (REMIND.test(line) && !quick.time ? 0 : null)) : null;
+  const remind = quick.due ? (quick.remind ?? (REMIND.test(line) && !quick.time ? AT_ITS_TIME : null)) : null;
   if (!isSure && !quick.due) return null;
   const status = done ? "done" : doing ? "doing" : "todo";
   return { status, due: quick.due, time: quick.time, priority: level ? level[1] : quick.priority, remind, finished: done?.[1] ?? null, tags: tagsOf(line), isSure };
@@ -89,7 +90,7 @@ const STATUS_WORDS: Record<Status, string> = { todo: "To do", doing: "Doing", do
 export function writeHead({ status, due, time, priority, remind, finished, tags }: Head): string {
   const first = STATUS_WORDS[status] + (status === "done" && finished ? ` on ${finished}` : "");
   const day = time ? `${due} at ${time}` : due;
-  const early = due && remind !== null && (remind > 0 || !!time) && `remind me ${beforeLabel(remind)}`;
+  const early = due && remind !== null && (remind !== AT_ITS_TIME || !!time) && `remind me ${beforeLabel(remind)}`;
   const when = due && (!early && (time || remind !== null) ? `remind me on ${day}` : `due ${day}`);
   const words = [first, priority && `${priority} priority`, when, early].filter(Boolean).join(", ");
   return [words, ...tags.map((t) => `#${t}`)].join(" ");
@@ -129,6 +130,19 @@ export function changeHead(source: string, name: string, now: Date, change: (tas
 }
 
 export const detailsOf = (source: string) => partsOf(source).after.trim();
+
+/** The boxes at the end of the details are shown as parts of the task, and not as text. */
+export function splitParts(details: string): { text: string; parts: string } {
+  const lines = details.split("\n");
+  let from = lines.length;
+  for (let i = from - 1; i >= 0; i--) {
+    if (/^[-*+]\s+\[[ xX/]\]\s/.test(lines[i])) from = i;
+    else if (/^\S/.test(lines[i])) break;
+  }
+  return { text: lines.slice(0, from).join("\n").trimEnd(), parts: lines.slice(from).join("\n") };
+}
+export const joinParts = (text: string, parts: string) => [text.trimEnd(), parts].filter(Boolean).join("\n\n");
+
 /** @param written When the line was written. Saving the note is not writing it again, so "tomorrow" becomes a date. */
 export function withDetails(source: string, details: string, written?: Date) {
   const { before, line } = partsOf(source);

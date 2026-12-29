@@ -2,30 +2,30 @@
 
 // All tasks of the vault on one page: as a list by day, as a board, or on the days of a month.
 
-import { CalendarDays, ChevronRight, Columns3, Files, Inbox, Layers, List, ListPlus, Maximize2, Minimize2, Rows3, SquareKanban } from "lucide-react";
+import { CalendarDays, ChevronRight, Columns3, ListPlus, Maximize2, Minimize2, PartyPopper, Pencil, Rows3, Search, SquareKanban } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type Option, Select } from "@/components/ui/Select";
 import { useSome } from "@/components/ui/useSome";
-import { isoDay } from "@/lib/days";
+import { useWidth } from "@/components/ui/useWidth";
 import { useFeature } from "@/lib/features";
 import type { BoardBy, Preset } from "@/lib/tasks/board";
 import { setTasksLook, type TasksKind, useTasksLook } from "@/lib/tasks/look";
-import { allTasks, groupTasks, idOf, INBOX, listNames, listPath, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
-import { key, stem, validateName } from "@/lib/vault/paths";
+import { DONE, follow, type Group as TaskGroup, groupsAt, placeIn, placesOf, presetOf, tasksAt } from "@/lib/tasks/places";
+import { allTasks, idOf, listNames, partsOf, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
+import { stem } from "@/lib/vault/paths";
 import { useVaultSnapshot } from "./hooks";
 import { ReminderHint } from "./Reminders";
 import { TaskAdd } from "./TaskAdd";
 import { TaskBoard } from "./TaskBoard";
 import { TaskCalendar } from "./TaskCalendar";
+import { TaskDetail } from "./TaskDetail";
 import { askForTask } from "./TaskDialogs";
 import { TaskRow, type TaskShown } from "./TaskParts";
+import { ListDialog, useListColours } from "./TaskList";
+import { placeName, placeOptions, TaskSide } from "./TaskSide";
 import { useTemplateFolder } from "./TemplateDialogs";
 import { useTaskActions } from "./useTaskActions";
 import { useWorkspace } from "./WorkspaceContext";
-
-/** Not names of lists: those cannot have a slash at the start. */
-const ALL = "/all";
-const LISTS = "/lists";
 
 const KINDS: { id: TasksKind; name: string; icon: React.ReactNode }[] = [
   { id: "list", name: "List", icon: <Rows3 size={16} /> },
@@ -38,116 +38,151 @@ const COLUMNS: Option<BoardBy>[] = [
   { value: "list", label: "List", icon: <Columns3 size={16} /> },
 ];
 
+/** From here on, the places are at the side, and a task opens beside the list. */
+const SIDE_FROM = 700;
+/** The board and the calendar need the room themselves. */
+const WIDE_SIDE_FROM = 1000;
+const DETAIL_FROM = 1000;
+const WIDE_DETAIL_FROM = 1250;
+
 export function TasksView() {
   const ws = useWorkspace();
   const { vault } = ws;
   const snapshot = useVaultSnapshot(vault);
-  const [show, setShow] = useState(ALL);
   const [filter, setFilter] = useState("");
   /** Over everything else in the window. */
   const [full, setFull] = useState(false);
-  const { kind, by } = useTasksLook();
-  const actions = useTaskActions();
+  const { kind, by, place: wantedPlace } = useTasksLook();
   const remindersOn = useFeature("reminders");
+  const [measure, width] = useWidth();
+  const hasSide = width >= (kind === "list" ? SIDE_FROM : WIDE_SIDE_FROM);
+  const hasDetail = width >= (kind === "list" ? DETAIL_FROM : WIDE_DETAIL_FROM);
+
+  /** The number makes a new one of each that is opened, so that nothing typed gets into another task. */
+  const [chosen, setChosen] = useState<{ item: TaskItem; nr: number } | null>(null);
+  const actions = useTaskActions(hasDetail ? (item) => setChosen((c) => ({ item, nr: (c?.nr ?? 0) + 1 })) : undefined);
 
   const templates = useTemplateFolder(vault);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
   const [items, lists] = useMemo(() => [allTasks(vault, templates), listNames(vault)], [vault, templates, snapshot]);
-  const list = lists.includes(show) ? show : null;
+  const places = useMemo(() => placesOf(items, lists), [items, lists]);
+  const place = placeIn(places, wantedPlace);
+  const setPlace = (id: string) => setTasksLook({ place: id });
+  const list = lists.includes(place) ? place : null;
   const wanted = useMemo(() => {
     const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
-    return items.filter((i) => {
-      if (list ? key(i.list ?? "") !== key(list) : show === LISTS && i.list === null) return false;
+    return tasksAt(items, place).filter((i) => {
       const text = `${i.task.body} ${stem(i.path)}`.toLowerCase();
       return words.every((w) => text.includes(w));
     });
-  }, [items, list, show, filter]);
+  }, [items, place, filter]);
   const { whole, parts } = useMemo(() => wholeTasks(wanted), [wanted]);
 
-  const options = useMemo(() => {
-    const open = items.filter((i) => !i.done);
-    const inLists = open.filter((i) => i.list !== null);
-    const count = (name: string) => inLists.filter((i) => key(i.list!) === key(name)).length;
-    return [
-      { value: ALL, label: "All notes", icon: <Files size={16} />, hint: open.length },
-      { value: LISTS, label: "All lists", icon: <Layers size={16} />, hint: inLists.length },
-      ...lists.map((name) => ({ value: name, label: name, icon: name === INBOX ? <Inbox size={16} /> : <List size={16} />, hint: count(name) })),
-    ];
-  }, [items, lists]);
+  const shownItem = chosen && follow(items, chosen.item);
+  // What is remembered follows the changes, so that it is found again after the next one.
+  if (chosen && shownItem && shownItem !== chosen.item) setChosen({ ...chosen, item: shownItem });
 
-  const newList = async () => {
-    const name = (await ws.askText("New list", "", "Lists are notes in the folder Tasks."))?.trim();
-    if (!name) return;
-    const problem = validateName(name);
-    if (problem) return ws.notice(problem);
-    try {
-      const path = listPath(name);
-      if (!lists.some((l) => key(l) === key(name))) await vault.create(path, "");
-      setShow(name);
-    } catch (error) {
-      ws.notice((error as Error).message);
-    }
+  /** A name to change, or null for a new list. */
+  const [listDialog, setListDialog] = useState<{ list: string | null } | null>(null);
+  const colourOf = useListColours();
+  const newList = () => setListDialog({ list: null });
+  const listMenu = (name: string, at: React.MouseEvent) => {
+    at.preventDefault();
+    ws.showMenu(at, [{ title: "Name and colour…", icon: <Pencil size={16} />, onClick: () => setListDialog({ list: name }) }], name);
   };
 
-  const shown: TaskShown = { actions, parts, onFilter: setFilter, inOneNote: !!list };
-  const preset: Preset = list ? { list } : {};
+  const shown: TaskShown = { actions, parts, onTag: (tag) => setPlace(`#${tag}`), inOneNote: !!list, colourOf, chosen: hasDetail && shownItem ? idOf(shownItem.path, shownItem.index) : undefined };
+  const preset = presetOf(place);
+  const here = [...places.days, ...places.lists, ...places.tags, places.done].find((p) => p.id === place)!;
+  const title = here.id.startsWith("#") ? here.name : `${here.emoji ? `${here.emoji} ` : ""}${placeName(here)}`;
+  const open = here.id === DONE ? whole.length : here.open;
   const onAdd = (more: Preset) => askForTask({ ...preset, ...more });
   return (
-    <div className={`tasks-view is-${kind}${full ? " is-full" : ""}`} data-scroll="y" onKeyDown={(e) => e.key === "Escape" && setFull(false)}>
-      <div className="tasks-page">
-        <TaskAdd key={list ?? ""} preset={preset} />
-        {remindersOn && <ReminderHint items={items} />}
-        <div className="tasks-bar" role="toolbar" aria-label="View">
-          <div className="tasks-kinds">
-            {KINDS.map(({ id, name, icon }) => (
-              <button key={id} aria-pressed={kind === id} title={name} aria-label={name} onClick={() => setTasksLook({ kind: id })}>
-                {icon}
-                <span>{name}</span>
+    <div
+      ref={measure}
+      className={`tasks-view is-${kind}${full ? " is-full" : ""}`}
+      onKeyDown={(e) => e.key === "Escape" && setFull(false)}
+    >
+      {hasSide && <TaskSide places={places} place={place} colourOf={colourOf} onPlace={setPlace} onNewList={newList} onListMenu={listMenu} />}
+      <div className="tasks-main" data-scroll="y">
+        <header className="tasks-head">
+          {hasSide ? (
+            <h1 dir="auto">
+              {title} <span className="tree-item-flair">{open}</span>
+            </h1>
+          ) : (
+            <div className="tasks-where">
+              <Select className="tasks-show" aria-label="Show" value={place} options={placeOptions(places, colourOf)} onChange={setPlace} />
+              <button className="clickable-icon" aria-label="New list" title="New list" onClick={newList}>
+                <ListPlus size={18} />
               </button>
-            ))}
+            </div>
+          )}
+          <div className="tasks-bar" role="toolbar" aria-label="View">
+            <label className="tasks-filter">
+              <Search size={16} />
+              <input type="search" aria-label="Filter tasks" placeholder="Filter tasks" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            </label>
+            {kind === "board" && <Select aria-label="Columns" value={by} options={COLUMNS} onChange={(value) => setTasksLook({ by: value })} />}
+            <div className="tasks-kinds">
+              {KINDS.map(({ id, name, icon }) => (
+                <button key={id} aria-pressed={kind === id} title={name} aria-label={name} onClick={() => setTasksLook({ kind: id })}>
+                  {icon}
+                  <span>{name}</span>
+                </button>
+              ))}
+            </div>
+            <button className="clickable-icon tasks-full" aria-pressed={full} aria-label="Full screen" title={full ? "Leave full screen (Escape)" : "Full screen"} onClick={() => setFull((f) => !f)}>
+              {full ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+            </button>
           </div>
-          <Select className="tasks-show" aria-label="Show" value={list ?? (show === LISTS ? LISTS : ALL)} options={options} onChange={setShow} />
-          {kind === "board" && <Select aria-label="Columns" value={by} options={COLUMNS} onChange={(value) => setTasksLook({ by: value })} />}
-          <input type="search" aria-label="Filter tasks" placeholder="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} />
-          <button className="clickable-icon" aria-label="New list" title="New list" onClick={() => void newList()}>
-            <ListPlus size={18} />
-          </button>
-          <button className="clickable-icon tasks-full" aria-pressed={full} aria-label="Full screen" title={full ? "Leave full screen (Escape)" : "Full screen"} onClick={() => setFull((f) => !f)}>
-            {full ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-          </button>
+        </header>
+        <div className="tasks-page">
+          <TaskAdd key={`add ${place}`} preset={preset} />
+          {remindersOn && <ReminderHint items={items} />}
+          {kind === "board" ? (
+            <TaskBoard items={whole} by={by} lists={list ? [list] : lists} onAdd={onAdd} {...shown} />
+          ) : kind === "calendar" ? (
+            <TaskCalendar items={whole} onAdd={onAdd} {...shown} />
+          ) : (
+            <TaskGroups key={`list ${place}`} items={wanted} place={place} filtered={!!filter} shown={shown} />
+          )}
         </div>
-        {kind === "board" ? (
-          <TaskBoard items={whole} by={by} lists={list ? [list] : lists} onAdd={onAdd} {...shown} />
-        ) : kind === "calendar" ? (
-          <TaskCalendar items={whole} onAdd={onAdd} {...shown} />
-        ) : (
-          <TaskGroups items={wanted} filtered={!!filter} shown={shown} />
-        )}
       </div>
+      {hasDetail && chosen && (
+        <TaskDetail
+          key={chosen.nr}
+          item={chosen.item}
+          parts={partsOf(items, chosen.item)}
+          colourOf={colourOf}
+          isGone={!shownItem}
+          actions={actions}
+          // The one before may still be saving when another one is open.
+          onMoved={(item) => setChosen((c) => (c?.nr === chosen.nr ? item && { ...c, item } : c))}
+          onClose={() => setChosen(null)}
+        />
+      )}
+      {listDialog && <ListDialog list={listDialog.list} colourOf={colourOf} onSaved={setPlace} onClose={() => setListDialog(null)} />}
     </div>
   );
 }
 
-function TaskGroups({ items, filtered, shown }: { items: TaskItem[]; filtered: boolean; shown: TaskShown }) {
-  const today = isoDay(new Date());
-  const groups = useMemo(() => groupTasks(items, today), [items, today]);
-  const empty = !groups.late.length && !groups.today.length && !groups.upcoming.length && !groups.undated.length;
+function TaskGroups({ items, place, filtered, shown }: { items: TaskItem[]; place: string; filtered: boolean; shown: TaskShown }) {
+  const groups = useMemo(() => groupsAt(items, place), [items, place]);
+  const empty = groups.every((g) => g.closed);
   return (
     <>
-      {empty && <p className="tasks-empty">{filtered ? "No open task has these words." : "Nothing to do here. Write a task above."}</p>}
-      <Group title="Late" items={groups.late} shown={shown} isLate />
-      <Group title="Today" items={groups.today} shown={shown} />
-      <Group title="Upcoming" items={groups.upcoming} shown={shown} />
-      <Group title="No day" items={groups.undated} shown={shown} />
-      <Group title="Done" items={groups.done} shown={shown} closed />
+      {empty && <p className="tasks-empty"><PartyPopper size={24} />{filtered ? "No task here has these words." : place === DONE ? "Nothing is done yet." : "Nothing to do here. Write a task above."}</p>}
+      {groups.map((g) => (
+        <Group key={g.title} {...g} shown={shown} />
+      ))}
     </>
   );
 }
 
-function Group({ title, items, shown, closed, isLate }: { title: string; items: TaskItem[]; shown: TaskShown; closed?: boolean; isLate?: boolean }) {
+function Group({ title, items, shown, closed, isLate }: TaskGroup & { shown: TaskShown }) {
   const [open, setOpen] = useState(!closed);
   const { some, more } = useSome(items, 100);
-  if (!items.length) return null;
   return (
     <section className={`task-group${isLate ? " is-late" : ""}`} aria-label={title}>
       <h2>

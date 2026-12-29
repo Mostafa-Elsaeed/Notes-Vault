@@ -10,8 +10,9 @@ describe("the first line of a task's note", () => {
     expect(head("In progress, low priority. Due on friday #work")).toMatchObject({ status: "doing", priority: "low", due: "2027-01-01", tags: ["work"] });
     expect(head("Done on 2026-12-28, 2026-12-30")).toMatchObject({ status: "done", finished: "2026-12-28", due: "2026-12-30" });
     expect(head("---\ncolor: red\n---\n\nPriority: medium\n\nText")).toMatchObject({ priority: "medium", line: "Priority: medium" });
-    expect(head("due 1/1/2027 at 3pm, remind me 10 minutes before")).toMatchObject({ due: "2027-01-01", time: "15:00", remind: 10 });
-    expect([head("remind me 1/1/2027")?.remind, head("due 1/1/2027, to do")?.remind, head("1/1/2027 ^1d")?.remind]).toEqual([0, null, 1440]);
+    expect(head("due 1/1/2027 at 3pm, remind me 1 hour 10 minutes before")).toMatchObject({ time: "15:00", remind: "1h10m" });
+    expect(head("due 1/1/2027 at 3pm, remind me 10 minutes before")).toMatchObject({ due: "2027-01-01", time: "15:00", remind: "10m" });
+    expect([head("remind me 1/1/2027")?.remind, head("due 1/1/2027, to do")?.remind, head("1/1/2027 ^1d")?.remind]).toEqual(["0m", null, "1d"]);
     expect(head("to do")).toMatchObject({ status: "todo", due: null, priority: null });
     expect(head("!high tomorrow 5pm")).toMatchObject({ priority: "high", due: "2026-12-30", time: "17:00" });
   });
@@ -27,7 +28,7 @@ describe("the first line of a task's note", () => {
     for (const status of ["todo", "doing", "done"] as const) {
       for (const priority of ["high", "medium", "low", null] as const) {
         for (const [due, time] of [["2027-01-01", "15:00"], ["2027-01-01", null], [null, null]] as const) {
-          for (const remind of due ? [null, 0, 10, 60, 1440] : [null]) {
+          for (const remind of due ? [null, "0m", "10m", "1h10m", "1y3mo2d"] : [null]) {
           // At its time is what it does anyway.
           const is = { status, priority, due, time, remind, finished: status === "done" ? "2026-12-28" : null, tags: ["a", "b/c"] };
           expect(head(writeHead(is)), writeHead(is)).toEqual({ ...is, line: writeHead(is) });
