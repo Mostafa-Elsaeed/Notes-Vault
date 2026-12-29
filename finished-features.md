@@ -138,11 +138,12 @@ What is still to come is in [future-features.md](future-features.md).
 - **An opened task looks like one:** its status, day, time, reminder, priority and list are fields above the text, in the editor and in the reading view, and a button marks it as done.
 - In the file, these are the first line, in plain words: `high priority, remind me at 3 pm 1/1/2027 #work`, `Doing`, or `Done on 2026-12-29`. A note in the folder is a task when
   every word of its first line is understood; any other note there is a list. With *Live preview* off, the line can be seen and written. Another text for the task is another name for the note.
-- **Places at the side:** Today (with what is late), Next 7 days (day by day), all notes, each list, each tag, and what is done, with the number of open tasks. On a narrow
+- **Places at the side:** All tasks, Today (with what is late), Next 7 days (day by day), each list, each tag, and what is done, with the number of open tasks. On a narrow
   page they are in a field above the list. Each list has a colour, which can be chosen. A new task gets the day, the list or the tag of the place it is written at. The page can also be filtered by words.
 - **A task opens beside the list** when there is room, and in a window otherwise. Beside the list there is no button to save: changes are written by themselves. Subtasks can be
   added and ticked there; they are boxes in the note.
-- A list whose name starts with an emoji has it as its icon: `🏠 Home`. A right click on a list changes its name, with its tasks, and its colour.
+- A list whose name starts with an emoji has it as its icon: `🏠 Home`. The + above the lists adds one right there: its name and its icon, a colour
+  or an emoji, are written in its own line, without a window. The pencil of a list, or a double click, changes them later, and its notes move along.
 - A task that was begun is `- [/] text`, as in many themes and plugins of Obsidian. It has a half full box on the page, in the editor and in the reading view.
 - Tasks stay plain text, in the format of Obsidian's Tasks plugin: `- [ ] Call Omar #work ⏰ 17:00 ⏫ 📅 2026-12-29`. Its other marks are kept. The time is an
   addition of Quanta. A task ticked on the page gets the day it was done (`✅`).

@@ -4415,16 +4415,38 @@ body.is-dragging-card * {
   overflow-y: auto;
   border-inline-end: 1px solid var(--background-modifier-border);
 }
+.tasks-side h2:first-child {
+  margin-top: 0;
+}
 .tasks-side h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-height: 28px;
-  margin: 14px 0 2px;
+  margin: 18px 0 4px;
   padding-inline-start: 10px;
-  color: var(--text-faint);
-  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.tasks-side h2 button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+  letter-spacing: normal;
+  text-transform: none;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.tasks-side h2 button:hover {
+  background: var(--background-modifier-hover);
 }
 .tasks-side p {
   margin: 0;
@@ -4454,8 +4476,8 @@ body.is-dragging-card * {
 }
 .task-place[aria-current] {
   color: var(--text-normal);
-  font-weight: 600;
-  background: color-mix(in srgb, var(--interactive-accent) 20%, transparent);
+  font-weight: 500;
+  background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
 }
 .task-place > svg {
   flex: none;
@@ -4522,9 +4544,14 @@ body.is-dragging-card * {
   font-weight: 600 !important;
 }
 .task-detail-notes {
-  flex: 1 0 120px;
-  margin-bottom: 16px;
+  flex: none;
+  field-sizing: content;
+  min-height: 32px;
+  max-height: 40vh;
+  margin-bottom: 4px;
   padding: 2px 0;
+  color: var(--text-muted) !important;
+  font-size: var(--font-ui-small) !important;
   border-radius: 0;
 }
 .task-detail .task-edit-fields {
@@ -4548,6 +4575,12 @@ body.is-dragging-card * {
   background-color: transparent;
   border-color: transparent;
   box-shadow: none;
+}
+/* The values are at the end of the line, and only as wide as they are. */
+.task-detail .task-edit-fields > * > :is(input, .dropdown) {
+  justify-self: end;
+  width: auto;
+  max-width: 100%;
 }
 .task-detail .task-edit-fields :is(input, .dropdown):is(:hover, :focus-visible) {
   background-color: var(--background-modifier-hover);
@@ -4757,6 +4790,13 @@ body.is-dragging-card * {
 .task-add-row > button {
   height: 42px;
 }
+.task-add-icon {
+  flex: none;
+  color: var(--text-accent);
+}
+.task-add-row:has(.task-add-icon) .task-add-field > * {
+  padding-inline-start: 4px;
+}
 .task-add-symbol {
   display: inline-flex;
   align-items: center;
@@ -4766,8 +4806,8 @@ body.is-dragging-card * {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   background: none;
-  border: 1px dashed var(--background-modifier-border);
-  border-radius: 999px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
   box-shadow: none;
   cursor: pointer;
 }
@@ -4776,6 +4816,10 @@ body.is-dragging-card * {
   border-color: var(--text-faint);
 }
 .task-add-symbol kbd {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
   color: var(--text-accent);
   font: inherit;
   font-weight: 600;
@@ -4806,8 +4850,7 @@ body.is-dragging-card * {
 }
 .task-add-note[aria-pressed="true"] {
   color: var(--text-accent);
-  border-color: currentColor;
-  border-style: solid;
+  border-color: color-mix(in srgb, currentColor 45%, transparent);
 }
 .task-edit-details {
   width: 100%;
@@ -4847,6 +4890,19 @@ body.is-dragging-card * {
   padding-top: 10px;
   border-top: 1px solid var(--background-modifier-border);
 }
+/* One line, which can be pushed aside: the tasks are more important than the buttons. */
+@container (max-width: 640px) {
+  .tasks-page > .task-add .task-add-marks {
+    flex-wrap: nowrap;
+    margin-inline: -10px;
+    padding-inline: 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tasks-page > .task-add .task-add-marks > * {
+    flex: none;
+  }
+}
 .task-add-marks {
   display: flex;
   flex-wrap: wrap;
@@ -4866,8 +4922,14 @@ body.is-dragging-card * {
   white-space: nowrap;
   background: var(--background-modifier-hover);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-s);
   box-shadow: none;
+}
+.task-add-marks .task-chip.is-set {
+  height: 26px;
+  color: var(--text-normal);
+  background: color-mix(in srgb, var(--interactive-accent) 26%, transparent);
+  border-radius: var(--radius-m);
 }
 .task-chip .clickable-icon {
   width: 24px;
@@ -4930,6 +4992,7 @@ button.task-chip,
 }
 .tasks-where {
   display: flex;
+  flex-wrap: wrap;
   flex: 1 1 auto;
   align-items: center;
   gap: 8px;
@@ -4988,27 +5051,95 @@ button.task-chip,
 .task-place.is-done > svg {
   color: var(--color-green);
 }
-.task-colours {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 14px 0;
+.task-list-edit {
+  margin: 2px 0;
+  padding: 4px;
+  background: var(--background-secondary);
+  border: 1px solid var(--interactive-accent);
+  border-radius: var(--radius-m);
 }
-.task-colours button {
-  width: 36px;
-  height: 36px;
+.task-list-edit > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.task-list-edit button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
   padding: 0;
+  font-size: 15px;
   background: none;
-  border: 2px solid transparent;
-  border-radius: 50%;
+  border: 0;
+  border-radius: var(--radius-s);
   box-shadow: none;
 }
-.task-colours button[aria-checked="true"] {
-  border-color: var(--text-normal);
+.task-list-edit button:is(:hover, [aria-pressed="true"], [aria-expanded="true"]) {
+  background: var(--background-modifier-hover);
 }
-.task-colours .task-dot {
-  width: 20px;
-  height: 20px;
+.task-list-edit button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+.task-list-edit input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.task-list-edit p {
+  color: var(--text-error);
+}
+.task-list-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(28px, 1fr));
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.tasks-where .task-list-edit {
+  flex: 1 0 100%;
+}
+.workspace.is-phone .task-list-edit button {
+  width: 38px;
+  height: 38px;
+}
+.workspace.is-phone .task-list-edit input {
+  height: 38px;
+  font-size: 16px;
+}
+.workspace.is-phone .task-list-icons {
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+}
+.task-place-line {
+  position: relative;
+}
+.task-place-line > .clickable-icon {
+  position: absolute;
+  inset-block: 5px;
+  inset-inline-end: 4px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  opacity: 0;
+}
+.task-place-line:is(:hover, :focus-within) > .clickable-icon {
+  background: var(--background-secondary);
+  opacity: 1;
+}
+/* Without a mouse, it is beside the list that is open. */
+@media (hover: none) {
+  .task-place-line:has([aria-current]) > .clickable-icon {
+    opacity: 1;
+  }
+  .task-place-line:has([aria-current]) .task-place-open {
+    margin-inline-end: 24px;
+  }
 }
 .task-count {
   display: inline-flex;
@@ -5055,7 +5186,7 @@ button.task-chip,
 }
 .tasks-kinds button[aria-pressed="true"] {
   color: var(--text-normal);
-  background: var(--background-primary);
+  background: color-mix(in srgb, var(--interactive-accent) 30%, var(--background-primary));
 }
 .tasks-bar input {
   width: 100%;
@@ -5159,15 +5290,30 @@ button.task-chip,
   gap: 4px;
   height: auto;
   max-width: 160px;
-  padding: 2px 4px;
+  padding: 2px 8px;
   overflow: hidden;
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   text-overflow: ellipsis;
   white-space: nowrap;
   background: none;
-  border: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
   box-shadow: none;
+}
+.task-from .task-dot {
+  width: 7px;
+  height: 7px;
+  margin: 0 1px 0 0;
+}
+/* With a mouse, the menu of a row is there when it is needed. Its place stays, so that nothing jumps. */
+@media (hover: hover) {
+  .task-row > .clickable-icon {
+    opacity: 0;
+  }
+  .task-row:is(:hover, .is-chosen, :focus-within) > .clickable-icon {
+    opacity: 1;
+  }
 }
 .task-from:hover {
   color: var(--text-accent);

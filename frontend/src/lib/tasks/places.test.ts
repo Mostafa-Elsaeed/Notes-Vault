@@ -35,7 +35,7 @@ describe("places", () => {
 
   it("know how many are open", () => {
     const { days, lists, tags } = placesOf(items, ["Inbox", "Work"], now);
-    expect(days.map((p) => p.open)).toEqual([2, 3, 7]);
+    expect(days.map((p) => p.open)).toEqual([7, 2, 3]);
     expect(lists.map((p) => [p.name, p.open])).toEqual([["Inbox", 0], ["Work", 6], ["All lists", 6]]);
     expect(tags.map((p) => p.name)).toEqual(["#area/home", "#home"]);
   });

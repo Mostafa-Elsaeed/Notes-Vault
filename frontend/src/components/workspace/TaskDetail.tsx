@@ -2,11 +2,13 @@
 
 // A task beside the list. There is no button to save: what is changed is written after a moment, and when the field is left.
 
-import { FilePlus, FileText, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
+import { FilePlus, FileText, Flag, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { PRIORITIES } from "@/lib/tasks/board";
 import { TaskDraft } from "@/lib/tasks/draft";
 import { isWhole, type TaskItem } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
+import { Chip } from "./TaskAdd";
 import { deleteTask, openTask } from "./TaskDialogs";
 import { DoneButton, HERE, TaskFields } from "./TaskFields";
 import { type ColourOf, Dot } from "./TaskList";
@@ -57,6 +59,11 @@ export function TaskDetail({ item, isGone, parts, colourOf, actions, onMoved, on
           {item.list ?? stem(item.path)}
         </button>
         <span />
+        {task.priority && (
+          <Chip icon={<Flag size={14} />} className={`is-${task.priority}`}>
+            {PRIORITIES.find((p) => p.value === task.priority)?.label}
+          </Chip>
+        )}
         <button className="clickable-icon" aria-label="Open note" title="Open note" onClick={() => openTask(ws, item)}>
           <FileText size={18} />
         </button>
@@ -78,6 +85,31 @@ export function TaskDetail({ item, isGone, parts, colourOf, actions, onMoved, on
           e.currentTarget.blur();
         }}
       />
+      {isWhole(item) ? (
+        <textarea
+          className="task-detail-notes"
+          dir="auto"
+          aria-label="Details"
+          placeholder="Write anything about this task"
+          value={typed ?? draft.details()}
+          onFocus={() => {
+            draft.startDetails();
+            setTyped(draft.details());
+          }}
+          onChange={(e) => {
+            setTyped(e.target.value);
+            draft.setDetails(e.target.value);
+          }}
+          onBlur={() => {
+            draft.endDetails();
+            setTyped(null);
+          }}
+        />
+      ) : (
+        <button className="task-detail-note" title="Gives it a note of its own" onClick={() => void draft.makeNote()}>
+          <FilePlus size={16} /> Add details
+        </button>
+      )}
       <TaskFields
         item={item}
         task={task}
@@ -113,34 +145,6 @@ export function TaskDetail({ item, isGone, parts, colourOf, actions, onMoved, on
         <Plus size={16} />
         <input dir="auto" aria-label="New subtask" placeholder="Add a subtask" enterKeyHint="done" value={newPart} onChange={(e) => setNewPart(e.target.value)} />
       </form>
-      {isWhole(item) ? (
-        <>
-          <h3>Details</h3>
-          <textarea
-            className="task-detail-notes"
-            dir="auto"
-            aria-label="Details"
-            placeholder="Write anything about this task"
-            value={typed ?? draft.details()}
-            onFocus={() => {
-              draft.startDetails();
-              setTyped(draft.details());
-            }}
-            onChange={(e) => {
-              setTyped(e.target.value);
-              draft.setDetails(e.target.value);
-            }}
-            onBlur={() => {
-              draft.endDetails();
-              setTyped(null);
-            }}
-          />
-        </>
-      ) : (
-        <button className="task-detail-note" title="Gives it a note of its own" onClick={() => void draft.makeNote()}>
-          <FilePlus size={16} /> Add details
-        </button>
-      )}
       <footer>
         <DoneButton status={status} onStatus={(s) => draft.change({ status: s }, "now")} />
         <span />

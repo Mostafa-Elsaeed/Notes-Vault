@@ -2,7 +2,7 @@
 
 // All tasks of the vault on one page: as a list by day, as a board, or on the days of a month.
 
-import { CalendarDays, ChevronRight, Columns3, ListPlus, Maximize2, Minimize2, PartyPopper, Pencil, Rows3, Search, SquareKanban } from "lucide-react";
+import { CalendarDays, ChevronRight, Columns3, Maximize2, Minimize2, PartyPopper, Pencil, Plus, Rows3, Search, SquareKanban } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type Option, Select } from "@/components/ui/Select";
 import { useSome } from "@/components/ui/useSome";
@@ -11,7 +11,7 @@ import { useFeature } from "@/lib/features";
 import type { BoardBy, Preset } from "@/lib/tasks/board";
 import { setTasksLook, type TasksKind, useTasksLook } from "@/lib/tasks/look";
 import { DONE, follow, type Group as TaskGroup, groupsAt, placeIn, placesOf, presetOf, tasksAt } from "@/lib/tasks/places";
-import { allTasks, idOf, listNames, partsOf, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
+import { allTasks, idOf, INBOX, listNames, partsOf, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { useTasksFolder, useVaultSnapshot } from "./hooks";
 import { ReminderHint } from "./Reminders";
@@ -21,7 +21,7 @@ import { TaskCalendar } from "./TaskCalendar";
 import { TaskDetail } from "./TaskDetail";
 import { askForTask } from "./TaskDialogs";
 import { TaskRow, type TaskShown } from "./TaskParts";
-import { ListDialog, useListColours } from "./TaskList";
+import { ListEditor, useListColours } from "./TaskList";
 import { placeName, placeOptions, TaskSide } from "./TaskSide";
 import { useTemplateFolder } from "./TemplateDialogs";
 import { useTaskActions } from "./useTaskActions";
@@ -83,13 +83,12 @@ export function TasksView() {
   // What is remembered follows the changes, so that it is found again after the next one.
   if (chosen && shownItem && shownItem !== chosen.item) setChosen({ ...chosen, item: shownItem });
 
-  /** A name to change, or null for a new list. */
-  const [listDialog, setListDialog] = useState<{ list: string | null } | null>(null);
+  const [editing, setEditing] = useState<{ list: string | null }>();
   const colourOf = useListColours();
-  const newList = () => setListDialog({ list: null });
+  const editList = (list: string | null) => setEditing({ list });
   const listMenu = (name: string, at: React.MouseEvent) => {
     at.preventDefault();
-    ws.showMenu(at, [{ title: "Name and colour…", icon: <Pencil size={16} />, onClick: () => setListDialog({ list: name }) }], name);
+    ws.showMenu(at, [{ title: "Name and icon", icon: <Pencil size={16} />, onClick: () => editList(name) }], name);
   };
 
   const shown: TaskShown = { actions, parts, onTag: (tag) => setPlace(`#${tag}`), inOneNote: !!list, colourOf, chosen: hasDetail && shownItem ? idOf(shownItem.path, shownItem.index) : undefined };
@@ -98,25 +97,32 @@ export function TasksView() {
   const title = here.id.startsWith("#") ? here.name : `${here.emoji ? `${here.emoji} ` : ""}${placeName(here)}`;
   const open = here.id === DONE ? whole.length : here.open;
   const onAdd = (more: Preset) => askForTask({ ...preset, ...more });
+  const editor = editing && <ListEditor key={editing.list} list={editing.list} colourOf={colourOf} onSaved={setPlace} onClose={() => setEditing((e) => (e === editing ? undefined : e))} />;
   return (
     <div
       ref={measure}
       className={`tasks-view is-${kind}${full ? " is-full" : ""}`}
       onKeyDown={(e) => e.key === "Escape" && setFull(false)}
     >
-      {hasSide && <TaskSide places={places} place={place} colourOf={colourOf} onPlace={setPlace} onNewList={newList} onListMenu={listMenu} />}
+      {hasSide && <TaskSide places={places} place={place} colourOf={colourOf} onPlace={setPlace} editing={editing} onEdit={editList} editor={editor} onListMenu={listMenu} />}
       <div className="tasks-main" data-scroll="y">
         <header className="tasks-head">
           {hasSide ? (
             <h1 dir="auto">
-              {title} <span className="tree-item-flair">{open}</span>
+              {title} <span className="tree-item-flair">{`${open} ${open === 1 ? "task" : "tasks"}`}</span>
             </h1>
           ) : (
             <div className="tasks-where">
               <Select className="tasks-show" aria-label="Show" value={place} options={placeOptions(places, colourOf)} onChange={setPlace} />
-              <button className="clickable-icon" aria-label="New list" title="New list" onClick={newList}>
-                <ListPlus size={18} />
+              {list && list !== INBOX && (
+                <button className="clickable-icon" aria-label={`Change ${list}`} title="Name and icon" onClick={() => editList(list)}>
+                  <Pencil size={18} />
+                </button>
+              )}
+              <button className="clickable-icon" aria-label="Add a list" title="Add a list" onClick={() => editList(null)}>
+                <Plus size={18} />
               </button>
+              {editor}
             </div>
           )}
           <div className="tasks-bar" role="toolbar" aria-label="View">
@@ -163,7 +169,6 @@ export function TasksView() {
           onClose={() => setChosen(null)}
         />
       )}
-      {listDialog && <ListDialog list={listDialog.list} colourOf={colourOf} onSaved={setPlace} onClose={() => setListDialog(null)} />}
     </div>
   );
 }

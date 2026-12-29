@@ -65,10 +65,10 @@ function TaskMarks({ item, onTag, inOneNote, colourOf }: Pick<TaskShown, "onTag"
           #{tag}
         </button>
       ))}
-      {(isWhole(item) || (!inOneNote && item.parent === null)) && (
+      {!inOneNote && (isWhole(item) || item.parent === null) && (
         <button className="task-from" aria-label={`Open ${item.path}`} title={`Open ${item.path}`} onClick={(e) => (e.stopPropagation(), openTask(ws, item, e.ctrlKey || e.metaKey))}>
-          {item.list === null || inOneNote ? <FileText size={14} /> : <Dot colour={colourOf(item.list)} />}
-          {!inOneNote && (item.list ?? stem(item.path))}
+          {item.list === null ? <FileText size={14} /> : <Dot colour={colourOf(item.list)} />}
+          {item.list ?? stem(item.path)}
         </button>
       )}
     </span>

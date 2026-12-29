@@ -2,7 +2,7 @@
 
 // The field for a new task. A symbol brings suggestions, and what was understood is coloured in the text and shown below it.
 
-import { Bell, CalendarDays, Clock, FileText, Flag, List, Tag, X } from "lucide-react";
+import { Bell, CalendarDays, CirclePlus, Clock, FileText, Flag, List, Tag, X } from "lucide-react";
 import { type ClipboardEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popup } from "@/components/ui/Popup";
 import { dayLabel } from "@/lib/days";
@@ -160,6 +160,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
       }}
     >
       <div className="task-add-row">
+        <CirclePlus className="task-add-icon" size={20} aria-hidden="true" />
         <div className="task-add-field">
           <Coloured text={input} marks={quick.marks} at={typed?.from ?? null} setAt={setAt} field={field} />
           <input
@@ -167,7 +168,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
             autoFocus={autoFocus}
             dir="auto"
             aria-label="New task"
-            placeholder="Call Omar @today 6pm ^20m !high"
+            placeholder="Add a task, such as Call Omar @today 6pm"
             enterKeyHint="done"
             autoComplete="off"
             role="combobox"
@@ -187,7 +188,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
           />
         </div>
         <button type="submit" className="mod-cta" disabled={!quick.title}>
-          Add
+          Add task
         </button>
       </div>
       {items.length > 0 && at && field && <Popup key={typed!.symbol} id={id} kind="suggest" at={field} near={at} first items={items} onPick={pick} onClose={close} />}
