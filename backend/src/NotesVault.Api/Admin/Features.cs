@@ -37,7 +37,7 @@ public static class Features
 	public static readonly IReadOnlyList<Feature> All =
 	[
 		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, HandwritingSearch, Live, History, Export, Reminders, Demo,
-		Named("whiteboards"), Named("pdfInk"), Named("pdfExport"), Named("lockedFolders"), Named("calendar"), Named("tasks"), Named("templates"), Named("folderIcons"), Named("tables"), Named("citing"),
+		Named("whiteboards"), Named("pdfInk"), Named("pdfExport"), Named("lockedFolders"), Named("calendar"), Named("tasks"), Named("habits"), Named("templates"), Named("folderIcons"), Named("tables"), Named("citing"),
 		Named("split"), Named("pullDown"), Named("codeDetection"), Named("arrangeTools"), Named("tiling"), Named("shortcuts"),
 	];
 

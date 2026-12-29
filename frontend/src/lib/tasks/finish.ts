@@ -53,7 +53,7 @@ export function tickLine(source: string, index: number, now = new Date()): strin
   return task && comesBack(parseTask(task.text), task.status, "done") ? changeTaskLine(source, index, (t) => finishedOn(t, "done", now), "done") : toggleTask(source, index);
 }
 
-interface NoteOf {
+export interface NoteOf {
   /** The name of the note, which is the text of the task. */
   name: string;
   /** What "tomorrow" is counted from. */

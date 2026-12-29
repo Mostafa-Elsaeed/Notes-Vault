@@ -3,14 +3,16 @@
 import { FRONTMATTER } from "@/lib/ai";
 
 const DONE = /^done:[ \t]*\[([^\]\n]*)\][ \t]*$/m;
-/** A year of a daily task and some more. */
-const MOST_DAYS = 500;
+/** Almost three years of a daily habit. */
+const MOST_DAYS = 1000;
 
 export const doneDays = (source: string): string[] => DONE.exec(FRONTMATTER.exec(source)?.[0] ?? "")?.[1].match(/\d{4}-\d{2}-\d{2}/g) ?? [];
 
-export function addDoneDay(source: string, day: string): string {
+export const addDoneDay = (source: string, day: string) => writeDoneDays(source, [...doneDays(source), day]);
+
+export function writeDoneDays(source: string, days: string[]): string {
   const top = FRONTMATTER.exec(source)?.[0];
-  const line = `done: [${[...new Set([...doneDays(source), day])].slice(-MOST_DAYS).join(", ")}]`;
+  const line = `done: [${[...new Set(days)].sort().slice(-MOST_DAYS).join(", ")}]`;
   if (!top) return `---\n${line}\n---\n${source}`;
   const next = DONE.test(top) ? top.replace(DONE, line) : top.replace(/^---[ \t]*\r?\n/, (start) => `${start}${line}\n`);
   return next + source.slice(top.length);

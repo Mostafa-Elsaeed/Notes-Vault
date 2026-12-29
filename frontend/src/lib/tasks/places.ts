@@ -3,6 +3,7 @@
 import { addDays, dayLabel, isoDay } from "@/lib/days";
 import { key } from "@/lib/vault/paths";
 import type { Preset } from "./board";
+import { isHabit, isWaiting } from "./habits";
 import { byDay, byFinish, groupTasks, idOf, type TaskItem, wholeTasks } from "./vault";
 
 // Not names of lists: those cannot have a slash at the start. A tag has its "#".
@@ -10,6 +11,7 @@ export const ALL = "/all";
 export const TODAY = "/today";
 export const WEEK = "/week";
 export const LISTS = "/lists";
+export const HABITS = "/habits";
 export const DONE = "/done";
 
 export interface Place {
@@ -43,6 +45,7 @@ function belongs(item: TaskItem, place: string, now: Date): boolean {
   if (place === ALL) return true;
   if (place === LISTS) return item.list !== null;
   if (place === DONE) return item.done;
+  if (place === HABITS) return isHabit(item) && isWaiting(item, now);
   if (place === TODAY) return item.done ? finished === today : !!due && due <= today;
   if (place === WEEK) return !item.done && !!due && due <= isoDay(addDays(now, 6));
   if (isTag(place)) return hasTag(item, place.slice(1));
@@ -61,14 +64,15 @@ export function tasksAt(items: TaskItem[], place: string, now = new Date()): Tas
   });
 }
 
-export function placesOf(items: TaskItem[], lists: string[], now = new Date()): Places {
+/** @param habits Whether that page is there. */
+export function placesOf(items: TaskItem[], lists: string[], habits: boolean, now = new Date()): Places {
   const open = items.filter((i) => !i.done);
   const place = (id: string, name: string): Place => ({ id, name, open: open.filter((i) => belongs(i, id, now)).length });
   const tags = new Map<string, string>();
   for (const tag of open.flatMap((i) => i.tags)) if (!tags.has(key(tag))) tags.set(key(tag), tag);
   const named = lists.map((list) => ({ ...place(list, list), ...emojiOf(list) }));
   return {
-    days: [place(ALL, "All tasks"), place(TODAY, "Today"), place(WEEK, "Next 7 days")],
+    days: [place(ALL, "All tasks"), place(TODAY, "Today"), place(WEEK, "Next 7 days"), ...(habits ? [place(HABITS, "Habits")] : [])],
     lists: [...named, place(LISTS, "All lists")],
     tags: [...tags.values()].sort((a, b) => a.localeCompare(b)).map((tag) => place(`#${tag}`, `#${tag}`)),
     done: { id: DONE, name: "Done", open: 0 },
