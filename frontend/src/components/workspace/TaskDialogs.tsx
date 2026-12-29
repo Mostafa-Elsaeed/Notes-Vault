@@ -13,6 +13,7 @@ import { again, comesBack, finishedOn } from "@/lib/tasks/finish";
 import { changeTask, isWhole, makeNote, moveToList, readDetails, removeTask, type TaskItem, writeDetails } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { TASKS_TAB } from "@/lib/viewTab";
+import { FocusTimer } from "./FocusTimer";
 import { TaskAdd } from "./TaskAdd";
 import { TaskKeeper } from "./TaskSettings";
 import { HERE, TaskFields } from "./TaskFields";
@@ -44,10 +45,12 @@ export function TasksRibbonButton() {
 export function TaskDialogs() {
   const request = dialog.use();
   const on = useFeature("tasks");
+  const focusOn = useFeature("focus");
   if (!on) return null;
   return (
     <>
       <TaskKeeper />
+      {focusOn && <FocusTimer />}
       {request?.kind === "edit" && <EditTask item={request.item} />}
       {request?.kind === "add" && (
         <Modal title="New task" onClose={close}>

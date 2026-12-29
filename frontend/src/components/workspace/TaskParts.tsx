@@ -2,9 +2,10 @@
 
 // One task: as a row of a list, as a card on the board, and the marks that both have.
 
-import { Bell, ChevronRight, FileText, Flag, MoreVertical, Repeat } from "lucide-react";
+import { Bell, ChevronRight, FileText, Flag, MoreVertical, Repeat, Timer } from "lucide-react";
 import { useState } from "react";
 import { dayLabel, isoDay } from "@/lib/days";
+import { useFeature } from "@/lib/features";
 import { repeatLabel } from "@/lib/tasks/repeat";
 import { remindLabel } from "@/lib/tasks/suggest";
 import { idOf, isWhole, type TaskItem } from "@/lib/tasks/vault";
@@ -50,7 +51,8 @@ function MoreButton({ item, actions }: { item: TaskItem; actions: TaskActions })
 
 function TaskMarks({ item, onTag, inOneNote, lookOf }: Pick<TaskShown, "onTag" | "inOneNote" | "lookOf"> & { item: TaskItem }) {
   const ws = useWorkspace();
-  const { due, time, priority, remind, repeat } = item.task;
+  const focusOn = useFeature("focus");
+  const { due, time, priority, remind, repeat, spent } = item.task;
   return (
     <span className="task-marks">
       {priority && !item.done && <Flag size={14} className={`task-flag is-${priority}`} role="img" aria-label={`${priority} priority`} />}
@@ -61,6 +63,9 @@ function TaskMarks({ item, onTag, inOneNote, lookOf }: Pick<TaskShown, "onTag" |
           {remind !== null && !item.done && <Bell size={12} role="img" aria-label={`Reminder: ${remindLabel(remind, !!time)}`} />}
           {repeat && <Repeat size={12} role="img" aria-label={repeatLabel(repeat)} />}
         </Chip>
+      )}
+      {spent && focusOn && (
+        <Chip icon={<Timer size={12} role="img" aria-label="Time spent" />}>{spent}</Chip>
       )}
       {[...new Set(item.tags)].map((tag) => (
         <button key={tag} className="task-chip" onClick={(e) => (e.stopPropagation(), onTag(tag))}>

@@ -120,10 +120,10 @@ export function parseQuick(input: string, now = new Date(), { skipDate = false, 
   const addresses: string[] = [];
   const marks: Mark[] = [];
   let text = input;
-  // With its name, it is clear what it is. When it was done is not for a new task.
+  // With its name, it is clear what it is. When it was done and how long it took are not for a new task.
   const named: Partial<Record<FieldKind, string>> = {};
   for (const field of fieldsIn(input)) {
-    if (field.kind === "done" || named[field.kind] || (skipDate && (field.kind === "day" || field.kind === "time" || field.kind === "repeat"))) continue;
+    if (field.kind === "done" || field.kind === "spent" || named[field.kind] || (skipDate && (field.kind === "day" || field.kind === "time" || field.kind === "repeat"))) continue;
     const to = endWithComma(input, field);
     named[field.kind] = field.value;
     marks.push({ kind: field.kind, from: field.from, to });

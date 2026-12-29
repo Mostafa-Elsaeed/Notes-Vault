@@ -177,6 +177,16 @@ What is still to come is in [future-features.md](future-features.md).
 - A habit that was missed is there again on its next day. Its reminders come on the next days, too, for two weeks after Quanta was last open.
 - The switch *Habits* hides the page; the notes stay tasks that repeat.
 
+## Focus timer
+
+- Work on one task or habit for a chosen time, with a **break** after it. *Focus on it* in the menu of a task, *Focus* in its pane, or `Alt+Shift+P`, which also pauses and goes on. Without a task open, it asks which one.
+- 15, 25, 45 or 60 minutes or any other number up to 600, a break of 5, 10 or 15 minutes or none, and a sound at the end or not. Each device remembers the last choice.
+- A small panel at the bottom shows the time that is left, whatever is open. It can pause, get 5 minutes more, be stopped, finish the task, and start again after the break. It goes on after a reload, and is the same in all tabs of a browser.
+- **The time is added to the task**, as text in its note or line: `@Spent:1h15m`. The page with the tasks shows it, too. Stopping early counts what was worked until then; breaks and pauses do not count.
+  When the note cannot be written, or another vault is open, the time waits on the device. Signing out ends the timer, and drops what still waits.
+- Of a line that repeats, the time stays with the one that is done. The note of a task that repeats, and that of a habit, add up all of it.
+- With *Reminders* turned on, the notifications at the end of the work and of the break also come while Quanta is closed or the phone is locked. The timer itself runs on one device, and is not shown on the others.
+
 ## Reminders
 
 - A **notification at the time of a task**, on every device where it is turned on (*Settings → Reminders*, or the hint on the tasks page), also while Quanta is closed. Pressing it opens the note.
