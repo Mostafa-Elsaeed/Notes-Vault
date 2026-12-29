@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type BoardBy, columnsOf, moveToColumn } from "./board";
 import { vaultOf } from "./testVault";
+import { ListKeeper } from "./keeper";
 import { addAsNote, addToList, allTasks, changeTask, groupTasks, isWhole, listNames, makeNote, moveToList, readDetails, removeTask, renameList, setStatus, wholeTasks, writeDetails } from "./vault";
 
 describe("the tasks of a vault", () => {
@@ -81,18 +82,18 @@ describe("a task that is a note of its own", () => {
   it("is made, changed, renamed, moved and deleted", async () => {
     const { notes, where, items } = start({});
     await addAsNote(where, "Inbox", { body: "Call Omar #work", due: "2026-12-30", time: null, priority: null, remind: null, finished: null }, "Number: 5");
-    expect(notes).toEqual({ "Tasks/Call Omar.md": "To do, due 2026-12-30 #work\n\nNumber: 5\n" });
+    expect(notes).toEqual({ "Tasks/Inbox/Call Omar.md": "To do, due 2026-12-30 #work\n\nNumber: 5\n", "Tasks/Inbox.md": "- [ ] [[Tasks/Inbox/Call Omar|Call Omar]]\n" });
     await setStatus(where, items()[0], "done", new Date(2026, 11, 29));
-    expect(notes["Tasks/Call Omar.md"]).toBe("Done on 2026-12-29, due 2026-12-30 #work\n\nNumber: 5\n");
+    expect(notes["Tasks/Inbox/Call Omar.md"]).toBe("Done on 2026-12-29, due 2026-12-30 #work\n\nNumber: 5\n");
     const path = await changeTask(where, items()[0], (t) => ({ ...t, body: "Call Lina" }));
-    expect(path).toBe("Tasks/Call Lina.md");
+    expect(path).toBe("Tasks/Inbox/Call Lina.md");
     expect(notes[path]).toBe("Done on 2026-12-29, due 2026-12-30\n\nNumber: 5\n");
     await moveToList(where, items()[0], "Work");
-    expect(Object.keys(notes)).toEqual(["Tasks/Work/Call Lina.md"]);
-    await moveToList(where, items()[0], "inbox");
-    expect(Object.keys(notes)).toEqual(["Tasks/Call Lina.md"]);
+    expect(items().map((i) => i.path)).toEqual(["Tasks/Work/Call Lina.md"]);
+    await moveToList(where, items()[0], "Inbox");
+    expect(items().map((i) => i.path)).toEqual(["Tasks/Inbox/Call Lina.md"]);
     await removeTask(where, items()[0]);
-    expect(notes).toEqual({});
+    expect(items()).toEqual([]);
   });
 
   it("keeps what another device wrote in the details", async () => {
@@ -107,9 +108,9 @@ describe("a task that is a note of its own", () => {
     const { notes, where, items } = start({ "a.md": "- [ ] top\n  - [/] Call [[Omar]] ⏫ 🔁 every day ^x\n    - [ ] number\n      - deep\n  - [ ] two", "Tasks/Home.md": "- [ ] Clean\n- [ ] Cook\n" });
     await makeNote(where, items()[1]);
     expect(notes["a.md"]).toBe("- [ ] top\n  - [[Call Omar]] ^x\n  - [ ] two");
-    expect(notes["Tasks/Call Omar.md"]).toBe("Doing, high priority\n\nCall [[Omar]]\n\n🔁 every day\n\n- [ ] number\n  - deep\n");
+    expect(notes["Tasks/Inbox/Call Omar.md"]).toBe("Doing, high priority\n\nCall [[Omar]]\n\n🔁 every day\n\n- [ ] number\n  - deep\n");
     await makeNote(where, items().find((i) => i.title === "Clean")!);
-    expect(notes["Tasks/Home.md"]).toBe("- [ ] Cook\n");
+    expect(notes["Tasks/Home.md"]).toBe("- [ ] Cook\n- [ ] [[Tasks/Home/Clean|Clean]]\n");
     expect(notes["Tasks/Home/Clean.md"]).toBe("To do\n");
     expect(items().filter(isWhole)).toHaveLength(2);
   });
@@ -153,4 +154,79 @@ it("renames a list with its note and its folder", async () => {
   await expect(renameList(where, "Work", "Home")).rejects.toThrow("already");
   await renameList(where, "Work", "💼 Work");
   expect(Object.keys(notes)).toEqual(["Tasks/Home.md", "Tasks/💼 Work.md"]);
+});
+
+describe("the file of a list", () => {
+  const start = (notes: Record<string, string>, times: Record<string, number> = {}) => {
+    const where = vaultOf(notes, "", times);
+    return { notes, where, keeper: new ListKeeper(where), items: () => allTasks((where as { vault: never }).vault) };
+  };
+  const task = { body: "Call Omar", due: null, time: null, priority: null, remind: null, finished: null };
+
+  it("has a line for each task, and follows it", async () => {
+    const { notes, where, items } = start({ "Tasks/Home.md": "# Home\n\n- [ ] by hand\n" });
+    await addAsNote(where, "Home", task);
+    await addAsNote(where, "Home", { ...task, body: "Clean" });
+    const lines = (omar: string) => `# Home\n\n- [ ] by hand\n${omar}- [ ] [[Tasks/Home/Clean|Clean]]\n`;
+    expect(notes["Tasks/Home.md"]).toBe(lines("- [ ] [[Tasks/Home/Call Omar|Call Omar]]\n"));
+    // It is there once, and not again for its line.
+    expect(items().map((t) => t.title).sort()).toEqual(["Call Omar", "Clean", "by hand"]);
+    const omar = () => items().find((t) => t.title.startsWith("Call"))!;
+    await setStatus(where, omar(), "done", new Date(2026, 11, 29));
+    expect(notes["Tasks/Home.md"]).toBe(lines("- [x] [[Tasks/Home/Call Omar|Call Omar]]\n"));
+    await changeTask(where, omar(), (t) => ({ ...t, body: "Call Lina" }));
+    expect(notes["Tasks/Home.md"]).toBe(lines("- [x] [[Tasks/Home/Call Lina|Call Lina]]\n"));
+    await moveToList(where, omar(), "Work");
+    expect([notes["Tasks/Home.md"], notes["Tasks/Work.md"]]).toEqual([lines(""), "- [x] [[Tasks/Work/Call Lina|Call Lina]]\n"]);
+    await removeTask(where, omar());
+    expect(notes["Tasks/Work.md"].trim()).toBe("");
+  });
+
+  it("ticks the task when its line is ticked, and the other way round", async () => {
+    const { notes, keeper } = start({ "Tasks/Home/A.md": "To do\n\nmore\n", "Tasks/Home/B.md": "To do\n" });
+    await keeper.run();
+    expect(notes["Tasks/Home.md"]).toBe("- [ ] [[Tasks/Home/A|A]]\n- [ ] [[Tasks/Home/B|B]]\n");
+    notes["Tasks/Home.md"] = "- [x] [[Tasks/Home/A|A]]\n- [ ] [[Tasks/Home/B|B]]\n";
+    notes["Tasks/Home/B.md"] = "Doing\n";
+    await keeper.run();
+    expect(notes["Tasks/Home/A.md"]).toMatch(/^Done on [\d-]+\n\nmore\n$/);
+    expect(notes["Tasks/Home.md"]).toBe("- [x] [[Tasks/Home/A|A]]\n- [/] [[Tasks/Home/B|B]]\n");
+    notes["Tasks/Home.md"] = notes["Tasks/Home.md"].replace("[x]", "[ ]");
+    await keeper.run();
+    expect(notes["Tasks/Home/A.md"]).toBe("To do\n\nmore\n");
+  });
+
+  it("believes the newer one when both were changed while Quanta was closed", async () => {
+    const files = () => ({ "Tasks/Home/A.md": "To do\n", "Tasks/Home.md": "- [x] [[Tasks/Home/A|A]]\n" });
+    const ticked = start(files(), { "Tasks/Home.md": 2, "Tasks/Home/A.md": 1 });
+    await ticked.keeper.run();
+    expect(ticked.notes["Tasks/Home/A.md"]).toMatch(/^Done/);
+    const opened = start(files(), { "Tasks/Home.md": 1, "Tasks/Home/A.md": 2 });
+    await opened.keeper.run();
+    expect(opened.notes).toEqual({ "Tasks/Home/A.md": "To do\n", "Tasks/Home.md": "- [ ] [[Tasks/Home/A|A]]\n" });
+  });
+
+  it("loses the line of a note that was deleted or renamed elsewhere, and nothing else", async () => {
+    const { notes, keeper } = start({ "Tasks/Home/A.md": "To do\n", "Tasks/Home/B.md": "To do\n", "Tasks/Home.md": "Text\n\n- [ ] [[Other]]\n" });
+    await keeper.run();
+    delete notes["Tasks/Home/A.md"];
+    notes["Tasks/Home/C.md"] = notes["Tasks/Home/B.md"];
+    delete notes["Tasks/Home/B.md"];
+    await keeper.run();
+    expect(notes["Tasks/Home.md"]).toBe("Text\n\n- [ ] [[Other]]\n- [ ] [[Tasks/Home/C|C]]\n");
+    const before = notes["Tasks/Home.md"];
+    await keeper.run();
+    expect(notes["Tasks/Home.md"]).toBe(before);
+    delete notes["Tasks/Home/C.md"];
+    await keeper.run();
+    expect(notes["Tasks/Home.md"]).toBe("Text\n\n- [ ] [[Other]]\n");
+  });
+
+  it("is in the folder that the vault has chosen", async () => {
+    const { notes, where, items } = start({ ".obsidian/quanta-lists.json": '{"folder":"To do/Mine"}', "Tasks/Old.md": "high priority\n" });
+    await addAsNote(where, "Inbox", task);
+    expect(notes["To do/Mine/Inbox/Call Omar.md"]).toBe("To do\n");
+    expect(notes["To do/Mine/Inbox.md"]).toBe("- [ ] [[To do/Mine/Inbox/Call Omar|Call Omar]]\n");
+    expect(items().map((t) => [t.title, t.list])).toEqual([["Call Omar", "Inbox"]]);
+  });
 });

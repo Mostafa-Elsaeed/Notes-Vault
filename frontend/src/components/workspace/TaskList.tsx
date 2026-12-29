@@ -3,7 +3,8 @@
 // The colours of the lists, and the window that makes a list or gives it another name.
 
 import { useMemo, useState } from "react";
-import { type Colour, COLOURS, chosenColours, colourOf, LIST_SETTINGS, saveColour } from "@/lib/tasks/colours";
+import { type Colour, COLOURS, chosenColours, colourOf, saveColour } from "@/lib/tasks/colours";
+import { TASK_SETTINGS } from "@/lib/tasks/settings";
 import { listPath, renameList } from "@/lib/tasks/vault";
 import { key, validateName } from "@/lib/vault/paths";
 import { useVaultSettings } from "./hooks";
@@ -14,7 +15,7 @@ import { useWorkspace } from "./WorkspaceContext";
 export type ColourOf = (list: string) => Colour;
 
 export function useListColours(): ColourOf {
-  const text = useVaultSettings(useWorkspace().vault, LIST_SETTINGS);
+  const text = useVaultSettings(useWorkspace().vault, TASK_SETTINGS);
   return useMemo(() => {
     const chosen = chosenColours(text);
     return (list) => colourOf(list, chosen);
@@ -41,7 +42,7 @@ export function ListDialog({ list, colourOf: colourNow, onSaved, onClose }: { li
     if (key(text) !== key(list ?? "") && lists.some((l) => key(l) === key(text))) return setProblem(`There is a list "${text}" already.`);
     setBusy(true);
     try {
-      if (list === null) await ws.vault.create(listPath(text), "");
+      if (list === null) await ws.vault.create(listPath(ws.vault, text), "");
       else if (list !== text) await renameList(ws, list, text);
       if (picked || (list !== null && list !== text)) await saveColour(ws.vault, text, colour, list ?? text);
       onSaved(text);

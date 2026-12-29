@@ -60,7 +60,7 @@ it("follows the note of a task to its new name and list, and writes the details 
   draft.setDetails("newer");
   await draft.save();
   expect(problems).toEqual([]);
-  expect(notes).toEqual({ "Tasks/Home/Pay rent.md": "To do, high priority\n\nnewer\n" });
+  expect(notes).toEqual({ "Tasks/Home/Pay rent.md": "To do, high priority\n\nnewer\n", "Tasks/Home.md": "- [ ] [[Tasks/Home/Pay rent|Pay rent]]\n", "Tasks/Inbox.md": "" });
   expect(moved.at(-1)?.path).toBe("Tasks/Home/Pay rent.md");
 });
 

@@ -2,13 +2,13 @@
 
 // A task beside the list. There is no button to save: what is changed is written after a moment, and when the field is left.
 
-import { CircleCheck, FilePlus, FileText, MoreHorizontal, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { FilePlus, FileText, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { TaskDraft } from "@/lib/tasks/draft";
 import { isWhole, type TaskItem } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { deleteTask, openTask } from "./TaskDialogs";
-import { HERE, TaskFields } from "./TaskFields";
+import { DoneButton, HERE, TaskFields } from "./TaskFields";
 import { type ColourOf, Dot } from "./TaskList";
 import type { TaskActions } from "./useTaskActions";
 import { useWorkspace } from "./WorkspaceContext";
@@ -47,6 +47,7 @@ export function TaskDetail({ item, isGone, parts, colourOf, actions, onMoved, on
     return () => clearTimeout(timer);
   }, [isGone]);
   const task = { ...item.task, ...edits.task };
+  const status = edits.status ?? item.status;
 
   return (
     <aside className="task-detail" aria-label="Task" onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && (e.stopPropagation(), onClose())} onBlur={() => Object.keys(draft.getEdits()).length > 0 && void draft.save()}>
@@ -80,7 +81,7 @@ export function TaskDetail({ item, isGone, parts, colourOf, actions, onMoved, on
       <TaskFields
         item={item}
         task={task}
-        status={edits.status ?? item.status}
+        status={status}
         list={item.list ?? HERE}
         onTask={(t) => draft.change({ task: t }, "due" in t || "time" in t ? "later" : "now")}
         onStatus={(s) => draft.change({ status: s }, "now")}
@@ -141,9 +142,7 @@ export function TaskDetail({ item, isGone, parts, colourOf, actions, onMoved, on
         </button>
       )}
       <footer>
-        <button onClick={() => void draft.save().then(() => actions.tick(item))}>
-          {item.done ? <RotateCcw size={16} /> : <CircleCheck size={16} />} {item.done ? "Open again" : "Mark complete"}
-        </button>
+        <DoneButton status={status} onStatus={(s) => draft.change({ status: s }, "now")} />
         <span />
         <button className="clickable-icon" aria-label="Delete this task" title="Delete" onClick={() => void deleteTask(ws, item, (work) => actions.run(item, work))}>
           <Trash2 size={18} />

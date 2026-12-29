@@ -10,7 +10,7 @@ import { addressOf, takeWanted } from "@/lib/opened";
 import { type PushState, sendTest, startPush, turnOff, turnOn, usePushState } from "@/lib/push";
 import { remindersOf } from "@/lib/tasks/reminders";
 import { allTasks, type TaskItem } from "@/lib/tasks/vault";
-import { useVaultSnapshot } from "./hooks";
+import { useTasksFolder, useVaultSnapshot } from "./hooks";
 import { useTemplateFolder } from "./TemplateDialogs";
 import { Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
@@ -23,6 +23,7 @@ export function ReminderKeeper() {
   const { vault, email } = ws;
   const snapshot = useVaultSnapshot(vault);
   const templates = useTemplateFolder(vault);
+  const folder = useTasksFolder(vault);
   const sent = useRef<string | null>(null);
   const latest = useRef(ws);
   useEffect(() => {
@@ -43,7 +44,7 @@ export function ReminderKeeper() {
       );
     }, WAIT_MS);
     return () => clearTimeout(timer);
-  }, [vault, templates, snapshot]);
+  }, [vault, templates, folder, snapshot]);
 
   useEffect(() => startPush(email), [email]);
 

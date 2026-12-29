@@ -13,7 +13,7 @@ import { setTasksLook, type TasksKind, useTasksLook } from "@/lib/tasks/look";
 import { DONE, follow, type Group as TaskGroup, groupsAt, placeIn, placesOf, presetOf, tasksAt } from "@/lib/tasks/places";
 import { allTasks, idOf, listNames, partsOf, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
-import { useVaultSnapshot } from "./hooks";
+import { useTasksFolder, useVaultSnapshot } from "./hooks";
 import { ReminderHint } from "./Reminders";
 import { TaskAdd } from "./TaskAdd";
 import { TaskBoard } from "./TaskBoard";
@@ -63,8 +63,9 @@ export function TasksView() {
   const actions = useTaskActions(hasDetail ? (item) => setChosen((c) => ({ item, nr: (c?.nr ?? 0) + 1 })) : undefined);
 
   const templates = useTemplateFolder(vault);
+  const folder = useTasksFolder(vault);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
-  const [items, lists] = useMemo(() => [allTasks(vault, templates), listNames(vault)], [vault, templates, snapshot]);
+  const [items, lists] = useMemo(() => [allTasks(vault, templates), listNames(vault)], [vault, templates, folder, snapshot]);
   const places = useMemo(() => placesOf(items, lists), [items, lists]);
   const place = placeIn(places, wantedPlace);
   const setPlace = (id: string) => setTasksLook({ place: id });

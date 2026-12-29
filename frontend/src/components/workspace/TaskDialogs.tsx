@@ -13,6 +13,7 @@ import { changeTask, finishedOn, isWhole, makeNote, moveToList, readDetails, rem
 import { stem } from "@/lib/vault/paths";
 import { TASKS_TAB } from "@/lib/viewTab";
 import { TaskAdd } from "./TaskAdd";
+import { TaskKeeper } from "./TaskSettings";
 import { HERE, TaskFields } from "./TaskFields";
 import { Modal } from "./ui";
 import { useKeyHint } from "./useShortcuts";
@@ -41,12 +42,17 @@ export function TasksRibbonButton() {
 export function TaskDialogs() {
   const request = dialog.use();
   const on = useFeature("tasks");
-  if (!request || !on) return null;
-  if (request.kind === "edit") return <EditTask item={request.item} />;
+  if (!on) return null;
   return (
-    <Modal title="New task" onClose={close}>
-      <TaskAdd preset={request.preset} autoFocus onAdded={close} />
-    </Modal>
+    <>
+      <TaskKeeper />
+      {request?.kind === "edit" && <EditTask item={request.item} />}
+      {request?.kind === "add" && (
+        <Modal title="New task" onClose={close}>
+          <TaskAdd preset={request.preset} autoFocus onAdded={close} />
+        </Modal>
+      )}
+    </>
   );
 }
 

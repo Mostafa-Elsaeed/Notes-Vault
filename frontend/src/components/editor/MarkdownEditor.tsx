@@ -17,6 +17,7 @@ import { livePreview } from "./livePreview";
 import { placeholders } from "./placeholders";
 import { type TableOptions, tableEditing } from "./tables";
 import { taskDays } from "./taskDay";
+import { startIn, taskHead } from "./taskHead";
 import { templateCompletion } from "./templateCompletion";
 import type { Template } from "@/lib/templates";
 
@@ -136,13 +137,14 @@ export function MarkdownEditor(props: Props) {
     view.current?.dispatch({
       effects: previewMode.current.reconfigure(props.livePreview ? livePreviewExtension() : []),
     });
-  }, [props.livePreview, hasTables]);
+  }, [props.livePreview, hasTables, props.canBeTask]);
 
   function livePreviewExtension() {
     const openLink = (l: string, n: boolean) => latest.current.openLink(l, n);
     const preview = livePreview({ openLink, isResolved: (l) => latest.current.isResolved(l) });
-    if (!latest.current.tables) return preview;
-    return [preview, tableEditing({ openLink, render: (text) => latest.current.tables?.render(text) ?? "", showMenu: (...menu) => latest.current.tables?.showMenu(...menu) })];
+    const head = latest.current.canBeTask ? taskHead : [];
+    if (!latest.current.tables) return [preview, head];
+    return [preview, head, tableEditing({ openLink, render: (text) => latest.current.tables?.render(text) ?? "", showMenu: (...menu) => latest.current.tables?.showMenu(...menu) })];
   }
 
   function wikilinkCompletion(context: CompletionContext) {
@@ -178,6 +180,7 @@ export function MarkdownEditor(props: Props) {
   function createState(doc: string) {
     return EditorState.create({
       doc,
+      selection: { anchor: latest.current.livePreview && latest.current.canBeTask ? startIn(doc) : 0 },
       extensions: [
         history(),
         drawSelection(),
