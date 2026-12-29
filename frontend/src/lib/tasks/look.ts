@@ -7,10 +7,12 @@ export type TasksKind = "list" | "board" | "calendar";
 interface Look {
   kind: TasksKind;
   by: BoardBy;
+  /** New tasks are notes of their own, and not lines of a list. */
+  asNote: boolean;
 }
 
 const KEY = "notesvault.tasks";
-const FIRST: Look = { kind: "list", by: "status" };
+const FIRST: Look = { kind: "list", by: "status", asNote: true };
 
 function read(): Look {
   try {

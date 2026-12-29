@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseMetadata } from "@/lib/vault/metadata";
 import { type BoardBy, columnsOf, moveToColumn } from "./board";
-import { addToList, allTasks, groupTasks, listNames, moveToList, setStatus, wholeTasks } from "./vault";
+import { addAsNote, addToList, allTasks, changeTask, groupTasks, isWhole, listNames, makeNote, moveToList, readDetails, removeTask, setStatus, wholeTasks, writeDetails } from "./vault";
 
 function vaultOf(notes: Record<string, string>, locked = "") {
   const metas = new Map<string, [string, ReturnType<typeof parseMetadata>]>();
@@ -13,6 +13,14 @@ function vaultOf(notes: Record<string, string>, locked = "") {
     },
     cachedRead: (path: string) => notes[path],
     lockOf: (path: string) => (locked && path.startsWith(locked) ? locked : null),
+    getEntry: () => ({ mtime: new Date(2026, 11, 28).getTime() }),
+    getAvailablePath: (folder: string, name: string) => [`${folder}/${name}.md`, `${folder}/${name} 1.md`].find((p) => !(p in notes)),
+    linkText: (path: string) => path.split("/").at(-1)!.slice(0, -3),
+    delete: async (path: string) => void delete notes[path],
+    rename: async (from: string, to: string) => {
+      notes[to] = notes[from];
+      delete notes[from];
+    },
     exists: (path: string) => path in notes,
     refresh: async (path: string) => notes[path],
     modify: async (path: string, text: string) => void (notes[path] = text),
@@ -76,6 +84,60 @@ describe("changing a task", () => {
     const where = vaultOf(notes);
     await moveToList(where, allTasks((where as { vault: never }).vault)[1], "Work");
     expect(notes).toEqual({ "a.md": "- [ ] top\n\n  - [ ] two\ntext", "Tasks/Work.md": "- [ ] one\n  - part\n" });
+  });
+});
+
+describe("a task that is a note of its own", () => {
+  const start = (notes: Record<string, string>) => {
+    const where = vaultOf(notes);
+    return { notes, where, items: () => allTasks((where as { vault: never }).vault) };
+  };
+
+  it("is in the inbox, or in the list of its folder, and its boxes are its parts", () => {
+    const { items, where } = start({ "Tasks/Call Omar.md": "high priority, tomorrow at 5pm #work\n\nAbout:\n- [x] one\n", "Tasks/Clients/Offer.md": "Doing", "Tasks/Home.md": "- [ ] Clean", "Other.md": "high priority" });
+    const [call, part, offer, clean, ...rest] = items();
+    expect(call).toMatchObject({ title: "Call Omar", list: "Inbox", tags: ["work"], task: { due: "2026-12-29", time: "17:00", priority: "high" } });
+    expect(offer).toMatchObject({ title: "Offer", list: "Clients", status: "doing" });
+    expect(clean).toMatchObject({ title: "Clean", list: "Home" });
+    expect(rest).toEqual([]);
+    expect(wholeTasks(items()).parts.get("Tasks/Call Omar.md\n-1")).toEqual([part]);
+    expect(listNames((where as { vault: never }).vault)).toEqual(["Inbox", "Clients", "Home"]);
+  });
+
+  it("is made, changed, renamed, moved and deleted", async () => {
+    const { notes, where, items } = start({});
+    await addAsNote(where, "Inbox", { body: "Call Omar #work", due: "2026-12-30", time: null, priority: null, finished: null }, "Number: 5");
+    expect(notes).toEqual({ "Tasks/Call Omar.md": "To do, due 2026-12-30 #work\n\nNumber: 5\n" });
+    await setStatus(where, items()[0], "done", new Date(2026, 11, 29));
+    expect(notes["Tasks/Call Omar.md"]).toBe("Done on 2026-12-29, due 2026-12-30 #work\n\nNumber: 5\n");
+    const path = await changeTask(where, items()[0], (t) => ({ ...t, body: "Call Lina" }));
+    expect(path).toBe("Tasks/Call Lina.md");
+    expect(notes[path]).toBe("Done on 2026-12-29, due 2026-12-30\n\nNumber: 5\n");
+    await moveToList(where, items()[0], "Work");
+    expect(Object.keys(notes)).toEqual(["Tasks/Work/Call Lina.md"]);
+    await moveToList(where, items()[0], "inbox");
+    expect(Object.keys(notes)).toEqual(["Tasks/Call Lina.md"]);
+    await removeTask(where, items()[0]);
+    expect(notes).toEqual({});
+  });
+
+  it("keeps what another device wrote in the details", async () => {
+    const { notes, where } = start({ "Tasks/A.md": "To do\n\none\n\ntwo\n" });
+    const before = await readDetails(where, "Tasks/A.md");
+    notes["Tasks/A.md"] = "Doing\n\none\n\ntwo\nthree\n";
+    await writeDetails(where, "Tasks/A.md", before, "ONE\n\ntwo");
+    expect(notes["Tasks/A.md"]).toBe("Doing\n\nONE\n\ntwo\nthree\n");
+  });
+
+  it("can be made of a line, with what is below it", async () => {
+    const { notes, where, items } = start({ "a.md": "- [ ] top\n  - [/] Call [[Omar]] ⏫ 🔁 every day ^x\n    - [ ] number\n      - deep\n  - [ ] two", "Tasks/Home.md": "- [ ] Clean\n- [ ] Cook\n" });
+    await makeNote(where, items()[1]);
+    expect(notes["a.md"]).toBe("- [ ] top\n  - [[Call Omar]] ^x\n  - [ ] two");
+    expect(notes["Tasks/Call Omar.md"]).toBe("Doing, high priority\n\nCall [[Omar]]\n\n🔁 every day\n\n- [ ] number\n  - deep\n");
+    await makeNote(where, items().find((i) => i.title === "Clean")!);
+    expect(notes["Tasks/Home.md"]).toBe("- [ ] Cook\n");
+    expect(notes["Tasks/Home/Clean.md"]).toBe("To do\n");
+    expect(items().filter(isWhole)).toHaveLength(2);
   });
 });
 

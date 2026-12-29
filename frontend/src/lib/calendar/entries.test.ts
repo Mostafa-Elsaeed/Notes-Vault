@@ -9,7 +9,8 @@ describe("the days of a vault", () => {
       getMarkdownFiles: () => Object.keys(notes).map((path) => ({ path })) as never,
       getFileCache: (path: string) => metas.get(path),
       cachedRead: (path: string) => notes[path],
-      lockOf: (path: string) => (locked && path.startsWith(locked) ? locked : null),
+      getEntry: () => undefined,
+    lockOf: (path: string) => (locked && path.startsWith(locked) ? locked : null),
     };
   };
 

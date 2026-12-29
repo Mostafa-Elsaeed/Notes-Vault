@@ -2,7 +2,7 @@
 
 // The field for a new task. A symbol brings suggestions, and what was understood is coloured in the text and shown below it.
 
-import { CalendarDays, Clock, Flag, List, Tag, X } from "lucide-react";
+import { CalendarDays, Clock, FileText, Flag, List, Tag, X } from "lucide-react";
 import { type ClipboardEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popup } from "@/components/ui/Popup";
 import { dayLabel } from "@/lib/days";
@@ -10,7 +10,8 @@ import { type Preset, PRIORITIES, STATUSES } from "@/lib/tasks/board";
 import { tagsOf } from "@/lib/tasks/format";
 import { type Mark, parseQuick, type Quick, taskLines } from "@/lib/tasks/quick";
 import { suggest, type Suggestion, type Symbol, symbolAt } from "@/lib/tasks/suggest";
-import { addToList, INBOX, listNames, taskBlock } from "@/lib/tasks/vault";
+import { setTasksLook, useTasksLook } from "@/lib/tasks/look";
+import { addAsNote, addToList, INBOX, listNames, taskBlock } from "@/lib/tasks/vault";
 import { key, validateName } from "@/lib/vault/paths";
 import { useVaultSnapshot } from "./hooks";
 import { useWorkspace } from "./WorkspaceContext";
@@ -54,6 +55,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
   const [typing, setTyping] = useState(false);
   const [skipDate, setSkipDate] = useState(false);
   const [busy, setBusy] = useState(false);
+  const { asNote } = useTasksLook();
   /** Where the cursor has to be once the field has its new text. */
   const next = useRef<number | null>(null);
 
@@ -66,7 +68,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
   /** What a task will be: written, or else from the place it is added at. */
   const resolve = (q: Quick) => ({
     list: (q.list && (lists.find((l) => key(l) === key(q.list!)) ?? q.list)) || (preset.list ?? INBOX),
-    task: { body: q.title, due: q.due ?? preset.day ?? null, time: q.time, priority: q.priority ?? preset.priority ?? null, status: preset.status },
+    task: { body: q.title, due: q.due ?? preset.day ?? null, time: q.time, priority: q.priority ?? preset.priority ?? null, finished: null, status: preset.status },
   });
   const { list, task } = resolve(quick);
   const status = STATUSES.find((s) => s.value === preset.status && s.value !== "todo");
@@ -111,7 +113,9 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
     if (problem) return ws.notice(problem);
     setBusy(true);
     try {
-      for (const name of new Set(tasks.map((t) => t.list))) {
+      const [only] = tasks;
+      if (asNote && tasks.length === 1) await addAsNote(ws, only.list, only.task);
+      else for (const name of new Set(tasks.map((t) => t.list))) {
         await addToList(ws, name, tasks.filter((t) => t.list === name).map((t) => taskBlock(t.task)).join("\n"));
       }
       setInput("");
@@ -209,6 +213,16 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
             <kbd aria-hidden="true">{symbol}</kbd> {name}
           </button>
         ))}
+        <button
+          type="button"
+          className="task-add-symbol task-add-note"
+          aria-pressed={asNote}
+          title={asNote ? "A new task is a note of its own, with room for details" : "A new task is a line of its list"}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setTasksLook({ asNote: !asNote })}
+        >
+          <FileText size={14} /> Own note
+        </button>
       </div>
     </form>
   );

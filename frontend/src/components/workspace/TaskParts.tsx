@@ -2,9 +2,9 @@
 
 // One task: as a row of a list, as a card on the board, and the marks that both have.
 
-import { Flag, ListChecks, MoreVertical } from "lucide-react";
+import { FileText, Flag, ListChecks, MoreVertical } from "lucide-react";
 import { dayLabel, isoDay } from "@/lib/days";
-import { idOf, type TaskItem } from "@/lib/tasks/vault";
+import { idOf, isWhole, type TaskItem } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { Chip } from "./TaskAdd";
 import { editTask, openTask } from "./TaskDialogs";
@@ -60,9 +60,10 @@ function TaskMarks({ item, onFilter, inOneNote, done }: Pick<TaskShown, "onFilte
           #{tag}
         </button>
       ))}
-      {!inOneNote && item.parent === null && (
-        <button className="task-from" title={`Open ${item.path}`} onClick={(e) => (e.stopPropagation(), openTask(ws, item, e.ctrlKey || e.metaKey))}>
-          {stem(item.path)}
+      {(isWhole(item) || (!inOneNote && item.parent === null)) && (
+        <button className="task-from" aria-label={`Open ${item.path}`} title={`Open ${item.path}`} onClick={(e) => (e.stopPropagation(), openTask(ws, item, e.ctrlKey || e.metaKey))}>
+          {isWhole(item) && <FileText size={14} />}
+          {!inOneNote && (isWhole(item) ? item.list : stem(item.path))}
         </button>
       )}
     </span>

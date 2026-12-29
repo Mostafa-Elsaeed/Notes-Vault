@@ -2,13 +2,13 @@
 
 // What can be done with a task that is shown, in the list, on the board and in the calendar.
 
-import { CalendarDays, CircleCheck, CircleDashed, CircleDot, FileText, Flag, Pencil, Trash2 } from "lucide-react";
+import { CalendarDays, CircleCheck, CircleDashed, CircleDot, FileText, FilePlus, Flag, Pencil, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { addDays, isoDay } from "@/lib/days";
 import { PRIORITIES, priorityOf, STATUSES } from "@/lib/tasks/board";
 import { withDue } from "@/lib/tasks/format";
 import type { Status } from "@/lib/tasks/lines";
-import { changeTask, idOf, setStatus, type TaskItem } from "@/lib/tasks/vault";
+import { changeTask, idOf, isWhole, makeNote, setStatus, type TaskItem } from "@/lib/tasks/vault";
 import { deleteTask, editTask, openTask } from "./TaskDialogs";
 import type { MenuItem } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
@@ -56,6 +56,7 @@ export function useTaskActions(): TaskActions {
       [
         { title: "Change…", icon: <Pencil size={16} />, onClick: () => editTask(item) },
         { title: "Open note", icon: <FileText size={16} />, onClick: () => openTask(ws, item) },
+        ...(isWhole(item) ? [] : [{ title: "Make it a note", icon: <FilePlus size={16} />, onClick: () => void run(item, () => makeNote(ws, item)) }]),
         { separator: true },
         ...STATUSES.filter((s) => s.value !== item.status).map(({ value, label }) => ({ title: label, icon: STATUS_ICONS[value], onClick: () => void run(item, () => setStatus(ws, item, value)) })),
         { separator: true },

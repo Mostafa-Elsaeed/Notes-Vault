@@ -2,7 +2,7 @@
 
 import type { Priority } from "./format";
 import type { Status } from "./lines";
-import { byDay, byFinish, changeTask, isList, listPath, moveToList, setStatus, type TaskItem, type Where } from "./vault";
+import { byDay, byFinish, changeTask, moveToList, setStatus, type TaskItem, type Where } from "./vault";
 import { key } from "@/lib/vault/paths";
 
 export type BoardBy = "status" | "priority" | "list";
@@ -50,9 +50,9 @@ export function columnsOf(items: TaskItem[], by: BoardBy, lists: string[]): Colu
   if (by === "priority") {
     return PRIORITIES.map(({ value, label }) => ({ id: value, name: value === "none" ? "No priority" : label, items: open.filter((i) => (i.task.priority ?? "none") === value), preset: { priority: priorityOf(value) } }));
   }
-  const others = open.filter((i) => !isList(i.path));
+  const others = open.filter((i) => i.list === null);
   return [
-    ...lists.map((name) => ({ id: name, name, items: open.filter((i) => key(i.path) === key(listPath(name))), preset: { list: name } })),
+    ...lists.map((name) => ({ id: name, name, items: open.filter((i) => i.list !== null && key(i.list) === key(name)), preset: { list: name } })),
     // No list can have this name.
     ...(others.length ? [{ id: "/", name: "Other notes", items: others, preset: null }] : []),
   ];

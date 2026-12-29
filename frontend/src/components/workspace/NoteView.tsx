@@ -8,6 +8,7 @@ import { insertTable } from "@/components/editor/tables";
 import { Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { api } from "@/lib/api";
+import { isList } from "@/lib/tasks/vault";
 import { tasksOf, toggleTask } from "@/lib/tasks/lines";
 import { isPdf } from "@/lib/cite/place";
 import { isBoard } from "@/lib/board/file";
@@ -306,6 +307,7 @@ function MarkdownLeaf({
 
   const detectCode = useFeature("codeDetection");
   const tablesOn = useFeature("tables");
+  const tasksOn = useFeature("tasks");
   useCodeColors(renderedRef, html, detectCode, pluginVersion);
 
   // Let plugins post-process the rendered note (code block processors, etc.). The rendered block is re-created
@@ -440,6 +442,7 @@ function MarkdownLeaf({
                   }))
                 }
                 detectCode={detectCode}
+                canBeTask={tasksOn && isList(path)}
                 tables={tablesOn ? { render: (text) => renderInline(text, path, vault), showMenu: ws.showMenu } : undefined}
                 toTitle={() => focusTitle(leaf.id)}
                 templates={templatesOn ? templates : []}

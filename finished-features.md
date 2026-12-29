@@ -130,7 +130,12 @@ What is still to come is in [future-features.md](future-features.md).
   write the symbols. What was understood is coloured in the text and shown below it, where a cross takes it out.
 - It understands English words, with or without `@`: today, tomorrow, friday, next friday, in 3 days, next week, 5 jan, 2027-01-05, 1/2/2027 (the day first), 17:00, 9am.
   A list with spaces is written `~"New house"`. Several lines that are pasted become several tasks.
-- New tasks go into the folder `Tasks`, where **each note is a list**: `Tasks/Inbox.md` when no other is written.
+- **A task is a note of its own**, in the folder `Tasks`, or in `Tasks/Clients` for the list *Clients*. Its name is the task, and there is room for details, which can be
+  written in the window of the task, too. Boxes in the note are parts of the task. With *Own note* below the field turned off, new tasks are lines of a list instead,
+  as in `Tasks/Inbox.md`. *Make it a note* in the menu of a line gives it a note, with what is below it; a note that is no list keeps a link in its place.
+- **The first line of such a note says the rest in plain words**: `high priority, remind me at 3 pm 1/1/2027 #work`, `Doing`, or `Done on 2026-12-29`. A note in the folder
+  is a task when every word of its first line is understood; any other note there is a list. In the editor, "tomorrow" becomes a date when the line is left.
+  Changing the task on the page writes that line anew, and leaves the rest of the note alone. Another text for the task is another name for the note.
 - Show all notes, all lists or one list, with the number of open tasks, and filter by words or a tag.
 - A task that was begun is `- [/] text`, as in many themes and plugins of Obsidian. It has a half full box on the page, in the editor and in the reading view.
 - Tasks stay plain text, in the format of Obsidian's Tasks plugin: `- [ ] Call Omar #work ⏰ 17:00 ⏫ 📅 2026-12-29`. Its other marks are kept. The time is an

@@ -1,7 +1,7 @@
 // What the notes of a vault have on which day: dates in their properties, and tasks with a date.
 
 import { dayOf } from "@/lib/properties";
-import { type TaskItem, tasksIn } from "@/lib/tasks/vault";
+import { isWhole, type TaskItem, tasksIn } from "@/lib/tasks/vault";
 import type { CachedMetadata } from "@/lib/vault/metadata";
 import { isSameOrInside, stem } from "@/lib/vault/paths";
 import type { VaultStore } from "@/lib/vault/VaultStore";
@@ -35,7 +35,7 @@ export function datesOf(meta: CachedMetadata): Map<string, string> {
 function entriesIn(path: string, meta: CachedMetadata, items: TaskItem[]): Dated[] {
   const title = stem(path);
   const found = [...datesOf(meta)].map(([day, from]): Dated => [day, { kind: "note", path, title, from }]);
-  const tasks = items.flatMap(({ task, title: name, done, index }): Dated[] => (task.due ? [[task.due, { kind: "task", path, title: name, from: title, done, task: index }]] : []));
+  const tasks = items.flatMap((item): Dated[] => (item.task.due ? [[item.task.due, { kind: "task", path, title: item.title, from: isWhole(item) ? item.list! : title, done: item.done, task: isWhole(item) ? undefined : item.index }]] : []));
   return [...found, ...tasks];
 }
 
@@ -43,7 +43,7 @@ function entriesIn(path: string, meta: CachedMetadata, items: TaskItem[]): Dated
 const known = new WeakMap<CachedMetadata, { path: string; entries: Dated[] }>();
 
 /** By day. Locked folders are left out, as in the list of tags, and so is the folder with templates. */
-export function entriesByDay(vault: Pick<VaultStore, "getMarkdownFiles" | "lockOf" | "getFileCache" | "cachedRead">, templates: string | null = null): Map<string, Entry[]> {
+export function entriesByDay(vault: Pick<VaultStore, "getMarkdownFiles" | "lockOf" | "getFileCache" | "cachedRead" | "getEntry">, templates: string | null = null): Map<string, Entry[]> {
   const days = new Map<string, Entry[]>();
   for (const { path } of vault.getMarkdownFiles()) {
     const meta = vault.getFileCache(path);
