@@ -15,6 +15,7 @@ import { codeFence } from "./codeFence";
 import { codeDetection } from "./codeFormat";
 import { livePreview } from "./livePreview";
 import { placeholders } from "./placeholders";
+import { type TableOptions, tableEditing } from "./tables";
 import { templateCompletion } from "./templateCompletion";
 import type { Template } from "@/lib/templates";
 
@@ -36,6 +37,8 @@ interface Props {
   /** Those that can be inserted with "#", and the text of one, filled in. */
   templates: Template[];
   readTemplate: (path: string) => Promise<string>;
+  /** Shows tables as tables; without it they are text. */
+  tables?: Omit<TableOptions, "openLink">;
   uploadFiles: (files: File[]) => Promise<string[]>;
   /** Recognise pasted code and the language of code blocks. */
   detectCode?: boolean;
@@ -61,6 +64,7 @@ function pluginExtensionsSafe(source: ExtensionSource): Extension[] {
 
 export function MarkdownEditor(props: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const hasTables = !!props.tables;
   const view = useRef<EditorView | null>(null);
   const latest = useRef(props);
   const previewMode = useRef(new Compartment());
@@ -129,13 +133,13 @@ export function MarkdownEditor(props: Props) {
     view.current?.dispatch({
       effects: previewMode.current.reconfigure(props.livePreview ? livePreviewExtension() : []),
     });
-  }, [props.livePreview]);
+  }, [props.livePreview, hasTables]);
 
   function livePreviewExtension() {
-    return livePreview({
-      openLink: (l, n) => latest.current.openLink(l, n),
-      isResolved: (l) => latest.current.isResolved(l),
-    });
+    const openLink = (l: string, n: boolean) => latest.current.openLink(l, n);
+    const preview = livePreview({ openLink, isResolved: (l) => latest.current.isResolved(l) });
+    if (!latest.current.tables) return preview;
+    return [preview, tableEditing({ openLink, render: (text) => latest.current.tables?.render(text) ?? "", showMenu: (...menu) => latest.current.tables?.showMenu(...menu) })];
   }
 
   function wikilinkCompletion(context: CompletionContext) {

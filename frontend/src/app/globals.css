@@ -1065,6 +1065,86 @@ kbd {
   border-left: 2px solid var(--interactive-accent);
   padding-left: 16px !important;
 }
+/* Beside and below the table is room for its buttons. */
+.cm-table {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 26px 26px 0;
+}
+.cm-table-scroll {
+  overflow-x: auto;
+}
+.cm-table table {
+  min-width: min(100%, 260px);
+  border-collapse: collapse;
+}
+.cm-table :is(th, td) {
+  min-width: 64px;
+  height: 34px;
+  padding: 5px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: start;
+  border: 1px solid var(--background-modifier-border);
+  outline: none;
+  cursor: text;
+}
+.cm-table th {
+  font-weight: 600;
+  background: var(--background-secondary);
+}
+.cm-table :is(th, td):focus {
+  box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+.cm-table a {
+  color: var(--text-accent);
+  cursor: pointer;
+}
+.cm-table img {
+  max-width: 200px;
+}
+.cm-table > button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1;
+  background: var(--background-secondary);
+  border: 0;
+  border-radius: 5px;
+  box-shadow: none;
+  opacity: 0;
+  cursor: pointer;
+}
+.cm-table:is(:hover, :focus-within) > button {
+  opacity: 1;
+}
+.cm-table > button:hover {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+.cm-table > [data-action="menu"] {
+  top: 6px;
+  right: 2px;
+  width: 20px;
+  height: 30px;
+}
+.cm-table > [data-action="column"] {
+  top: 40px;
+  right: 2px;
+  bottom: 26px;
+  width: 20px;
+  height: auto;
+}
+.cm-table > [data-action="row"] {
+  right: 26px;
+  bottom: 2px;
+  left: 0;
+  height: 20px;
+}
 .cm-line.cm-callout {
   padding-right: 16px !important;
   background: rgba(var(--callout-color), 0.1);
@@ -1311,6 +1391,9 @@ li[data-task="/"] > .task-list-item-checkbox {
 .markdown-rendered td {
   border: 1px solid var(--background-modifier-border);
   padding: 4px 10px;
+}
+.markdown-rendered th {
+  background: var(--background-secondary);
 }
 .markdown-rendered ul,
 .markdown-rendered ol {

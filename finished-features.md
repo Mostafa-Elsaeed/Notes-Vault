@@ -138,6 +138,16 @@ What is still to come is in [future-features.md](future-features.md).
 - When another device changed the note, the task is looked for again, and nothing else is overwritten.
 - Notes in locked folders are left out.
 
+## Tables while writing
+
+- Markdown tables are **real tables in the editor**. Write in the cells; the note keeps the Markdown, and only the cell that was changed is changed there.
+- **New table:** Alt+G, *Insert table* in the menu of a note, or paste cells copied from a spreadsheet.
+- **Keys:** Tab and Shift+Tab go through the cells, and Tab in the last one adds a row. Enter goes down; in an empty last row it ends the table. Shift+Enter is a new line
+  in the cell. The arrow keys go through the cells, into the table and out of it. Escape leaves it. Undo works for cells, too.
+- The buttons beside and below a table add a column and a row. Its menu (the dots, or a right click on a cell) adds, moves and deletes rows and columns, sorts, and aligns.
+- Bold, links, tags and pictures in cells look as in the rest of the note, and show their Markdown while the cell is written in.
+- *Edit as text* shows the Markdown of the table. So does a search that finds something in it. Tables in lists and quotes stay text in the editor.
+
 ## Templates
 
 - **The Templates page** (button in the left bar, or Alt+Shift+M) shows every template as a small picture of the note it makes. Each has a colour and an icon. Add one of eight examples with one tap
