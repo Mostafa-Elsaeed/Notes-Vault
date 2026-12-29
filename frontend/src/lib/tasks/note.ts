@@ -21,6 +21,7 @@ export interface Head {
   remind: string | null;
   repeat: string | null;
   finished: string | null;
+  spent?: string;
   /** As it is written there; the folder of the note decides. Null in a line that is only words. */
   list: string | null;
   tags: string[];
@@ -40,7 +41,7 @@ const REMIND = /\bremind(?:er)?\b/i;
 /** Words that say nothing by themselves. */
 const SMALL_WORDS = /\b(?:remind(?:er)?|repeats?|me|with|of|about|it|this|at|on|by|for|due|date|day|time|status|task|is|and|the|a|to|please)\b/gi;
 /** "@Date:" while nothing is behind it yet. */
-const OPEN = /(?<![^\s,])[!%@^~](?:Priority|Status|Date|Day|Time|Reminder|Remind|Repeat|Done|List):(?=\s*(?:,|$|\s[!%@^~#]))/gi;
+const OPEN = /(?<![^\s,])[!%@^~](?:Priority|Status|Date|Day|Time|Reminder|Remind|Repeat|Done|Spent|List):(?=\s*(?:,|$|\s[!%@^~#]))/gi;
 const LONGEST = 400;
 
 interface Understood extends Head {
@@ -51,7 +52,7 @@ interface Understood extends Head {
 /** Null unless every word of the line is understood: then it is a sentence of a note, and not about a task. */
 function understand(line: string, now: Date): Understood | null {
   if (!line.trim() || line.length > LONGEST || /^\s*(?:#{1,6}\s|>|[-*+]\s*\[)/.test(line)) return null;
-  const { values, rest: words } = takeFields(line, ["priority", "status", "day", "time", "remind", "repeat", "done", "list"]);
+  const { values, rest: words } = takeFields(line, ["priority", "status", "day", "time", "remind", "repeat", "done", "spent", "list"]);
   const isNamed = Object.keys(values).length > 0;
   let rest = words.replace(/^\s*[-*+]\s+/, "").replace(TAG, " ");
   if (isNamed) rest = rest.replace(OPEN, " ");
@@ -77,7 +78,7 @@ function understand(line: string, now: Date): Understood | null {
   if (!isSure && !quick.due) return null;
   const status = (values.status as Status | undefined) ?? quick.status ?? (done ? "done" : doing ? "doing" : "todo");
   const priority = (values.priority as Priority | undefined) ?? (level ? level[1] : quick.priority);
-  return { status, due: quick.due, time: quick.time, priority, remind, repeat: quick.repeat, finished: values.done ?? done?.[1] ?? null, list: values.list ?? quick.list, tags: tagsOf(line), isSure };
+  return { status, due: quick.due, time: quick.time, priority, remind, repeat: quick.repeat, finished: values.done ?? done?.[1] ?? null, ...(values.spent && { spent: values.spent }), list: values.list ?? quick.list, tags: tagsOf(line), isSure };
 }
 
 interface Parts {
@@ -113,15 +114,15 @@ export function headOf(source: string, now: Date): (Head & { line: string }) | n
   const found = understand(line, now);
   // A list can begin with a day.
   if (!found || (!found.isSure && tasksOf(after).length)) return null;
-  const { status, due, time, priority, remind, repeat, finished, list, tags } = found;
-  return { status, due, time, priority, remind, repeat, finished, list, tags, line };
+  const { status, due, time, priority, remind, repeat, finished, spent, list, tags } = found;
+  return { status, due, time, priority, remind, repeat, finished, ...(spent && { spent }), list, tags, line };
 }
 
-export const writeHead = ({ status, due, time, priority, remind, repeat, finished, list, tags }: Head): string =>
-  [writeFields({ status, day: due, time, priority, remind, repeat, done: finished, list }), ...tags.map((t) => `#${t}`)].join(" ");
+export const writeHead = ({ status, due, time, priority, remind, repeat, finished, spent, list, tags }: Head): string =>
+  [writeFields({ status, day: due, time, priority, remind, repeat, done: finished, spent, list }), ...tags.map((t) => `#${t}`)].join(" ");
 
 /** The task that a note with this name is. */
-export const taskOf = (name: string, { due, time, priority, remind, repeat, finished, tags }: Omit<Head, "list">): Task => ({
+export const taskOf = (name: string, { due, time, priority, remind, repeat, finished, spent, tags }: Omit<Head, "list">): Task => ({
   body: [name, ...tags.map((t) => `#${t}`)].join(" "),
   due,
   time,
@@ -129,6 +130,7 @@ export const taskOf = (name: string, { due, time, priority, remind, repeat, fini
   remind,
   repeat,
   finished,
+  ...(spent && { spent }),
   inText: false,
   other: [],
   block: null,
@@ -143,6 +145,7 @@ export const headFor = (task: Pick<Task, "body" | "due" | "time" | "priority"> &
   remind: task.due && !(task.time && task.remind === AT_ITS_TIME) ? (task.remind ?? null) : null,
   repeat: task.repeat ?? null,
   finished: status === "done" ? (task.finished ?? null) : null,
+  ...(task.spent && { spent: task.spent }),
   list,
   tags: tagsOf(task.body),
 });

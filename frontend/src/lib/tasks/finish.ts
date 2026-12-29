@@ -34,7 +34,8 @@ export function changeTaskLine(source: string, index: number, change: (task: Tas
   const task = change(parseTask(was.text));
   const next = status ?? was.status;
   if (!comesBack(task, was.status, next)) return changeLine(source, index, () => ({ status: next, text: writeTask(task) }));
-  const block = openParts(changeLine(cutTask(source, index)!.block, 0, () => ({ status: "todo", text: writeTask(again(task)) }))!);
+  // The time was spent on the one that is done.
+  const block = openParts(changeLine(cutTask(source, index)!.block, 0, () => ({ status: "todo", text: writeTask({ ...again(task), spent: undefined }) }))!);
   // The one that is done does not come back a second time, and links lead to the one that is open.
   const lines = changeLine(source, index, () => ({ status: "done", text: writeTask({ ...task, repeat: null, block: null }) }))!.split("\n");
   const space = /^\s*/.exec(lines[was.line])![0];

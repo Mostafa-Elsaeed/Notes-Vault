@@ -36,7 +36,8 @@ export function reminderTime({ due, time, remind }: Pick<Task, "due" | "time" | 
   return Number.isNaN(at.getTime()) ? null : before(at, remind ?? AT_ITS_TIME);
 }
 
-export function remindersOf(items: TaskItem[], now = new Date()): ReminderItem[] {
+/** @param more Others than those of tasks. */
+export function remindersOf(items: TaskItem[], now = new Date(), more: ReminderItem[] = []): ReminderItem[] {
   return items
     .filter((item) => !item.done)
     .flatMap((item) =>
@@ -45,6 +46,7 @@ export function remindersOf(items: TaskItem[], now = new Date()): ReminderItem[]
         return at && at > now.getTime() - LATE_MS ? [{ at, title: item.title, path: item.path }] : [];
       }),
     )
+    .concat(more)
     .sort((a, b) => a.at - b.at)
     .slice(0, MOST);
 }

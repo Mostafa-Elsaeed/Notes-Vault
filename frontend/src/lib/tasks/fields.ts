@@ -4,8 +4,9 @@
 import { dateOf, isoDay, pad } from "@/lib/days";
 import { EARLY, readEarly } from "./early";
 import { EVERY, readRepeat } from "./repeat";
+import { readSpent, SPENT } from "./spent";
 
-export type FieldKind = "priority" | "status" | "day" | "time" | "remind" | "repeat" | "done" | "list";
+export type FieldKind = "priority" | "status" | "day" | "time" | "remind" | "repeat" | "done" | "spent" | "list";
 
 interface Spec {
   kind: FieldKind;
@@ -52,6 +53,7 @@ const SPECS: Spec[] = [
   { kind: "remind", sign: "^", names: ["Reminder", "Remind"], value: EARLY, read: readEarly, write: (v) => v },
   { kind: "repeat", sign: "@", names: ["Repeat"], value: EVERY, read: readRepeat, write: (v) => v },
   { kind: "done", sign: "@", names: ["Done"], value: DAY, read: readDay, write: writeDay },
+  { kind: "spent", sign: "@", names: ["Spent"], value: SPENT, read: readSpent, write: (v) => v },
   { kind: "list", sign: "~", names: ["List"], value: String.raw`"[^"\n]+"|[\p{L}\p{N}_-]+`, read: (v) => v.replace(/^"|"$/g, ""), write: (v) => (/^[\p{L}\p{N}_-]+$/u.test(v) ? v : `"${v}"`) },
 ];
 const PATTERNS = SPECS.map((spec) => ({ ...spec, pattern: new RegExp(String.raw`(?<![^\s,(])${spec.sign === "^" ? "\\^" : spec.sign}(?:${spec.names.join("|")}):\s?(${spec.value})(?![\p{L}\p{N}:/])`, "giu") }));
@@ -98,15 +100,17 @@ export const writeField = (kind: FieldKind, value: string) => {
   const { sign, names, write } = specOf(kind);
   return `${sign}${names[0]}:${write(value)}`;
 };
-export const writeFields = (values: Partial<Record<FieldKind, string | null>>) => SPECS.flatMap(({ kind }) => (values[kind] ? [writeField(kind, values[kind])] : [])).join(", ");
+export const writeFields = (values: Partial<Record<FieldKind, string | null | undefined>>) => SPECS.flatMap(({ kind }) => (values[kind] ? [writeField(kind, values[kind]!)] : [])).join(", ");
 
 /** For its colour: "is-priority is-high". */
 export const fieldClass = ({ kind, value }: Pick<Field, "kind" | "value">, base = "task-field") => `${base} is-${kind}${kind === "priority" || kind === "status" ? ` is-${value}` : ""}`;
 
 /** The value as it is shown: a list without its quotes. */
 export const shownValue = ({ kind, value }: Pick<Field, "kind" | "value">) => (kind === "list" ? value : kind === "status" && value === "todo" ? "To do" : capital(specOf(kind).write(value)));
+/** What the app writes itself. */
+const OURS: FieldKind[] = ["done", "spent"];
 /** What can still be said about a task, and how that begins. */
 export const missingFields = (text: string) => {
   const there = fieldsIn(text).map((f) => f.kind);
-  return SPECS.filter(({ kind }) => kind !== "done" && !there.includes(kind)).map(({ kind, sign, names }) => ({ kind, name: names[0], start: `${sign}${names[0]}:` }));
+  return SPECS.filter(({ kind }) => !OURS.includes(kind) && !there.includes(kind)).map(({ kind, sign, names }) => ({ kind, name: names[0], start: `${sign}${names[0]}:` }));
 };

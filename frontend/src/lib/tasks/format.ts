@@ -3,7 +3,7 @@
 // ours there; the plugin takes it for a part of the text.
 
 import { EARLY_SHORT, readEarly } from "./early";
-import { type FieldKind, takeFields, writeFields } from "./fields";
+import { type FieldKind, takeFields, writeField, writeFields } from "./fields";
 import { EVERY, readRepeat } from "./repeat";
 
 export type Priority = "high" | "medium" | "low" | null;
@@ -22,6 +22,8 @@ export interface Task {
   repeat: string | null;
   /** The day it was done. */
   finished: string | null;
+  /** How long it was worked on: see spent.ts. */
+  spent?: string;
   /** Marks that the app does not use, such as a start date or a rule for repeating that it does not know. They are kept. */
   other: string[];
   /** The name for links to this line: always the last thing in it. */
@@ -54,7 +56,7 @@ const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
 const dayInText = (body: string) => BARE_DAY.exec(body.replace(ADDRESS, (a) => " ".repeat(a.length)));
 
 /** A list or a status in a line is a wish that is still to be done: see symbols.ts. */
-const IN_LINES: FieldKind[] = ["priority", "day", "time", "remind", "repeat", "done"];
+const IN_LINES: FieldKind[] = ["priority", "day", "time", "remind", "repeat", "done", "spent"];
 
 export function parseTask(text: string): Task {
   let rest = text;
@@ -88,15 +90,16 @@ export function parseTask(text: string): Task {
     finished: values.done ?? finished,
     other,
     block,
+    ...(values.spent && { spent: values.spent }),
     ...(signs && { signs }),
   };
 }
 
 export function writeTask(t: Task): string {
-  if (!t.signs) return [t.body, writeFields({ priority: t.priority, day: t.inText ? null : t.due, time: t.time, remind: t.remind, repeat: t.repeat, done: t.finished }), t.block].filter(Boolean).join(" ");
+  if (!t.signs) return [t.body, writeFields({ priority: t.priority, day: t.inText ? null : t.due, time: t.time, remind: t.remind, repeat: t.repeat, done: t.finished, spent: t.spent }), t.block].filter(Boolean).join(" ");
   // A planned day is among the others already.
   const planned = t.other.some((o) => PLANNED.exec(o)?.[1] === t.due);
-  return [t.body, t.time && `⏰ ${t.time}`, t.remind !== null && `🔔 ${t.remind}`, t.priority && SIGNS[t.priority], ...t.other, t.repeat && `🔁 ${t.repeat}`, t.due && !t.inText && !planned && `📅 ${t.due}`, t.finished && `✅ ${t.finished}`, t.block]
+  return [t.body, t.time && `⏰ ${t.time}`, t.remind !== null && `🔔 ${t.remind}`, t.priority && SIGNS[t.priority], ...t.other, t.repeat && `🔁 ${t.repeat}`, t.due && !t.inText && !planned && `📅 ${t.due}`, t.finished && `✅ ${t.finished}`, t.spent && writeField("spent", t.spent), t.block]
     .filter(Boolean)
     .join(" ");
 }

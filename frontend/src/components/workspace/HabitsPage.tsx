@@ -2,10 +2,11 @@
 
 // The habits: today with one tap, the last days, and how it went.
 
-import { Check, ChevronRight, Flame, MoreVertical, Plus, Trophy } from "lucide-react";
+import { Check, ChevronRight, Flame, MoreVertical, Plus, Timer, Trophy } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
 import { useWidth } from "@/components/ui/useWidth";
 import { addDays, dayLabel, firstWeekday, isoDay } from "@/lib/days";
+import { useFeature } from "@/lib/features";
 import { HABIT_LIST, habitDays, habitLabel, isHabit, isWaiting, lastWeeks, newHabit } from "@/lib/tasks/habits";
 import { isDayOf } from "@/lib/tasks/repeat";
 import { addAsNote, idOf, setHabitDay, type TaskItem } from "@/lib/tasks/vault";
@@ -66,6 +67,7 @@ function HabitGroup({ title, rows, actions }: { title: string; rows: Row[]; acti
 
 function Habit({ item, days, actions }: Row & { actions: TaskActions }) {
   const ws = useWorkspace();
+  const focusOn = useFeature("focus");
   const [isOpen, setOpen] = useState(false);
   const now = new Date();
   const today = isoDay(now);
@@ -117,13 +119,13 @@ function Habit({ item, days, actions }: Row & { actions: TaskActions }) {
           <MoreVertical size={16} />
         </button>
       </div>
-      {isOpen && <HabitHistory title={item.title} repeat={repeat} days={days} />}
+      {isOpen && <HabitHistory title={item.title} repeat={repeat} days={days} spent={focusOn ? item.task.spent : undefined} />}
     </li>
   );
 }
 
 /** A square for each day, with a column for each week. */
-function HabitHistory({ title, repeat, days }: { title: string; repeat: string; days: Row["days"] }) {
+function HabitHistory({ title, repeat, days, spent }: { title: string; repeat: string; days: Row["days"]; spent?: string }) {
   const [measure, width] = useWidth();
   const now = new Date();
   const today = isoDay(now);
@@ -142,6 +144,11 @@ function HabitHistory({ title, repeat, days }: { title: string; repeat: string; 
         <span>
           <Check size={14} /> {inMonth} this month, {days.done.size} in all
         </span>
+        {spent && (
+          <span>
+            <Timer size={14} /> {spent} spent
+          </span>
+        )}
       </p>
       <div ref={measure} className="habit-weeks" role="img" aria-label={`${title}: done on ${count(days.done.size, "day")}`}>
         {width > 0 &&

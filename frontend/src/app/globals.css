@@ -4621,7 +4621,7 @@ body.is-dragging-card * {
 :is(.task-field, .cm-task-symbol):is(.is-low, .is-list, .is-doing) {
   --mark: var(--color-blue);
 }
-:is(.task-field, .cm-task-symbol):is(.is-done, .is-repeat) {
+:is(.task-field, .cm-task-symbol):is(.is-done, .is-repeat, .is-spent) {
   --mark: var(--color-green);
 }
 :is(.task-field, .cm-task-symbol).is-remind {
@@ -6666,4 +6666,147 @@ body {
   .shared-folder .shared-note-content {
     padding-top: 20px;
   }
+}
+
+/* The focus timer. In the middle, where the pane of a task and its buttons are not covered. */
+.focus-panel {
+  --mark: var(--interactive-accent);
+  position: fixed;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  z-index: 44;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: min(460px, calc(100vw - 20px));
+  padding: 8px 10px;
+  background: var(--background-secondary);
+  border: 1px solid color-mix(in srgb, var(--mark) 45%, var(--background-modifier-border));
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+}
+.focus-panel:is(.is-break, .is-ended) {
+  --mark: var(--color-green);
+}
+.focus-panel.is-paused {
+  --mark: var(--text-muted);
+}
+.focus-ring {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: color-mix(in srgb, var(--mark) 75%, var(--text-normal));
+  background:
+    radial-gradient(closest-side, var(--background-secondary) calc(100% - 4px), transparent calc(100% - 3px)),
+    conic-gradient(var(--mark) calc(var(--part) * 1turn), color-mix(in srgb, var(--mark) 20%, transparent) 0);
+  border-radius: 50%;
+}
+.focus-text {
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  column-gap: 8px;
+  min-width: 0;
+  margin: 0 6px;
+}
+.focus-text b {
+  font-size: 1.25em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.focus-text > span {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+.focus-text > span:first-child {
+  grid-column: 1 / -1;
+}
+.focus-task {
+  display: block;
+  grid-column: 1 / -1;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.focus-task:enabled:hover {
+  text-decoration: underline;
+}
+.focus-panel > .clickable-icon {
+  flex: none;
+}
+.focus-more {
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+}
+.focus-panel.is-question {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  width: min(360px, calc(100vw - 20px));
+  padding: 12px 14px 14px;
+}
+.focus-panel header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.focus-panel h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1em;
+}
+.focus-panel p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.focus-choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.focus-choice > span {
+  flex: none;
+  width: 58px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.focus-choice > :is(button, input) {
+  flex: 1;
+  min-width: 0;
+  padding: 4px;
+}
+.focus-choice > button[aria-pressed="true"] {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+@media (pointer: coarse) {
+  .focus-choice > :is(button, input) {
+    min-height: 40px;
+  }
+}
+/* So that the last tasks can be scrolled out from under it. */
+body:has(.focus-panel) .tasks-page {
+  padding-bottom: 90px;
+}
+.task-detail footer > button,
+.focus-panel .mod-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
