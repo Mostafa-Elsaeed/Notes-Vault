@@ -35,11 +35,20 @@ describe("suggestions", () => {
     expect(titles("a 5pm @t")).toEqual(["Today", "Tomorrow", "Thursday", "Tuesday", "Next tuesday", "Next thursday"]);
   });
 
+  it("have only times, from the next hour on, when a time is asked for", () => {
+    const times = (text: string, at = now) => suggest(symbolAt(text, text.length)!, { quick: parseQuick(text, at), lists, tags, only: "time", now: at }).map((s) => s.title);
+    expect(times("a today @").slice(0, 2)).toEqual(["13:00", "14:00"]);
+    expect(times("a tomorrow @")).toHaveLength(16);
+    expect(times("a today @", new Date(2026, 11, 28, 23, 30))[0]).toBe("07:00");
+    expect(times("a today @6")).toEqual(["06:00", "18:00"]);
+  });
+
   it("have reminders after a ^", () => {
-    expect(titles("a 5pm ^")).toEqual(["At its time", "5 minutes before", "10 minutes before", "30 minutes before", "1 hour before", "2 hours before", "1 day before", "2 days before"]);
+    expect(titles("a 5pm ^")).toEqual(["At its time", "5 minutes before", "10 minutes before", "15 minutes before", "20 minutes before", "30 minutes before", "1 hour before", "2 hours before", "1 day before", "2 days before", "1 week before", "1 month before"]);
     expect(titles("a today ^")?.[0]).toBe("On the day");
-    expect(titles("a ^15")).toEqual(["15 minutes before", "15 hours before", "15 days before"]);
+    expect(titles("a ^15")).toEqual(["15 minutes before", "15 hours before", "15 days before", "15 weeks before", "1 year 3 months before", "15 years before"]);
     expect(titles("a ^10m")).toEqual([]);
+    expect(at("a 5pm ^1h10")).toEqual([{ kind: "remind", title: "1 hour 10 minutes before", note: "^1h10m", insert: "^1h10m" }]);
   });
 
   it("have priorities, lists and tags", () => {

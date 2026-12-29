@@ -1,15 +1,16 @@
 // Understands a task as it is typed: "Call Omar tomorrow 5pm ^10m !high #work ~Clients". A day or time can have an "@" before it.
 
 import { addDays, addMonths, isoDay, pad } from "@/lib/days";
-import { minutesOf, type Priority, TAG } from "./format";
+import { EARLY, EARLY_WORDS, readEarly } from "./early";
+import { type Priority, TAG } from "./format";
 
 export interface Quick {
   title: string;
   due: string | null;
   time: string | null;
   priority: Priority;
-  /** Minutes before: "^10m", or in words. */
-  remind: number | null;
+  /** How long before: "^10m" or "^1h10m", or in words. */
+  remind: string | null;
   /** The list after "~". */
   list: string | null;
   /** What was understood, in the order of the text. */
@@ -22,7 +23,21 @@ export interface Mark {
   to: number;
 }
 
-const REMIND = /(?:^|\s)\^(\d{1,3}) ?(m|h|d|min|minutes?|hours?|days?)?(?=\s|$)|\bremind(?: me)? (\d{1,3}) (minutes?|hours?|days?) before\b/i;
+/** "^15m", "^1h10m" or "^1y3mo2d", or in words: "remind me 1 hour and 10 minutes before". */
+const REMIND = new RegExp(String.raw`(?:^|\s)\^(${EARLY})(?=\s|$)|(?:,\s*|\band )?\bremind(?: me)? (${EARLY_WORDS}) (?:before|earlier)\b`, "i");
+/** As it is said: "and this is high priority". */
+const PRIORITY_WORDS = /(?:,\s*|\band )?(?:\b(?:this is|it is|with) )?\b(high|medium|low) priority\b/i;
+
+/** "in Home list", only for a list that is there: "in the guest list" can be a part of any task. */
+function listInWords(text: string, lists: string[]) {
+  for (const list of lists) {
+    // An emoji at the start of a name is not said.
+    const said = list.replace(/^[^\p{L}\p{N}]+/u, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const m = said && new RegExp(String.raw`(?:,\s*|\band )?\bin (?:the |my )?${said} list(?![\p{L}\p{N}])`, "iu").exec(text);
+    if (m) return { m, list };
+  }
+  return null;
+}
 
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -76,8 +91,11 @@ const DATES: [RegExp, (m: RegExpExecArray, now: Date) => Date | null][] = [
   [new RegExp(String.raw`\b(?:on )?${MONTH} (\d{1,2})(?:st|nd|rd|th)?\b(?!:)(?:,? (\d{4})\b)?`, "i"), (m, now) => dayOfMonth(m[2], monthOf(m[1]), m[3], now)],
 ];
 
-/** @param skipDate The user said that it is not a date. */
-export function parseQuick(input: string, now = new Date(), skipDate = false): Quick {
+/**
+ * @param skipDate The user said that it is not a date.
+ * @param lists Those that can be named without a "~".
+ */
+export function parseQuick(input: string, now = new Date(), skipDate = false, lists: string[] = []): Quick {
   // Addresses, also those of mail, are left alone. Everything stays as long as it was, so that the places are right.
   const addresses: string[] = [];
   let text = input.replace(/https?:\/\/\S+|[^\s@]+@[^\s@]+\.[^\s@]+/g, (a) => (addresses.push(a), "\0".repeat(a.length)));
@@ -90,10 +108,12 @@ export function parseQuick(input: string, now = new Date(), skipDate = false): Q
     text = text.slice(0, from) + " ".repeat(to - from) + text.slice(to);
   };
 
-  const priority = /(?:^|\s)!(high|medium|low|[123]|!{1,2})(?=\s|$)/i.exec(text);
+  const priority = /(?:^|\s)!(high|medium|low|[123]|!{1,2})(?=\s|$)/i.exec(text) ?? PRIORITY_WORDS.exec(text);
   if (priority) cut("priority", priority);
   const list = /(?:^|\s)~(?:"([^"]+)"|([\p{L}\p{N}_-]+))(?=\s|$)/u.exec(text);
   if (list) cut("list", list);
+  const said = list ? null : listInWords(text, lists);
+  if (said) cut("list", said.m);
 
   const early = REMIND.exec(text);
   if (early) cut("remind", early);
@@ -109,7 +129,7 @@ export function parseQuick(input: string, now = new Date(), skipDate = false): Q
       cut("day", m);
       break;
     }
-    const clock = /(?:\b(?:at|by) )?\b(?:(1[0-2]|0?[1-9])(?::([0-5]\d))? ?([ap])\.?m\b\.?|([01]?\d|2[0-3]):([0-5]\d)(?![:\d]))/i.exec(text);
+    const clock = /(?:\b(?:at|by|on) )?\b(?:(1[0-2]|0?[1-9])(?::([0-5]\d))? ?([ap])\.?m\b\.?|([01]?\d|2[0-3]):([0-5]\d)(?![:\d]))/i.exec(text);
     if (clock) {
       const [, hour, minutes, half, hour24, minutes24] = clock;
       const hours = hour ? (Number(hour) % 12) + (half.toLowerCase() === "p" ? 12 : 0) : Number(hour24);
@@ -125,8 +145,8 @@ export function parseQuick(input: string, now = new Date(), skipDate = false): Q
     due: due && isoDay(due),
     time,
     priority: priority ? PRIORITIES[priority[1].toLowerCase()] : null,
-    remind: early ? minutesOf(`${early[1] ?? early[3]}${(early[2] ?? early[4] ?? "m")[0].toLowerCase()}`) : null,
-    list: list ? (list[1] ?? list[2]) : null,
+    remind: early ? readEarly(early[1] ?? early[2]) : null,
+    list: list ? (list[1] ?? list[2]) : (said?.list ?? null),
     marks: marks.sort((a, b) => a.from - b.from),
   };
 }

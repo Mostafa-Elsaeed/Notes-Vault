@@ -1,33 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parseMetadata } from "@/lib/vault/metadata";
 import { type BoardBy, columnsOf, moveToColumn } from "./board";
-import { addAsNote, addToList, allTasks, changeTask, groupTasks, isWhole, listNames, makeNote, moveToList, readDetails, removeTask, setStatus, wholeTasks, writeDetails } from "./vault";
-
-function vaultOf(notes: Record<string, string>, locked = "") {
-  const metas = new Map<string, [string, ReturnType<typeof parseMetadata>]>();
-  const vault = {
-    getMarkdownFiles: () => Object.keys(notes).map((path) => ({ path })),
-    getFileCache: (path: string) => {
-      if (metas.get(path)?.[0] !== notes[path]) metas.set(path, [notes[path], parseMetadata(notes[path])]);
-      return metas.get(path)![1];
-    },
-    cachedRead: (path: string) => notes[path],
-    lockOf: (path: string) => (locked && path.startsWith(locked) ? locked : null),
-    getEntry: () => ({ mtime: new Date(2026, 11, 28).getTime() }),
-    getAvailablePath: (folder: string, name: string) => [`${folder}/${name}.md`, `${folder}/${name} 1.md`].find((p) => !(p in notes)),
-    linkText: (path: string) => path.split("/").at(-1)!.slice(0, -3),
-    delete: async (path: string) => void delete notes[path],
-    rename: async (from: string, to: string) => {
-      notes[to] = notes[from];
-      delete notes[from];
-    },
-    exists: (path: string) => path in notes,
-    refresh: async (path: string) => notes[path],
-    modify: async (path: string, text: string) => void (notes[path] = text),
-    create: async (path: string, text: string) => void (notes[path] = text),
-  };
-  return { vault: vault as never, saves: { flush: async () => {} } as never };
-}
+import { vaultOf } from "./testVault";
+import { addAsNote, addToList, allTasks, changeTask, groupTasks, isWhole, listNames, makeNote, moveToList, readDetails, removeTask, renameList, setStatus, wholeTasks, writeDetails } from "./vault";
 
 describe("the tasks of a vault", () => {
   it("are in groups by day, with their parts below them", () => {
@@ -171,4 +145,12 @@ describe("the board", () => {
     await moveToColumn(where, whole[3], board("list")[0]);
     expect(notes["Tasks/Inbox.md"]).toBe("- [ ] four 📅 2026-12-30\n");
   });
+});
+
+it("renames a list with its note and its folder", async () => {
+  const notes: Record<string, string> = { "Tasks/Work.md": "- [ ] a\n", "Tasks/Home.md": "- [ ] b\n" };
+  const where = vaultOf(notes);
+  await expect(renameList(where, "Work", "Home")).rejects.toThrow("already");
+  await renameList(where, "Work", "💼 Work");
+  expect(Object.keys(notes)).toEqual(["Tasks/Home.md", "Tasks/💼 Work.md"]);
 });

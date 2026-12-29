@@ -2,17 +2,20 @@
 
 import { createStore } from "@/lib/store";
 import type { BoardBy } from "./board";
+import { ALL } from "./places";
 
 export type TasksKind = "list" | "board" | "calendar";
 interface Look {
   kind: TasksKind;
   by: BoardBy;
+  /** What is shown: see places.ts. */
+  place: string;
   /** New tasks are notes of their own, and not lines of a list. */
   asNote: boolean;
 }
 
 const KEY = "notesvault.tasks";
-const FIRST: Look = { kind: "list", by: "status", asNote: true };
+const FIRST: Look = { kind: "list", by: "status", place: ALL, asNote: true };
 
 function read(): Look {
   try {

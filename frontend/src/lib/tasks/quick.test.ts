@@ -37,9 +37,9 @@ describe("a task as it is typed", () => {
   });
 
   it("knows how long before to remind", () => {
-    expect(read("Call Omar tomorrow 5pm ^10m")).toMatchObject({ title: "Call Omar", time: "17:00", remind: 10 });
-    expect(read("a friday ^1d !high")).toMatchObject({ title: "a", remind: 1440, priority: "high" });
-    expect(read("a today, remind me 2 hours before")).toMatchObject({ remind: 120 });
+    expect(read("Call Omar tomorrow 5pm ^10m")).toMatchObject({ title: "Call Omar", time: "17:00", remind: "10m" });
+    expect(read("a friday ^1d !high")).toMatchObject({ title: "a", remind: "1d", priority: "high" });
+    expect(read("a today, remind me 2 hours before")).toMatchObject({ remind: "2h" });
     for (const text of ["2^10", "a ^b"]) expect(read(text)).toMatchObject({ title: text, remind: null });
   });
 
@@ -62,4 +62,29 @@ describe("a task as it is typed", () => {
 
 it("makes a task of each pasted line", () => {
   expect(taskLines("- [ ] one\r\n\n 2. two\n* three\nfour")).toEqual(["one", "two", "three", "four"]);
+});
+
+it("takes hours and minutes together for a reminder", () => {
+  const remind = (text: string) => parseQuick(text).remind;
+  expect(["^15m", "^1h10m", "^1h 10m", "^1h30", "^1d2h", "^20 min", "^5", "^1mo2d3h20m", "^1y3mo2d^10m"].map((r) => remind(`a 5pm ${r}`))).toEqual(["15m", "1h10m", "1h10m", "1h30m", "1d2h", "20m", "5m", "1mo2d3h20m", "1y3mo2d10m"]);
+  expect(remind("a 5pm, remind me 1 hour and 10 minutes before")).toBe("1h10m");
+  expect(parseQuick("a 5pm ^1h10m").title).toBe("a");
+  expect(["^1x", "^h", "x^2h"].map((r) => remind(`a 5pm ${r}`))).toEqual([null, null, null]);
+});
+
+describe("a task as it is said", () => {
+  const at = new Date(2026, 11, 28, 12, 0);
+  const lists = ["Inbox", "🏠 Home", "New house"];
+  const said = (text: string) => parseQuick(text, at, false, lists);
+
+  it("has its day, time, reminder, priority and list", () => {
+    const task = { title: "Call my wife", due: "2026-12-28", time: "18:00", remind: "20m", priority: "high", list: "🏠 Home" };
+    expect(said("Call my wife today on 6pm and remind me 20 min before and this is high priority and in home list")).toMatchObject(task);
+    expect(said("Call my wife today 6pm, remind me 20 minutes before, high priority, in the Home list")).toMatchObject(task);
+  });
+
+  it("is in a list only when there is one with that name", () => {
+    expect(said("Put Omar in the guest list")).toMatchObject({ title: "Put Omar in the guest list", list: null });
+    expect(said("Clean in new house list")).toMatchObject({ title: "Clean", list: "New house" });
+  });
 });

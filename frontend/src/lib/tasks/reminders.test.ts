@@ -10,6 +10,8 @@ describe("the time of a reminder", () => {
   it("is the time of the task, or before it", () => {
     expect(at("a ⏰ 17:00 📅 2026-12-29")).toEqual(new Date(2026, 11, 29, 17));
     expect(at("a ⏰ 17:00 🔔 10m 📅 2026-12-29")).toEqual(new Date(2026, 11, 29, 16, 50));
+    expect(at("a ⏰ 17:00 🔔 1h10m 📅 2026-12-29")).toEqual(new Date(2026, 11, 29, 15, 50));
+    expect(at("a ⏰ 17:00 🔔 1mo2d3h20m 📅 2027-03-31")).toEqual(new Date(2027, 1, 26, 13, 40));
     expect(at("a ⏰ 00:30 🔔 1h 📅 2027-01-01")).toEqual(new Date(2026, 11, 31, 23, 30));
   });
   it("is in the morning for a task without a time, when one is wanted", () => {

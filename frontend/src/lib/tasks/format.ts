@@ -1,6 +1,7 @@
 // What the text of a task says: its date, time and priority. Written as Obsidian's Tasks plugin does it, so that the same notes
 // work there: "Call Omar #work ⏰ 17:00 ⏫ 📅 2026-12-29". The time is ours; the plugin takes it for a part of the text.
 
+import { EARLY_SHORT, readEarly } from "./early";
 export type Priority = "high" | "medium" | "low" | null;
 
 export interface Task {
@@ -11,8 +12,8 @@ export interface Task {
   inText: boolean;
   time: string | null;
   priority: Priority;
-  /** How many minutes before its time, or in the morning when it has none. Null for the usual: at its time, and not at all without one. */
-  remind: number | null;
+  /** How long before its time, or in the morning when it has none. Null for the usual: at its time, and not at all without one. */
+  remind: string | null;
   /** The day it was done. */
   finished: string | null;
   /** Marks that the app does not use, such as a start date or a repetition. They are kept. */
@@ -27,8 +28,8 @@ const DUE = new RegExp(String.raw`[[(]?(?:📅|📆|🗓|\bdue::?)\uFE0F?\s*${DA
 const PLANNED = mark("⏳|⌛", DAY);
 const FINISHED = mark("✅", DAY);
 const TIME = mark("⏰", String.raw`(\d{1,2}:\d{2})(?!\d)`);
-/** Ours, too: "🔔 10m". */
-const REMIND = mark("🔔", String.raw`(\d{1,3}[mhd])(?!\w)`);
+/** Ours, too: "🔔 10m" or "🔔 1h10m". */
+const REMIND = mark("🔔", String.raw`(${EARLY_SHORT})(?!\w)`);
 const PRIORITY = /(🔺|⏫|🔼|🔽|⏬)\uFE0F?/u;
 const OTHER = new RegExp(String.raw`(?:(?:➕|🛫|⏳|⌛|❌)\uFE0F?\s*${DAY}|🔁\uFE0F?\s*[\w ,!]+|(?:🆔|⛔|🏁)\uFE0F?\s*[\w,-]+)`, "gu");
 const BARE_DAY = new RegExp(DAY, "u");
@@ -37,21 +38,6 @@ export const TAG = /(?:^|\s)#([\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*)/gu;
 
 const LEVELS: Record<string, Priority> = { "🔺": "high", "⏫": "high", "🔼": "medium", "🔽": "low", "⏬": "low" };
 const SIGNS = { high: "⏫", medium: "🔼", low: "🔽" };
-
-const MINUTES = { m: 1, h: 60, d: 1440 };
-type Unit = keyof typeof MINUTES;
-/** "10m" in minutes. */
-export const minutesOf = (text: string) => Number.parseInt(text, 10) * MINUTES[text.at(-1) as Unit];
-const inUnits = (minutes: number): [number, Unit] => {
-  const unit = minutes && minutes % MINUTES.d === 0 ? "d" : minutes && minutes % MINUTES.h === 0 ? "h" : "m";
-  return [minutes / MINUTES[unit], unit];
-};
-export const shortTime = (minutes: number) => inUnits(minutes).join("");
-/** "10 minutes before" */
-export function beforeLabel(minutes: number) {
-  const [n, unit] = inUnits(minutes);
-  return `${n} ${{ m: "minute", h: "hour", d: "day" }[unit]}${n === 1 ? "" : "s"} before`;
-}
 
 const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
 /** With addresses blanked out, so that a date inside of one does not count. */
@@ -74,13 +60,13 @@ export function parseTask(text: string): Task {
   const body = tidy(rest.replace(OTHER, " "));
   const planned = other.map((o) => PLANNED.exec(o)?.[1]).find(Boolean) ?? null;
   const inText = due || planned ? null : (dayInText(body)?.[1] ?? null);
-  return { body, due: due ?? planned ?? inText, inText: !!inText, time: time?.padStart(5, "0") ?? null, priority: sign ? LEVELS[sign] : null, remind: remind ? minutesOf(remind) : null, finished, other, block };
+  return { body, due: due ?? planned ?? inText, inText: !!inText, time: time?.padStart(5, "0") ?? null, priority: sign ? LEVELS[sign] : null, remind: remind ? readEarly(remind) : null, finished, other, block };
 }
 
 export function writeTask(t: Task): string {
   // A planned day is among the others already.
   const planned = t.other.some((o) => PLANNED.exec(o)?.[1] === t.due);
-  return [t.body, t.time && `⏰ ${t.time}`, t.remind !== null && `🔔 ${shortTime(t.remind)}`, t.priority && SIGNS[t.priority], ...t.other, t.due && !t.inText && !planned && `📅 ${t.due}`, t.finished && `✅ ${t.finished}`, t.block]
+  return [t.body, t.time && `⏰ ${t.time}`, t.remind !== null && `🔔 ${t.remind}`, t.priority && SIGNS[t.priority], ...t.other, t.due && !t.inText && !planned && `📅 ${t.due}`, t.finished && `✅ ${t.finished}`, t.block]
     .filter(Boolean)
     .join(" ");
 }

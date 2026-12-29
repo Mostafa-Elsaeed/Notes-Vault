@@ -1,7 +1,7 @@
 // What can follow a symbol in the field for a new task: "@" a day or time, "^" a reminder, "!" a priority, "~" a list, "#" a tag.
 
-import { dayLabel } from "@/lib/days";
-import { beforeLabel, minutesOf } from "./format";
+import { dayLabel, isoDay } from "@/lib/days";
+import { AT_ITS_TIME, beforeLabel, endings, readEarly } from "./early";
 import { parseQuick, type Quick } from "./quick";
 
 export const SYMBOLS = ["@", "^", "!", "~", "#"] as const;
@@ -33,12 +33,19 @@ export interface Suggestion {
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const TIMES = ["9:00", "12:00", "15:00", "18:00", "21:00"];
-export const REMINDERS = ["0m", "5m", "10m", "30m", "1h", "2h", "1d", "2d"];
+export const REMINDERS = ["0m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "1d", "2d", "1w", "1mo"];
 const PRIORITIES = [
   { word: "high", kind: "priority" as const },
   { word: "medium", kind: "priority" as const },
   { word: "low", kind: "priority" as const },
 ];
+
+/** The full hours of a day; of today only those that are still to come. */
+function hoursOf(isToday: boolean, now: Date): string[] {
+  const hours = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => `${from + i}:00`);
+  const left = isToday ? hours(now.getHours() + 1, 24) : [];
+  return left.length ? left : hours(7, 23);
+}
 
 /** Days and times, for what is typed so far. */
 function moments(query: string, now: Date): { word: string; kind: "day" | "time" }[] {
@@ -69,17 +76,25 @@ function matching<T extends { word: string }>(options: T[], query: string): T[] 
 }
 
 /** Without a time, a reminder comes in the morning. */
-export const remindLabel = (minutes: number, hasTime: boolean) => (minutes ? beforeLabel(minutes) : hasTime ? "At its time" : "On the day");
+export const remindLabel = (early: string, hasTime: boolean) => (early !== AT_ITS_TIME ? beforeLabel(early) : hasTime ? "At its time" : "On the day");
 
 const MOST = 12;
 
-export function suggest({ symbol, query }: Typed, { quick, lists, tags, now = new Date() }: { quick: Quick; lists: string[]; tags: string[]; now?: Date }): Suggestion[] {
+interface Around {
+  quick: Quick;
+  lists: string[];
+  tags: string[];
+  /** Only days or only times after an "@". */
+  only?: "day" | "time";
+  now?: Date;
+}
+
+export function suggest({ symbol, query }: Typed, { quick, lists, tags, only, now = new Date() }: Around): Suggestion[] {
   if (symbol === "!") return matching(PRIORITIES, query).map(({ word, kind }) => ({ kind, title: capital(word), insert: `!${word}` }));
   if (symbol === "^") {
-    // Any number, in each unit.
-    const typed = /^(\d{1,3})$/.exec(query.trim())?.[1];
-    const words = typed ? [...new Set([...REMINDERS.filter((r) => r.startsWith(typed)), `${typed}m`, `${typed}h`, `${typed}d`])] : REMINDERS;
-    return matching(words.map((word) => ({ word })), query).map(({ word }) => ({ kind: "remind", title: remindLabel(minutesOf(word), !!quick.time), note: `^${word}`, insert: `^${word}` }));
+    const typed = query.trim();
+    const words = [...new Set([...REMINDERS.filter((r) => r.startsWith(typed)), ...(endings(typed) ?? [])])];
+    return matching(words.map((word) => ({ word })), query).map(({ word }) => ({ kind: "remind", title: remindLabel(readEarly(word), !!quick.time), note: `^${word}`, insert: `^${word}` }));
   }
   if (symbol === "~") {
     const words = lists.map((word) => ({ word }));
@@ -88,8 +103,10 @@ export function suggest({ symbol, query }: Typed, { quick, lists, tags, now = ne
   if (symbol === "#") return matching(tags.map((word) => ({ word })), query).slice(0, MOST).map(({ word }) => ({ kind: "tag", title: word, insert: `#${word}` }));
   // A day or a time that is written already is not offered again.
   const has = (kind: string) => quick.marks.some((m) => m.kind === kind);
-  return matching(moments(query.toLowerCase(), now), query)
-    .filter((m) => !has(m.kind))
+  const today = !quick.due || quick.due === isoDay(now);
+  const options = only === "time" && !query ? hoursOf(today, now).map((word) => ({ word, kind: only })) : moments(query.toLowerCase(), now);
+  return matching(options, query)
+    .filter((m) => !has(m.kind) && (!only || m.kind === only))
     .map(({ word, kind }) => {
       const { due, time } = parseQuick(`@${word}`, now);
       const note = due ? dayLabel(due, now) : undefined;
