@@ -10,7 +10,7 @@ import { idOf, isWhole, type TaskItem } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { Chip } from "./TaskAdd";
 import { openTask } from "./TaskDialogs";
-import { type ColourOf, Dot } from "./TaskList";
+import { ListMark, type LookOf } from "./TaskList";
 import type { TaskActions } from "./useTaskActions";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -20,7 +20,7 @@ export interface TaskShown {
   onTag: (tag: string) => void;
   /** The one that is open beside the list. */
   chosen?: string;
-  colourOf: ColourOf;
+  lookOf: LookOf;
   /** All are in the same note, whose name does not have to be there each time. */
   inOneNote: boolean;
 }
@@ -47,7 +47,7 @@ function MoreButton({ item, actions }: { item: TaskItem; actions: TaskActions })
   );
 }
 
-function TaskMarks({ item, onTag, inOneNote, colourOf }: Pick<TaskShown, "onTag" | "inOneNote" | "colourOf"> & { item: TaskItem }) {
+function TaskMarks({ item, onTag, inOneNote, lookOf }: Pick<TaskShown, "onTag" | "inOneNote" | "lookOf"> & { item: TaskItem }) {
   const ws = useWorkspace();
   const { due, time, priority, remind } = item.task;
   return (
@@ -67,7 +67,7 @@ function TaskMarks({ item, onTag, inOneNote, colourOf }: Pick<TaskShown, "onTag"
       ))}
       {!inOneNote && (isWhole(item) || item.parent === null) && (
         <button className="task-from" aria-label={`Open ${item.path}`} title={`Open ${item.path}`} onClick={(e) => (e.stopPropagation(), openTask(ws, item, e.ctrlKey || e.metaKey))}>
-          {item.list === null ? <FileText size={14} /> : <Dot colour={colourOf(item.list)} />}
+          {item.list === null ? <FileText size={14} /> : <ListMark look={lookOf(item.list)} size={13} />}
           {item.list ?? stem(item.path)}
         </button>
       )}

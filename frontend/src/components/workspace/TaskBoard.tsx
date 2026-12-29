@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { useSome } from "@/components/ui/useSome";
 import { type BoardBy, type Column, columnsOf, moveToColumn, type Preset } from "@/lib/tasks/board";
 import { idOf, type TaskItem } from "@/lib/tasks/vault";
-import { Dot } from "./TaskList";
+import { Dot, ListMark } from "./TaskList";
 import { type Drag, TaskCard, type TaskShown } from "./TaskParts";
 import { useCardDrag } from "./useCardDrag";
 import { useWorkspace } from "./WorkspaceContext";
@@ -25,7 +25,7 @@ export function TaskBoard({ items, by, lists, onAdd, ...shown }: TaskShown & { i
       {columns.map((column) => (
         <section key={column.id} className="task-column" data-drop={column.preset ? column.id : undefined} aria-label={column.name}>
           <header>
-            <Dot colour={column.preset?.list ? shown.colourOf(column.preset.list) : (DOTS[column.id] ?? "none")} />
+            {column.preset?.list ? <ListMark look={shown.lookOf(column.preset.list)} /> : <Dot colour={DOTS[column.id] ?? "none"} />}
             <h2 dir="auto">{column.name}</h2>
             <span className="tree-item-flair">{column.items.length}</span>
             {column.preset && column.id !== "done" && (

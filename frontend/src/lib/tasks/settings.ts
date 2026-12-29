@@ -1,6 +1,6 @@
 // What a vault has chosen for its tasks: their folder and the colours of the lists. It is a file in the vault, so all devices follow.
 
-import { readSettings } from "@/lib/vault/edit";
+import { changeSettings, parseSettings } from "@/lib/vault/edit";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 
 export const TASK_SETTINGS = ".obsidian/quanta-lists.json";
@@ -11,17 +11,10 @@ interface Written {
   colours?: Record<string, unknown>;
 }
 
-export function parseTaskSettings(text: string): Written {
-  try {
-    const found: unknown = JSON.parse(text);
-    return found && typeof found === "object" ? found : {};
-  } catch {
-    return {};
-  }
-}
+export const parseTaskSettings = (text: string): Written => parseSettings(text);
 
 let last = { text: "{}", folder: FOLDER };
-/** The folder with the lists. It is read by {@link readSettings} first, and is "Tasks" until then. */
+/** The folder with the lists. It is read by readSettings first, and is "Tasks" until then. */
 export function tasksFolder(vault: Pick<VaultStore, "cachedRead">): string {
   const text = vault.cachedRead(TASK_SETTINGS) ?? "{}";
   if (text !== last.text) {
@@ -31,9 +24,4 @@ export function tasksFolder(vault: Pick<VaultStore, "cachedRead">): string {
   return last.folder;
 }
 
-export async function changeTaskSettings(vault: VaultStore, change: (was: Written) => Written) {
-  const text = await readSettings(vault, TASK_SETTINGS);
-  const next = JSON.stringify(change(parseTaskSettings(text)), null, 2);
-  if (!vault.exists(TASK_SETTINGS)) await vault.create(TASK_SETTINGS, next);
-  else if (next !== text) await vault.modify(TASK_SETTINGS, next);
-}
+export const changeTaskSettings = (vault: VaultStore, change: (was: Written) => Written) => changeSettings(vault, TASK_SETTINGS, (text) => change(parseTaskSettings(text)));

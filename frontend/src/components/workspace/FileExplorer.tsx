@@ -18,6 +18,7 @@ import {
   FolderOpen,
   FolderPlus,
   Pencil,
+  Shapes,
   SortAsc,
   Square,
   SquareCheck,
@@ -27,6 +28,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isIcon, NamedIcon } from "@/components/ui/icons";
 import { isBoard } from "@/lib/board/file";
 import { type FeatureId, isOn, useFeatures } from "@/lib/features";
 import { isPdf } from "@/lib/cite/place";
@@ -35,6 +37,7 @@ import { useShares } from "@/lib/shares";
 import { basename, extension, isMarkdown, isSameOrInside, isSound, key, parentOf, stem } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/vault/VaultStore";
 import { useVoiceStatus } from "@/lib/voice/jobs";
+import { FolderIconPicker, useFolderIcons } from "./FolderIcon";
 import { pluginMenuItems } from "./plugins";
 import { transcribeFile } from "./Voice";
 import { saveAsTemplate } from "./TemplateDialogs";
@@ -112,6 +115,10 @@ export function FileExplorer() {
     });
 
   const features = useFeatures();
+  const iconsOn = isOn("folderIcons", features);
+  const iconOf = useFolderIcons(vault);
+  /** The folder that gets an icon now. */
+  const [iconFor, setIconFor] = useState<string | null>(null);
   const shares = useShares(vault.id);
   const startUpload = (folder: string) => {
     uploadFolder.current = folder;
@@ -269,6 +276,7 @@ export function FileExplorer() {
         ? [
             { separator: true },
             { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(entry.path) },
+            ...(entry.kind === "folder" && !closed ? on("folderIcons", { title: "Icon…", icon: <Shapes size={16} />, onClick: () => setIconFor(entry.path) }) : []),
             ...(entry.kind === "file" ? [{ title: "Make a copy", icon: <Copy size={16} />, onClick: () => void ws.copyEntry(entry.path) }] : []),
             ...(note && !locked ? on("templates", { title: "Save as template…", icon: <LayoutTemplate size={16} />, onClick: () => void saveAsTemplate(ws, entry.path) }) : []),
             { title: "Select", icon: <SquareCheck size={16} />, onClick: () => selection.start(entry.path) },
@@ -287,6 +295,7 @@ export function FileExplorer() {
     const isLock = isFolder && vault.lockOf(entry.path) === entry.path;
     const isOpen = expanded.has(key(entry.path)) && !closed;
     const isActive = activePath !== null && key(activePath) === key(entry.path);
+    const icon = isFolder && iconsOn ? iconOf(entry.path) : undefined;
     const name = !isFolder && (isMarkdown(entry.path) || isBoard(entry.path)) ? stem(entry.path) : basename(entry.path);
     const ext = !isFolder && !isMarkdown(entry.path) ? (isBoard(entry.path) ? "board" : extension(entry.path)) : "";
 
@@ -345,6 +354,11 @@ export function FileExplorer() {
               {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             </span>
           )}
+          {isIcon(icon) && (
+            <span className="nav-folder-icon">
+              <NamedIcon name={icon} size={15} />
+            </span>
+          )}
           <span className="tree-item-inner">{name}</span>
           {isFolder && isShared(entry.path) && (
             <span className="nav-folder-lock" title="This folder is public">
@@ -358,6 +372,7 @@ export function FileExplorer() {
           )}
           {ext && <span className="nav-file-tag">{ext.toUpperCase()}</span>}
         </div>
+        {isFolder && iconFor === entry.path && <FolderIconPicker path={entry.path} icon={icon} onClose={() => setIconFor(null)} />}
         {isFolder && isOpen && <div className="tree-item-children">{node.children.map((c) => renderNode(c, depth + 1))}</div>}
       </div>
     );

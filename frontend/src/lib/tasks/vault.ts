@@ -1,6 +1,7 @@
 // The tasks of all notes in a vault, and changing them where they are. In the folder for tasks, a note is a list, or a task itself: see note.ts.
 // The file of a list also shows the tasks that are notes: see listFile.ts.
 
+import { moveIcons } from "@/lib/folderIcons";
 import { isoDay } from "@/lib/days";
 import { editNote } from "@/lib/vault/edit";
 import type { CachedMetadata } from "@/lib/vault/metadata";
@@ -18,7 +19,7 @@ export const INBOX = "Inbox";
 export const listPath = (vault: ReadingOne, name: string) => join(tasksFolder(vault), `${name}.md`);
 export const isList = (vault: ReadingOne, path: string) => isSameOrInside(path, tasksFolder(vault));
 /** A list has a file, and a folder with the tasks that are notes. */
-const folderOf = (vault: ReadingOne, list: string) => join(tasksFolder(vault), list);
+export const folderOf = (vault: ReadingOne, list: string) => join(tasksFolder(vault), list);
 /** Where the file of a list is, or will be. */
 export function listFile(vault: Pick<VaultStore, "cachedRead" | "getEntry" | "getMarkdownFiles">, list: string) {
   const wanted = listPath(vault, list);
@@ -81,11 +82,12 @@ export function allTasks(vault: Reading, templates: string | null = null): TaskI
     const meta = vault.getFileCache(path);
     return meta && vault.lockOf(path) === null && !(templates && isSameOrInside(path, templates)) ? tasksIn(vault, path, meta).filter((t) => t.text) : [];
   });
-  // A line that only shows a note is not another task.
-  const notes = new Set(all.filter(isWhole).map((t) => key(t.path)));
+  // A line that only shows a note is not another task. Just after its list got another name, it still has the old path.
+  const inList = (list: string, path: string) => `${key(list)}\n${key(stem(path))}`;
+  const notes = new Set(all.filter(isWhole).flatMap((t) => [key(t.path), inList(t.list!, t.path)]));
   return all.filter((t) => {
     const note = isWhole(t) || t.list === null ? null : linkedNote(t.text);
-    return !note || !notes.has(key(note));
+    return !note || !(notes.has(key(note)) || notes.has(inList(t.list!, note)));
   });
 }
 
@@ -313,6 +315,8 @@ export async function renameList({ vault, saves, renameTo }: Where, list: string
   await saves.flush();
   for (const [from, to] of moves) if (renameTo) await renameTo(from, to);
     else await vault.rename(from, to);
+  // A list can have an icon before it has a folder.
+  await moveIcons(vault, folderOf(vault, list), folderOf(vault, name));
 }
 
 /** Makes a note of a line, with what is below it as its details. A note that is no list keeps a link in its place. @returns The path of the new note. */

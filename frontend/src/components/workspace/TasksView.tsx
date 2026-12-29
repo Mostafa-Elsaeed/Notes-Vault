@@ -21,7 +21,7 @@ import { TaskCalendar } from "./TaskCalendar";
 import { TaskDetail } from "./TaskDetail";
 import { askForTask } from "./TaskDialogs";
 import { TaskRow, type TaskShown } from "./TaskParts";
-import { ListEditor, useListColours } from "./TaskList";
+import { ListEditor, useListLooks } from "./TaskList";
 import { placeName, placeOptions, TaskSide } from "./TaskSide";
 import { useTemplateFolder } from "./TemplateDialogs";
 import { useTaskActions } from "./useTaskActions";
@@ -84,27 +84,27 @@ export function TasksView() {
   if (chosen && shownItem && shownItem !== chosen.item) setChosen({ ...chosen, item: shownItem });
 
   const [editing, setEditing] = useState<{ list: string | null }>();
-  const colourOf = useListColours();
+  const lookOf = useListLooks();
   const editList = (list: string | null) => setEditing({ list });
   const listMenu = (name: string, at: React.MouseEvent) => {
     at.preventDefault();
     ws.showMenu(at, [{ title: "Name and icon", icon: <Pencil size={16} />, onClick: () => editList(name) }], name);
   };
 
-  const shown: TaskShown = { actions, parts, onTag: (tag) => setPlace(`#${tag}`), inOneNote: !!list, colourOf, chosen: hasDetail && shownItem ? idOf(shownItem.path, shownItem.index) : undefined };
+  const shown: TaskShown = { actions, parts, onTag: (tag) => setPlace(`#${tag}`), inOneNote: !!list, lookOf, chosen: hasDetail && shownItem ? idOf(shownItem.path, shownItem.index) : undefined };
   const preset = presetOf(place);
   const here = [...places.days, ...places.lists, ...places.tags, places.done].find((p) => p.id === place)!;
   const title = here.id.startsWith("#") ? here.name : `${here.emoji ? `${here.emoji} ` : ""}${placeName(here)}`;
   const open = here.id === DONE ? whole.length : here.open;
   const onAdd = (more: Preset) => askForTask({ ...preset, ...more });
-  const editor = editing && <ListEditor key={editing.list} list={editing.list} colourOf={colourOf} onSaved={setPlace} onClose={() => setEditing((e) => (e === editing ? undefined : e))} />;
+  const editor = editing && <ListEditor key={editing.list} list={editing.list} lookOf={lookOf} onSaved={setPlace} onClose={() => setEditing((e) => (e === editing ? undefined : e))} />;
   return (
     <div
       ref={measure}
       className={`tasks-view is-${kind}${full ? " is-full" : ""}`}
       onKeyDown={(e) => e.key === "Escape" && setFull(false)}
     >
-      {hasSide && <TaskSide places={places} place={place} colourOf={colourOf} onPlace={setPlace} editing={editing} onEdit={editList} editor={editor} onListMenu={listMenu} />}
+      {hasSide && <TaskSide places={places} place={place} lookOf={lookOf} onPlace={setPlace} editing={editing} onEdit={editList} editor={editor} onListMenu={listMenu} />}
       <div className="tasks-main" data-scroll="y">
         <header className="tasks-head">
           {hasSide ? (
@@ -113,7 +113,7 @@ export function TasksView() {
             </h1>
           ) : (
             <div className="tasks-where">
-              <Select className="tasks-show" aria-label="Show" value={place} options={placeOptions(places, colourOf)} onChange={setPlace} />
+              <Select className="tasks-show" aria-label="Show" value={place} options={placeOptions(places, lookOf)} onChange={setPlace} />
               {list && list !== INBOX && (
                 <button className="clickable-icon" aria-label={`Change ${list}`} title="Name and icon" onClick={() => editList(list)}>
                   <Pencil size={18} />
@@ -161,7 +161,7 @@ export function TasksView() {
           key={chosen.nr}
           item={chosen.item}
           parts={partsOf(items, chosen.item)}
-          colourOf={colourOf}
+          lookOf={lookOf}
           isGone={!shownItem}
           actions={actions}
           // The one before may still be saving when another one is open.

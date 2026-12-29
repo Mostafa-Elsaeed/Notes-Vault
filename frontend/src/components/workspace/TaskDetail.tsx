@@ -11,7 +11,7 @@ import { stem } from "@/lib/vault/paths";
 import { Chip } from "./TaskAdd";
 import { deleteTask, openTask } from "./TaskDialogs";
 import { DoneButton, HERE, TaskFields } from "./TaskFields";
-import { type ColourOf, Dot } from "./TaskList";
+import { ListMark, type LookOf } from "./TaskList";
 import type { TaskActions } from "./useTaskActions";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -24,13 +24,13 @@ interface TaskDetailProps {
   /** It is in no note now: deleted, or on its way to another name. */
   isGone: boolean;
   parts: TaskItem[];
-  colourOf: ColourOf;
+  lookOf: LookOf;
   actions: TaskActions;
   onMoved: (item: TaskItem | null) => void;
   onClose: () => void;
 }
 
-export function TaskDetail({ item, isGone, parts, colourOf, actions, onMoved, onClose }: TaskDetailProps) {
+export function TaskDetail({ item, isGone, parts, lookOf, actions, onMoved, onClose }: TaskDetailProps) {
   const ws = useWorkspace();
   const [draft] = useState(() => new TaskDraft(ws, item, (error) => ws.notice(error.message), onMoved));
   const edits = useSyncExternalStore(draft.subscribe, draft.getEdits, draft.getEdits);
@@ -55,7 +55,7 @@ export function TaskDetail({ item, isGone, parts, colourOf, actions, onMoved, on
     <aside className="task-detail" aria-label="Task" onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && (e.stopPropagation(), onClose())} onBlur={() => Object.keys(draft.getEdits()).length > 0 && void draft.save()}>
       <header>
         <button className="task-from" title={`Open ${item.path}`} onClick={() => openTask(ws, item)}>
-          {item.list === null ? <FileText size={14} /> : <Dot colour={colourOf(item.list)} />}
+          {item.list === null ? <FileText size={14} /> : <ListMark look={lookOf(item.list)} size={13} />}
           {item.list ?? stem(item.path)}
         </button>
         <span />

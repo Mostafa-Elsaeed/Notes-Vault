@@ -7,7 +7,7 @@ import { Fragment, type ReactNode } from "react";
 import type { Option } from "@/components/ui/Select";
 import { ALL, DONE, LISTS, type Place, type Places, TODAY, WEEK } from "@/lib/tasks/places";
 import { INBOX } from "@/lib/tasks/vault";
-import { type ColourOf, Dot } from "./TaskList";
+import { ListMark, type LookOf } from "./TaskList";
 
 const ICONS: Record<string, ReactNode> = {
   [TODAY]: <CalendarDays size={16} />,
@@ -17,21 +17,23 @@ const ICONS: Record<string, ReactNode> = {
   [INBOX]: <Inbox size={16} />,
   [DONE]: <CircleCheck size={16} />,
 };
-function iconOf({ id, emoji }: Place, colourOf: ColourOf) {
-  if (emoji) return <span className="task-place-emoji">{emoji}</span>;
-  return ICONS[id] ?? (id.startsWith("#") ? <Hash size={16} /> : <Dot colour={colourOf(id)} />);
+function iconOf({ id, emoji }: Place, lookOf: LookOf) {
+  if (ICONS[id]) return ICONS[id];
+  if (id.startsWith("#")) return <Hash size={16} />;
+  const look = lookOf(id);
+  return emoji && !look.icon ? <span className="task-place-emoji">{emoji}</span> : <ListMark look={look} />;
 }
 /** The icon of a tag is its sign. */
 export const placeName = ({ id, name }: Place) => (id.startsWith("#") ? name.slice(1) : name);
 
 /** The same places for a narrow page. */
-export const placeOptions = ({ days, lists, tags, done }: Places, colourOf: ColourOf): Option<string>[] =>
-  [...days, ...lists, ...tags, done].map((p) => ({ value: p.id, label: placeName(p), icon: iconOf(p, colourOf), hint: p.open || undefined }));
+export const placeOptions = ({ days, lists, tags, done }: Places, lookOf: LookOf): Option<string>[] =>
+  [...days, ...lists, ...tags, done].map((p) => ({ value: p.id, label: placeName(p), icon: iconOf(p, lookOf), hint: p.open || undefined }));
 
 interface TaskSideProps {
   places: Places;
   place: string;
-  colourOf: ColourOf;
+  lookOf: LookOf;
   onPlace: (id: string) => void;
   /** The list that is changed, null for a new one. */
   editing?: { list: string | null };
@@ -41,10 +43,10 @@ interface TaskSideProps {
   onListMenu: (list: string, at: React.MouseEvent) => void;
 }
 
-export function TaskSide({ places, place, colourOf, onPlace, editing, onEdit, editor, onListMenu }: TaskSideProps) {
+export function TaskSide({ places, place, lookOf, onPlace, editing, onEdit, editor, onListMenu }: TaskSideProps) {
   const button = (p: Place, onMenu?: (at: React.MouseEvent) => void) => (
     <button key={p.id} className={`task-place is-${p.id.startsWith("/") ? p.id.slice(1) : "other"}`} aria-current={p.id === place || undefined} onClick={() => onPlace(p.id)} onContextMenu={onMenu}>
-      {iconOf(p, colourOf)}
+      {iconOf(p, lookOf)}
       <span className="task-place-name" dir="auto">
         {placeName(p)}
       </span>

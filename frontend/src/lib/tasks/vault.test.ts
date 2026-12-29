@@ -222,6 +222,11 @@ describe("the file of a list", () => {
     expect(notes["Tasks/Home.md"]).toBe("Text\n\n- [ ] [[Other]]\n");
   });
 
+  it("shows a task once while its line still has the name that the list had before", () => {
+    const { items } = start({ "Tasks/Family/Call mom.md": "To do\n", "Tasks/Family.md": "- [ ] [[Tasks/Home/Call mom|Call mom]]\n- [ ] [[Tasks/Home/Other|Other]]\n" });
+    expect(items().filter((t) => t.list === "Family").map((t) => [t.title, isWhole(t)])).toEqual([["Call mom", true], ["Other", false]]);
+  });
+
   it("is in the folder that the vault has chosen", async () => {
     const { notes, where, items } = start({ ".obsidian/quanta-lists.json": '{"folder":"To do/Mine"}', "Tasks/Old.md": "high priority\n" });
     await addAsNote(where, "Inbox", task);
