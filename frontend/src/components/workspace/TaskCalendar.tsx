@@ -9,16 +9,19 @@ import { useScreen } from "@/lib/screen";
 import type { Preset } from "@/lib/tasks/board";
 import { byDay, idOf, type TaskItem } from "@/lib/tasks/vault";
 import { type Drag, TaskRow, type TaskShown } from "./TaskParts";
+import { useAddHere } from "./useAddHere";
 import { useCardDrag } from "./useCardDrag";
 
 /** So many fit on a day before it is opened. */
 const MOST = 4;
 const DOTS = 3;
 
-/** The tasks of a month on their days. Moving one to another day changes its date. */
-export function TaskCalendar({ items, onAdd, ...shown }: TaskShown & { items: TaskItem[]; onAdd: (preset: Preset) => void }) {
+/** The tasks of a month on their days. Moving one to another day changes its date.
+ *  @param preset What a new task gets on every day. */
+export function TaskCalendar({ items, preset, ...shown }: TaskShown & { items: TaskItem[]; preset: Preset }) {
   const [month, setMonth] = useState(() => new Date());
   const [chosen, setChosen] = useState(() => isoDay(new Date()));
+  const { ask, field } = useAddHere({ ...preset, day: chosen });
   const isPhone = useScreen() === "phone";
   const { actions } = shown;
   const days = Map.groupBy(items.filter((i) => i.task.due).sort((a, b) => Number(a.done) - Number(b.done) || byDay(a, b)), (i) => i.task.due!);
@@ -61,11 +64,12 @@ export function TaskCalendar({ items, onAdd, ...shown }: TaskShown & { items: Ta
         <section className="task-group" aria-label="On this day">
           <h2 className="task-day-title">
             {dateOf(chosen).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
-            <button onClick={() => onAdd({ day: chosen })}>
+            <button onClick={ask}>
               <Plus size={16} /> Add
             </button>
           </h2>
-          {here.length ? rows(here) : <p className="tasks-empty">Nothing on this day.</p>}
+          {field}
+          {here.length ? rows(here) : !field && <p className="tasks-empty">Nothing on this day.</p>}
         </section>
         {undated.length > 0 && (
           <section className="task-group" aria-label="No day">
@@ -84,7 +88,7 @@ export function TaskCalendar({ items, onAdd, ...shown }: TaskShown & { items: Ta
         <div className="task-days">
           <MonthDays shown={month}>
             {({ date, day, state }) => (
-              <Day date={date} day={day} state={state} items={days.get(day) ?? []} drag={drag} actions={actions} onAdd={() => onAdd({ day })} />
+              <Day date={date} day={day} state={state} items={days.get(day) ?? []} drag={drag} actions={actions} preset={preset} />
             )}
           </MonthDays>
         </div>
@@ -116,16 +120,18 @@ function Event({ item, drag, actions }: Moving & { item: TaskItem }) {
   );
 }
 
-function Day({ date, day, state, items, onAdd, ...moving }: Moving & { date: Date; day: string; state: string; items: TaskItem[]; onAdd: () => void }) {
+function Day({ date, day, state, items, preset, ...moving }: Moving & { date: Date; day: string; state: string; items: TaskItem[]; preset: Preset }) {
   const [open, setOpen] = useState(false);
+  const { ask, field } = useAddHere({ ...preset, day });
   // A line that says "1 more" takes as much room as that one.
   const some = open || items.length <= MOST ? items : items.slice(0, MOST - 1);
   const name = date.toLocaleDateString(undefined, { day: "numeric", month: "long" });
   return (
-    <div className={`task-day${state}`} data-drop={day} onClick={onAdd}>
+    <div className={`task-day${state}`} data-drop={day} onClick={ask}>
       <button className="task-day-number" aria-label={`New task on ${name}`} title="New task">
         {date.getDate()}
       </button>
+      {field}
       {some.map((item) => (
         <Event key={idOf(item.path, item.index)} item={item} {...moving} />
       ))}

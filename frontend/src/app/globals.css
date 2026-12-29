@@ -5727,6 +5727,59 @@ button.task-chip,
     max-width: none;
   }
 }
+/* A new task in its column or on its day. */
+.task-add-here {
+  flex: none;
+  cursor: auto;
+}
+.task-column > .task-add-here {
+  padding: 6px 8px 4px;
+}
+.task-add-here .task-add-row {
+  gap: 4px;
+}
+.task-add-here .task-add-row > button {
+  flex: none;
+  width: 34px;
+  height: 36px;
+  padding: 0;
+}
+.task-add-here .task-add-field > * {
+  height: 36px;
+  padding: 0 8px;
+  line-height: 34px;
+}
+.task-add-here .task-add-marks {
+  gap: 4px;
+  margin-top: 6px;
+}
+/* There is only room for the icons. Their names are in the hints. */
+.task-add-here .task-add-symbol {
+  position: relative;
+  padding: 0 9px;
+}
+.task-add-here .task-add-symbol > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* With a finger, smaller letters would make the browser zoom in. */
+@media (pointer: fine) {
+  .task-add-here .task-add-field > * {
+    font-size: var(--font-ui-small);
+  }
+}
+/* A day has no room for buttons: Enter adds the task, and the symbols can be typed. */
+.task-day .task-add-here :is(.task-add-marks, .task-add-row > button) {
+  display: none;
+}
+.task-day .task-add-field > * {
+  height: 30px;
+  padding: 0 6px;
+  line-height: 28px;
+}
 /* the board */
 .task-board {
   display: flex;
