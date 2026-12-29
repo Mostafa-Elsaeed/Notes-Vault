@@ -16,9 +16,8 @@ import { codeDetection } from "./codeFormat";
 import { livePreview } from "./livePreview";
 import { placeholders } from "./placeholders";
 import { type TableOptions, tableEditing } from "./tables";
-import { taskDays } from "./taskDay";
 import { symbolCompletion, type TaskSymbols, taskSymbols } from "./taskSymbols";
-import { startIn, taskHead } from "./taskHead";
+import { startIn, taskHead, taskHeadLook, type TaskNote } from "./taskHead";
 import { templateCompletion } from "./templateCompletion";
 import type { Template } from "@/lib/templates";
 
@@ -43,7 +42,7 @@ interface Props {
   /** The symbols of tasks, in the lines with a box. */
   symbols?: TaskSymbols;
   /** The note is in the folder with tasks, and can be one. */
-  canBeTask?: boolean;
+  task?: () => TaskNote;
   /** Shows tables as tables; without it they are text. */
   tables?: Omit<TableOptions, "openLink">;
   uploadFiles: (files: File[]) => Promise<string[]>;
@@ -72,6 +71,7 @@ function pluginExtensionsSafe(source: ExtensionSource): Extension[] {
 export function MarkdownEditor(props: Props) {
   const host = useRef<HTMLDivElement>(null);
   const hasTables = !!props.tables;
+  const canBeTask = !!props.task;
   const view = useRef<EditorView | null>(null);
   const latest = useRef(props);
   const previewMode = useRef(new Compartment());
@@ -140,12 +140,12 @@ export function MarkdownEditor(props: Props) {
     view.current?.dispatch({
       effects: previewMode.current.reconfigure(props.livePreview ? livePreviewExtension() : []),
     });
-  }, [props.livePreview, hasTables, props.canBeTask]);
+  }, [props.livePreview, hasTables, canBeTask]);
 
   function livePreviewExtension() {
     const openLink = (l: string, n: boolean) => latest.current.openLink(l, n);
     const preview = livePreview({ openLink, isResolved: (l) => latest.current.isResolved(l) });
-    const head = latest.current.canBeTask ? taskHead : [];
+    const head = latest.current.task ? taskHeadLook : [];
     if (!latest.current.tables) return [preview, head];
     return [preview, head, tableEditing({ openLink, render: (text) => latest.current.tables?.render(text) ?? "", showMenu: (...menu) => latest.current.tables?.showMenu(...menu) })];
   }
@@ -183,7 +183,7 @@ export function MarkdownEditor(props: Props) {
   function createState(doc: string) {
     return EditorState.create({
       doc,
-      selection: { anchor: latest.current.livePreview && latest.current.canBeTask ? startIn(doc) : 0 },
+      selection: { anchor: latest.current.task ? startIn(doc) : 0 },
       extensions: [
         history(),
         drawSelection(),
@@ -194,11 +194,11 @@ export function MarkdownEditor(props: Props) {
         EditorState.allowMultipleSelections.of(true),
         markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: true }),
         syntaxHighlighting(highlightStyle),
-        autocompletion({ override: [wikilinkCompletion, symbolCompletion(() => latest.current.symbols), templateSource], icons: false }),
+        autocompletion({ override: [wikilinkCompletion, symbolCompletion(() => latest.current.symbols, () => !!latest.current.task), templateSource], icons: false }),
         codeDetection({ on: () => latest.current.detectCode ?? false, notice: (text) => latest.current.notice?.(text) }),
         codeFence,
-        taskSymbols(() => latest.current.symbols),
-        taskDays(() => latest.current.canBeTask ?? false),
+        taskSymbols(() => latest.current.symbols, () => !!latest.current.task),
+        taskHead(() => latest.current.task?.()),
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, { key: "Shift-Tab", run: leaveToTitle }, indentWithTab]),
         placeholder("Start writing…"),
         placeholders,

@@ -115,7 +115,7 @@ What is still to come is in [future-features.md](future-features.md).
   is a sheet at the bottom. The button can be moved or hidden like the others.
 - Dots show what a day has: its daily note or a note with that date in its properties, open tasks, late tasks in red, and what is done in grey.
   Dates that only say when a note was written (`created`, `published`, `updated`) are left out.
-- A task counts for a day when its line has a date: `📅 2026-12-30`, `due:: 2026-12-30`, or just `2026-12-30` in the text.
+- A task counts for a day when its line has a date: `@Date:30/12/2026`, `📅 2026-12-30`, `due:: 2026-12-30`, or just `2026-12-30` in the text.
 - Below the month is the chosen day: open or create its **daily note**, open a note, or go to the line of a task. The daily note has the folder and
   date format from Obsidian's settings for daily notes.
 - Keyboard: arrows for days and weeks, Page Up and Page Down for months, Home and End for the week, Enter for the daily note, Escape to close.
@@ -140,17 +140,19 @@ What is still to come is in [future-features.md](future-features.md).
   Without a day it starts on the first such day. The field *Repeat* of a task does the same. A repeating task that is ticked comes back on its next day, with its subtasks
   open and its reminder on the new day; days that were missed are left out. It works wherever it is ticked: on the page, in a list, in the editor or in the reading view.
   - The note of a task stays the same note, and its properties keep the days on which it was done (`done: [2026-12-28, 2026-12-29]`).
-  - A line gets the next one above it, and stays below as done: `🔁 every week 📅 2027-01-05`, as Obsidian's Tasks plugin does it. Rules of the plugin that Quanta does not know are kept as text.
+  - A line gets the next one above it, and stays below as done, as Obsidian's Tasks plugin does it. Rules of the plugin that Quanta does not know are kept as text.
 - **Lists are files, and tasks are notes.** The folder for tasks (*Settings → Tasks*, `Tasks` at first) has a file for each list, such as `Home.md`, with a line for each task: a box and its
   title, which is a link. The folder `Home` beside it has a note for each of these tasks, with all its details. Ticking the line ticks the task, and the other way round,
   also when it is done on another device or in another editor. Other text in the file of a list stays, and a line that is deleted there comes back: the task is still there.
 - Boxes in the note of a task are its subtasks. With *Own note* below the entry field turned off, new tasks are lines of the list without a note. *Make it a note* in the menu of
   such a line gives it one, with what is below it; a note that is no list keeps a link in its place.
-- **An opened task looks like one:** its status, day, time, reminder, priority and list are fields above the text, in the editor and in the reading view, and a button marks it as done.
-- In the file, these are the first line, in plain words: `high priority, remind me at 3 pm 1/1/2027 #work`, `Doing`, or `Done on 2026-12-29`. A note in the folder is a task when
-  every word of its first line is understood; any other note there is a list. With *Live preview* off, the line can be seen and written. Another text for the task is another name for the note.
-- **The same symbols in every note:** `- [ ] Call mom @today 6pm ^20m !high ~Home #family`. They bring the same suggestions and are coloured while writing. When the line is left, they become the
-  marks of the task (`⏰ 18:00 🔔 20m ⏫ 📅 2026-12-29`). `~Home` puts the task into that list: it gets a note there, and the line stays as a box with a link, which is ticked together with it.
+- **All about a task is text in its note**, in the first line: `!Priority:High, %Status:Todo, @Date:30/12/2027, @Time:12:00pm, ^Reminder:1h30m, ~List:Home #work`.
+  Quanta shows each of these as a small label with its own colour, in the editor and in the reading view. A press on a label offers its other values, and the + after them adds what is not said yet.
+  With the cursor in a label, its text can be written. *Done* finishes the task, and another list moves the note there.
+- The line can also be written in words or short symbols, `high priority, remind me at 3 pm 1/1/2027` or `!high @tomorrow 3pm`; it gets the form above when it is left, or when the note is opened.
+  A note in the folder is a task when every word of its first line is understood; any other note there is a list. Another text for the task is another name for the note.
+- **The same symbols in every note:** `- [ ] Call mom @today 6pm ^20m !high ~Home #family`. They bring the same suggestions and are coloured while writing. When the line is left, they get their
+  names: `!Priority:High, @Date:29/12/2026, @Time:6:00pm, ^Reminder:20m`. Written like this, they are the same coloured labels in every note, also outside tasks, but not in code. `%doing` sets the box. `~Home` puts the task into that list: it gets a note there, and the line stays as a box with a link, which is ticked together with it.
   Words without a symbol stay as they are, as do lines that are no task.
 - **Settings → Symbols** shows all that can be written, for tasks and in Markdown, with what it looks like. It is only there to look things up.
 - **Places at the side:** All tasks, Today (with what is late), Next 7 days (day by day), each list, each tag, and what is done, with the number of open tasks. On a narrow
@@ -160,8 +162,8 @@ What is still to come is in [future-features.md](future-features.md).
 - A list whose name starts with an emoji has it as its icon: `🏠 Home`. The + above the lists adds one right there: its name, its colour
   and its icon are chosen in its own line, without a window. The pencil of a list, or a double click, changes them later, and its notes move along.
 - A task that was begun is `- [/] text`, as in many themes and plugins of Obsidian. It has a half full box on the page, in the editor and in the reading view.
-- Tasks stay plain text, in the format of Obsidian's Tasks plugin: `- [ ] Call Omar #work ⏰ 17:00 ⏫ 📅 2026-12-29`. Its other marks are kept. The time is an
-  addition of Quanta. A task ticked on the page gets the day it was done (`✅`).
+- Tasks stay plain text. A line with the signs of Obsidian's Tasks plugin, `- [ ] Call Omar #work ⏰ 17:00 ⏫ 📅 2026-12-29`, is understood, too, and keeps them when it is changed;
+  Obsidian's plugin does not know the labels of Quanta. A task ticked on the page gets the day it was done (`@Done:29/12/2026`, or `✅`).
 - When another device changed the note, the task is looked for again, and nothing else is overwritten.
 - Notes in locked folders are left out.
 

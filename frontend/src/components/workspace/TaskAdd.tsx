@@ -2,7 +2,7 @@
 
 // The field for a new task. A symbol brings suggestions, and what was understood is coloured in the text and shown below it.
 
-import { Bell, CalendarDays, CirclePlus, Clock, FileText, Flag, List, Repeat, Tag, X } from "lucide-react";
+import { Bell, CalendarDays, CirclePlus, Clock, FileText, CircleDot, Flag, List, Repeat, Tag, X } from "lucide-react";
 import { type ClipboardEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popup } from "@/components/ui/Popup";
 import { dayLabel } from "@/lib/days";
@@ -31,6 +31,7 @@ const ICONS: Record<Suggestion["kind"], ReactNode> = {
   remind: <Bell size={16} />,
   repeat: <Repeat size={16} />,
   priority: <Flag size={16} />,
+  status: <CircleDot size={16} />,
   list: <List size={16} />,
   tag: <Tag size={16} />,
 };
@@ -80,10 +81,10 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
   /** What a task will be: written, or else from the place it is added at. */
   const resolve = (q: Quick) => ({
     list: (q.list && (lists.find((l) => key(l) === key(q.list!)) ?? q.list)) || (preset.list ?? INBOX),
-    task: { body: withTag(q.title, preset.tag), due: q.due ?? preset.day ?? null, time: q.time, remind: q.remind, repeat: q.repeat, priority: q.priority ?? preset.priority ?? null, finished: null, status: preset.status },
+    task: { body: withTag(q.title, preset.tag), due: q.due ?? preset.day ?? null, time: q.time, remind: q.remind, repeat: q.repeat, priority: q.priority ?? preset.priority ?? null, finished: null, status: q.status ?? preset.status },
   });
   const { list, task } = resolve(quick);
-  const status = STATUSES.find((s) => s.value === preset.status && s.value !== "todo");
+  const status = STATUSES.find((s) => s.value === task.status && s.value !== "todo");
 
   useLayoutEffect(() => {
     if (next.current === null) return;

@@ -25,6 +25,17 @@ describe("a note on its public page", () => {
     expect([...el.querySelectorAll("img")].map((i) => i.getAttribute("src"))).toEqual(["/i/1", "/i/2"]);
   });
 
+  it("shows the fields of a task as labels, but not in code", () => {
+    const el = render('Meet !Priority:High, @Date:30/12/2027 in ~List:"<b>x</b>" and `!Priority:Low` or !Wow');
+    expect([...el.querySelectorAll(".task-field")].map((f) => [f.className, f.textContent])).toEqual([
+      ["task-field is-priority is-high", "PriorityHigh"],
+      ["task-field is-day", "Date30/12/2027"],
+      ["task-field is-list", "List<b>x</b>"],
+    ]);
+    expect(el.querySelector("code")?.textContent).toBe("!Priority:Low");
+    expect(el.textContent).toMatch(/or !Wow\s*$/);
+  });
+
   it("does not let visitors tick tasks", () => {
     expect(render("- [ ] todo").querySelector("input")?.disabled).toBe(true);
   });

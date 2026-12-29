@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeHead, detailsOf, headFor, headOf, hiddenHead, nameFor, noteFor, pinDay, withDetails, writeHead } from "./note";
+import { changeHead, detailsOf, headFor, headOf, hiddenDays, startOf, nameFor, noteFor, pinDay, withDetails, writeHead } from "./note";
 
 const now = new Date(2026, 11, 29, 10);
 const head = (text: string) => headOf(text, now);
@@ -31,7 +31,7 @@ describe("the first line of a task's note", () => {
           for (const remind of due ? [null, "0m", "10m", "1h10m", "1y3mo2d"] : [null]) {
           for (const repeat of due ? [null, "every 2 weeks on Monday, Friday", "every 3 days when done", "every month on the 31st"] : [null]) {
           // At its time is what it does anyway.
-          const is = { status, priority, due, time, remind, repeat, finished: status === "done" ? "2026-12-28" : null, tags: ["a", "b/c"] };
+          const is = { status, priority, due, time, remind, repeat, finished: status === "done" ? "2026-12-28" : null, list: "New house", tags: ["a", "b/c"] };
           expect(head(writeHead(is)), writeHead(is)).toEqual({ ...is, remind: time && remind === "0m" ? null : remind, line: writeHead(is) });
           }
           }
@@ -49,17 +49,24 @@ describe("the note of a task that repeats", () => {
     expect(headOf("Every day\n\n- [ ] a", now)).toBeNull();
     expect(withDetails("To do, every day", "a", now)).toBe("To do, 2026-12-29 every day\n\na\n");
   });
+  it("is understood as fields, also with a word for the day", () => {
+    const line = "!Priority:High, %Status:Todo, @Date:30/12/2027, @Time:12:00pm, ^Reminder:1h30m, ~List:Home";
+    expect(headOf(line, now)).toEqual({ status: "todo", due: "2027-12-30", time: "12:00", priority: "high", remind: "1h30m", repeat: null, finished: null, list: "Home", tags: [], line });
+    expect(headOf("!Priority:High,%Status:Todo,@Date:tomorrow", now)).toMatchObject({ due: "2026-12-30", priority: "high" });
+    expect(headOf("%Status:Doing, @Date:, ^Reminder: #a", now)).toMatchObject({ status: "doing", due: null, tags: ["a"] });
+    expect(headOf("%Status:Doing, call Omar", now)).toBeNull();
+  });
   it("does not show the days on which it was done as text", () => {
     const days = "---\ndone: [2026-12-29]\n---\n";
-    expect(hiddenHead(`${days}To do\n\nText`)).toEqual({ from: 0, to: days.length + 7 });
-    expect(hiddenHead("---\na: 1\n---\nTo do\n\nText")?.from).toBe(13);
+    expect([hiddenDays(`${days}To do\n\nText`), hiddenDays("---\na: 1\n---\nTo do\n\nText")]).toEqual([days.length, 0]);
+    expect([startOf(`${days}To do\n\nText`), startOf("Text")]).toEqual([days.length + 7, 0]);
   });
 });
 
 describe("changing the note of a task", () => {
   it("leaves the details and the properties alone", () => {
     const source = "---\na: 1\n---\n\nhigh priority 1/1/2027\n\nText\n";
-    expect(changeHead(source, "Call", now, (task) => ({ task, status: "doing" }))).toBe("---\na: 1\n---\n\nDoing, high priority, due 2027-01-01\n\nText\n");
+    expect(changeHead(source, "Call", now, (task) => ({ task, status: "doing" }))).toBe("---\na: 1\n---\n\n!Priority:High, %Status:Doing, @Date:01/01/2027\n\nText\n");
     expect(changeHead(source, "Call", now, (task, status) => ({ task, status }))).toBe(source);
     expect(changeHead("Some text", "Call", now, (task, status) => ({ task, status }))).toBeNull();
   });
@@ -74,8 +81,8 @@ describe("changing the note of a task", () => {
 describe("a new note", () => {
   const task = (body: string) => ({ body, due: null, time: null, priority: null, remind: null });
   it("has the task as its name, and keeps what does not fit in there", () => {
-    expect(noteFor(task("Call Omar #work"), "todo")).toEqual({ name: "Call Omar", text: "To do #work\n" });
-    expect(noteFor(task("Why? See [[A|this]]"), "todo", "more")).toEqual({ name: "Why See this", text: "To do\n\nWhy? See [[A|this]]\n\nmore\n" });
+    expect(noteFor(task("Call Omar #work"), "todo")).toEqual({ name: "Call Omar", text: "%Status:Todo #work\n" });
+    expect(noteFor(task("Why? See [[A|this]]"), "todo", "more")).toEqual({ name: "Why See this", text: "%Status:Todo\n\nWhy? See [[A|this]]\n\nmore\n" });
     expect(nameFor("a/b: c")).toBe("a - b - c");
     expect(nameFor("..?")).toBe("Task");
     expect(nameFor("word ".repeat(50)).length).toBeLessThanOrEqual(100);

@@ -8,8 +8,9 @@ import { insertTable } from "@/components/editor/tables";
 import { Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { api } from "@/lib/api";
-import { withoutHead } from "@/lib/tasks/note";
-import { isList, listNames, makeNote, tasksIn } from "@/lib/tasks/vault";
+import { isList, isWhole, listNames, listOfNote, makeNote, moveToList, tasksIn, writtenAt } from "@/lib/tasks/vault";
+import { tasksFolder } from "@/lib/tasks/settings";
+import type { TaskNote } from "@/components/editor/taskHead";
 import { tickLine } from "@/lib/tasks/finish";
 import { tasksOf, toggleTask } from "@/lib/tasks/lines";
 import { isPdf } from "@/lib/cite/place";
@@ -26,13 +27,12 @@ import { useSettings } from "@/lib/settings";
 import { basename, extension, isImage, isMarkdown, isSound, join, key, parentOf, stem, validateName } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/api";
 import { AiDialog, type AiSource } from "./Ai";
-import { useVaultSnapshot } from "./hooks";
+import { useTasksFolder, useVaultSnapshot } from "./hooks";
 import { BoardView } from "./BoardView";
 import { LockedView } from "./FolderLock";
 import { PageView } from "./PageView";
 import { PdfView } from "./PdfView";
 import { pluginMenuItems } from "./plugins";
-import { TaskCard, useTaskOf } from "./TaskCard";
 import { TasksView } from "./TasksView";
 import { TemplateBar, useTemplateSample } from "./TemplateBar";
 import { saveAsTemplate, useTemplates } from "./TemplateDialogs";
@@ -301,15 +301,16 @@ function MarkdownLeaf({
 
   const sample = useTemplateSample(path);
   const tasksOn = useFeature("tasks");
-  const taskItem = useTaskOf(path);
-  const isTask = tasksOn && !sample && taskItem !== null;
+  // The folder is known a moment after the note, and can be changed.
+  useTasksFolder(vault);
+  const canBeTask = tasksOn && !sample && vault.lockOf(path) === null && isList(vault, path);
   const templatesOn = useFeature("templates");
   const { templates, settings: templateFormats } = useTemplates();
   const html = useMemo(() => {
     if (leaf.mode !== "preview" || !loaded) return "";
-    return renderMarkdown(sample ? sample(loaded.content) : isTask ? withoutHead(loaded.content) : loaded.content, path, vault);
+    return renderMarkdown(sample ? sample(loaded.content) : loaded.content, path, vault);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leaf.mode, loaded, path, vault, snapshot, sample, isTask]);
+  }, [leaf.mode, loaded, path, vault, snapshot, sample]);
 
   const detectCode = useFeature("codeDetection");
   const tablesOn = useFeature("tables");
@@ -381,6 +382,21 @@ function MarkdownLeaf({
     await vault.modify(path, content, { keepRevision: true });
   };
 
+  /** What the first line of a task's note has to know. */
+  const taskNote = (): TaskNote => ({
+    name: stem(path),
+    list: listOfNote(tasksFolder(vault), path),
+    written: writtenAt(vault, path),
+    moveTo: (list) =>
+      void (async () => {
+        await saves.flush(path);
+        const meta = vault.getFileCache(path);
+        const item = meta && tasksIn(vault, path, meta).find(isWhole);
+        if (item) await moveToList(ws, item, knownList(list));
+      })().catch((error) => ws.notice((error as Error).message)),
+  });
+  const knownList = (list: string) => listNames(vault).find((l) => key(l) === key(list)) ?? list;
+
   /** "~Home" in a line: the task gets a note in that list, and the line shows it. */
   const toList = (index: number, list: string) => {
     void (async () => {
@@ -388,7 +404,7 @@ function MarkdownLeaf({
       const meta = vault.getFileCache(path);
       const item = meta && tasksIn(vault, path, meta).find((t) => t.index === index);
       if (!item) return;
-      const known = listNames(vault).find((l) => key(l) === key(list)) ?? list;
+      const known = knownList(list);
       await makeNote(ws, item, known);
       ws.notice(`Added to ${known}.`);
     })().catch((error) => ws.notice((error as Error).message));
@@ -433,7 +449,6 @@ function MarkdownLeaf({
         {leaf.mode === "source" ? (
           <div className="markdown-source-view-container">
             {inlineTitle && <InlineTitle path={path} />}
-            {isTask && <TaskCard key={path} item={taskItem} />}
             {loaded && (
               <MarkdownEditor
                 path={loaded.path}
@@ -462,7 +477,7 @@ function MarkdownLeaf({
                 }
                 detectCode={detectCode}
                 symbols={tasksOn && !sample ? { lists: () => listNames(vault), tags: () => vault.getTags().map(([tag]) => tag.replace(/^#/, "")), toList } : undefined}
-                canBeTask={tasksOn && isList(vault, path)}
+                task={canBeTask ? taskNote : undefined}
                 tables={tablesOn ? { render: (text) => renderInline(text, path, vault), showMenu: ws.showMenu } : undefined}
                 toTitle={() => focusTitle(leaf.id)}
                 templates={templatesOn ? templates : []}
@@ -488,7 +503,6 @@ function MarkdownLeaf({
           <div className="markdown-reading-view">
             <div className="markdown-preview-view markdown-rendered" ref={previewRef} onClick={onPreviewClick}>
               {inlineTitle && <div className="inline-title">{title}</div>}
-              {isTask && <TaskCard key={path} item={taskItem} />}
               <div key={pluginVersion} ref={renderedRef} dangerouslySetInnerHTML={{ __html: html }} />
             </div>
           </div>

@@ -32,8 +32,15 @@ describe("the text of a task", () => {
     expect(move("Call ⏰ 17:00 📅 2026-12-30", "2027-01-02")).toBe("Call ⏰ 17:00 📅 2027-01-02");
     expect(move("Call ⏰ 17:00 📅 2026-12-30", null)).toBe("Call");
     expect(move("Call ⏳ 2026-12-30", null)).toBe("Call");
-    expect(writeTask(withDue({ ...parseTask("Call before 2026-12-30"), body: "Call" }, "2027-01-02"))).toBe("Call 📅 2027-01-02");
-    expect(move("Call", "2027-01-02")).toBe("Call 📅 2027-01-02");
+    expect(writeTask(withDue({ ...parseTask("Call before 2026-12-30"), body: "Call" }, "2027-01-02"))).toBe("Call @Date:02/01/2027");
+    expect(move("Call", "2027-01-02")).toBe("Call @Date:02/01/2027");
+  });
+
+  it("is written with fields, and a line with signs keeps them", () => {
+    const text = "Call #a !Priority:High, @Date:30/12/2026, @Time:5:00pm, ^Reminder:10m, @Repeat:every week, @Done:29/12/2026 ^x1";
+    expect(parseTask(text)).toEqual({ body: "Call #a", due: "2026-12-30", inText: false, time: "17:00", priority: "high", remind: "10m", repeat: "every week", finished: "2026-12-29", other: [], block: "^x1" });
+    expect(writeTask(parseTask(text))).toBe(text);
+    expect(writeTask({ ...parseTask("Call 📅 2026-12-30"), priority: "low" })).toBe("Call 🔽 📅 2026-12-30");
   });
 
   it("is shown without the marks of Markdown and without tags", () => {

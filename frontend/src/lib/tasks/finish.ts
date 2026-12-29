@@ -2,8 +2,10 @@
 
 import { dayLabel, isoDay } from "@/lib/days";
 import { parseTask, type Task, withDue, writeTask } from "./format";
+import { addDoneDay } from "./doneDays";
 import { linkedNote } from "./listFile";
 import { changeLine, cutTask, type Status, tasksOf, toggleTask } from "./lines";
+import { changeHead, headOf, nameFor, withLine, writeHead } from "./note";
 import { keepDate, nextDay } from "./repeat";
 
 /** With the day it was done, or without one. */
@@ -21,7 +23,7 @@ export function again(task: Task): Task {
 export function openParts(source: string): string {
   return tasksOf(source).reduce((text, { status, text: was }, index) => {
     if (status === "todo" || linkedNote(was)) return text;
-    return changeLine(text, index, () => ({ status: "todo", text: was.replace(/\s*✅\uFE0F?\s*\d{4}-\d{2}-\d{2}/u, "") }))!;
+    return changeLine(text, index, () => ({ status: "todo", text: parseTask(was).finished ? writeTask({ ...parseTask(was), finished: null }) : was }))!;
   }, source);
 }
 
@@ -49,4 +51,45 @@ export function backAgain({ task, status }: { task: Task; status: Status }, to: 
 export function tickLine(source: string, index: number, now = new Date()): string | null {
   const task = tasksOf(source)[index];
   return task && comesBack(parseTask(task.text), task.status, "done") ? changeTaskLine(source, index, (t) => finishedOn(t, "done", now), "done") : toggleTask(source, index);
+}
+
+interface NoteOf {
+  /** The name of the note, which is the text of the task. */
+  name: string;
+  /** What "tomorrow" is counted from. */
+  now: Date;
+  /** Where the note is. */
+  list?: string;
+  /** Its status until now, when the text has the new one already. */
+  was?: Status;
+}
+
+/** Changes the task that a note is. @returns The text and the name it has then, or null when it is no task any more. */
+export function changeNoteText(source: string, { name, now, list, was }: NoteOf, change: (task: Task) => Task, status?: Status): { text: string; name: string } | null {
+  let next = name;
+  let doneOn: string | null = null;
+  const changed = changeHead(
+    source,
+    name,
+    now,
+    (task, written) => {
+      const changedTask = change(task);
+      const to = status ?? written;
+      next = nameFor(changedTask.body);
+      if (!comesBack(changedTask, was ?? written, to)) return { task: changedTask, status: to };
+      doneOn = changedTask.finished;
+      return { task: again(changedTask), status: "todo" };
+    },
+    list,
+  );
+  if (changed === null) return null;
+  return { text: doneOn ? addDoneDay(openParts(changed), doneOn) : changed, name: next };
+}
+
+/** After its first line was written by hand: words become fields, and what was set to done is done. Null when it is no task. */
+export function settleNote(source: string, of: NoteOf): string | null {
+  const isDone = of.was !== undefined && of.was !== "done" && headOf(source, of.now)?.status === "done";
+  const text = changeNoteText(source, of, (t) => (isDone && !t.finished ? finishedOn(t, "done", of.now) : t))?.text;
+  const head = text === undefined ? null : headOf(text, of.now);
+  return head && withLine(text!, writeHead({ ...head, list: of.list ?? head.list }));
 }

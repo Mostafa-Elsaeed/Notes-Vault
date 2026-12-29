@@ -1,7 +1,9 @@
-// What the text of a task says: its date, time and priority. Written as Obsidian's Tasks plugin does it, so that the same notes
-// work there: "Call Omar #work ⏰ 17:00 ⏫ 📅 2026-12-29". The time is ours; the plugin takes it for a part of the text.
+// What the text of a task says: "Call Omar #work !Priority:High, @Date:29/12/2026, @Time:5:00pm" (see fields.ts). A line with the
+// signs of Obsidian's Tasks plugin is understood, too, and keeps them: "Call Omar #work ⏰ 17:00 ⏫ 📅 2026-12-29". The time is
+// ours there; the plugin takes it for a part of the text.
 
 import { EARLY_SHORT, readEarly } from "./early";
+import { type FieldKind, takeFields, writeFields } from "./fields";
 import { EVERY, readRepeat } from "./repeat";
 
 export type Priority = "high" | "medium" | "low" | null;
@@ -24,6 +26,8 @@ export interface Task {
   other: string[];
   /** The name for links to this line: always the last thing in it. */
   block: string | null;
+  /** It is written with the signs of Obsidian's plugin. */
+  signs?: boolean;
 }
 
 const DAY = String.raw`(?<!\d)(\d{4}-\d{2}-\d{2})(?!\d)`;
@@ -49,6 +53,9 @@ const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
 /** With addresses blanked out, so that a date inside of one does not count. */
 const dayInText = (body: string) => BARE_DAY.exec(body.replace(ADDRESS, (a) => " ".repeat(a.length)));
 
+/** A list or a status in a line is a wish that is still to be done: see symbols.ts. */
+const IN_LINES: FieldKind[] = ["priority", "day", "time", "remind", "repeat", "done"];
+
 export function parseTask(text: string): Task {
   let rest = text;
   const take = (what: RegExp) => {
@@ -57,6 +64,8 @@ export function parseTask(text: string): Task {
     return m?.[1] ?? null;
   };
   const block = take(/\s(\^[\w-]+)\s*$/);
+  const { values, rest: unnamed } = takeFields(rest, IN_LINES);
+  rest = unnamed;
   const finished = take(FINISHED);
   const due = take(DUE);
   const time = take(TIME);
@@ -66,11 +75,25 @@ export function parseTask(text: string): Task {
   const other = (rest.match(OTHER) ?? []).map(tidy);
   const body = tidy(rest.replace(OTHER, " "));
   const planned = other.map((o) => PLANNED.exec(o)?.[1]).find(Boolean) ?? null;
-  const inText = due || planned ? null : (dayInText(body)?.[1] ?? null);
-  return { body, due: due ?? planned ?? inText, inText: !!inText, time: time?.padStart(5, "0") ?? null, priority: sign ? LEVELS[sign] : null, remind: remind ? readEarly(remind) : null, repeat: repeat && readRepeat(repeat), finished, other, block };
+  const signs = other.length > 0 || [finished, due, time, remind, repeat, sign].some((s) => s !== null);
+  const inText = values.day || due || planned ? null : (dayInText(body)?.[1] ?? null);
+  return {
+    body,
+    due: values.day ?? due ?? planned ?? inText,
+    inText: !!inText,
+    time: values.time ?? time?.padStart(5, "0") ?? null,
+    priority: (values.priority as Priority | undefined) ?? (sign ? LEVELS[sign] : null),
+    remind: values.remind ?? (remind && readEarly(remind)),
+    repeat: values.repeat ?? (repeat && readRepeat(repeat)),
+    finished: values.done ?? finished,
+    other,
+    block,
+    ...(signs && { signs }),
+  };
 }
 
 export function writeTask(t: Task): string {
+  if (!t.signs) return [t.body, writeFields({ priority: t.priority, day: t.inText ? null : t.due, time: t.time, remind: t.remind, repeat: t.repeat, done: t.finished }), t.block].filter(Boolean).join(" ");
   // A planned day is among the others already.
   const planned = t.other.some((o) => PLANNED.exec(o)?.[1] === t.due);
   return [t.body, t.time && `⏰ ${t.time}`, t.remind !== null && `🔔 ${t.remind}`, t.priority && SIGNS[t.priority], ...t.other, t.repeat && `🔁 ${t.repeat}`, t.due && !t.inText && !planned && `📅 ${t.due}`, t.finished && `✅ ${t.finished}`, t.block]

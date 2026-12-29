@@ -57,13 +57,14 @@ export const MARKDOWN_GUIDE: GuideGroup[] = [
   },
 ];
 
-/** Each of them is one of the marks of a task: see parseQuick. */
+/** With their names, as they are kept in a note. The short form is quicker to write, and becomes this one. Each is one of the marks of a task: see parseQuick. */
 export const TASK_GUIDE: (GuideEntry & { kind: Mark["kind"] })[] = [
-  { kind: "day", write: "@today", what: "The day. Also tomorrow, friday, next week, in 3 days, 5 jan, 2027-01-05." },
-  { kind: "time", write: "@tomorrow 6pm", what: "Day and time. Also 18:00. With only a time, it is the next time it is that late." },
-  { kind: "repeat", write: "@every monday", what: "It comes back when it is done. Also every day, every 2 weeks, every month on the 5th, and every 3 days when done, which counts from the day it was done." },
-  { kind: "remind", write: "@today 6pm ^20m", what: "A reminder that long before. m, h, d, w, mo and y, also together: ^1h10m, ^1d2h30m, ^1mo2d." },
-  { kind: "priority", write: "!high", what: "The priority: !high, !medium or !low. Also !1, !2 and !3." },
-  { kind: "list", write: "~Home", what: "The list. A new name makes a new list. With spaces: ~\"New house\"." },
+  { kind: "day", write: "@Date:30/12/2027", what: "The day. Or short: @today, tomorrow, friday, next week, in 3 days, 5 jan, 2027-01-05." },
+  { kind: "time", write: "@Time:6:00pm", what: "The time. Or short: @6pm, @18:00, and with a day @tomorrow 6pm. With only a time, it is the next time it is that late." },
+  { kind: "repeat", write: "@Repeat:every monday", what: "Or short: @every monday. It comes back when it is done. Also every day, every 2 weeks, every month on the 5th, and every 3 days when done, which counts from the day it was done." },
+  { kind: "remind", write: "^Reminder:20m", what: "A reminder that long before the time. Or short: ^20m. m, h, d, w, mo and y, also together: ^1h10m, ^1d2h30m, ^1mo2d." },
+  { kind: "priority", write: "!Priority:High", what: "The priority. Or short: !high, !medium or !low. Also !1, !2 and !3." },
+  { kind: "status", write: "%Status:Doing", what: "The status: Todo, Doing or Done. Or short: %doing. A line shows it in its box." },
+  { kind: "list", write: "~List:Home", what: "The list. Or short: ~Home. A new name makes a new list. With spaces: ~\"New house\"." },
   { kind: "tag", write: "#family", what: "A tag" },
 ];

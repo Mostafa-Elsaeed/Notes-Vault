@@ -8,10 +8,9 @@ import { mergeTexts } from "@/lib/merge";
 import { isSameOrInside, join, key, parentOf, stem } from "@/lib/vault/paths";
 import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
-import { addDoneDay } from "./doneDays";
-import { again, changeTaskLine, comesBack, finishedOn, openParts } from "./finish";
+import { changeNoteText, changeTaskLine, finishedOn } from "./finish";
 import { parseTask, plain, type Task, tagsOf, withoutTags, writeTask } from "./format";
-import { changeHead, detailsOf, headOf, nameFor, noteFor, taskOf, withDetails } from "./note";
+import { changeHead, detailsOf, headOf, noteFor, taskOf, withDetails } from "./note";
 import { linkedNote, linkTo, type Listed, syncList } from "./listFile";
 import { tasksFolder } from "./settings";
 import { addPart as addPartLine, appendTask, boxOf, cutTask, type Status, tasksOf } from "./lines";
@@ -55,10 +54,10 @@ type Reading = ReadingOne & Pick<VaultStore, "getMarkdownFiles" | "lockOf" | "ge
 const known = new WeakMap<CachedMetadata, { path: string; folder: string; items: TaskItem[] }>();
 
 /** "Tomorrow" in a note is the day after it was written. */
-const writtenAt = (vault: Pick<VaultStore, "getEntry">, path: string) => new Date(vault.getEntry(path)?.mtime ?? Date.now());
+export const writtenAt = (vault: Pick<VaultStore, "getEntry">, path: string) => new Date(vault.getEntry(path)?.mtime ?? Date.now());
 
 /** A task in a folder is in the list with its name, and one beside the lists is in the inbox. */
-const listOfNote = (folder: string, path: string) => parentOf(path).slice(folder.length + 1) || INBOX;
+export const listOfNote = (folder: string, path: string) => parentOf(path).slice(folder.length + 1) || INBOX;
 
 export function tasksIn(vault: ReadingOne, path: string, meta: CachedMetadata): TaskItem[] {
   const before = known.get(meta);
@@ -234,6 +233,16 @@ async function showInList({ vault, saves }: Where, now: string | null, before?: 
   }
 }
 
+/** The note says in which list it is. A line of words does not. */
+export async function writeListIn({ vault, saves }: Where, path: string) {
+  const list = listOfNote(tasksFolder(vault), path);
+  const write = (source: string) => {
+    const next = changeHead(source, stem(path), writtenAt(vault, path), (task, status) => ({ task, status }), list);
+    return next === source ? null : next;
+  };
+  if (write(vault.cachedRead(path) ?? "") !== null) await editNote(vault, saves, path, write);
+}
+
 /** @returns Its new path. */
 async function moveNote(where: Where, item: TaskItem, folder: string, name: string) {
   const { vault, saves, renameTo } = where;
@@ -243,6 +252,7 @@ async function moveNote(where: Where, item: TaskItem, folder: string, name: stri
   // It has said itself what went wrong.
   if (!renameTo) await vault.rename(item.path, to);
   else if (!(await renameTo(item.path, to))) return item.path;
+  await writeListIn(where, to);
   await showInList(where, to, item.path);
   return to;
 }
@@ -253,16 +263,9 @@ async function changeNote(where: Where, item: TaskItem, change: (task: Task) => 
   let next = name;
   const { vault, saves } = where;
   const found = await editNote(vault, saves, item.path, (source) => {
-    let doneOn: string | null = null;
-    const changed = changeHead(source, name, writtenAt(vault, item.path), (was, before) => {
-      const task = change(was);
-      const to = status ?? before;
-      next = nameFor(task.body);
-      if (!comesBack(task, before, to)) return { task, status: to };
-      doneOn = task.finished;
-      return { task: again(task), status: "todo" };
-    });
-    return changed && doneOn ? addDoneDay(openParts(changed), doneOn) : changed;
+    const changed = changeNoteText(source, { name, now: writtenAt(vault, item.path), list: item.list! }, change, status);
+    next = changed?.name ?? name;
+    return changed && changed.text;
   });
   if (!found) throw gone(item);
   if (next !== name) return moveNote(where, item, parentOf(item.path), next);
@@ -299,7 +302,7 @@ export async function addToList({ vault, saves }: Where, list: string, block: st
 /** Adds a task as a note of its own. @returns Its path. */
 export async function addAsNote(where: Where, list: string, { status = "todo", ...task }: NewTask, details = "") {
   const { vault } = where;
-  const { name, text } = noteFor(task, status, details);
+  const { name, text } = noteFor(task, status, details, list);
   const path = vault.getAvailablePath(folderOf(vault, list), name, "md");
   if (vault.lockOf(path) !== null) throw lockedList(path);
   await vault.create(path, text);
