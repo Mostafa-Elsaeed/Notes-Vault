@@ -91,14 +91,24 @@ const DATES: [RegExp, (m: RegExpExecArray, now: Date) => Date | null][] = [
   [new RegExp(String.raw`\b(?:on )?${MONTH} (\d{1,2})(?:st|nd|rd|th)?\b(?!:)(?:,? (\d{4})\b)?`, "i"), (m, now) => dayOfMonth(m[2], monthOf(m[1]), m[3], now)],
 ];
 
-/**
- * @param skipDate The user said that it is not a date.
- * @param lists Those that can be named without a "~".
- */
-export function parseQuick(input: string, now = new Date(), skipDate = false, lists: string[] = []): Quick {
+const CLOCK = /(?:\b(?:at|by|on) )?\b(?:(1[0-2]|0?[1-9])(?::([0-5]\d))? ?([ap])\.?m\b\.?|([01]?\d|2[0-3]):([0-5]\d)(?![:\d]))/i;
+
+/** Marks of tasks in a note, such as "📅 2026-12-30", are not words. */
+const NOT_WORDS = /https?:\/\/\S+|[^\s@]+@[^\s@]+\.[^\s@]+|(?:📅|🗓|⏰|🔔|✅|➕|🛫|⏳|⌛|❌)\uFE0F?\s*[\w:-]+/gu;
+
+interface Reading {
+  /** The user said that it is not a date. */
+  skipDate?: boolean;
+  /** Those that can be named without a "~". */
+  lists?: string[];
+  /** In the text of a note, words are only words. A time beside a day with "@" counts, and the other way round. */
+  symbolsOnly?: boolean;
+}
+
+export function parseQuick(input: string, now = new Date(), { skipDate = false, lists = [], symbolsOnly = false }: Reading = {}): Quick {
   // Addresses, also those of mail, are left alone. Everything stays as long as it was, so that the places are right.
   const addresses: string[] = [];
-  let text = input.replace(/https?:\/\/\S+|[^\s@]+@[^\s@]+\.[^\s@]+/g, (a) => (addresses.push(a), "\0".repeat(a.length)));
+  let text = input.replace(NOT_WORDS, (a) => (addresses.push(a), "\0".repeat(a.length)));
   const marks: Mark[] = [];
   const cut = (kind: Mark["kind"], m: RegExpExecArray) => {
     let from = m.index + /^\s*/.exec(m[0])![0].length;
@@ -108,28 +118,36 @@ export function parseQuick(input: string, now = new Date(), skipDate = false, li
     text = text.slice(0, from) + " ".repeat(to - from) + text.slice(to);
   };
 
-  const priority = /(?:^|\s)!(high|medium|low|[123]|!{1,2})(?=\s|$)/i.exec(text) ?? PRIORITY_WORDS.exec(text);
+  const priority = symbolsOnly ? /(?:^|\s)!(high|medium|low|[123])(?=\s|$)/i.exec(text) : (/(?:^|\s)!(high|medium|low|[123]|!{1,2})(?=\s|$)/i.exec(text) ?? PRIORITY_WORDS.exec(text));
   if (priority) cut("priority", priority);
   const list = /(?:^|\s)~(?:"([^"]+)"|([\p{L}\p{N}_-]+))(?=\s|$)/u.exec(text);
   if (list) cut("list", list);
-  const said = list ? null : listInWords(text, lists);
+  const said = list || symbolsOnly ? null : listInWords(text, lists);
   if (said) cut("list", said.m);
 
   const early = REMIND.exec(text);
-  if (early) cut("remind", early);
+  const isEarly = early && (!symbolsOnly || early[1]);
+  if (isEarly) cut("remind", early);
 
   let due: Date | null = null;
   let time: string | null = null;
   if (!skipDate) {
-    for (const [pattern, read] of DATES) {
+    const isMarked = (m: RegExpExecArray) => /(?:^|\s)@$/.test(text.slice(0, m.index));
+    const days = DATES.flatMap(([pattern, read]) => {
       const m = pattern.exec(text);
       const date = m && read(m, now);
-      if (!m || !date || Number.isNaN(date.getTime())) continue;
-      due = date;
-      cut("day", m);
-      break;
+      return m && date && !Number.isNaN(date.getTime()) ? [{ m, date }] : [];
+    });
+    const first = CLOCK.exec(text);
+    const hasSign = !symbolsOnly || (first && isMarked(first)) || days.some((d) => isMarked(d.m));
+    // The one with an "@" is meant, whatever else is in the sentence.
+    const day = hasSign ? (days.find((d) => isMarked(d.m)) ?? days[0]) : undefined;
+    if (day) {
+      due = day.date;
+      cut("day", day.m);
     }
-    const clock = /(?:\b(?:at|by|on) )?\b(?:(1[0-2]|0?[1-9])(?::([0-5]\d))? ?([ap])\.?m\b\.?|([01]?\d|2[0-3]):([0-5]\d)(?![:\d]))/i.exec(text);
+    // Looked for again: the "5" of "jan 5 pm" is taken now.
+    const clock = hasSign ? CLOCK.exec(text) : null;
     if (clock) {
       const [, hour, minutes, half, hour24, minutes24] = clock;
       const hours = hour ? (Number(hour) % 12) + (half.toLowerCase() === "p" ? 12 : 0) : Number(hour24);
@@ -145,7 +163,7 @@ export function parseQuick(input: string, now = new Date(), skipDate = false, li
     due: due && isoDay(due),
     time,
     priority: priority ? PRIORITIES[priority[1].toLowerCase()] : null,
-    remind: early ? readEarly(early[1] ?? early[2]) : null,
+    remind: isEarly ? readEarly(early[1] ?? early[2]) : null,
     list: list ? (list[1] ?? list[2]) : (said?.list ?? null),
     marks: marks.sort((a, b) => a.from - b.from),
   };

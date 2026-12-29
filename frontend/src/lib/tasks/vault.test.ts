@@ -107,7 +107,7 @@ describe("a task that is a note of its own", () => {
   it("can be made of a line, with what is below it", async () => {
     const { notes, where, items } = start({ "a.md": "- [ ] top\n  - [/] Call [[Omar]] ⏫ 🔁 every day ^x\n    - [ ] number\n      - deep\n  - [ ] two", "Tasks/Home.md": "- [ ] Clean\n- [ ] Cook\n" });
     await makeNote(where, items()[1]);
-    expect(notes["a.md"]).toBe("- [ ] top\n  - [[Call Omar]] ^x\n  - [ ] two");
+    expect(notes["a.md"]).toBe("- [ ] top\n  - [/] [[Tasks/Inbox/Call Omar|Call Omar]] ^x\n  - [ ] two");
     expect(notes["Tasks/Inbox/Call Omar.md"]).toBe("Doing, high priority\n\nCall [[Omar]]\n\n🔁 every day\n\n- [ ] number\n  - deep\n");
     await makeNote(where, items().find((i) => i.title === "Clean")!);
     expect(notes["Tasks/Home.md"]).toBe("- [ ] Cook\n- [ ] [[Tasks/Home/Clean|Clean]]\n");
@@ -225,6 +225,25 @@ describe("the file of a list", () => {
   it("shows a task once while its line still has the name that the list had before", () => {
     const { items } = start({ "Tasks/Family/Call mom.md": "To do\n", "Tasks/Family.md": "- [ ] [[Tasks/Home/Call mom|Call mom]]\n- [ ] [[Tasks/Home/Other|Other]]\n" });
     expect(items().filter((t) => t.list === "Family").map((t) => [t.title, isWhole(t)])).toEqual([["Call mom", true], ["Other", false]]);
+  });
+
+  it("is followed by lines in other notes, and follows them", async () => {
+    const plan = (omar: string) => `# Plan\n\n- [ ] other\n${omar}`;
+    const { notes, where, keeper, items } = start({ "Plan.md": plan("- [ ] Call Omar ⏫\n") });
+    await makeNote(where, items()[1], "Home");
+    expect(notes["Tasks/Home/Call Omar.md"]).toBe("To do, high priority\n");
+    expect(notes["Plan.md"]).toBe(plan("- [ ] [[Tasks/Home/Call Omar|Call Omar]]\n"));
+    expect(items().map((t) => t.title).sort()).toEqual(["Call Omar", "other"]);
+    await keeper.run();
+    notes["Plan.md"] = plan("- [x] [[Tasks/Home/Call Omar|ring him]]\n");
+    await keeper.run();
+    expect(notes["Tasks/Home/Call Omar.md"]).toMatch(/^Done on/);
+    expect(notes["Tasks/Home.md"]).toBe("- [x] [[Tasks/Home/Call Omar|Call Omar]]\n");
+    expect(notes["Plan.md"]).toContain("|ring him]]");
+    await changeTask(where, items().find((t) => isWhole(t))!, (t) => ({ ...t, body: "Call Lina" }));
+    expect(notes["Plan.md"]).toBe(plan("- [x] [[Tasks/Home/Call Lina|Call Lina]]\n"));
+    await removeTask(where, items().find((t) => isWhole(t))!);
+    expect(notes["Plan.md"].trim()).toBe(plan("").trim());
   });
 
   it("is in the folder that the vault has chosen", async () => {

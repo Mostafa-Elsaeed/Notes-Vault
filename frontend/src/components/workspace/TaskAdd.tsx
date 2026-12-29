@@ -68,7 +68,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
   /** Where the cursor has to be once the field has its new text. */
   const next = useRef<number | null>(null);
 
-  const quick = useMemo(() => parseQuick(input, new Date(), skipDate, lists), [input, skipDate, lists]);
+  const quick = useMemo(() => parseQuick(input, new Date(), { skipDate, lists }), [input, skipDate, lists]);
   const typed = useMemo(() => (typing ? symbolAt(input, cursor) : null), [typing, input, cursor]);
   const found = useMemo(() => (typed ? suggest(typed, { quick, lists, tags, only: asked?.from === typed.from ? asked.only : undefined }) : []), [typed, quick, lists, tags, asked]);
   const items = useMemo(() => found.map(({ kind, title, note }) => ({ title, hint: note, icon: ICONS[kind] })), [found]);
@@ -81,7 +81,6 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
   });
   const { list, task } = resolve(quick);
   const status = STATUSES.find((s) => s.value === preset.status && s.value !== "todo");
-  const priority = task.priority && PRIORITIES.find((p) => p.value === task.priority)!;
 
   useLayoutEffect(() => {
     if (next.current === null) return;
@@ -147,7 +146,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
     if (lines.length < 2) return;
     e.preventDefault();
     const names = lines.slice(0, 5).map((l) => `"${l}"`).join(", ");
-    if (await ws.askConfirm(`Add ${lines.length} tasks`, `Make a task of each line: ${names}${lines.length > 5 ? ", …" : ""}?`, "Add")) add(lines.map((l) => parseQuick(l, new Date(), false, lists)));
+    if (await ws.askConfirm(`Add ${lines.length} tasks`, `Make a task of each line: ${names}${lines.length > 5 ? ", …" : ""}?`, "Add")) add(lines.map((l) => parseQuick(l, new Date(), { lists })));
   };
 
   const written = (kind: Mark["kind"]) => quick.marks.some((m) => m.kind === kind);
@@ -194,42 +193,14 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
       {items.length > 0 && at && field && <Popup key={typed!.symbol} id={id} kind="suggest" at={field} near={at} first items={items} onPick={pick} onClose={close} />}
       <div className="task-add-marks">
         {status && <Chip className="is-set">{status.label}</Chip>}
-        {task.due && (
-          <Chip icon={<CalendarDays size={14} />} className="is-set">
-            {dayLabel(task.due)}
-            {written("day") && <Cross label="This is not a date" title="Remove the date" onClick={() => remove("day", "time")} />}
-          </Chip>
-        )}
-        {task.time && (
-          <Chip icon={<Clock size={14} />} className="is-set">
-            {task.time}
-            <Cross label="Remove the time" title="Remove the time" onClick={() => remove("time")} />
-          </Chip>
-        )}
-        {task.due && task.remind !== null && (
-          <Chip icon={<Bell size={14} />} className="is-set">
-            {remindLabel(task.remind, !!task.time)}
-            {written("remind") && <Cross label="Remove the reminder" title="Remove the reminder" onClick={() => remove("remind")} />}
-          </Chip>
-        )}
-        {priority && (
-          <Chip icon={<Flag size={14} />} className={`is-set is-${priority.value}`}>
-            {priority.label}
-            {written("priority") && <Cross label="Remove the priority" title="Remove the priority" onClick={() => remove("priority")} />}
-          </Chip>
-        )}
-        {(written("list") || preset.list) && (
-          <Chip icon={<List size={14} />} className="is-set">
-            {list}
-            {!lists.includes(list) && " (new list)"}
-            {written("list") && <Cross label="Remove the list" title="Remove the list" onClick={() => remove("list")} />}
-          </Chip>
-        )}
-        {tagsOf(quick.title || !preset.tag ? task.body : `#${preset.tag}`).map((tag, i) => (
-          <Chip key={i} icon={<Tag size={14} />} className="is-set">
-            {tag}
-          </Chip>
-        ))}
+        <TaskChips
+          {...task}
+          list={written("list") || preset.list ? list : null}
+          isNewList={!lists.includes(list)}
+          tags={tagsOf(quick.title || !preset.tag ? task.body : `#${preset.tag}`)}
+          written={written}
+          onRemove={remove}
+        />
         {BUTTONS.filter((b) => b.kind === "tag" || !written(b.kind)).map(({ symbol, name, only }) => (
           // The field keeps the focus, and with it the keyboard on the screen.
           <button key={name} type="button" className="task-add-symbol" title={`${name}: type ${symbol}`} onMouseDown={(e) => e.preventDefault()} onClick={() => putSymbol(symbol, only)}>
@@ -248,6 +219,59 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
         </button>
       </div>
     </form>
+  );
+}
+
+interface TaskChipsProps extends Pick<Quick, "due" | "time" | "remind" | "priority" | "list"> {
+  isNewList?: boolean;
+  tags: string[];
+  /** What was written itself, and can be taken out. */
+  written?: (kind: Mark["kind"]) => boolean;
+  onRemove?: (...kinds: Mark["kind"][]) => void;
+}
+
+/** What was understood of a task. */
+export function TaskChips({ due, time, remind, priority, list, isNewList, tags, written, onRemove }: TaskChipsProps) {
+  const cross = (label: string, title: string, ...kinds: Mark["kind"][]) => onRemove && written?.(kinds[0]) && <Cross label={label} title={title} onClick={() => onRemove(...kinds)} />;
+  return (
+    <>
+      {due && (
+        <Chip icon={<CalendarDays size={14} />} className="is-set">
+          {dayLabel(due)}
+          {cross("This is not a date", "Remove the date", "day", "time")}
+        </Chip>
+      )}
+      {time && (
+        <Chip icon={<Clock size={14} />} className="is-set">
+          {time}
+          {cross("Remove the time", "Remove the time", "time")}
+        </Chip>
+      )}
+      {due && remind !== null && (
+        <Chip icon={<Bell size={14} />} className="is-set">
+          {remindLabel(remind, !!time)}
+          {cross("Remove the reminder", "Remove the reminder", "remind")}
+        </Chip>
+      )}
+      {priority && (
+        <Chip icon={<Flag size={14} />} className={`is-set is-${priority}`}>
+          {PRIORITIES.find((p) => p.value === priority)!.label}
+          {cross("Remove the priority", "Remove the priority", "priority")}
+        </Chip>
+      )}
+      {list && (
+        <Chip icon={<List size={14} />} className="is-set">
+          {list}
+          {isNewList && " (new list)"}
+          {cross("Remove the list", "Remove the list", "list")}
+        </Chip>
+      )}
+      {tags.map((tag, i) => (
+        <Chip key={i} icon={<Tag size={14} />} className="is-set">
+          {tag}
+        </Chip>
+      ))}
+    </>
   );
 }
 

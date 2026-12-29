@@ -17,6 +17,7 @@ import { livePreview } from "./livePreview";
 import { placeholders } from "./placeholders";
 import { type TableOptions, tableEditing } from "./tables";
 import { taskDays } from "./taskDay";
+import { symbolCompletion, type TaskSymbols, taskSymbols } from "./taskSymbols";
 import { startIn, taskHead } from "./taskHead";
 import { templateCompletion } from "./templateCompletion";
 import type { Template } from "@/lib/templates";
@@ -39,6 +40,8 @@ interface Props {
   /** Those that can be inserted with "#", and the text of one, filled in. */
   templates: Template[];
   readTemplate: (path: string) => Promise<string>;
+  /** The symbols of tasks, in the lines with a box. */
+  symbols?: TaskSymbols;
   /** The note is in the folder with tasks, and can be one. */
   canBeTask?: boolean;
   /** Shows tables as tables; without it they are text. */
@@ -191,9 +194,10 @@ export function MarkdownEditor(props: Props) {
         EditorState.allowMultipleSelections.of(true),
         markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: true }),
         syntaxHighlighting(highlightStyle),
-        autocompletion({ override: [wikilinkCompletion, templateSource], icons: false }),
+        autocompletion({ override: [wikilinkCompletion, symbolCompletion(() => latest.current.symbols), templateSource], icons: false }),
         codeDetection({ on: () => latest.current.detectCode ?? false, notice: (text) => latest.current.notice?.(text) }),
         codeFence,
+        taskSymbols(() => latest.current.symbols),
         taskDays(() => latest.current.canBeTask ?? false),
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, { key: "Shift-Tab", run: leaveToTitle }, indentWithTab]),
         placeholder("Start writing…"),
