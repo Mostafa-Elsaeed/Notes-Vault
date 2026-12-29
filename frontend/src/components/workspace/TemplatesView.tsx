@@ -31,7 +31,7 @@ export function TemplatesView() {
         { separator: true },
         { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(path) },
         { title: "Make a copy", icon: <Copy size={16} />, onClick: () => void ws.copyEntry(path) },
-        { title: "Delete", icon: <Trash2 size={16} />, danger: true, onClick: () => ws.deleteEntry(path) },
+        { title: "Delete", icon: <Trash2 size={16} />, danger: true, onClick: () => void ws.deleteEntries([path]) },
       ],
       name,
     );

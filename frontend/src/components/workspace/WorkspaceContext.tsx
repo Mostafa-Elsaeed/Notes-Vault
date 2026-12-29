@@ -104,9 +104,11 @@ export interface Workspace {
   newFolder: (folder?: string) => Promise<void>;
   renameEntry: (path: string) => Promise<void>;
   renameTo: (path: string, newPath: string) => Promise<boolean>;
-  deleteEntry: (path: string) => Promise<void>;
-  /** Asks for a folder to move an item to. */
-  moveEntry: (path: string) => Promise<void>;
+  /** Asks first. True when all of them are gone. */
+  deleteEntries: (paths: string[]) => Promise<boolean>;
+  /** Asks for a folder to move them to. True when all of them are there. */
+  moveEntries: (paths: string[]) => Promise<boolean>;
+  moveInto: (paths: string[], folder: string) => Promise<boolean>;
   copyEntry: (path: string) => Promise<void>;
   download: (path: string) => Promise<void>;
   setFolderLock: (request: FolderLockRequest) => void;

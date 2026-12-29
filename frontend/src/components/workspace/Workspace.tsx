@@ -17,7 +17,7 @@ import { editorViews } from "@/lib/plugins/editors";
 import { PluginHost } from "@/lib/plugins/PluginHost";
 import { getSettings, useSettings } from "@/lib/settings";
 import { applyTheme } from "@/lib/theme";
-import { isMarkdown, isSameOrInside, join, key, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
+import { isMarkdown, join, key, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
 import { parseLinktext } from "@/lib/vault/metadata";
 import { isPdf, isSource, parsePlace } from "@/lib/cite/place";
 import { placeBlock, quoteBlock } from "@/lib/cite/quote";
@@ -51,6 +51,7 @@ import { runPeerSync } from "./PeerButton";
 import { SettingsModal, type Section } from "./SettingsModal";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { ShareDialog } from "./Sharing";
+import { entryActions } from "./entryActions";
 import { TaskDialogs } from "./TaskDialogs";
 import { TemplateDialogs } from "./TemplateDialogs";
 import { usePullDown } from "./usePullDown";
@@ -436,6 +437,11 @@ export function Workspace({
         setDialog({ kind: "confirm", title, message, confirmText, danger: true, resolve: (v) => resolve(v === true) }),
       );
 
+    const askChoice = (title: string, value: string, options: { value: string; label: string }[], confirmText: string) =>
+      new Promise<string | null>((resolve) =>
+        setDialog({ kind: "choose", title, value, options, confirmText, resolve: (v) => resolve(typeof v === "string" ? v : null) }),
+      );
+
     const report = (error: unknown) => notice((error as Error).message);
 
     const createNote = async (folder: string, name?: string, open: { newLeaf?: boolean } = {}) => {
@@ -509,7 +515,7 @@ export function Workspace({
       { id: "peers:sync", name: "Linked servers: Sync now", run: () => void runPeerSync(api), available: () => isAdmin && isOn("peers", features) },
       { id: "github:settings", name: "GitHub: Open sync settings", run: () => setSettingsOpen("github"), available: () => isOn("github", features) },
       { id: "workspace:edit-file-title", name: "Rename file", keys: ["F2"], run: () => activePath() && void api.renameEntry(activePath()!) },
-      { id: "app:delete-file", name: "Delete current file", run: () => activePath() && void api.deleteEntry(activePath()!) },
+      { id: "app:delete-file", name: "Delete current file", run: () => activePath() && void api.deleteEntries([activePath()!]) },
       { id: "file-recovery:open", name: "Show version history", run: () => openTool("history"), available: () => isOn("history", features) && hasNote() },
       { id: "publish:share", name: "Share current note to web", run: () => openTool("share"), available: () => isOn("sharing", features) && hasNote() && !isPrivate() },
       { id: "ai:open", name: "AI: Summarize, rewrite, action items or tags", run: () => openTool("ai"), available: () => hasNote() && !aiOff() && !isPrivate() },
@@ -642,35 +648,7 @@ export function Workspace({
         await renameTo(path, join(parentOf(path), md ? `${name}.${extension(path)}` : name));
       },
       renameTo,
-      deleteEntry: async (path) => {
-        const entry = vault.getEntry(path);
-        if (!entry) return;
-        const what = entry.kind === "folder" ? `the folder "${basename(path)}" and everything in it` : `"${basename(path)}"`;
-        if (!(await askConfirm("Delete file", `Are you sure you want to delete ${what}? This cannot be undone.`))) return;
-        try {
-          await vault.delete(path);
-        } catch (error) {
-          report(error);
-        }
-      },
-      moveEntry: async (path) => {
-        const folders = vault
-          .getVisibleEntries()
-          .filter((e) => e.kind === "folder" && !isSameOrInside(e.path, path) && !vault.isClosed(e.path))
-          .map((e) => e.path)
-          .sort((a, b) => a.localeCompare(b));
-        const folder = await new Promise<string | null>((resolve) =>
-          setDialog({
-            kind: "choose",
-            title: `Move "${basename(path)}" to`,
-            value: parentOf(path),
-            options: [{ value: "", label: "Top of the vault" }, ...folders.map((f) => ({ value: f, label: f }))],
-            confirmText: "Move",
-            resolve: (v) => resolve(typeof v === "string" ? v : null),
-          }),
-        );
-        if (folder !== null && folder.toLowerCase() !== parentOf(path).toLowerCase()) await renameTo(path, join(folder, basename(path)));
-      },
+      ...entryActions({ vault, notice, askConfirm, renameTo, askChoice }),
       copyEntry: async (path) => {
         try {
           await Promise.all([saves.flush(path), saves.flush(inkPath(path))]);

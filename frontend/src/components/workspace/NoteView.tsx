@@ -581,7 +581,7 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
       ...withSeparator(ws.plugins && !locked ? pluginMenuItems(ws.plugins.fileMenu(path, "more-options")) : []),
       { separator: true },
       { title: "Close", icon: <X size={16} />, onClick: () => ws.closeLeaf(leaf.id) },
-      { title: "Delete file", icon: <Trash2 size={16} />, danger: true, onClick: () => ws.deleteEntry(path) },
+      { title: "Delete file", icon: <Trash2 size={16} />, danger: true, onClick: () => void ws.deleteEntries([path]) },
     ]);
   };
 
