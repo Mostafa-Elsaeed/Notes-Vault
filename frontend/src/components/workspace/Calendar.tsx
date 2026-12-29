@@ -225,7 +225,7 @@ function Panel() {
           </button>
         )}
         {canAdd && (
-          <button className="calendar-entry" onClick={() => ask(() => askForTask(chosenDay))}>
+          <button className="calendar-entry" onClick={() => ask(() => askForTask({ day: chosenDay }))}>
             <Plus size={16} />
             <span>Add task</span>
           </button>

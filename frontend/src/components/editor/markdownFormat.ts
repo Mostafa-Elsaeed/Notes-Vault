@@ -117,7 +117,7 @@ export function toggleList(view: EditorView, kind: ListKind) {
 export function toggleTask(view: EditorView) {
   changeLines(view, (text) => {
     const task = /^(\s*(?:[-*+]|\d+[.)])\s+\[)(.)(\]\s.*)$/.exec(text) ?? /^(\s*(?:[-*+]|\d+[.)])\s+\[)(.)(\])$/.exec(text);
-    if (task) return task[1] + (task[2] === " " ? "x" : " ") + task[3];
+    if (task) return task[1] + (/[xX]/.test(task[2]) ? " " : "x") + task[3];
     const item = /^(\s*(?:[-*+]|\d+[.)])\s+)(.*)$/.exec(text);
     if (item) return `${item[1]}[ ] ${item[2]}`;
     const indent = /^\s*/.exec(text)![0];

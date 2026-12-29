@@ -1,0 +1,66 @@
+// The tasks in columns, and what moving one to another column changes.
+
+import type { Priority } from "./format";
+import type { Status } from "./lines";
+import { byDay, byFinish, changeTask, isList, listPath, moveToList, setStatus, type TaskItem, type Where } from "./vault";
+import { key } from "@/lib/vault/paths";
+
+export type BoardBy = "status" | "priority" | "list";
+
+/** What a new task gets from the place where it is added. */
+export interface Preset {
+  day?: string;
+  list?: string;
+  priority?: Priority;
+  status?: Status;
+}
+
+export interface Column {
+  id: string;
+  name: string;
+  items: TaskItem[];
+  /** Null when a task cannot be put there. */
+  preset: Preset | null;
+}
+
+export const STATUSES: { value: Status; label: string }[] = [
+  { value: "todo", label: "To do" },
+  { value: "doing", label: "Doing" },
+  { value: "done", label: "Done" },
+];
+export const PRIORITIES: { value: NonNullable<Priority> | "none"; label: string }[] = [
+  { value: "high", label: "High" },
+  { value: "medium", label: "Medium" },
+  { value: "low", label: "Low" },
+  { value: "none", label: "None" },
+];
+export const priorityOf = (value: string) => (value === "none" ? null : (value as Priority));
+
+/** @param items Without the parts of other tasks. Done ones are only on the board that has a column for them. */
+export function columnsOf(items: TaskItem[], by: BoardBy, lists: string[]): Column[] {
+  if (by === "status") {
+    return STATUSES.map(({ value, label }) => ({
+      id: value,
+      name: label,
+      items: items.filter((i) => i.status === value).sort(value === "done" ? byFinish : byDay),
+      preset: { status: value },
+    }));
+  }
+  const open = items.filter((i) => !i.done).sort(byDay);
+  if (by === "priority") {
+    return PRIORITIES.map(({ value, label }) => ({ id: value, name: value === "none" ? "No priority" : label, items: open.filter((i) => (i.task.priority ?? "none") === value), preset: { priority: priorityOf(value) } }));
+  }
+  const others = open.filter((i) => !isList(i.path));
+  return [
+    ...lists.map((name) => ({ id: name, name, items: open.filter((i) => key(i.path) === key(listPath(name))), preset: { list: name } })),
+    // No list can have this name.
+    ...(others.length ? [{ id: "/", name: "Other notes", items: others, preset: null }] : []),
+  ];
+}
+
+export async function moveToColumn(where: Where, item: TaskItem, { preset, items }: Column) {
+  if (!preset || items.includes(item)) return;
+  if (preset.status) await setStatus(where, item, preset.status);
+  else if (preset.list) await moveToList(where, item, preset.list);
+  else await changeTask(where, item, (t) => ({ ...t, priority: preset.priority ?? null }));
+}

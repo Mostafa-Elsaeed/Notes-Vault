@@ -1,15 +1,22 @@
 // The tasks in the text of a note, in the order in which the reading view has their boxes.
 
+export type Status = "todo" | "doing" | "done";
+
 export interface TaskLine {
   /** Counted from 0. */
   line: number;
-  done: boolean;
+  status: Status;
   text: string;
   /** The task it is a part of, counted from 0; null for one that stands alone. */
   parent: number | null;
 }
 
-const TASK = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\])/;
+/** "[/]" is one that was begun, as in many themes and plugins of Obsidian. */
+const TASK = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX]|\/(?=\](?:\s|$)))(\])/;
+const SIGNS: Record<Status, string> = { todo: " ", doing: "/", done: "x" };
+const statusOf = (sign: string): Status => (sign === " " ? "todo" : sign === "/" ? "doing" : "done");
+/** The box of a new task. */
+export const boxOf = (status: Status) => `[${SIGNS[status]}]`;
 const indentOf = (line: string) => /^\s*/.exec(line)![0].replaceAll("\t", "    ").length;
 
 export function tasksOf(source: string): TaskLine[] {
@@ -24,14 +31,14 @@ export function tasksOf(source: string): TaskLine[] {
     above = above.filter((a) => a.indent < indent);
     const m = TASK.exec(text);
     if (!m) return;
-    tasks.push({ line, done: m[2] !== " ", text: text.slice(m[0].length).trim(), parent: above.at(-1)?.index ?? null });
+    tasks.push({ line, status: statusOf(m[2]), text: text.slice(m[0].length).trim(), parent: above.at(-1)?.index ?? null });
     above.push({ index: tasks.length - 1, indent });
   });
   return tasks;
 }
 
 /** Changes the box and the text of a task; null when there is no such task. */
-export function changeLine(source: string, index: number, change: (task: TaskLine) => { done: boolean; text: string }): string | null {
+export function changeLine(source: string, index: number, change: (task: TaskLine) => { status: Status; text: string }): string | null {
   const task = tasksOf(source)[index];
   if (!task) return null;
   const lines = source.split("\n");
@@ -39,12 +46,12 @@ export function changeLine(source: string, index: number, change: (task: TaskLin
   const next = change(task);
   const end = lines[task.line].endsWith("\r") ? "\r" : "";
   const rest = next.text === task.text ? lines[task.line].slice(box.length) : ` ${next.text}${end}`;
-  lines[task.line] = before + (next.done === task.done ? mark : next.done ? "x" : " ") + after + rest;
+  lines[task.line] = before + (next.status === task.status ? mark : SIGNS[next.status]) + after + rest;
   return lines.join("\n");
 }
 
 /** Ticks a task or opens it again. */
-export const toggleTask = (source: string, index: number) => changeLine(source, index, (t) => ({ done: !t.done, text: t.text }));
+export const toggleTask = (source: string, index: number) => changeLine(source, index, (t) => ({ status: t.status === "done" ? "todo" : "done", text: t.text }));
 
 /** Takes a task out, with everything that is further in below it. `block` starts at the left edge. */
 export function cutTask(source: string, index: number): { rest: string; block: string } | null {

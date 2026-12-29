@@ -29,16 +29,17 @@ class CheckboxWidget extends WidgetType {
   constructor(
     readonly checked: boolean,
     readonly pos: number,
+    readonly begun = false,
   ) {
     super();
   }
   eq(other: CheckboxWidget) {
-    return other.checked === this.checked && other.pos === this.pos;
+    return other.checked === this.checked && other.pos === this.pos && other.begun === this.begun;
   }
   toDOM(view: EditorView) {
     const box = document.createElement("input");
     box.type = "checkbox";
-    box.className = "task-list-item-checkbox";
+    box.className = `task-list-item-checkbox${this.begun ? " is-doing" : ""}`;
     box.checked = this.checked;
     box.addEventListener("mousedown", (e) => {
       e.preventDefault();
@@ -146,9 +147,14 @@ function build(view: EditorView, options: LivePreviewOptions): DecorationSet {
           }
 
           case "ListMark": {
+            // A task that was begun, "- [/] text", is a part of Quanta and not of Markdown.
+            const box = node.to + 1;
+            if (/^ \[\/\](?:\s|$)/.test(state.sliceDoc(node.to, node.to + 5)) && !touches(box, box + 3)) {
+              add(box, box + 3, Decoration.replace({ widget: new CheckboxWidget(false, box, true) }));
+            }
             const parent = node.node.parent?.parent;
             if (parent?.name === "BulletList" && !touchesLine(node.from)) {
-              const isTask = state.sliceDoc(node.to, node.to + 4).match(/^ \[[ xX]\]/);
+              const isTask = state.sliceDoc(node.to, node.to + 4).match(/^ \[[ xX/]\]/);
               add(node.from, node.to, isTask ? hidden : Decoration.replace({ widget: new BulletWidget() }));
             }
             break;

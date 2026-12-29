@@ -43,7 +43,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Commands and their keys (`shortcuts`) | | `lib/shortcuts`, `ws/useShortcuts`, `ws/commands`, `ws/ShortcutSettings`, `ws/CheatSheet`, `lib/holdKey`, `editor/markdownFormat` | Settings of the device |
 | Calendar (`calendar`), daily notes | | `lib/calendar/`, `lib/dailyNote`, `lib/days`, `ws/Calendar`, `ui/Month` | Properties, tasks, voice notes |
 | Templates (`templates`) | | `lib/templates`, `ws/TemplateDialogs`, `ws/TemplatesView`, `ws/TemplateBar`, `editor/templateCompletion` | Daily notes, calendar |
-| Tasks (`tasks`) | | `lib/tasks/`, `ws/TasksView`, `ws/TaskDialogs`, `lib/viewTab` | Boxes in notes, `lib/vault/edit` |
+| Tasks (`tasks`) | | `lib/tasks/`, `ws/TasksView`, `ws/TaskBoard`, `ws/TaskCalendar`, `ws/TaskAdd`, `ws/TaskDialogs`, `lib/viewTab` | Boxes in notes, `lib/vault/edit` |
 | Locked folders (`lockedFolders`) | `Vaults/LockedFolder` (recognises, refuses) | `lib/vault/crypto`, `ws/FolderLock` | Every feature that reads content |
 | Whiteboards (`whiteboards`) | `Vaults/Whiteboard` (text for search) | `lib/board/`, `ws/Board`, `ws/BoardView`, `ws/InkTools` | Excalidraw |
 | PDFs, ink (`pdfInk`), export (`pdfExport`) | | `lib/pdf/`, `ws/PdfView`, `ws/PdfInk` | PDF.js, board pen code |

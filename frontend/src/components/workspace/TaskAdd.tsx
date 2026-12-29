@@ -1,0 +1,279 @@
+"use client";
+
+// The field for a new task. A symbol brings suggestions, and what was understood is coloured in the text and shown below it.
+
+import { CalendarDays, Clock, Flag, List, Tag, X } from "lucide-react";
+import { type ClipboardEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Popup } from "@/components/ui/Popup";
+import { dayLabel } from "@/lib/days";
+import { type Preset, PRIORITIES, STATUSES } from "@/lib/tasks/board";
+import { tagsOf } from "@/lib/tasks/format";
+import { type Mark, parseQuick, type Quick, taskLines } from "@/lib/tasks/quick";
+import { suggest, type Suggestion, type Symbol, symbolAt } from "@/lib/tasks/suggest";
+import { addToList, INBOX, listNames, taskBlock } from "@/lib/tasks/vault";
+import { key, validateName } from "@/lib/vault/paths";
+import { useVaultSnapshot } from "./hooks";
+import { useWorkspace } from "./WorkspaceContext";
+
+export function useLists() {
+  const { vault } = useWorkspace();
+  const snapshot = useVaultSnapshot(vault);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the files of the vault
+  return useMemo(() => listNames(vault), [vault, snapshot]);
+}
+
+const ICONS: Record<Suggestion["kind"], ReactNode> = {
+  day: <CalendarDays size={16} />,
+  time: <Clock size={16} />,
+  priority: <Flag size={16} />,
+  list: <List size={16} />,
+  tag: <Tag size={16} />,
+};
+/** For a finger, and to learn the symbols. */
+const BUTTONS: { symbol: Symbol; name: string; kind: Mark["kind"] }[] = [
+  { symbol: "@", name: "Day", kind: "day" },
+  { symbol: "!", name: "Priority", kind: "priority" },
+  { symbol: "~", name: "List", kind: "list" },
+  { symbol: "#", name: "Tag", kind: "tag" },
+];
+
+/** @param preset What it gets when nothing else is written. */
+export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; autoFocus?: boolean; onAdded?: () => void }) {
+  const ws = useWorkspace();
+  const { vault } = ws;
+  const snapshot = useVaultSnapshot(vault);
+  const lists = useLists();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
+  const tags = useMemo(() => vault.getTags().map(([tag]) => tag.replace(/^#/, "")), [vault, snapshot]);
+  const id = useId();
+  const [field, setField] = useState<HTMLInputElement | null>(null);
+  const [at, setAt] = useState<HTMLElement | null>(null);
+  const [input, setInput] = useState("");
+  const [cursor, setCursor] = useState(0);
+  /** The suggestions are only there while something is typed, and not when the field is entered again. */
+  const [typing, setTyping] = useState(false);
+  const [skipDate, setSkipDate] = useState(false);
+  const [busy, setBusy] = useState(false);
+  /** Where the cursor has to be once the field has its new text. */
+  const next = useRef<number | null>(null);
+
+  const quick = useMemo(() => parseQuick(input, new Date(), skipDate), [input, skipDate]);
+  const typed = useMemo(() => (typing ? symbolAt(input, cursor) : null), [typing, input, cursor]);
+  const found = useMemo(() => (typed ? suggest(typed, { quick, lists, tags }) : []), [typed, quick, lists, tags]);
+  const items = useMemo(() => found.map(({ kind, title, note }) => ({ title, hint: note, icon: ICONS[kind] })), [found]);
+  const close = useCallback(() => setTyping(false), []);
+
+  /** What a task will be: written, or else from the place it is added at. */
+  const resolve = (q: Quick) => ({
+    list: (q.list && (lists.find((l) => key(l) === key(q.list!)) ?? q.list)) || (preset.list ?? INBOX),
+    task: { body: q.title, due: q.due ?? preset.day ?? null, time: q.time, priority: q.priority ?? preset.priority ?? null, status: preset.status },
+  });
+  const { list, task } = resolve(quick);
+  const status = STATUSES.find((s) => s.value === preset.status && s.value !== "todo");
+  const priority = task.priority && PRIORITIES.find((p) => p.value === task.priority)!;
+
+  useLayoutEffect(() => {
+    if (next.current === null) return;
+    field?.focus();
+    field?.setSelectionRange(next.current, next.current);
+    next.current = null;
+  });
+  const write = (text: string, to: number, isTyping: boolean) => {
+    next.current = to;
+    setInput(text);
+    setCursor(to);
+    setTyping(isTyping);
+  };
+  const pick = (i: number) => {
+    if (!typed) return;
+    const before = input.slice(0, typed.from) + found[i].insert;
+    write(`${before} ${input.slice(cursor).trimStart()}`, before.length + 1, false);
+  };
+  const putSymbol = (symbol: Symbol) => {
+    const before = input.slice(0, cursor);
+    const start = before + (before && !/\s$/.test(before) ? " " : "") + symbol;
+    const after = input.slice(cursor);
+    write(start + (after && !/^\s/.test(after) ? " " : "") + after, start.length, true);
+  };
+  /** Takes the words of these kinds out of the text. */
+  const remove = (...kinds: Mark["kind"][]) => {
+    const marks = quick.marks.filter((m) => kinds.includes(m.kind));
+    // A word that only looks like a day belongs to the text.
+    if (kinds.includes("day") && !marks.some((m) => input[m.from] === "@")) return setSkipDate(true);
+    const text = marks.reduceRight((t, m) => t.slice(0, m.from) + t.slice(m.to), input).replace(/\s+/g, " ");
+    write(text, text.length, false);
+  };
+
+  const add = async (all: Quick[]) => {
+    const tasks = all.filter((q) => q.title).map(resolve);
+    if (!tasks.length || busy) return;
+    const problem = tasks.flatMap((t) => t.list.split("/")).map(validateName).find(Boolean);
+    if (problem) return ws.notice(problem);
+    setBusy(true);
+    try {
+      for (const name of new Set(tasks.map((t) => t.list))) {
+        await addToList(ws, name, tasks.filter((t) => t.list === name).map((t) => taskBlock(t.task)).join("\n"));
+      }
+      setInput("");
+      setCursor(0);
+      setSkipDate(false);
+      const [first] = tasks;
+      ws.notice(tasks.length > 1 ? `Added ${tasks.length} tasks.` : `Added to ${first.list}${first.task.due ? ` (${dayLabel(first.task.due)})` : ""}.`);
+      onAdded?.();
+    } catch (error) {
+      ws.notice((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** Several lines are several tasks. */
+  const paste = async (e: ClipboardEvent) => {
+    const lines = taskLines(e.clipboardData.getData("text/plain"));
+    if (lines.length < 2) return;
+    e.preventDefault();
+    const names = lines.slice(0, 5).map((l) => `"${l}"`).join(", ");
+    if (await ws.askConfirm(`Add ${lines.length} tasks`, `Make a task of each line: ${names}${lines.length > 5 ? ", …" : ""}?`, "Add")) await add(lines.map((l) => parseQuick(l)));
+  };
+
+  const written = (kind: Mark["kind"]) => quick.marks.some((m) => m.kind === kind);
+  return (
+    <form
+      className="task-add"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void add([quick]);
+      }}
+    >
+      <div className="task-add-row">
+        <div className="task-add-field">
+          <Coloured text={input} marks={quick.marks} at={typed?.from ?? null} setAt={setAt} field={field} />
+          <input
+            ref={setField}
+            autoFocus={autoFocus}
+            dir="auto"
+            aria-label="New task"
+            placeholder="Call Omar @tomorrow 5pm !high"
+            enterKeyHint="done"
+            autoComplete="off"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={items.length > 0}
+            aria-controls={items.length > 0 ? id : undefined}
+            value={input}
+            onChange={(e) => {
+              setInput(e.target.value);
+              setCursor(e.target.selectionStart ?? e.target.value.length);
+              setTyping(true);
+              if (!e.target.value) setSkipDate(false);
+            }}
+            onSelect={(e) => setCursor(e.currentTarget.selectionStart ?? 0)}
+            onPaste={(e) => void paste(e)}
+            onBlur={close}
+          />
+        </div>
+        <button type="submit" className="mod-cta" disabled={!quick.title || busy}>
+          Add
+        </button>
+      </div>
+      {items.length > 0 && at && field && <Popup key={typed!.symbol} id={id} kind="suggest" at={field} near={at} first items={items} onPick={pick} onClose={close} />}
+      <div className="task-add-marks">
+        {status && <Chip className="is-set">{status.label}</Chip>}
+        {task.due && (
+          <Chip icon={<CalendarDays size={14} />} className="is-set">
+            {dayLabel(task.due)}
+            {task.time && ` ${task.time}`}
+            {quick.due && <Cross label="This is not a date" title="Remove the date" onClick={() => remove("day", "time")} />}
+          </Chip>
+        )}
+        {priority && (
+          <Chip icon={<Flag size={14} />} className={`is-set is-${priority.value}`}>
+            {priority.label}
+            {written("priority") && <Cross label="Remove the priority" title="Remove the priority" onClick={() => remove("priority")} />}
+          </Chip>
+        )}
+        {(written("list") || preset.list) && (
+          <Chip icon={<List size={14} />} className="is-set">
+            {list}
+            {!lists.includes(list) && " (new list)"}
+            {written("list") && <Cross label="Remove the list" title="Remove the list" onClick={() => remove("list")} />}
+          </Chip>
+        )}
+        {tagsOf(quick.title).map((tag, i) => (
+          <Chip key={i} icon={<Tag size={14} />} className="is-set">
+            {tag}
+          </Chip>
+        ))}
+        {BUTTONS.filter((b) => b.kind === "tag" || !written(b.kind)).map(({ symbol, name }) => (
+          // The field keeps the focus, and with it the keyboard on the screen.
+          <button key={symbol} type="button" className="task-add-symbol" title={`${name}: type ${symbol}`} onMouseDown={(e) => e.preventDefault()} onClick={() => putSymbol(symbol)}>
+            <kbd aria-hidden="true">{symbol}</kbd> {name}
+          </button>
+        ))}
+      </div>
+    </form>
+  );
+}
+
+function Cross({ label, title, onClick }: { label: string; title: string; onClick: () => void }) {
+  return (
+    <button type="button" className="clickable-icon" aria-label={label} title={title} onClick={onClick}>
+      <X size={12} />
+    </button>
+  );
+}
+
+interface ColouredProps {
+  text: string;
+  marks: Mark[];
+  /** Where the suggestions belong. */
+  at: number | null;
+  setAt: (el: HTMLElement | null) => void;
+  field: HTMLInputElement | null;
+}
+
+/** The colours behind the text of the field, which cannot have any itself. */
+function Coloured({ text, marks, at, setAt, field }: ColouredProps) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const follow = () => box.current && field && (box.current.scrollLeft = field.scrollLeft);
+    follow();
+    field?.addEventListener("scroll", follow);
+    return () => field?.removeEventListener("scroll", follow);
+  }, [field, text]);
+  const parts: ReactNode[] = [];
+  let from = 0;
+  const upTo = (to: number) => {
+    if (at !== null && at >= from && at < to) {
+      parts.push(text.slice(from, at), <span key="at" ref={setAt} />);
+      from = at;
+    }
+    parts.push(text.slice(from, to));
+    from = to;
+  };
+  for (const m of marks) {
+    upTo(m.from);
+    // The symbol that is typed can be understood already, such as a "!".
+    if (at === m.from) parts.push(<span key="at" ref={setAt} />);
+    parts.push(
+      <mark key={m.from} className={`is-${m.kind}`}>
+        {text.slice(m.from, m.to)}
+      </mark>,
+    );
+    from = m.to;
+  }
+  upTo(text.length);
+  return (
+    <div ref={box} className="task-add-colours" dir="auto" aria-hidden="true">
+      {parts}
+    </div>
+  );
+}
+
+export function Chip({ icon, className = "", children }: { icon?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <span className={`task-chip ${className}`}>
+      {icon}
+      {children}
+    </span>
+  );
+}

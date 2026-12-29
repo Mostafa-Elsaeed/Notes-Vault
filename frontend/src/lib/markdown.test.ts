@@ -30,9 +30,9 @@ describe("a note on its public page", () => {
   });
 
   it("counts a task without a text like the list of tasks does", () => {
-    for (const source of ["- [ ] \n- [ ] b\n- [x]\n", "- [ ]\n  - [x] part\n- [ ] c", "1. [ ] \n2. [x] b", "- [ ] \n\n- [x] b", "- [ ] \n\n## Next\n\n- [x] b"]) {
+    for (const source of ["- [ ] \n- [ ] b\n- [x]\n", "- [ ]\n  - [x] part\n- [ ] c", "1. [ ] \n2. [x] b", "- [/] a **b**\n- [x] c", "- [ ] \n\n- [x] b", "- [ ] \n\n## Next\n\n- [x] b"]) {
       const el = render(source);
-      expect([...el.querySelectorAll("input")].map((box) => box.checked), source).toEqual(tasksOf(source).map((t) => t.done));
+      expect([...el.querySelectorAll("input")].map((box) => box.checked), source).toEqual(tasksOf(source).map((t) => t.status === "done"));
       expect(el.textContent).not.toContain("[");
     }
     expect(render("- `[ ]`\n- [ ](https://x.test)").querySelector("input")).toBeNull();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseMetadata } from "@/lib/vault/metadata";
-import { allTasks, groupTasks, listNames, moveToList, setDone, addToList } from "./vault";
+import { type BoardBy, columnsOf, moveToColumn } from "./board";
+import { addToList, allTasks, groupTasks, listNames, moveToList, setStatus, wholeTasks } from "./vault";
 
 function vaultOf(notes: Record<string, string>, locked = "") {
   const metas = new Map<string, [string, ReturnType<typeof parseMetadata>]>();
@@ -56,9 +57,9 @@ describe("changing a task", () => {
     const where = vaultOf(notes);
     const two = allTasks((where as { vault: never }).vault)[1];
     notes["a.md"] = "- [ ] new\n- [ ] one\n- [ ] two";
-    await setDone(where, two, true, new Date(2026, 11, 28));
+    await setStatus(where, two, "done", new Date(2026, 11, 28));
     expect(notes["a.md"]).toBe("- [ ] new\n- [ ] one\n- [x] two ✅ 2026-12-28");
-    await expect(setDone(where, two, true)).rejects.toThrow('"two" is not in "a" any more');
+    await expect(setStatus(where, two, "done")).rejects.toThrow('"two" is not in "a" any more');
   });
 
   it("makes the list for a new one", async () => {
@@ -75,5 +76,37 @@ describe("changing a task", () => {
     const where = vaultOf(notes);
     await moveToList(where, allTasks((where as { vault: never }).vault)[1], "Work");
     expect(notes).toEqual({ "a.md": "- [ ] top\n\n  - [ ] two\ntext", "Tasks/Work.md": "- [ ] one\n  - part\n" });
+  });
+});
+
+describe("the board", () => {
+  const start = () => {
+    const notes: Record<string, string> = { "a.md": "- [ ] one ⏫\n  - [ ] part\n- [/] two\n- [x] three ✅ 2026-12-01", "Tasks/Home.md": "- [ ] four 📅 2026-12-30\n" };
+    const where = vaultOf(notes);
+    const { whole } = wholeTasks(allTasks((where as { vault: never }).vault));
+    const board = (by: BoardBy) => columnsOf(whole, by, ["Inbox", "Home"]);
+    return { notes, where, whole, board };
+  };
+  const shown = (columns: { name: string; items: { title: string }[] }[]) => columns.map((c) => [c.name, ...c.items.map((i) => i.title)]);
+
+  it("has columns for the status, the priority and the list", () => {
+    const { board } = start();
+    expect(shown(board("status"))).toEqual([["To do", "four", "one"], ["Doing", "two"], ["Done", "three"]]);
+    expect(shown(board("priority"))).toEqual([["High", "one"], ["Medium"], ["Low"], ["No priority", "four", "two"]]);
+    expect(shown(board("list"))).toEqual([["Inbox"], ["Home", "four"], ["Other notes", "one", "two"]]);
+  });
+
+  it("changes a task that is moved", async () => {
+    const { notes, where, whole, board } = start();
+    const [one, , three] = whole;
+    await moveToColumn(where, three, board("status")[1]);
+    expect(notes["a.md"]).toContain("- [/] three");
+    expect(notes["a.md"]).not.toContain("✅");
+    await moveToColumn(where, one, board("priority")[2]);
+    expect(notes["a.md"]).toContain("- [ ] one 🔽\n");
+    await moveToColumn(where, whole[3], board("list")[2]);
+    expect(notes["Tasks/Home.md"]).toContain("four");
+    await moveToColumn(where, whole[3], board("list")[0]);
+    expect(notes["Tasks/Inbox.md"]).toBe("- [ ] four 📅 2026-12-30\n");
   });
 });
