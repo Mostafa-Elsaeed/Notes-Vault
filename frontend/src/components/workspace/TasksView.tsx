@@ -9,7 +9,7 @@ import { useSome } from "@/components/ui/useSome";
 import { isoDay } from "@/lib/days";
 import type { BoardBy, Preset } from "@/lib/tasks/board";
 import { setTasksLook, type TasksKind, useTasksLook } from "@/lib/tasks/look";
-import { allTasks, groupTasks, idOf, INBOX, isList, listNames, listPath, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
+import { allTasks, groupTasks, idOf, INBOX, listNames, listPath, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
 import { key, stem, validateName } from "@/lib/vault/paths";
 import { useVaultSnapshot } from "./hooks";
 import { TaskAdd } from "./TaskAdd";
@@ -54,7 +54,7 @@ export function TasksView() {
   const wanted = useMemo(() => {
     const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
     return items.filter((i) => {
-      if (list ? key(i.path) !== key(listPath(list)) : show === LISTS && !isList(i.path)) return false;
+      if (list ? key(i.list ?? "") !== key(list) : show === LISTS && i.list === null) return false;
       const text = `${i.task.body} ${stem(i.path)}`.toLowerCase();
       return words.every((w) => text.includes(w));
     });
@@ -63,8 +63,8 @@ export function TasksView() {
 
   const options = useMemo(() => {
     const open = items.filter((i) => !i.done);
-    const inLists = open.filter((i) => isList(i.path));
-    const count = (name: string) => inLists.filter((i) => key(i.path) === key(listPath(name))).length;
+    const inLists = open.filter((i) => i.list !== null);
+    const count = (name: string) => inLists.filter((i) => key(i.list!) === key(name)).length;
     return [
       { value: ALL, label: "All notes", icon: <Files size={16} />, hint: open.length },
       { value: LISTS, label: "All lists", icon: <Layers size={16} />, hint: inLists.length },
@@ -79,7 +79,7 @@ export function TasksView() {
     if (problem) return ws.notice(problem);
     try {
       const path = listPath(name);
-      if (!vault.exists(path)) await vault.create(path, "");
+      if (!lists.some((l) => key(l) === key(name))) await vault.create(path, "");
       setShow(name);
     } catch (error) {
       ws.notice((error as Error).message);

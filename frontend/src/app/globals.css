@@ -1769,6 +1769,7 @@ select.dropdown {
 }
 .modal-button-container {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 20px;
@@ -4513,6 +4514,26 @@ body.is-dragging-card * {
   font: inherit;
   font-weight: 600;
 }
+.task-add-note {
+  margin-inline-start: auto;
+}
+.task-add-note[aria-pressed="true"] {
+  color: var(--text-accent);
+  border-color: currentColor;
+  border-style: solid;
+}
+.task-edit-details {
+  width: 100%;
+  height: auto;
+  padding: 9px;
+  color: var(--text-normal);
+  font: inherit;
+  background: var(--background-modifier-form-field);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  line-height: 1.5;
+  resize: vertical;
+}
 .task-add-marks {
   display: flex;
   flex-wrap: wrap;
@@ -4545,6 +4566,9 @@ body.is-dragging-card * {
 }
 button.task-chip,
 .task-from {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   cursor: pointer;
 }
 .task-chip.is-late,

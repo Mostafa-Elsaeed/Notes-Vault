@@ -16,6 +16,7 @@ import { codeDetection } from "./codeFormat";
 import { livePreview } from "./livePreview";
 import { placeholders } from "./placeholders";
 import { type TableOptions, tableEditing } from "./tables";
+import { taskDays } from "./taskDay";
 import { templateCompletion } from "./templateCompletion";
 import type { Template } from "@/lib/templates";
 
@@ -37,6 +38,8 @@ interface Props {
   /** Those that can be inserted with "#", and the text of one, filled in. */
   templates: Template[];
   readTemplate: (path: string) => Promise<string>;
+  /** The note is in the folder with tasks, and can be one. */
+  canBeTask?: boolean;
   /** Shows tables as tables; without it they are text. */
   tables?: Omit<TableOptions, "openLink">;
   uploadFiles: (files: File[]) => Promise<string[]>;
@@ -188,6 +191,7 @@ export function MarkdownEditor(props: Props) {
         autocompletion({ override: [wikilinkCompletion, templateSource], icons: false }),
         codeDetection({ on: () => latest.current.detectCode ?? false, notice: (text) => latest.current.notice?.(text) }),
         codeFence,
+        taskDays(() => latest.current.canBeTask ?? false),
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, { key: "Shift-Tab", run: leaveToTitle }, indentWithTab]),
         placeholder("Start writing…"),
         placeholders,
