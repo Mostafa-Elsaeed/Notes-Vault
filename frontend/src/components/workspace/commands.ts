@@ -104,7 +104,7 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     { id: "templates:save", name: "Templates: Save this note as a template", run: () => void saveAsTemplate(ws, path()), available: () => isOn("templates") && isMarkdown(path()) && ws.vault.exists(path()) && ws.vault.lockOf(path()) === null },
     { id: "templates:daily", name: "Templates: Choose the one for daily notes", run: chooseDailyTemplate, available: () => isOn("templates") },
     { id: "file-explorer:new-folder", name: "Create new folder", run: () => void ws.newFolder(parentOf(path())) },
-    { id: "file:move", name: "Move current file to a folder", run: () => void ws.moveEntry(path()), available: hasFile },
+    { id: "file:move", name: "Move current file to a folder", run: () => void ws.moveEntries([path()]), available: hasFile },
     { id: "file:copy", name: "Make a copy of the current file", run: () => void ws.copyEntry(path()), available: hasFile },
     { id: "file:download", name: "Download current file", run: () => void ws.download(path()), available: hasFile },
     {

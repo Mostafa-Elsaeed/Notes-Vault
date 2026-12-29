@@ -19,9 +19,12 @@ import {
   FolderPlus,
   Pencil,
   SortAsc,
+  Square,
+  SquareCheck,
   SquareSplitHorizontal,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isBoard } from "@/lib/board/file";
@@ -29,7 +32,7 @@ import { type FeatureId, isOn, useFeatures } from "@/lib/features";
 import { isPdf } from "@/lib/cite/place";
 import { inkPath } from "@/lib/pdf/files";
 import { useShares } from "@/lib/shares";
-import { basename, extension, isMarkdown, isSameOrInside, isSound, join, key, parentOf, stem } from "@/lib/vault/paths";
+import { basename, extension, isMarkdown, isSameOrInside, isSound, key, parentOf, stem } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/vault/VaultStore";
 import { useVoiceStatus } from "@/lib/voice/jobs";
 import { pluginMenuItems } from "./plugins";
@@ -37,6 +40,7 @@ import { transcribeFile } from "./Voice";
 import { saveAsTemplate } from "./TemplateDialogs";
 import { useWorkspace } from "./WorkspaceContext";
 import { useVaultSnapshot } from "./hooks";
+import { useSelection } from "./useSelection";
 
 interface TreeNode {
   entry: EntryStat;
@@ -77,6 +81,10 @@ function buildTree(entries: EntryStat[], sort: SortOrder): TreeNode[] {
 
 const LONG_PRESS = 450;
 
+/** What is being dragged from this list: paths, one in each line. */
+const DRAGGED = "text/x-vault-path";
+const draggedPaths = (data: DataTransfer) => data.getData(DRAGGED).split("\n").filter(Boolean);
+
 const withSeparator = <T extends object>(items: T[]) => (items.length ? [{ separator: true }, ...items] : []);
 
 export function FileExplorer() {
@@ -110,9 +118,41 @@ export function FileExplorer() {
     upload.current?.click();
   };
 
-  const move = async (from: string, folder: string) => {
-    if (isSameOrInside(folder, from) || key(parentOf(from)) === key(folder)) return;
-    await ws.renameTo(from, join(folder, basename(from)));
+  /** What can be seen in the list, from top to bottom. */
+  const rows = () => {
+    const walk = (nodes: TreeNode[]): string[] =>
+      nodes.flatMap(({ entry, children }) => [entry.path, ...(entry.kind === "folder" && expanded.has(key(entry.path)) && !vault.isClosed(entry.path) ? walk(children) : [])]);
+    return walk(tree);
+  };
+  const selection = useSelection(vault, rows);
+  const list = useRef<HTMLDivElement>(null);
+  /** Dragging one of the picked ones takes all of them along. */
+  const together = (path: string) => (selection.has(path) ? selection.paths : [path]);
+  const moveSelected = async () => {
+    if (await ws.moveEntries(selection.paths)) selection.clear();
+  };
+  const deleteSelected = async () => {
+    if (await ws.deleteEntries(selection.paths)) selection.clear();
+  };
+  const selectedItems = () => [
+    { title: "Move to…", icon: <FolderInput size={16} />, onClick: () => void moveSelected() },
+    { title: "Delete", icon: <Trash2 size={16} />, danger: true, onClick: () => void deleteSelected() },
+    { separator: true },
+    { title: "Clear selection", icon: <X size={16} />, onClick: selection.clear },
+  ];
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (!selection.active || (e.target as Element).closest("input, button")) return;
+    if (e.key === "Escape") selection.clear();
+    else if (e.key === "Delete" || (e.key === "Backspace" && e.metaKey)) void deleteSelected();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const move = async (data: DataTransfer, folder: string) => {
+    const paths = draggedPaths(data);
+    if (!paths.length || isSameOrInside(folder, paths[0])) return;
+    if ((await ws.moveInto(paths, folder)) && paths.length > 1) selection.clear();
     if (folder) toggle(folder, true);
   };
 
@@ -190,6 +230,7 @@ export function FileExplorer() {
     const closed = entry !== null && vault.isClosed(entry.path);
     const locked = entry !== null && vault.lockOf(entry.path) !== null;
     const note = entry?.kind === "file" && isMarkdown(entry.path);
+    if (entry && selection.paths.length > 1 && selection.has(entry.path)) return ws.showMenu(at, selectedItems(), `${selection.paths.length} selected`);
     ws.showMenu(at, [
       ...(entry?.kind === "file"
         ? [{ title: "Open in new tab", icon: <SquareSplitHorizontal size={16} />, onClick: () => ws.openFile(entry.path, { newLeaf: true }) },
@@ -230,8 +271,9 @@ export function FileExplorer() {
             { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(entry.path) },
             ...(entry.kind === "file" ? [{ title: "Make a copy", icon: <Copy size={16} />, onClick: () => void ws.copyEntry(entry.path) }] : []),
             ...(note && !locked ? on("templates", { title: "Save as template…", icon: <LayoutTemplate size={16} />, onClick: () => void saveAsTemplate(ws, entry.path) }) : []),
-            { title: "Move to…", icon: <FolderInput size={16} />, onClick: () => void ws.moveEntry(entry.path) },
-            { title: "Delete", icon: <Trash2 size={16} />, danger: true, onClick: () => ws.deleteEntry(entry.path) },
+            { title: "Select", icon: <SquareCheck size={16} />, onClick: () => selection.start(entry.path) },
+            { title: "Move to…", icon: <FolderInput size={16} />, onClick: () => void ws.moveEntries([entry.path]) },
+            { title: "Delete", icon: <Trash2 size={16} />, danger: true, onClick: () => void ws.deleteEntries([entry.path]) },
           ]
         : []),
       ...(entry && !locked && ws.plugins ? withSeparator(pluginMenuItems(ws.plugins.fileMenu(entry.path, "file-explorer-context-menu"))) : []),
@@ -251,14 +293,15 @@ export function FileExplorer() {
     return (
       <div key={entry.path} className={isFolder ? `tree-item nav-folder${isOpen ? "" : " is-collapsed"}` : "tree-item nav-file"}>
         <div
-          className={`tree-item-self ${isFolder ? "nav-folder-title" : "nav-file-title"}${isActive ? " is-active" : ""}${dropTarget === entry.path ? " is-being-dragged-over" : ""}`}
+          className={`tree-item-self ${isFolder ? "nav-folder-title" : "nav-file-title"}${isActive ? " is-active" : ""}${selection.has(entry.path) ? " is-selected" : ""}${dropTarget === entry.path ? " is-being-dragged-over" : ""}`}
           style={{ paddingInlineStart: 8 + depth * 17 }}
           draggable
           {...longPress(entry)}
           data-path={entry.path}
           onDragStart={(e) => {
-            e.dataTransfer.setData("text/x-vault-path", entry.path);
-            e.dataTransfer.setData("text/plain", `[[${vault.linkText(entry.path, "")}]]`);
+            const paths = together(entry.path);
+            e.dataTransfer.setData(DRAGGED, paths.join("\n"));
+            e.dataTransfer.setData("text/plain", paths.map((p) => `[[${vault.linkText(p, "")}]]`).join("\n"));
           }}
           onDragOver={(e) => {
             if (!isFolder) return;
@@ -268,26 +311,37 @@ export function FileExplorer() {
           onDragLeave={() => setDropTarget(null)}
           onDrop={(e) => {
             setDropTarget(null);
-            const from = e.dataTransfer.getData("text/x-vault-path");
-            if (isFolder && from) {
+            if (isFolder && draggedPaths(e.dataTransfer).length) {
               e.preventDefault();
               e.stopPropagation();
-              void move(from, entry.path);
+              void move(e.dataTransfer, entry.path);
             }
           }}
           onClick={(e) => {
             if (pressed.current) return void (pressed.current = false);
+            if (selection.click(e, entry.path)) return list.current?.focus({ preventScroll: true });
             if (closed) {
               toggle(entry.path, true);
               return ws.setFolderLock({ kind: "unlock", folder: entry.path });
             }
-            return isFolder ? toggle(entry.path) : ws.openFile(entry.path, { newLeaf: e.ctrlKey || e.metaKey });
+            return isFolder ? toggle(entry.path) : ws.openFile(entry.path);
           }}
+          // Shift+click would mark the names between the two as text.
+          onMouseDown={(e) => e.shiftKey && e.preventDefault()}
           onAuxClick={(e) => e.button === 1 && !isFolder && ws.openFile(entry.path, { newLeaf: true })}
           onContextMenu={(e) => contextMenu(e, entry)}
         >
+          {selection.picking && <span className="tree-item-pick">{selection.has(entry.path) ? <SquareCheck size={16} /> : <Square size={16} />}</span>}
           {isFolder && (
-            <span className="tree-item-icon collapse-icon">
+            <span
+              className="tree-item-icon collapse-icon"
+              // While files are picked, a click on the name picks the folder, and the arrow still opens it.
+              onClick={(e) => {
+                if (!selection.active || closed) return;
+                e.stopPropagation();
+                toggle(entry.path);
+              }}
+            >
               {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             </span>
           )}
@@ -320,7 +374,21 @@ export function FileExplorer() {
   return (
     <div className="file-explorer" onContextMenu={(e) => contextMenu(e, null)}>
       <div className="nav-header">
-        <div className="nav-buttons-container">
+        {selection.active && (
+          <div className="nav-selection" role="toolbar" aria-label="Selected files">
+            <button className="clickable-icon" aria-label="Clear selection" title="Clear selection (Escape)" onClick={selection.clear}>
+              <X size={18} />
+            </button>
+            <span aria-live="polite">{selection.paths.length} selected</span>
+            <button className="clickable-icon" aria-label="Move selected files" title="Move to…" disabled={!selection.paths.length} onClick={() => void moveSelected()}>
+              <FolderInput size={18} />
+            </button>
+            <button className="clickable-icon" aria-label="Delete selected files" title="Delete" disabled={!selection.paths.length} onClick={() => void deleteSelected()}>
+              <Trash2 size={18} />
+            </button>
+          </div>
+        )}
+        <div className="nav-buttons-container" hidden={selection.active}>
           <button className="clickable-icon nav-action-button" aria-label="New note" onClick={() => ws.newNote("")}>
             <FilePlus size={18} />
           </button>
@@ -342,15 +410,16 @@ export function FileExplorer() {
       </div>
       <div
         className="nav-files-container"
+        ref={list}
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
         onDragOver={(e) => {
-          if (e.dataTransfer.types.includes("text/x-vault-path")) e.preventDefault();
+          if (e.dataTransfer.types.includes(DRAGGED)) e.preventDefault();
         }}
         onDrop={(e) => {
-          const from = e.dataTransfer.getData("text/x-vault-path");
-          if (from) {
-            e.preventDefault();
-            void move(from, "");
-          }
+          if (!draggedPaths(e.dataTransfer).length) return;
+          e.preventDefault();
+          void move(e.dataTransfer, "");
         }}
       >
         {tree.length === 0 && vault.loaded && (
