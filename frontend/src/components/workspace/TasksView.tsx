@@ -1,14 +1,14 @@
 "use client";
 
-// All tasks of the vault on one page: as a list by day, as a board, or on the days of a month.
+// All tasks of the vault on one page: as a list by day, as a board, as a matrix, or on the days of a month.
 
-import { CalendarDays, ChevronRight, Columns3, Maximize2, Minimize2, PartyPopper, Pencil, Plus, Rows3, Search, SquareKanban } from "lucide-react";
+import { CalendarDays, ChevronRight, Columns3, Grid2x2, Maximize2, Minimize2, PartyPopper, Pencil, Plus, Rows3, Search, SquareKanban } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type Option, Select } from "@/components/ui/Select";
 import { useSome } from "@/components/ui/useSome";
 import { useWidth } from "@/components/ui/useWidth";
 import { useFeature } from "@/lib/features";
-import type { BoardBy, Preset } from "@/lib/tasks/board";
+import { type BoardBy, columnsOf, matrixOf, type Preset } from "@/lib/tasks/board";
 import { setTasksLook, type TasksKind, useTasksLook } from "@/lib/tasks/look";
 import { DONE, follow, type Group as TaskGroup, groupsAt, placeIn, placesOf, presetOf, tasksAt } from "@/lib/tasks/places";
 import { allTasks, idOf, INBOX, listNames, partsOf, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
@@ -30,6 +30,7 @@ import { useWorkspace } from "./WorkspaceContext";
 const KINDS: { id: TasksKind; name: string; icon: React.ReactNode }[] = [
   { id: "list", name: "List", icon: <Rows3 size={16} /> },
   { id: "board", name: "Board", icon: <SquareKanban size={16} /> },
+  { id: "matrix", name: "Matrix", icon: <Grid2x2 size={16} /> },
   { id: "calendar", name: "Calendar", icon: <CalendarDays size={16} /> },
 ];
 const COLUMNS: Option<BoardBy>[] = [
@@ -148,7 +149,9 @@ export function TasksView() {
           <TaskAdd key={`add ${place}`} preset={preset} />
           {remindersOn && <ReminderHint items={items} />}
           {kind === "board" ? (
-            <TaskBoard items={whole} by={by} lists={list ? [list] : lists} onAdd={onAdd} {...shown} />
+            <TaskBoard items={whole} columns={columnsOf(whole, by, list ? [list] : lists)} onAdd={onAdd} {...shown} />
+          ) : kind === "matrix" ? (
+            <TaskBoard items={whole} columns={matrixOf(whole)} isMatrix onAdd={onAdd} {...shown} />
           ) : kind === "calendar" ? (
             <TaskCalendar items={whole} onAdd={onAdd} {...shown} />
           ) : (

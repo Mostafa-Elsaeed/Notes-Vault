@@ -2,18 +2,19 @@
 // The file of a list also shows the tasks that are notes: see listFile.ts.
 
 import { moveIcons } from "@/lib/folderIcons";
-import { isoDay } from "@/lib/days";
 import { editNote } from "@/lib/vault/edit";
 import type { CachedMetadata } from "@/lib/vault/metadata";
 import { mergeTexts } from "@/lib/merge";
 import { isSameOrInside, join, key, parentOf, stem } from "@/lib/vault/paths";
 import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
+import { addDoneDay } from "./doneDays";
+import { again, changeTaskLine, comesBack, finishedOn, openParts } from "./finish";
 import { parseTask, plain, type Task, tagsOf, withoutTags, writeTask } from "./format";
 import { changeHead, detailsOf, headOf, nameFor, noteFor, taskOf, withDetails } from "./note";
 import { linkedNote, linkTo, type Listed, syncList } from "./listFile";
 import { tasksFolder } from "./settings";
-import { addPart as addPartLine, appendTask, boxOf, changeLine, cutTask, type Status, tasksOf } from "./lines";
+import { addPart as addPartLine, appendTask, boxOf, cutTask, type Status, tasksOf } from "./lines";
 
 export const INBOX = "Inbox";
 export const listPath = (vault: ReadingOne, name: string) => join(tasksFolder(vault), `${name}.md`);
@@ -251,13 +252,18 @@ async function changeNote(where: Where, item: TaskItem, change: (task: Task) => 
   const name = stem(item.path);
   let next = name;
   const { vault, saves } = where;
-  const found = await editNote(vault, saves, item.path, (source) =>
-    changeHead(source, name, writtenAt(vault, item.path), (was, before) => {
+  const found = await editNote(vault, saves, item.path, (source) => {
+    let doneOn: string | null = null;
+    const changed = changeHead(source, name, writtenAt(vault, item.path), (was, before) => {
       const task = change(was);
+      const to = status ?? before;
       next = nameFor(task.body);
-      return { task, status: status ?? before };
-    }),
-  );
+      if (!comesBack(task, before, to)) return { task, status: to };
+      doneOn = task.finished;
+      return { task: again(task), status: "todo" };
+    });
+    return changed && doneOn ? addDoneDay(openParts(changed), doneOn) : changed;
+  });
   if (!found) throw gone(item);
   if (next !== name) return moveNote(where, item, parentOf(item.path), next);
   if (status && status !== item.status) await showInList(where, item.path);
@@ -267,12 +273,9 @@ async function changeNote(where: Where, item: TaskItem, change: (task: Task) => 
 /** @param status Leaves it as it is when it is not given. @returns The path of the note the task is in afterwards. */
 export async function changeTask(where: Where, item: TaskItem, change: (task: Task) => Task, status?: Status): Promise<string> {
   if (isWhole(item)) return changeNote(where, item, change, status);
-  await edit(where, item, (source, index) => changeLine(source, index, (t) => ({ status: status ?? t.status, text: writeTask(change(parseTask(t.text))) })));
+  await edit(where, item, (source, index) => changeTaskLine(source, index, change, status));
   return item.path;
 }
-
-/** With the day it was done, or without one. */
-export const finishedOn = (task: Task, status: Status, now = new Date()): Task => ({ ...task, finished: status === "done" ? isoDay(now) : null });
 
 export const setStatus = (where: Where, item: TaskItem, status: Status, now = new Date()) => changeTask(where, item, (t) => finishedOn(t, status, now), status);
 
@@ -365,7 +368,7 @@ export const readDetails = async ({ vault, saves }: Where, path: string) => (awa
 export const writeDetails = ({ vault, saves }: Where, path: string, before: string, after: string) =>
   editNote(vault, saves, path, (source) => withDetails(source, mergeTexts(before, after, detailsOf(source)), writtenAt(vault, path)));
 
-export type NewTask = Pick<Task, "body" | "due" | "time" | "priority" | "remind" | "finished"> & { status?: Status };
+export type NewTask = Pick<Task, "body" | "due" | "time" | "priority" | "remind" | "repeat" | "finished"> & { status?: Status };
 
 /** A new task as a line of a note. */
 export const taskBlock = ({ status = "todo", ...task }: NewTask) => `- ${boxOf(status)} ${writeTask({ inText: false, other: [], block: null, ...task })}`;

@@ -2,7 +2,8 @@
 
 import { dayLabel, isoDay } from "@/lib/days";
 import { AT_ITS_TIME, beforeLabel, endings, readEarly } from "./early";
-import { parseQuick, type Quick } from "./quick";
+import { type Mark, parseQuick, type Quick } from "./quick";
+import { repeatLabel } from "./repeat";
 
 export const SYMBOLS = ["@", "^", "!", "~", "#"] as const;
 export type Symbol = (typeof SYMBOLS)[number];
@@ -23,7 +24,7 @@ export function symbolAt(text: string, cursor: number): Typed | null {
 }
 
 export interface Suggestion {
-  kind: "day" | "time" | "remind" | "priority" | "list" | "tag";
+  kind: Mark["kind"];
   title: string;
   note?: string;
   /** Takes the place of the symbol and what is after it. */
@@ -47,8 +48,16 @@ function hoursOf(isToday: boolean, now: Date): string[] {
   return left.length ? left : hours(7, 23);
 }
 
+export const REPEATS = ["every day", "every weekday", "every week", "every month", "every year"];
+function repeats(query: string): string[] {
+  const n = /^every (\d{1,2})/.exec(query)?.[1];
+  if (n) return ["days", "weeks", "months"].flatMap((unit) => [`every ${n} ${unit}`, `every ${n} ${unit} when done`]);
+  return [...REPEATS, ...WEEKDAYS.map((d) => `every ${d}`), "every weekend", "every 2 days", "every 2 weeks", "every 3 days when done"];
+}
+
 /** Days and times, for what is typed so far. */
-function moments(query: string, now: Date): { word: string; kind: "day" | "time" }[] {
+function moments(query: string, now: Date): { word: string; kind: "day" | "time" | "repeat" }[] {
+  if (/^ev?e?r?y?\b/.test(query)) return repeats(query).map((word) => ({ word, kind: "repeat" as const }));
   const days = (words: string[]) => words.map((word) => ({ word, kind: "day" as const }));
   const times = (words: string[]) => words.map((word) => ({ word, kind: "time" as const }));
   if (/^\d{1,2}$/.test(query)) {
@@ -89,7 +98,7 @@ interface Around {
   now?: Date;
 }
 
-export function suggest({ symbol, query }: Typed, { quick, lists, tags, only, now = new Date() }: Around): Suggestion[] {
+export function suggest({ symbol, from, query }: Typed, { quick, lists, tags, only, now = new Date() }: Around): Suggestion[] {
   if (symbol === "!") return matching(PRIORITIES, query).map(({ word, kind }) => ({ kind, title: capital(word), insert: `!${word}` }));
   if (symbol === "^") {
     const typed = query.trim();
@@ -101,8 +110,8 @@ export function suggest({ symbol, query }: Typed, { quick, lists, tags, only, no
     return matching(words, query.replace(/^"/, "")).slice(0, MOST).map(({ word }) => ({ kind: "list", title: word, insert: /^[\p{L}\p{N}_-]+$/u.test(word) ? `~${word}` : `~"${word}"` }));
   }
   if (symbol === "#") return matching(tags.map((word) => ({ word })), query).slice(0, MOST).map(({ word }) => ({ kind: "tag", title: word, insert: `#${word}` }));
-  // A day or a time that is written already is not offered again.
-  const has = (kind: string) => quick.marks.some((m) => m.kind === kind);
+  // A day or a time that is written already is not offered again. "Every mon" is one, and can still become "every month".
+  const has = (kind: string) => quick.marks.some((m) => m.kind === kind && m.from !== from);
   const today = !quick.due || quick.due === isoDay(now);
   const options = only === "time" && !query ? hoursOf(today, now).map((word) => ({ word, kind: only })) : moments(query.toLowerCase(), now);
   return matching(options, query)
@@ -110,6 +119,7 @@ export function suggest({ symbol, query }: Typed, { quick, lists, tags, only, no
     .map(({ word, kind }) => {
       const { due, time } = parseQuick(`@${word}`, now);
       const note = due ? dayLabel(due, now) : undefined;
+      if (kind === "repeat") return { kind, title: repeatLabel(word), note, insert: `@${word}` };
       if (kind === "time") return { kind, title: time!, note: has("day") ? undefined : note, insert: `@${word}` };
       return { kind, title: capital(word), note: note === capital(word) ? undefined : note, insert: `@${word}` };
     });

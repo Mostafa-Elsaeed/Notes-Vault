@@ -6,7 +6,9 @@ import { isoDay } from "@/lib/days";
 import { AT_ITS_TIME, beforeLabel } from "./early";
 import { plain, type Priority, TAG, tagsOf, type Task, withoutTags } from "./format";
 import { type Status, tasksOf } from "./lines";
+import { hasOnlyDoneDays } from "./doneDays";
 import { parseQuick } from "./quick";
+import { EVERY } from "./repeat";
 
 export interface Head {
   status: Status;
@@ -14,6 +16,7 @@ export interface Head {
   time: string | null;
   priority: Priority;
   remind: string | null;
+  repeat: string | null;
   finished: string | null;
   tags: string[];
 }
@@ -27,9 +30,10 @@ const LEVELS: [RegExp, Priority][] = [
   [/\blow(?:est)? priority\b|\bpriority:? (?:is )?low(?:est)?\b/i, "low"],
   [/\bno priority\b/i, null],
 ];
+const REPEAT = new RegExp(String.raw`\b(${EVERY})`, "i");
 const REMIND = /\bremind(?:er)?\b/i;
 /** Words that say nothing by themselves. */
-const SMALL_WORDS = /\b(?:remind(?:er)?|me|with|of|about|it|this|at|on|by|for|due|date|day|time|status|task|is|and|the|a|to|please)\b/gi;
+const SMALL_WORDS = /\b(?:remind(?:er)?|repeats?|me|with|of|about|it|this|at|on|by|for|due|date|day|time|status|task|is|and|the|a|to|please)\b/gi;
 const LONGEST = 200;
 
 interface Understood extends Head {
@@ -46,18 +50,20 @@ function understand(line: string, now: Date): Understood | null {
     if (m) rest = `${rest.slice(0, m.index)} ${rest.slice(m.index + m[0].length)}`;
     return m;
   };
+  // First: "every 2 days when done" does not say that it is done.
+  const every = take(REPEAT)?.[1] ?? "";
   const done = take(DONE);
   const doing = take(DOING);
   const todo = take(TODO);
   const level = LEVELS.find(([words]) => take(words));
-  const quick = parseQuick(rest, now);
+  const quick = parseQuick(`${rest} ${every}`, now);
   if (quick.title.replace(SMALL_WORDS, " ").replace(/[\s,.;:&!–-]+/g, "")) return null;
   const isSure = !!(done || doing || todo || level || quick.priority || quick.remind !== null || REMIND.test(line));
   // Whoever asks for a reminder on a day wants one, and with a time there is one anyway.
   const remind = quick.due ? (quick.remind ?? (REMIND.test(line) && !quick.time ? AT_ITS_TIME : null)) : null;
   if (!isSure && !quick.due) return null;
   const status = done ? "done" : doing ? "doing" : "todo";
-  return { status, due: quick.due, time: quick.time, priority: level ? level[1] : quick.priority, remind, finished: done?.[1] ?? null, tags: tagsOf(line), isSure };
+  return { status, due: quick.due, time: quick.time, priority: level ? level[1] : quick.priority, remind, repeat: quick.repeat, finished: done?.[1] ?? null, tags: tagsOf(line), isSure };
 }
 
 interface Parts {
@@ -80,7 +86,8 @@ export function hiddenHead(source: string): { from: number; to: number } | null 
   if (!headOf(source, new Date())) return null;
   const { before, line, after } = partsOf(source);
   const gap = /^\r?\n(?:[ \t]*\r?\n)?/.exec(after);
-  return gap && { from: before.length, to: before.length + line.length + gap[0].length };
+  // The days on which it was done are not written by hand.
+  return gap && { from: hasOnlyDoneDays(before) ? 0 : before.length, to: before.length + line.length + gap[0].length };
 }
 export function withoutHead(source: string): string {
   const head = hiddenHead(source);
@@ -93,28 +100,29 @@ export function headOf(source: string, now: Date): (Head & { line: string }) | n
   const found = understand(line, now);
   // A list can begin with a day.
   if (!found || (!found.isSure && tasksOf(after).length)) return null;
-  const { status, due, time, priority, remind, finished, tags } = found;
-  return { status, due, time, priority, remind, finished, tags, line };
+  const { status, due, time, priority, remind, repeat, finished, tags } = found;
+  return { status, due, time, priority, remind, repeat, finished, tags, line };
 }
 
 const STATUS_WORDS: Record<Status, string> = { todo: "To do", doing: "Doing", done: "Done" };
 
-export function writeHead({ status, due, time, priority, remind, finished, tags }: Head): string {
+export function writeHead({ status, due, time, priority, remind, repeat, finished, tags }: Head): string {
   const first = STATUS_WORDS[status] + (status === "done" && finished ? ` on ${finished}` : "");
   const day = time ? `${due} at ${time}` : due;
   const early = due && remind !== null && remind !== AT_ITS_TIME && `remind me ${beforeLabel(remind)}`;
   const when = due && (!early && (time || remind !== null) ? `remind me on ${day}` : `due ${day}`);
-  const words = [first, priority && `${priority} priority`, when, early].filter(Boolean).join(", ");
+  const words = [first, priority && `${priority} priority`, when, early, repeat].filter(Boolean).join(", ");
   return [words, ...tags.map((t) => `#${t}`)].join(" ");
 }
 
 /** The task that a note with this name is. */
-export const taskOf = (name: string, { due, time, priority, remind, finished, tags }: Head): Task => ({
+export const taskOf = (name: string, { due, time, priority, remind, repeat, finished, tags }: Head): Task => ({
   body: [name, ...tags.map((t) => `#${t}`)].join(" "),
   due,
   time,
   priority,
   remind,
+  repeat,
   finished,
   inText: false,
   other: [],
@@ -128,6 +136,7 @@ export const headFor = (task: Pick<Task, "body" | "due" | "time" | "priority"> &
   priority: task.priority,
   // At its time is when it reminds anyway.
   remind: task.due && !(task.time && task.remind === AT_ITS_TIME) ? (task.remind ?? null) : null,
+  repeat: task.repeat ?? null,
   finished: task.finished ?? null,
   tags: tagsOf(task.body),
 });
@@ -188,8 +197,10 @@ export function pinDay(line: string, now: Date): string | null {
   const { marks } = parseQuick(line, now);
   const day = marks.find((m) => m.kind === "day");
   const time = marks.find((m) => m.kind === "time");
+  const repeat = marks.find((m) => m.kind === "repeat");
   const written = day && line.slice(day.from, day.to);
-  if (written ? /\b\d{4}\b/.test(written) : !time) return null;
-  const at = day ?? { from: time!.from, to: time!.from };
+  if (written ? /\b\d{4}\b/.test(written) : !time && !repeat) return null;
+  const place = (day ?? time ?? repeat)!;
+  const at = day ?? { from: place.from, to: place.from };
   return `${line.slice(0, at.from)}${/^on\b/i.test(written ?? "") ? "on " : ""}${isoDay(new Date(`${head.due}T00:00`))}${day ? "" : " "}${line.slice(at.to)}`;
 }

@@ -123,17 +123,24 @@ What is still to come is in [future-features.md](future-features.md).
 
 ## Tasks
 
-- A page with the **tasks of all notes** (list icon in the icon bar, or Alt+Shift+T) in three views, which each device remembers, and which can fill the screen:
+- A page with the **tasks of all notes** (list icon in the icon bar, or Alt+Shift+T) in four views, which each device remembers, and which can fill the screen:
   - **List**: Late, Today, Upcoming, No day and Done. Parts of a task are below it.
   - **Board**: columns for the status (To do, Doing, Done), the priority or the lists. Moving a card changes the task: its status, its priority, or the note it is in.
+  - **Matrix**: the four fields of the Eisenhower matrix. Important is a high or medium priority; urgent is what is late, or for today or tomorrow. Moving a task to
+    *Do first* or *Do quickly* gives it today, to *Plan* or *Later* a day a week from now, and its priority follows. What fits the field already is not changed.
   - **Calendar**: a month with the tasks on their days, and those without a day beside it. Moving a task changes its day; a press on a day adds one. On a phone,
     dots show the days with tasks, and the tasks of the chosen day are below.
 - Cards move with a mouse, a finger or a pen; the menu of a task does the same without moving. Ticking, changing or deleting a task changes the note it is in.
 - **Quick entry** on that page, from anywhere with Alt+A, or from a day or column: `Call Omar tomorrow 5pm !high #work ~Clients` gets a date, a time, a priority,
   a tag and a list. It can be said, too: "Call Omar today on 6pm and remind me 20 min before, high priority, in home list". **Symbols bring suggestions**: `@` a day or time, `^` a reminder, `!` a priority, `~` a list, `#` a tag. Enter or Tab takes one, and buttons below the field
-  write the symbols: Day, Time, Reminder, Priority, List and Tag. What was understood is coloured in the text and shown below it, where a cross takes it out.
+  write the symbols: Day, Time, Reminder, Repeat, Priority, List and Tag. What was understood is coloured in the text and shown below it, where a cross takes it out.
 - It understands English words, with or without `@`: today, tomorrow, friday, next friday, in 3 days, next week, 5 jan, 2027-01-05, 1/2/2027 (the day first), 17:00, 9am.
   A list with spaces is written `~"New house"`. Several lines that are pasted become several tasks.
+- **Tasks that repeat:** `@every monday`, or "every day at 9am", "every 2 weeks", "every month on the 5th", "every weekday"; `every 3 days when done` counts from the day it was done.
+  Without a day it starts on the first such day. The field *Repeat* of a task does the same. A repeating task that is ticked comes back on its next day, with its subtasks
+  open and its reminder on the new day; days that were missed are left out. It works wherever it is ticked: on the page, in a list, in the editor or in the reading view.
+  - The note of a task stays the same note, and its properties keep the days on which it was done (`done: [2026-12-28, 2026-12-29]`).
+  - A line gets the next one above it, and stays below as done: `🔁 every week 📅 2027-01-05`, as Obsidian's Tasks plugin does it. Rules of the plugin that Quanta does not know are kept as text.
 - **Lists are files, and tasks are notes.** The folder for tasks (*Settings → Tasks*, `Tasks` at first) has a file for each list, such as `Home.md`, with a line for each task: a box and its
   title, which is a link. The folder `Home` beside it has a note for each of these tasks, with all its details. Ticking the line ticks the task, and the other way round,
   also when it is done on another device or in another editor. Other text in the file of a list stays, and a line that is deleted there comes back: the task is still there.

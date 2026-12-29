@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeHead, detailsOf, headFor, headOf, nameFor, noteFor, pinDay, withDetails, writeHead } from "./note";
+import { changeHead, detailsOf, headFor, headOf, hiddenHead, nameFor, noteFor, pinDay, withDetails, writeHead } from "./note";
 
 const now = new Date(2026, 11, 29, 10);
 const head = (text: string) => headOf(text, now);
@@ -29,13 +29,30 @@ describe("the first line of a task's note", () => {
       for (const priority of ["high", "medium", "low", null] as const) {
         for (const [due, time] of [["2027-01-01", "15:00"], ["2027-01-01", null], [null, null]] as const) {
           for (const remind of due ? [null, "0m", "10m", "1h10m", "1y3mo2d"] : [null]) {
+          for (const repeat of due ? [null, "every 2 weeks on Monday, Friday", "every 3 days when done", "every month on the 31st"] : [null]) {
           // At its time is what it does anyway.
-          const is = { status, priority, due, time, remind, finished: status === "done" ? "2026-12-28" : null, tags: ["a", "b/c"] };
+          const is = { status, priority, due, time, remind, repeat, finished: status === "done" ? "2026-12-28" : null, tags: ["a", "b/c"] };
           expect(head(writeHead(is)), writeHead(is)).toEqual({ ...is, remind: time && remind === "0m" ? null : remind, line: writeHead(is) });
+          }
           }
         }
       }
     }
+  });
+});
+
+describe("the note of a task that repeats", () => {
+  it("says it in words, and has a day in any case", () => {
+    expect(headOf("To do, every monday at 9am", now)).toMatchObject({ status: "todo", repeat: "every week on Monday", time: "09:00" });
+    expect(headOf("every 3 days when done, high priority", now)).toMatchObject({ status: "todo", repeat: "every 3 days when done", due: "2026-12-29" });
+    expect(headOf("To do, due 5/1/2027, every month", now)).toMatchObject({ due: "2027-01-05", repeat: "every month" });
+    expect(headOf("Every day\n\n- [ ] a", now)).toBeNull();
+    expect(withDetails("To do, every day", "a", now)).toBe("To do, 2026-12-29 every day\n\na\n");
+  });
+  it("does not show the days on which it was done as text", () => {
+    const days = "---\ndone: [2026-12-29]\n---\n";
+    expect(hiddenHead(`${days}To do\n\nText`)).toEqual({ from: 0, to: days.length + 7 });
+    expect(hiddenHead("---\na: 1\n---\nTo do\n\nText")?.from).toBe(13);
   });
 });
 

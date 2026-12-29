@@ -18,7 +18,7 @@ export function taskAtLine(source: string, line: number): { index: number; text:
 export function convertSymbols(text: string, now: Date): { text: string; list: string | null } | null {
   const quick = parseQuick(text, now, { symbolsOnly: true });
   const has = (kind: string) => quick.marks.some((m) => m.kind === kind);
-  if (!quick.title || !["day", "time", "remind", "priority", "list"].some(has)) return null;
+  if (!quick.title || !["day", "time", "remind", "repeat", "priority", "list"].some(has)) return null;
   const was = parseTask(quick.title);
   // With only a time, the day that is there already stays.
   const due = has("day") || !was.due ? quick.due : null;
@@ -27,6 +27,7 @@ export function convertSymbols(text: string, now: Date): { text: string; list: s
     ...(due && { due, inText: false }),
     time: quick.time ?? was.time,
     remind: quick.remind ?? was.remind,
+    repeat: quick.repeat ?? was.repeat,
     priority: quick.priority ?? was.priority,
   };
   return { text: writeTask(task), list: quick.list };

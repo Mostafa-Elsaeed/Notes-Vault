@@ -2,6 +2,8 @@
 // work there: "Call Omar #work ⏰ 17:00 ⏫ 📅 2026-12-29". The time is ours; the plugin takes it for a part of the text.
 
 import { EARLY_SHORT, readEarly } from "./early";
+import { EVERY, readRepeat } from "./repeat";
+
 export type Priority = "high" | "medium" | "low" | null;
 
 export interface Task {
@@ -14,9 +16,11 @@ export interface Task {
   priority: Priority;
   /** How long before its time, or in the morning when it has none. Null for the usual: at its time, and not at all without one. */
   remind: string | null;
+  /** When it comes back once it is done: see repeat.ts. */
+  repeat: string | null;
   /** The day it was done. */
   finished: string | null;
-  /** Marks that the app does not use, such as a start date or a repetition. They are kept. */
+  /** Marks that the app does not use, such as a start date or a rule for repeating that it does not know. They are kept. */
   other: string[];
   /** The name for links to this line: always the last thing in it. */
   block: string | null;
@@ -30,6 +34,8 @@ const FINISHED = mark("✅", DAY);
 const TIME = mark("⏰", String.raw`(\d{1,2}:\d{2})(?!\d)`);
 /** Ours, too: "🔔 10m" or "🔔 1h10m". */
 const REMIND = mark("🔔", String.raw`(${EARLY_SHORT})(?!\w)`);
+/** With other words after it, it can be a rule of the plugin that would be misread here. */
+const REPEAT = new RegExp(String.raw`🔁\uFE0F?\s*(${EVERY})(?=\s*(?:$|[^\s\w,!]))`, "iu");
 const PRIORITY = /(🔺|⏫|🔼|🔽|⏬)\uFE0F?/u;
 const OTHER = new RegExp(String.raw`(?:(?:➕|🛫|⏳|⌛|❌)\uFE0F?\s*${DAY}|🔁\uFE0F?\s*[\w ,!]+|(?:🆔|⛔|🏁)\uFE0F?\s*[\w,-]+)`, "gu");
 const BARE_DAY = new RegExp(DAY, "u");
@@ -55,32 +61,35 @@ export function parseTask(text: string): Task {
   const due = take(DUE);
   const time = take(TIME);
   const remind = take(REMIND);
+  const repeat = take(REPEAT);
   const sign = take(PRIORITY);
   const other = (rest.match(OTHER) ?? []).map(tidy);
   const body = tidy(rest.replace(OTHER, " "));
   const planned = other.map((o) => PLANNED.exec(o)?.[1]).find(Boolean) ?? null;
   const inText = due || planned ? null : (dayInText(body)?.[1] ?? null);
-  return { body, due: due ?? planned ?? inText, inText: !!inText, time: time?.padStart(5, "0") ?? null, priority: sign ? LEVELS[sign] : null, remind: remind ? readEarly(remind) : null, finished, other, block };
+  return { body, due: due ?? planned ?? inText, inText: !!inText, time: time?.padStart(5, "0") ?? null, priority: sign ? LEVELS[sign] : null, remind: remind ? readEarly(remind) : null, repeat: repeat && readRepeat(repeat), finished, other, block };
 }
 
 export function writeTask(t: Task): string {
   // A planned day is among the others already.
   const planned = t.other.some((o) => PLANNED.exec(o)?.[1] === t.due);
-  return [t.body, t.time && `⏰ ${t.time}`, t.remind !== null && `🔔 ${t.remind}`, t.priority && SIGNS[t.priority], ...t.other, t.due && !t.inText && !planned && `📅 ${t.due}`, t.finished && `✅ ${t.finished}`, t.block]
+  return [t.body, t.time && `⏰ ${t.time}`, t.remind !== null && `🔔 ${t.remind}`, t.priority && SIGNS[t.priority], ...t.other, t.repeat && `🔁 ${t.repeat}`, t.due && !t.inText && !planned && `📅 ${t.due}`, t.finished && `✅ ${t.finished}`, t.block]
     .filter(Boolean)
     .join(" ");
 }
 
-/** Gives it another day, or none. A date in the sentence is changed there. */
+const NO_DAY = { time: null, remind: null, repeat: null };
+
+/** Gives it another day, or none, and then it has no time and does not repeat either. A date in the sentence is changed there. */
 export function withDue(t: Task, due: string | null): Task {
   if (due === t.due) return t;
   // The sentence can have been changed since.
   const at = t.inText ? dayInText(t.body)?.index : undefined;
   if (at !== undefined) {
     const body = tidy(t.body.slice(0, at) + (due ?? "") + t.body.slice(at + 10));
-    return { ...t, body, due, inText: !!due, time: due ? t.time : null, remind: due ? t.remind : null };
+    return { ...t, body, due, inText: !!due, ...(!due && NO_DAY) };
   }
-  return { ...t, due, inText: false, time: due ? t.time : null, remind: due ? t.remind : null, other: due ? t.other : t.other.filter((o) => !PLANNED.test(o)) };
+  return { ...t, due, inText: false, ...(!due && NO_DAY), other: due ? t.other : t.other.filter((o) => !PLANNED.test(o)) };
 }
 
 /** The text without the marks of Markdown. */

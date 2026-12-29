@@ -9,7 +9,8 @@ import { createStore } from "@/lib/store";
 import type { Preset } from "@/lib/tasks/board";
 import { plain, type Task, writeTask } from "@/lib/tasks/format";
 import { setTasksLook, type TasksKind } from "@/lib/tasks/look";
-import { changeTask, finishedOn, isWhole, makeNote, moveToList, readDetails, removeTask, type TaskItem, writeDetails } from "@/lib/tasks/vault";
+import { again, comesBack, finishedOn } from "@/lib/tasks/finish";
+import { changeTask, isWhole, makeNote, moveToList, readDetails, removeTask, type TaskItem, writeDetails } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { TASKS_TAB } from "@/lib/viewTab";
 import { TaskAdd } from "./TaskAdd";
@@ -94,7 +95,7 @@ function EditTask({ item }: { item: TaskItem }) {
       const isChanged = status !== item.status || JSON.stringify(task) !== JSON.stringify(item.task);
       if (details && details.now !== details.before) await writeDetails(ws, item.path, details.before, details.now);
       const path = isChanged ? await changeTask(ws, item, () => next, status) : item.path;
-      if (list !== now) await moveToList(ws, { ...item, path, text: isChanged ? writeTask(next) : item.text }, list);
+      if (list !== now) await moveToList(ws, { ...item, path, text: isChanged ? writeTask(comesBack(next, item.status, status) ? again(next) : next) : item.text }, list);
     });
 
   return (
