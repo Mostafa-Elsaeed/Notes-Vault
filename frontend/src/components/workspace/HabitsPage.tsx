@@ -2,14 +2,16 @@
 
 // The habits: today with one tap, the last days, and how it went.
 
-import { Check, ChevronRight, Flame, MoreVertical, Plus, Timer, Trophy } from "lucide-react";
-import { type FormEvent, useMemo, useState } from "react";
+import { Check, ChevronRight, Flame, Minus, MoreVertical, Plus, Timer, Trophy } from "lucide-react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useWidth } from "@/components/ui/useWidth";
 import { addDays, dayLabel, firstWeekday, isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
-import { HABIT_LIST, habitDays, habitLabel, isHabit, isWaiting, lastWeeks, newHabit } from "@/lib/tasks/habits";
-import { isDayOf } from "@/lib/tasks/repeat";
+import { HABIT_LIST, habitDays, habitLabel, isHabit, isWaiting, lastWeeks, newHabit, repeatOn } from "@/lib/tasks/habits";
+import { parseQuick } from "@/lib/tasks/quick";
+import { isByClock, isDayOf } from "@/lib/tasks/repeat";
 import { addAsNote, idOf, setHabitDay, type TaskItem } from "@/lib/tasks/vault";
+import { RepeatSelect } from "./RepeatSelect";
 import type { TaskActions } from "./useTaskActions";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -23,12 +25,23 @@ const shortDay = (day: Date) => day.toLocaleDateString(undefined, { weekday: "na
 const longDay = (day: Date) => day.toLocaleDateString(undefined, { weekday: "long" });
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
+/** What comes back every few minutes is there again while the page is open. */
+function useMinute() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
 export function HabitsPage({ items, actions }: { items: TaskItem[]; actions: TaskActions }) {
   const habits = useMemo(() => items.filter(isHabit).sort((a, b) => a.title.localeCompare(b.title)), [items]);
   const { vault } = useWorkspace();
+  useMinute();
   const today = isoDay(new Date());
   const rows = habits.map((item) => ({ item, days: habitDays(vault.cachedRead(item.path) ?? "", item.task.repeat!) }));
-  const forToday = rows.filter(({ item, days }) => days.done.has(today) || isWaiting(item));
+  const forToday = rows.filter(({ item, days }) => days.done.has(today) || isWaiting(item) || item.task.due === today);
   const later = rows.filter((row) => !forToday.includes(row));
   const done = forToday.filter(({ days }) => days.done.has(today)).length;
   return (
@@ -71,14 +84,18 @@ function Habit({ item, days, actions }: Row & { actions: TaskActions }) {
   const [isOpen, setOpen] = useState(false);
   const now = new Date();
   const today = isoDay(now);
-  const isDone = days.done.has(today);
+  const { repeat: rule, time, due } = item.task;
+  const repeat = rule!;
+  /** Often a day: each tap is once more. */
+  const byClock = isByClock(repeat);
+  const times = days.counts.get(today) ?? 0;
+  const isDone = times > 0 && !(byClock && isWaiting(item, now));
   const set = (day: string, done: boolean) => void actions.run(item, () => setHabitDay(ws, item, day, done));
-  const repeat = item.task.repeat!;
   return (
     <li className={`habit${isDone ? " is-done" : ""}`} onContextMenu={(e) => actions.menu(item, e)}>
       <div className="habit-row">
-        <button className="habit-check" aria-pressed={isDone} aria-label={`${item.title}: done today`} disabled={actions.isBusy(item)} onClick={() => set(today, !isDone)}>
-          <Check size={22} />
+        <button className="habit-check" aria-pressed={isDone} aria-label={`${item.title}: ${byClock ? "done once more" : "done today"}`} title={byClock ? "Done once more" : undefined} disabled={actions.isBusy(item)} onClick={() => set(today, byClock || !isDone)}>
+          {byClock && times ? <b>{times}</b> : <Check size={22} />}
         </button>
         <div className="habit-text">
           <button className="task-title" dir="auto" onClick={() => actions.open(item)}>
@@ -86,7 +103,7 @@ function Habit({ item, days, actions }: Row & { actions: TaskActions }) {
           </button>
           <span>
             {habitLabel(repeat)}
-            {item.task.time && `, ${item.task.time}`}
+            {time && (byClock ? `, ${isWaiting(item, now) ? "since" : "next"} ${due === today ? "" : `${dayLabel(due!, now)} `}${time}` : `, ${time}`)}
           </span>
         </div>
         <div className="habit-days" role="group" aria-label={`Last days of ${item.title}`}>
@@ -107,6 +124,11 @@ function Habit({ item, days, actions }: Row & { actions: TaskActions }) {
               </button>
             );
           })}
+          {byClock && times > 0 && (
+            <button className="habit-less" aria-label={`${item.title}: once less today`} title="Once less today" disabled={actions.isBusy(item)} onClick={() => set(today, false)}>
+              <Minus size={16} />
+            </button>
+          )}
         </div>
         <span className={`habit-streak${days.streak ? " is-on" : ""}`} title={`${count(days.streak, "time")} in a row`} aria-label={`${count(days.streak, "time")} in a row`}>
           <Flame size={16} />
@@ -131,7 +153,8 @@ function HabitHistory({ title, repeat, days, spent }: { title: string; repeat: s
   const today = isoDay(now);
   const weeks = Math.min(MOST_WEEKS, Math.max(1, Math.floor(width / WEEK_WIDTH)));
   const month = today.slice(0, 8);
-  const inMonth = [...days.done].filter((d) => d.startsWith(month)).length;
+  const all = [...days.counts];
+  const sum = (some: typeof all) => some.reduce((n, [, times]) => n + times, 0);
   return (
     <div className="habit-history">
       <p>
@@ -142,7 +165,7 @@ function HabitHistory({ title, repeat, days, spent }: { title: string; repeat: s
           <Trophy size={14} /> Best: {days.best}
         </span>
         <span>
-          <Check size={14} /> {inMonth} this month, {days.done.size} in all
+          <Check size={14} /> {sum(all.filter(([day]) => day.startsWith(month)))} this month, {sum(all)} in all
         </span>
         {spent && (
           <span>
@@ -166,10 +189,14 @@ function HabitAdd({ isFirst }: { isFirst: boolean }) {
   const ws = useWorkspace();
   const [text, setText] = useState("");
   const [weekdays, setWeekdays] = useState(EVERY_DAY);
+  /** Null for the days of the week. */
+  const [chosen, setChosen] = useState<string | null>(null);
   const [time, setTime] = useState("");
   // Any week, from the first day of one.
   const week = lastWeeks(1, firstWeekday(navigator.language));
-  const habit = newHabit(text, weekdays, time || null);
+  /** What is written counts more than what is chosen. */
+  const isSaid = parseQuick(text).repeat !== null;
+  const habit = newHabit(text, chosen ?? repeatOn(weekdays), time || null);
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (!habit) return;
@@ -177,6 +204,7 @@ function HabitAdd({ isFirst }: { isFirst: boolean }) {
     setText("");
     setTime("");
     setWeekdays(EVERY_DAY);
+    setChosen(null);
     try {
       await addAsNote(ws, HABIT_LIST, habit);
     } catch (error) {
@@ -189,7 +217,7 @@ function HabitAdd({ isFirst }: { isFirst: boolean }) {
       {isFirst && <p className="tasks-empty">What do you want to do every day, or on some days of the week?</p>}
       <form className="habit-add" onSubmit={(e) => void add(e)}>
         <div className="task-add-row">
-          <input type="text" dir="auto" aria-label="New habit" placeholder="New habit, such as Read or Run every monday at 7am" value={text} onChange={(e) => setText(e.target.value)} />
+          <input type="text" dir="auto" aria-label="New habit" placeholder="New habit, such as Read, Run every monday at 7am or Drink water every 45 minutes" value={text} onChange={(e) => setText(e.target.value)} />
           <button type="submit" className="mod-cta" disabled={!habit}>
             <Plus size={16} /> Add
           </button>
@@ -205,18 +233,21 @@ function HabitAdd({ isFirst }: { isFirst: boolean }) {
         )}
         {text.trim() && (
           <div className="habit-when">
-            <div className="habit-days" role="group" aria-label="On these days">
-              {week.map((date) => {
-                const d = date.getDay();
-                return (
-                  <button key={d} type="button" aria-pressed={weekdays.includes(d)} aria-label={longDay(date)} title={longDay(date)} onClick={() => setWeekdays((w) => (w.includes(d) ? w.filter((x) => x !== d) : [...w, d]))}>
-                    {shortDay(date)}
-                  </button>
-                );
-              })}
-            </div>
+            {!isSaid && <RepeatSelect value={chosen} none="On days of the week" onChange={setChosen} />}
+            {!chosen && !isSaid && (
+              <div className="habit-days" role="group" aria-label="On these days">
+                {week.map((date) => {
+                  const d = date.getDay();
+                  return (
+                    <button key={d} type="button" aria-pressed={weekdays.includes(d)} aria-label={longDay(date)} title={longDay(date)} onClick={() => setWeekdays((w) => (w.includes(d) ? w.filter((x) => x !== d) : [...w, d]))}>
+                      {shortDay(date)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <label>
-              Remind me at <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+              {habit && isByClock(habit.repeat!) ? "Starting at" : "Remind me at"} <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
             </label>
             <span>{habit ? `${habitLabel(habit.repeat!)}${habit.time ? `, ${habit.time}` : ""}` : "Choose a day."}</span>
           </div>

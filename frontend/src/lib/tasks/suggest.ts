@@ -2,8 +2,9 @@
 
 import { dayLabel, isoDay } from "@/lib/days";
 import { AT_ITS_TIME, beforeLabel, endings, readEarly } from "./early";
+import { endings as lengthEndings } from "./length";
 import { type Mark, parseQuick, type Quick } from "./quick";
-import { repeatLabel } from "./repeat";
+import { readRepeat, repeatLabel } from "./repeat";
 
 export const SYMBOLS = ["@", "^", "!", "%", "~", "#"] as const;
 export type Symbol = (typeof SYMBOLS)[number];
@@ -48,11 +49,15 @@ function hoursOf(isToday: boolean, now: Date): string[] {
   return left.length ? left : hours(7, 23);
 }
 
-export const REPEATS = ["every day", "every weekday", "every week", "every month", "every year"];
+/** The usual ones, as they are kept. */
+export const REPEATS = ["30m", "1h", "every day", "every weekday", "every week", "every month", "every year"];
 function repeats(query: string): string[] {
-  const n = /^every (\d{1,2})/.exec(query)?.[1];
-  if (n) return ["days", "weeks", "months"].flatMap((unit) => [`every ${n} ${unit}`, `every ${n} ${unit} when done`]);
-  return [...REPEATS, ...WEEKDAYS.map((d) => `every ${d}`), "every weekend", "every 2 days", "every 2 weeks", "every 3 days when done"];
+  // "Every 1h30" can go on, too.
+  const lengths = lengthEndings(query.replace(/^every /, "")) ?? [];
+  const n = /^every (\d{1,3})$/.exec(query)?.[1];
+  if (!n && lengths.length) return lengths.map((l) => `every ${l}`);
+  if (n) return ["minutes", "hours"].map((unit) => `every ${n} ${unit}`).concat(["days", "weeks", "months"].flatMap((unit) => [`every ${n} ${unit}`, `every ${n} ${unit} when done`]));
+  return [...REPEATS.filter((r) => r.startsWith("every")), "every hour", "every 30 minutes", ...WEEKDAYS.map((d) => `every ${d}`), "every weekend", "every 2 days", "every 2 weeks", "every 3 days when done"];
 }
 
 /** Days and times, for what is typed so far. */
@@ -108,12 +113,12 @@ const STATUSES = [
 function unnamed(typed: string, only: Around["only"]) {
   const [, name, query] = /^(\p{L}+):\s?(.*)$/u.exec(typed) ?? [];
   if (!name) return { query: typed, only };
-  if (/^repeat$/i.test(name)) return { query: /^e/i.test(query) ? query : `every ${query}`, only };
+  if (/^repeat$/i.test(name)) return { query: /^e/i.test(query) ? query : `every ${query}`, only, isRepeat: true };
   return { query, only: /^(?:date|day)$/i.test(name) ? ("day" as const) : /^time$/i.test(name) ? ("time" as const) : only };
 }
 
 export function suggest({ symbol, from, query: typed }: Typed, { quick, lists, tags, only: asked, now = new Date() }: Around): Suggestion[] {
-  const { query, only } = unnamed(typed, asked);
+  const { query, only, isRepeat } = unnamed(typed, asked);
   if (symbol === "%") return matching(STATUSES, query).map(({ word, title }) => ({ kind: "status", title, insert: `%${word}` }));
   if (symbol === "!") return matching(PRIORITIES, query).map(({ word, kind }) => ({ kind, title: capital(word), insert: `!${word}` }));
   if (symbol === "^") {
@@ -135,7 +140,11 @@ export function suggest({ symbol, from, query: typed }: Typed, { quick, lists, t
     .map(({ word, kind }) => {
       const { due, time } = parseQuick(`@${word}`, now);
       const note = due ? dayLabel(due, now) : undefined;
-      if (kind === "repeat") return { kind, title: repeatLabel(word), note, insert: `@${word}` };
+      if (kind === "repeat") {
+        const rule = readRepeat(word)!;
+        // With its name, a length is short: "@Repeat:30m".
+        return { kind, title: repeatLabel(rule), note, insert: isRepeat && !rule.startsWith("every") ? `@Repeat:${rule}` : `@${word}` };
+      }
       if (kind === "time") return { kind, title: time!, note: has("day") ? undefined : note, insert: `@${word}` };
       return { kind, title: capital(word), note: note === capital(word) ? undefined : note, insert: `@${word}` };
     });

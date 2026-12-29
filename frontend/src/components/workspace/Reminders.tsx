@@ -19,6 +19,8 @@ import { Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
 const WAIT_MS = 1500;
+/** What comes back every few minutes is only in the list for a while: see reminders.ts. */
+const AGAIN_MS = 10 * 60 * 1000;
 
 /** Works for the open vault. The server keeps the lists of the others as they were. */
 export function ReminderKeeper() {
@@ -37,7 +39,7 @@ export function ReminderKeeper() {
 
   useEffect(() => {
     if (!vault.loaded) return;
-    const timer = setTimeout(() => {
+    const send = () => {
       const items = remindersOf(allTasks(vault, templates), new Date(), focusOn ? focusReminders(focus, vault.id) : []);
       const text = JSON.stringify(items);
       if (text === sent.current) return;
@@ -47,8 +49,13 @@ export function ReminderKeeper() {
         // Tried again with the next change.
         () => (sent.current = null),
       );
-    }, WAIT_MS);
-    return () => clearTimeout(timer);
+    };
+    const timer = setTimeout(send, WAIT_MS);
+    const again = setInterval(send, AGAIN_MS);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(again);
+    };
   }, [vault, templates, folder, snapshot, focus, focusOn]);
 
   useEffect(() => startPush(email), [email]);

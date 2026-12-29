@@ -259,12 +259,12 @@ async function moveNote(where: Where, item: TaskItem, folder: string, name: stri
 }
 
 /** The name of the note is the text of the task, so another text is another name. */
-async function changeNote(where: Where, item: TaskItem, change: (task: Task) => Task, status?: Status) {
+async function changeNote(where: Where, item: TaskItem, change: (task: Task) => Task, status: Status | undefined, now: Date) {
   const name = stem(item.path);
   let next = name;
   const { vault, saves } = where;
   const found = await editNote(vault, saves, item.path, (source) => {
-    const changed = changeNoteText(source, { name, now: writtenAt(vault, item.path), list: item.list! }, change, status);
+    const changed = changeNoteText(source, { name, now: writtenAt(vault, item.path), list: item.list! }, change, status, now);
     next = changed?.name ?? name;
     return changed && changed.text;
   });
@@ -274,19 +274,19 @@ async function changeNote(where: Where, item: TaskItem, change: (task: Task) => 
   return item.path;
 }
 
-/** @param status Leaves it as it is when it is not given. @returns The path of the note the task is in afterwards. */
 /** Marks a habit as done on a day, or not. */
 export async function setHabitDay({ vault, saves }: Where, item: TaskItem, day: string, isDone: boolean, now = new Date()) {
   const found = await editNote(vault, saves, item.path, (source) => changeHabitDay(source, { name: stem(item.path), now: writtenAt(vault, item.path), list: item.list! }, day, isDone, now));
   if (!found) throw gone(item);
 }
-export async function changeTask(where: Where, item: TaskItem, change: (task: Task) => Task, status?: Status): Promise<string> {
-  if (isWhole(item)) return changeNote(where, item, change, status);
-  await edit(where, item, (source, index) => changeTaskLine(source, index, change, status));
+/** @param status Leaves it as it is when it is not given. @returns The path of the note the task is in afterwards. */
+export async function changeTask(where: Where, item: TaskItem, change: (task: Task) => Task, status?: Status, now = new Date()): Promise<string> {
+  if (isWhole(item)) return changeNote(where, item, change, status, now);
+  await edit(where, item, (source, index) => changeTaskLine(source, index, change, status, now));
   return item.path;
 }
 
-export const setStatus = (where: Where, item: TaskItem, status: Status, now = new Date()) => changeTask(where, item, (t) => finishedOn(t, status, now), status);
+export const setStatus = (where: Where, item: TaskItem, status: Status, now = new Date()) => changeTask(where, item, (t) => finishedOn(t, status, now), status, now);
 
 export async function removeTask(where: Where, item: TaskItem) {
   if (!isWhole(item)) return edit(where, item, (source, index) => cutTask(source, index)?.rest ?? null);

@@ -28,5 +28,5 @@ export async function writeWork(where: Where, item: TaskItem, { minutes, isDone 
     if (finishes) await setHabitDay(where, item, isoDay(now), true, now);
     return;
   }
-  await changeTask(where, item, (t) => (finishes ? finishedOn(addSpent(t, minutes), "done", now) : addSpent(t, minutes)), finishes ? "done" : undefined);
+  await changeTask(where, item, (t) => (finishes ? finishedOn(addSpent(t, minutes), "done", now) : addSpent(t, minutes)), finishes ? "done" : undefined, now);
 }

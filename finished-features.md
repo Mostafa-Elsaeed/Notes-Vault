@@ -139,6 +139,8 @@ What is still to come is in [future-features.md](future-features.md).
 - It understands English words, with or without `@`: today, tomorrow, friday, next friday, in 3 days, next week, 5 jan, 2027-01-05, 1/2/2027 (the day first), 17:00, 9am.
   A list with spaces is written `~"New house"`. Several lines that are pasted become several tasks.
 - **Tasks that repeat:** `@every monday`, or "every day at 9am", "every 2 weeks", "every month on the 5th", "every weekday"; `every 3 days when done` counts from the day it was done.
+  Or any **length of time**: `@Repeat:30m`, `@Repeat:1h30m`, up to `@Repeat:1y1mo1d1h1m1s` (`m` is a minute, `mo` a month), or in words, "every 30 minutes". Such a task comes back on
+  the same day at its next time; what was missed in between is left out. Its reminder comes each time, at most once a minute.
   Without a day it starts on the first such day. The field *Repeat* of a task does the same. A repeating task that is ticked comes back on its next day, with its subtasks
   open and its reminder on the new day; days that were missed are left out. It works wherever it is ticked: on the page, in a list, in the editor or in the reading view.
   - The note of a task stays the same note, and its properties keep the days on which it was done (`done: [2026-12-28, 2026-12-29]`).
@@ -172,6 +174,8 @@ What is still to come is in [future-features.md](future-features.md).
 ## Habits
 - **Habits** is a place on the tasks page (`Alt+Shift+H`), for what is done every day or on some days of the week. One tap on the round button says that it is done today, another one takes that back.
 - A new one needs a name; its days are chosen with a button for each, and a time to be reminded at if wanted. It can also be written: `Run every monday and thursday at 7am`.
+- A habit can be there **more than once a day**: "Drink water every 45 minutes", or a choice in *Repeat*, which is the same one that tasks have. Each tap counts once more and
+  sets the next time; the minus takes one back. The note keeps the count (`done: [2026-12-29x3]`), and the streak still counts days.
 - Beside each habit are the last six days, which can be ticked later, and its streak: how often it was done in a row. Days that it is not for do not break it, and neither does today while it can still be done.
 - *How it went* shows a square for each day of the past months, the best streak, and how often it was done this month and in all. Above the habits is how many of today's are done.
 - A habit is a task that repeats, with its own note in the list *Habits* (`Tasks/Habits/Read.md`); the days are in the properties of the note (`done: [2026-12-28, 2026-12-29]`). So it can also be ticked

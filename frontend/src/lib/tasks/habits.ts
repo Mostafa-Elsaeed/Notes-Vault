@@ -2,21 +2,24 @@
 
 import { addDays, isoDay } from "@/lib/days";
 import { key } from "@/lib/vault/paths";
-import { doneDays, writeDoneDays } from "./doneDays";
+import { doneCounts, writeDoneDays } from "./doneDays";
 import { changeNoteText, type NoteOf, openParts } from "./finish";
 import { withDue } from "./format";
 import { parseQuick } from "./quick";
-import { firstDay, lastDay, nextDay, readRepeat, repeatLabel, WEEKDAYS } from "./repeat";
+import { dateOfMoment, firstDay, firstMoment, isByClock, lastDay, MORNING, nextDay, nextMoment, readRepeat, repeatLabel, WEEKDAYS } from "./repeat";
 import type { NewTask, TaskItem } from "./vault";
 
 export const HABIT_LIST = "Habits";
 
 export const isHabit = ({ index, list, task }: TaskItem) => index < 0 && list !== null && key(list) === key(HABIT_LIST) && task.repeat !== null;
 /** It is for today, or was missed, and is not done yet. */
-export const isWaiting = ({ task }: Pick<TaskItem, "task">, now = new Date()) => !!task.due && task.due <= isoDay(now);
+export const isWaiting = ({ task }: Pick<TaskItem, "task">, now = new Date()) =>
+  !!task.due && (task.repeat && isByClock(task.repeat) ? dateOfMoment(task.due, task.time ?? MORNING) <= now : task.due <= isoDay(now));
 
 export interface HabitDays {
   done: ReadonlySet<string>;
+  /** How often on each day: more than once only for what comes back on the same day. */
+  counts: ReadonlyMap<string, number>;
   /** How often it was done in a row, until now. */
   streak: number;
   best: number;
@@ -24,7 +27,8 @@ export interface HabitDays {
 
 export function habitDays(source: string, repeat: string, now = new Date()): HabitDays {
   const today = isoDay(now);
-  const days = [...new Set(doneDays(source))].filter((day) => day <= today).sort();
+  const counts = doneCounts(source);
+  const days = [...counts.keys()].filter((day) => day <= today).sort();
   let run = 0;
   let best = 0;
   days.forEach((day, i) => {
@@ -33,7 +37,7 @@ export function habitDays(source: string, repeat: string, now = new Date()): Hab
   });
   // Today is not over: it only ends on the day after the last one.
   const isAlive = days.length > 0 && today <= lastDay(repeat, days.at(-1)!);
-  return { done: new Set(days), streak: isAlive ? run : 0, best };
+  return { done: new Set(days), counts, streak: isAlive ? run : 0, best };
 }
 
 /** The day it is for next. What was missed is not asked for again. */
@@ -44,17 +48,24 @@ function dueAfter(repeat: string, days: string[], now: Date): string {
   return next >= today ? next : firstDay(repeat, null, now);
 }
 
-/** @returns The text of its note, or null when it is no habit any more. */
+/** Marks it as done on a day, or not. What comes back on the same day is counted: once more, or once less.
+ *  @returns The text of its note, or null when it is no habit any more. */
 export function changeHabitDay(source: string, of: NoteOf, day: string, isDone: boolean, now: Date): string | null {
-  const days = [...doneDays(source).filter((d) => d !== day), ...(isDone ? [day] : [])];
+  const counts = doneCounts(source);
+  const isNow = day === isoDay(now);
   let isThere = false;
   const text = changeNoteText(source, of, (task) => {
     if (!task.repeat) return task;
     isThere = true;
-    return withDue(task, dueAfter(task.repeat, days, now));
+    const byClock = isByClock(task.repeat);
+    counts.set(day, byClock && isNow ? Math.max(0, (counts.get(day) ?? 0) + (isDone ? 1 : -1)) : Number(isDone));
+    if (!byClock) return withDue(task, dueAfter(task.repeat, [...counts].flatMap(([d, n]) => (n ? [d] : [])), now));
+    if (!isNow || !isDone) return task;
+    const { due, time } = nextMoment(task.repeat, task, now);
+    return { ...withDue(task, due), time };
   })?.text;
   if (!isThere || text === undefined) return null;
-  return writeDoneDays(isDone && day === isoDay(now) ? openParts(text) : text, days);
+  return writeDoneDays(isDone && isNow ? openParts(text) : text, counts);
 }
 
 /** The days from the Monday, or another first day, some weeks ago until the end of this week. */
@@ -73,10 +84,13 @@ export function repeatOn(weekdays: number[]): string | null {
 /** Short enough for a phone: "Mon, Thu" and not "Every week on Monday, Thursday". */
 export const habitLabel = (repeat: string) => repeatLabel(repeat).replace(/^Every week on (.*?)( when done)?$/, (_, days: string, whenDone = "") => days.replace(/(\p{L}{3})\p{L}+/gu, "$1") + whenDone);
 
-/** What was written, such as "Run every monday at 7am", or the days and the time that were chosen. Null without a name. */
-export function newHabit(text: string, weekdays: number[], time: string | null, now = new Date()): NewTask | null {
+/** What was written, such as "Run every monday at 7am", or else the rule and the time that were chosen. Null without a name. */
+export function newHabit(text: string, chosen: string | null, chosenTime: string | null, now = new Date()): NewTask | null {
   const quick = parseQuick(text, now);
-  const repeat = quick.repeat ?? repeatOn(weekdays);
+  const repeat = quick.repeat ?? chosen;
   if (!quick.title || !repeat) return null;
-  return { body: quick.title, repeat, due: firstDay(repeat, null, now), time: quick.time ?? time, remind: quick.remind, priority: quick.priority, finished: null };
+  const said = quick.time ?? chosenTime;
+  // One for the whole day is for today, too, when its time is over.
+  const { due, time } = isByClock(repeat) ? firstMoment(repeat, said, now) : { due: firstDay(repeat, null, now), time: said };
+  return { body: quick.title, repeat, due, time, remind: quick.remind, priority: quick.priority, finished: null };
 }

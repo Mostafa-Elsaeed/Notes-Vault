@@ -5,7 +5,7 @@ import { EARLY, EARLY_WORDS, readEarly } from "./early";
 import { endWithComma, type FieldKind, fieldsIn } from "./fields";
 import { type Priority, TAG } from "./format";
 import type { Status } from "./lines";
-import { EVERY, firstDay, readRepeat } from "./repeat";
+import { EVERY, firstMoment, isByClock, MORNING, readRepeat } from "./repeat";
 
 export interface Quick {
   title: string;
@@ -183,7 +183,13 @@ export function parseQuick(input: string, now = new Date(), { skipDate = false, 
       cut("time", clock);
     }
   }
-  if (repeat) due ??= dateOf(firstDay(repeat, time, now));
+  if (repeat && (!due || (isByClock(repeat) && !time && isoDay(due) === isoDay(now)))) {
+    const first = firstMoment(repeat, time, now);
+    due = dateOf(first.due);
+    time = first.time;
+  }
+  // It needs a time to count from.
+  if (repeat && isByClock(repeat)) time ??= MORNING;
   // Only a time: the next time that it is this late.
   if (time) due ??= time > `${pad(now.getHours())}:${pad(now.getMinutes())}` ? now : addDays(now, 1);
   for (const m of text.matchAll(TAG)) marks.push({ kind: "tag", from: m.index + m[0].indexOf("#"), to: m.index + m[0].length });

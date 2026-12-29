@@ -4,14 +4,16 @@
 
 import { CircleCheck, RotateCcw } from "lucide-react";
 import { type Option, Select } from "@/components/ui/Select";
+import { isoDay } from "@/lib/days";
 import { PRIORITIES, priorityOf, STATUSES } from "@/lib/tasks/board";
 import { AT_ITS_TIME, isWholeDays, understandEarly } from "@/lib/tasks/early";
 import { type Task, withDue } from "@/lib/tasks/format";
 import type { Status } from "@/lib/tasks/lines";
-import { firstDay, readRepeat, repeatLabel } from "@/lib/tasks/repeat";
-import { REMINDERS, remindLabel, REPEATS } from "@/lib/tasks/suggest";
+import { firstMoment, isByClock, MORNING } from "@/lib/tasks/repeat";
+import { REMINDERS, remindLabel } from "@/lib/tasks/suggest";
 import type { TaskItem } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
+import { RepeatSelect } from "./RepeatSelect";
 import { useLists } from "./TaskAdd";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -28,12 +30,6 @@ function reminderOptions({ due, time, remind }: Task): Option<string>[] {
   const choices = all.filter((r) => time || isWholeDays(r) || r === remind).map((r) => ({ value: r, label: remindLabel(r, !!time) }));
   return [...(time ? [] : [none]), ...choices, { value: ANOTHER, label: "Another…" }];
 }
-
-const repeatOptions = (repeat: string | null): Option<string>[] => [
-  { value: "none", label: "Never" },
-  ...[...new Set([...REPEATS, ...(repeat ? [repeat] : [])])].map((r) => ({ value: r, label: repeatLabel(r) })),
-  { value: ANOTHER, label: "Another…" },
-];
 
 interface TaskFieldsProps {
   item: TaskItem;
@@ -56,14 +52,10 @@ export function TaskFields({ item, task, status, list, onTask, onStatus, onList 
     if (remind) onTask({ remind });
     else notice(`"${text}" is not a length of time. Write it like 1h10m or 2d.`);
   };
-  const setRepeat = (repeat: string | null) => onTask({ ...(repeat && !task.due && withDue(task, firstDay(repeat, task.time, new Date()))), repeat });
-  const chooseRepeat = async (value: string) => {
-    if (value !== ANOTHER) return setRepeat(value === "none" ? null : value);
-    const text = await askText("Repeat", task.repeat ?? "every ", "How often? Such as every 2 weeks, every monday, every month on the 5th, or every 3 days when done.");
-    if (!text?.trim()) return;
-    const repeat = readRepeat(text);
-    if (repeat) setRepeat(repeat);
-    else notice(`"${text}" is not understood. Write it like every 2 weeks, or every monday and friday.`);
+  const setRepeat = (repeat: string | null) => {
+    if (!repeat || (task.due && (task.time || !isByClock(repeat)))) return onTask({ repeat });
+    const { due, time } = task.due && task.due !== isoDay(new Date()) ? { due: task.due, time: MORNING } : firstMoment(repeat, task.time, new Date());
+    onTask({ ...withDue(task, due), time, repeat });
   };
   return (
     <div className="task-edit-fields">
@@ -77,7 +69,7 @@ export function TaskFields({ item, task, status, list, onTask, onStatus, onList 
       </label>
       <label>
         Time
-        <input type="time" value={task.time ?? ""} disabled={!task.due} onChange={(e) => onTask({ time: e.target.value || null })} />
+        <input type="time" step={task.time && task.time.length > 5 ? 1 : undefined} value={task.time ?? ""} disabled={!task.due} onChange={(e) => onTask({ time: e.target.value || null })} />
       </label>
       <div>
         Reminder
@@ -90,7 +82,7 @@ export function TaskFields({ item, task, status, list, onTask, onStatus, onList 
       </div>
       <div>
         Repeat
-        <Select aria-label="Repeat" value={task.repeat ?? "none"} options={repeatOptions(task.repeat)} onChange={(value) => void chooseRepeat(value)} />
+        <RepeatSelect value={task.repeat} none="Never" onChange={setRepeat} />
       </div>
       <div>
         Priority
