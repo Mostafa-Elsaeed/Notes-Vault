@@ -131,9 +131,11 @@ What is still to come is in [future-features.md](future-features.md).
   - **Calendar**: a month with the tasks on their days, and those without a day beside it. Moving a task changes its day; a press on a day adds one. On a phone,
     dots show the days with tasks, and the tasks of the chosen day are below.
 - Cards move with a mouse, a finger or a pen; the menu of a task does the same without moving. Ticking, changing or deleting a task changes the note it is in.
-- **Quick entry** on that page, from anywhere with Alt+A, or from a day or column: `Call Omar tomorrow 5pm !high #work ~Clients` gets a date, a time, a priority,
+- **Quick entry** on that page, from anywhere with Alt+A, or right in a column, a field of the matrix or a day: `Call Omar tomorrow 5pm !high #work ~Clients` gets a date, a time, a priority,
   a tag and a list. It can be said, too: "Call Omar today on 6pm and remind me 20 min before, high priority, in home list". **Symbols bring suggestions**: `@` a day or time, `^` a reminder, `!` a priority, `~` a list, `#` a tag. Enter or Tab takes one, and buttons below the field
   write the symbols: Day, Time, Reminder, Repeat, Priority, List and Tag. What was understood is coloured in the text and shown below it, where a cross takes it out.
+- The plus of a column opens the **field in that column**, without a window. Enter adds the task and the field is ready for the next one; Escape, or leaving it
+  empty, closes it. A text that is not added yet stays. A press on a day of the calendar does the same on that day.
 - It understands English words, with or without `@`: today, tomorrow, friday, next friday, in 3 days, next week, 5 jan, 2027-01-05, 1/2/2027 (the day first), 17:00, 9am.
   A list with spaces is written `~"New house"`. Several lines that are pasted become several tasks.
 - **Tasks that repeat:** `@every monday`, or "every day at 9am", "every 2 weeks", "every month on the 5th", "every weekday"; `every 3 days when done` counts from the day it was done.

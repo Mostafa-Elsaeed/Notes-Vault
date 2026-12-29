@@ -2,8 +2,8 @@
 
 // The field for a new task. A symbol brings suggestions, and what was understood is coloured in the text and shown below it.
 
-import { Bell, CalendarDays, CirclePlus, Clock, FileText, CircleDot, Flag, List, Repeat, Tag, X } from "lucide-react";
-import { type ClipboardEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Bell, CalendarDays, Check, CirclePlus, Clock, FileText, CircleDot, Flag, List, Repeat, Tag, X } from "lucide-react";
+import { type ClipboardEvent, type FocusEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popup } from "@/components/ui/Popup";
 import { dayLabel } from "@/lib/days";
 import { type Preset, PRIORITIES, STATUSES } from "@/lib/tasks/board";
@@ -48,8 +48,16 @@ const BUTTONS: { symbol: Symbol; name: string; kind: Mark["kind"]; only?: "day" 
 
 const withTag = (title: string, tag?: string) => (!title || !tag || tagsOf(title).some((t) => key(t) === key(tag)) ? title : `${title} #${tag}`);
 
-/** @param preset What it gets when nothing else is written. */
-export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; autoFocus?: boolean; onAdded?: () => void }) {
+interface TaskAddProps {
+  /** What it gets when nothing else is written. */
+  preset?: Preset;
+  autoFocus?: boolean;
+  onAdded?: () => void;
+  /** For a small field that is only there while it is used: it was left empty, or with Escape. */
+  onLeave?: () => void;
+}
+
+export function TaskAdd({ preset = {}, autoFocus, onAdded, onLeave }: TaskAddProps) {
   const ws = useWorkspace();
   const { vault } = ws;
   const snapshot = useVaultSnapshot(vault);
@@ -66,6 +74,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
   const [skipDate, setSkipDate] = useState(false);
   /** One after the other. The field is free for the next task at once. */
   const saving = useRef<Promise<void>>(Promise.resolve());
+  const form = useRef<HTMLFormElement>(null);
   const { asNote } = useTasksLook();
   /** The button for a day or a time was used for the "@" at this place. */
   const [asked, setAsked] = useState<{ from: number; only?: "day" | "time" } | null>(null);
@@ -144,6 +153,16 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
       }
     });
   };
+  /** A text that is not added yet keeps the field open, also one that comes back because it could not be saved. */
+  const leave = async (e: FocusEvent) => {
+    const isInside = () => !!form.current?.contains(document.activeElement);
+    // When another window is used, the field keeps its focus.
+    if (!onLeave || form.current?.contains(e.relatedTarget) || isInside()) return;
+    await saving.current;
+    // React has to show that text first.
+    await new Promise((done) => setTimeout(done));
+    if (form.current && !isInside() && !field?.value) onLeave();
+  };
   /** Several lines are several tasks. */
   const paste = async (e: ClipboardEvent) => {
     const lines = taskLines(e.clipboardData.getData("text/plain"));
@@ -156,14 +175,21 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
   const written = (kind: Mark["kind"]) => quick.marks.some((m) => m.kind === kind);
   return (
     <form
+      ref={form}
       className="task-add"
+      onBlur={(e) => void leave(e)}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !onLeave) return;
+        e.stopPropagation();
+        onLeave();
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         add([quick]);
       }}
     >
       <div className="task-add-row">
-        <CirclePlus className="task-add-icon" size={20} aria-hidden="true" />
+        {!onLeave && <CirclePlus className="task-add-icon" size={20} aria-hidden="true" />}
         <div className="task-add-field">
           <Coloured text={input} marks={quick.marks} at={typed?.from ?? null} setAt={setAt} field={field} />
           <input
@@ -171,7 +197,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
             autoFocus={autoFocus}
             dir="auto"
             aria-label="New task"
-            placeholder="Add a task, such as Call Omar @today 6pm"
+            placeholder={onLeave ? "Add a task" : "Add a task, such as Call Omar @today 6pm"}
             enterKeyHint="done"
             autoComplete="off"
             role="combobox"
@@ -190,8 +216,8 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
             onBlur={close}
           />
         </div>
-        <button type="submit" className="mod-cta" disabled={!quick.title}>
-          Add task
+        <button type="submit" className="mod-cta" disabled={!quick.title} aria-label="Add task" title="Add task (Enter)" onMouseDown={(e) => e.preventDefault()}>
+          {onLeave ? <Check size={16} /> : "Add task"}
         </button>
       </div>
       {items.length > 0 && at && field && <Popup key={typed!.symbol} id={id} kind="suggest" at={field} near={at} first items={items} onPick={pick} onClose={close} />}
@@ -205,10 +231,10 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
           written={written}
           onRemove={remove}
         />
-        {BUTTONS.filter((b) => b.kind === "tag" || !written(b.kind)).map(({ symbol, name, only, more }) => (
+        {BUTTONS.filter((b) => b.kind === "tag" || !written(b.kind)).map(({ symbol, name, kind, only, more }) => (
           // The field keeps the focus, and with it the keyboard on the screen.
           <button key={name} type="button" className="task-add-symbol" title={`${name}: type ${symbol}${more ?? ""}`} onMouseDown={(e) => e.preventDefault()} onClick={() => putSymbol(symbol, only, more)}>
-            <kbd aria-hidden="true">{symbol}</kbd> {name}
+            {onLeave ? ICONS[kind] : <kbd aria-hidden="true">{symbol}</kbd>} <span>{name}</span>
           </button>
         ))}
         <button
@@ -219,7 +245,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setTasksLook({ asNote: !asNote })}
         >
-          <FileText size={14} /> Own note
+          <FileText size={14} /> <span>Own note</span>
         </button>
       </div>
     </form>

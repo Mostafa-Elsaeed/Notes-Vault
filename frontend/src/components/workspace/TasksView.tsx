@@ -8,7 +8,7 @@ import { type Option, Select } from "@/components/ui/Select";
 import { useSome } from "@/components/ui/useSome";
 import { useWidth } from "@/components/ui/useWidth";
 import { useFeature } from "@/lib/features";
-import { type BoardBy, columnsOf, matrixOf, type Preset } from "@/lib/tasks/board";
+import { type BoardBy, columnsOf, matrixOf } from "@/lib/tasks/board";
 import { setTasksLook, type TasksKind, useTasksLook } from "@/lib/tasks/look";
 import { DONE, follow, HABITS, type Group as TaskGroup, groupsAt, placeIn, placesOf, presetOf, tasksAt } from "@/lib/tasks/places";
 import { allTasks, idOf, INBOX, listNames, partsOf, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
@@ -19,7 +19,6 @@ import { TaskAdd } from "./TaskAdd";
 import { TaskBoard } from "./TaskBoard";
 import { TaskCalendar } from "./TaskCalendar";
 import { TaskDetail } from "./TaskDetail";
-import { askForTask } from "./TaskDialogs";
 import { TaskRow, type TaskShown } from "./TaskParts";
 import { HabitsPage } from "./HabitsPage";
 import { ListEditor, useListLooks } from "./TaskList";
@@ -102,7 +101,6 @@ export function TasksView() {
   const here = [...places.days, ...places.lists, ...places.tags, places.done].find((p) => p.id === place)!;
   const title = here.id.startsWith("#") ? here.name : `${here.emoji ? `${here.emoji} ` : ""}${placeName(here)}`;
   const open = here.id === DONE ? whole.length : here.open;
-  const onAdd = (more: Preset) => askForTask({ ...preset, ...more });
   const editor = editing && <ListEditor key={editing.list} list={editing.list} lookOf={lookOf} onSaved={setPlace} onClose={() => setEditing((e) => (e === editing ? undefined : e))} />;
   return (
     <div
@@ -160,11 +158,11 @@ export function TasksView() {
           {isHabits ? (
             <HabitsPage items={items} actions={actions} />
           ) : kind === "board" ? (
-            <TaskBoard items={whole} columns={columnsOf(whole, by, list ? [list] : lists)} onAdd={onAdd} {...shown} />
+            <TaskBoard items={whole} columns={columnsOf(whole, by, list ? [list] : lists)} preset={preset} {...shown} />
           ) : kind === "matrix" ? (
-            <TaskBoard items={whole} columns={matrixOf(whole)} isMatrix onAdd={onAdd} {...shown} />
+            <TaskBoard items={whole} columns={matrixOf(whole)} isMatrix preset={preset} {...shown} />
           ) : kind === "calendar" ? (
-            <TaskCalendar items={whole} onAdd={onAdd} {...shown} />
+            <TaskCalendar items={whole} preset={preset} {...shown} />
           ) : (
             <TaskGroups key={`list ${place}`} items={wanted} place={place} filtered={!!filter} shown={shown} />
           )}
