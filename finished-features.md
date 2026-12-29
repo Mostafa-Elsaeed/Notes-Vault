@@ -140,6 +140,10 @@ What is still to come is in [future-features.md](future-features.md).
 - **An opened task looks like one:** its status, day, time, reminder, priority and list are fields above the text, in the editor and in the reading view, and a button marks it as done.
 - In the file, these are the first line, in plain words: `high priority, remind me at 3 pm 1/1/2027 #work`, `Doing`, or `Done on 2026-12-29`. A note in the folder is a task when
   every word of its first line is understood; any other note there is a list. With *Live preview* off, the line can be seen and written. Another text for the task is another name for the note.
+- **The same symbols in every note:** `- [ ] Call mom @today 6pm ^20m !high ~Home #family`. They bring the same suggestions and are coloured while writing. When the line is left, they become the
+  marks of the task (`⏰ 18:00 🔔 20m ⏫ 📅 2026-12-29`). `~Home` puts the task into that list: it gets a note there, and the line stays as a box with a link, which is ticked together with it.
+  Words without a symbol stay as they are, as do lines that are no task.
+- **Settings → Symbols** shows all that can be written, for tasks and in Markdown, with what it looks like. It is only there to look things up.
 - **Places at the side:** All tasks, Today (with what is late), Next 7 days (day by day), each list, each tag, and what is done, with the number of open tasks. On a narrow
   page they are in a field above the list. Each list has a colour, which can be chosen. A new task gets the day, the list or the tag of the place it is written at. The page can also be filtered by words.
 - **A task opens beside the list** when there is room, and in a window otherwise. Beside the list there is no button to save: changes are written by themselves. Subtasks can be

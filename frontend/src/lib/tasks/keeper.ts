@@ -5,7 +5,7 @@ import { key } from "@/lib/vault/paths";
 import { type Status, tasksOf } from "./lines";
 import { noteOfLine, syncList } from "./listFile";
 import { TASK_SETTINGS } from "./settings";
-import { listFile, setStatus, type TaskItem, type Where, wholeNotes } from "./vault";
+import { listFile, otherNotes, setStatus, type TaskItem, type Where, wholeNotes } from "./vault";
 
 export class ListKeeper {
   /** The status that a note and its line had when they were the same. */
@@ -21,23 +21,37 @@ export class ListKeeper {
   }
 
   private async runNow() {
+    const { vault } = this.where;
     // Not in the usual folder when the vault has chosen another one.
-    if (this.where.vault.cachedRead(TASK_SETTINGS) === undefined) await readSettings(this.where.vault, TASK_SETTINGS);
+    if (vault.cachedRead(TASK_SETTINGS) === undefined) await readSettings(vault, TASK_SETTINGS);
     const lists = new Map<string, { name: string; notes: TaskItem[] }>();
-    for (const item of wholeNotes(this.where.vault)) {
+    for (const item of wholeNotes(vault)) {
       const name = item.list!;
       const list = lists.get(key(name)) ?? { name, notes: [] };
       lists.set(key(name), { ...list, notes: [...list.notes, item] });
     }
     // The last task of a list can be gone, and its line still there.
     const now = new Set([...lists.values()].flatMap((l) => l.notes.map((n) => key(n.path))));
-    const gone = [...this.same.keys()].filter((path) => !now.has(path) && !this.where.vault.exists(path));
+    const gone = [...this.same.keys()].filter((path) => !now.has(path) && !vault.exists(path));
     for (const path of gone) {
       const name = this.lists.get(path);
       if (name && !lists.has(key(name))) lists.set(key(name), { name, notes: [] });
     }
-    for (const { name, notes } of lists.values()) await this.keep(name, notes, new Set(gone));
+    const isGone = (path: string) => gone.includes(key(path));
+    const all = [...lists.values()].flatMap((l) => l.notes);
+    const others = otherNotes(vault);
+    // Ticks first, wherever they are, and then all lines follow the tasks.
+    const status = new Map(all.map((n) => [n, n.status]));
+    for (const { name, notes } of lists.values()) await this.readTicks(listFile(vault, name).path, notes, status);
+    for (const { path } of others) await this.readTicks(path, all, status, true);
+    const listed = (notes: TaskItem[]) => notes.map((n) => ({ path: n.path, status: status.get(n)! }));
+    for (const { name, notes } of lists.values()) await this.write(listFile(vault, name), (source) => syncList(source, listed(notes), isGone));
+    for (const { path } of others) await this.write({ path, isThere: true }, (source) => syncList(source, listed(all), isGone, true));
     for (const path of gone) this.forget(path);
+    for (const n of all) {
+      this.same.set(key(n.path), status.get(n)!);
+      this.lists.set(key(n.path), n.list!);
+    }
   }
 
   private forget(path: string) {
@@ -45,31 +59,28 @@ export class ListKeeper {
     this.lists.delete(path);
   }
 
-  private async keep(name: string, notes: TaskItem[], gone: Set<string>) {
-    const { vault, saves } = this.where;
-    const { path, isThere } = listFile(vault, name);
-    if (vault.lockOf(path) !== null) return;
-    const statuses = new Map(notes.map((n) => [n, n.status]));
-    if (isThere) {
-      for (const { text, status } of tasksOf(vault.cachedRead(path) ?? "")) {
-        const note = noteOfLine(text, notes);
-        if (!note || status === note.status || !this.isLineNewer(status, note, path)) continue;
-        await setStatus(this.where, note, status);
-        statuses.set(note, status);
-      }
+  private async readTicks(path: string, notes: TaskItem[], known: Map<TaskItem, Status>, inOtherNote = false) {
+    const { vault } = this.where;
+    if (!vault.exists(path) || vault.lockOf(path) !== null) return;
+    for (const { text, status } of tasksOf(vault.cachedRead(path) ?? "")) {
+      const note = noteOfLine(text, notes, inOtherNote);
+      if (!note || status === known.get(note) || known.get(note) !== note.status || !this.isLineNewer(status, note, path)) continue;
+      await setStatus(this.where, note, status);
+      known.set(note, status);
     }
-    const listed = notes.map((n) => ({ path: n.path, status: statuses.get(n)! }));
+  }
+
+  private async write({ path, isThere }: { path: string; isThere: boolean }, change: (source: string) => string) {
+    const { vault, saves } = this.where;
+    if (vault.lockOf(path) !== null) return;
     const sync = (source: string) => {
-      const next = syncList(source, listed, (target) => gone.has(key(target)));
+      const next = change(source);
       return next === source ? null : next;
     };
     const next = sync(isThere ? (vault.cachedRead(path) ?? "") : "");
-    if (next !== null && isThere) await editNote(vault, saves, path, sync);
-    else if (next !== null) await vault.create(path, next);
-    for (const { path: note, status } of listed) {
-      this.same.set(key(note), status);
-      this.lists.set(key(note), name);
-    }
+    if (next === null) return;
+    if (isThere) await editNote(vault, saves, path, sync);
+    else await vault.create(path, next);
   }
 
   /** Whether the box in the list was ticked, and not the note changed. */

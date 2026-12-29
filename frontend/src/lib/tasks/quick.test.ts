@@ -27,7 +27,7 @@ describe("a task as it is typed", () => {
 
   it("leaves words alone that only look like a day", () => {
     for (const text of ["Buy sun cream", "Read today's news", "See https://a.b/2026-12-30/tomorrow", "Pay 5 people", "May call"]) expect(read(text)).toMatchObject({ title: text, due: null, time: null });
-    expect(parseQuick("Watch Tomorrow", now, true)).toMatchObject({ title: "Watch Tomorrow", due: null });
+    expect(parseQuick("Watch Tomorrow", now, { skipDate: true })).toMatchObject({ title: "Watch Tomorrow", due: null });
   });
 
   it("takes the @ away from a day or a time", () => {
@@ -75,7 +75,7 @@ it("takes hours and minutes together for a reminder", () => {
 describe("a task as it is said", () => {
   const at = new Date(2026, 11, 28, 12, 0);
   const lists = ["Inbox", "🏠 Home", "New house"];
-  const said = (text: string) => parseQuick(text, at, false, lists);
+  const said = (text: string) => parseQuick(text, at, { lists });
 
   it("has its day, time, reminder, priority and list", () => {
     const task = { title: "Call my wife", due: "2026-12-28", time: "18:00", remind: "20m", priority: "high", list: "🏠 Home" };

@@ -11,7 +11,7 @@ import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import { parseTask, plain, type Task, tagsOf, withoutTags, writeTask } from "./format";
 import { changeHead, detailsOf, headOf, nameFor, noteFor, taskOf, withDetails } from "./note";
-import { linkedNote, type Listed, syncList } from "./listFile";
+import { linkedNote, linkTo, type Listed, syncList } from "./listFile";
 import { tasksFolder } from "./settings";
 import { addPart as addPartLine, appendTask, boxOf, changeLine, cutTask, type Status, tasksOf } from "./lines";
 
@@ -86,8 +86,17 @@ export function allTasks(vault: Reading, templates: string | null = null): TaskI
   const inList = (list: string, path: string) => `${key(list)}\n${key(stem(path))}`;
   const notes = new Set(all.filter(isWhole).flatMap((t) => [key(t.path), inList(t.list!, t.path)]));
   return all.filter((t) => {
-    const note = isWhole(t) || t.list === null ? null : linkedNote(t.text);
-    return !note || !(notes.has(key(note)) || notes.has(inList(t.list!, note)));
+    const note = isWhole(t) ? null : linkedNote(t.text);
+    return !note || !(notes.has(key(note)) || (t.list !== null && notes.has(inList(t.list, note))));
+  });
+}
+
+/** The notes beside the lists with lines that show tasks, such as the plan of a project. Each with the paths of these tasks. */
+export function otherNotes(vault: Reading): { path: string; shows: string[] }[] {
+  return vault.getMarkdownFiles().flatMap(({ path }) => {
+    const meta = isList(vault, path) || vault.lockOf(path) !== null ? undefined : vault.getFileCache(path);
+    const shows = meta ? tasksIn(vault, path, meta).flatMap((t) => linkedNote(t.text) ?? []).filter((p) => isList(vault, p)) : [];
+    return shows.length ? [{ path, shows }] : [];
   });
 }
 
@@ -192,7 +201,7 @@ async function edit({ vault, saves }: Where, item: TaskItem, change: (source: st
 }
 
 /**
- * Writes the line of a note in the file of its list. When that fails, the keeper does it later: the note itself is right already.
+ * Writes the line of a note in the file of its list, and those that show it in other notes. When that fails, the keeper does it later: the note itself is right already.
  * @param before The path it had until now, or that of a deleted one.
  */
 async function showInList({ vault, saves }: Where, now: string | null, before?: string) {
@@ -210,6 +219,14 @@ async function showInList({ vault, saves }: Where, now: string | null, before?: 
   try {
     const last = before && listOfNote(tasksFolder(vault), before);
     if (item) await write(item.list!, [{ path: item.path, status: item.status, before }]);
+    const isIt = (path: string) => key(path) === key(before ?? now!);
+    for (const { path, shows } of otherNotes(vault)) {
+      if (!shows.some(isIt)) continue;
+      await editNote(vault, saves, path, (source) => {
+        const next = syncList(source, item ? [{ path: item.path, status: item.status, before }] : [], item ? undefined : isIt, true);
+        return next === source ? null : next;
+      });
+    }
     if (last && (!item || key(last) !== key(item.list!))) await write(last, [], (path) => key(path) === key(before));
   } catch (error) {
     console.warn("The list could not be written yet", error);
@@ -319,16 +336,19 @@ export async function renameList({ vault, saves, renameTo }: Where, list: string
   await moveIcons(vault, folderOf(vault, list), folderOf(vault, name));
 }
 
-/** Makes a note of a line, with what is below it as its details. A note that is no list keeps a link in its place. @returns The path of the new note. */
-export async function makeNote(where: Where, item: TaskItem) {
+/**
+ * Makes a note of a line, with what is below it as its details. A note that is no list keeps a box with a link in its place.
+ * @returns The path of the new note.
+ */
+export async function makeNote(where: Where, item: TaskItem, list = item.list ?? INBOX) {
   const [, ...below] = (await blockOf(where, item)).split("\n");
   const indent = Math.min(...below.filter((l) => l.trim()).map((l) => /^\s*/.exec(l)![0].length));
   const { task, status } = item;
   // A note has no place for the marks of other apps, so they are in the text.
   const details = [task.other.join(" "), below.map((l) => l.slice(indent)).join("\n")].filter((t) => t.trim()).join("\n\n");
-  const path = await addAsNote(where, item.list ?? INBOX, { ...task, status }, details);
+  const path = await addAsNote(where, list, { ...task, status }, details);
   if (item.list !== null) await removeTask(where, item);
-  else await edit(where, item, (source, index) => cutTask(source, index, `- [[${where.vault.linkText(path, item.path)}]]${task.block ? ` ${task.block}` : ""}`)?.rest ?? null);
+  else await edit(where, item, (source, index) => cutTask(source, index, `- ${boxOf(status)} ${linkTo(path)}${task.block ? ` ${task.block}` : ""}`)?.rest ?? null);
   return path;
 }
 

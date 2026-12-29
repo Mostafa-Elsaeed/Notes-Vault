@@ -4787,6 +4787,79 @@ body.is-dragging-card * {
 .task-add-colours .is-tag {
   --mark: var(--color-green);
 }
+.symbol-guide h3 {
+  margin: 22px 0 6px;
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+}
+.symbol-guide table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--font-ui-small);
+}
+.symbol-guide > section > table > thead {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  text-align: start;
+}
+.symbol-guide > section > table > * > tr > * {
+  padding: 8px 10px 8px 0;
+  font-weight: 400;
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.symbol-guide tr > td:last-child {
+  color: var(--text-muted);
+}
+.symbol-guide td > pre {
+  margin: 0;
+  color: var(--text-accent);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  white-space: pre-wrap;
+}
+.symbol-guide .task-add-marks {
+  margin: 0;
+}
+.symbol-guide .markdown-rendered {
+  max-height: 150px;
+  overflow: hidden;
+  font-size: var(--font-ui-small);
+}
+.symbol-guide .markdown-rendered > * {
+  margin-block: 0;
+}
+/* On a phone, the explanation is below the two others. */
+.symbol-guide.is-phone thead {
+  display: none;
+}
+.symbol-guide.is-phone > section > table > tbody > tr {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.symbol-guide.is-phone > section > table > tbody > tr > td {
+  border: 0;
+}
+.symbol-guide.is-phone > section > table > tbody > tr > td:last-child {
+  grid-column: 1 / -1;
+  padding-top: 0;
+}
+.cm-task-symbol {
+  --mark: var(--interactive-accent);
+  padding: 2px 0;
+  background: color-mix(in srgb, var(--mark) 24%, transparent);
+  border-radius: 4px;
+}
+.cm-task-symbol.is-priority {
+  --mark: var(--color-orange);
+}
+.cm-task-symbol.is-list {
+  --mark: var(--color-blue);
+}
 .task-add-row > button {
   height: 42px;
 }

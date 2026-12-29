@@ -9,7 +9,7 @@ import { Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { api } from "@/lib/api";
 import { withoutHead } from "@/lib/tasks/note";
-import { isList } from "@/lib/tasks/vault";
+import { isList, listNames, makeNote, tasksIn } from "@/lib/tasks/vault";
 import { tasksOf, toggleTask } from "@/lib/tasks/lines";
 import { isPdf } from "@/lib/cite/place";
 import { isBoard } from "@/lib/board/file";
@@ -380,6 +380,19 @@ function MarkdownLeaf({
     await vault.modify(path, content, { keepRevision: true });
   };
 
+  /** "~Home" in a line: the task gets a note in that list, and the line shows it. */
+  const toList = (index: number, list: string) => {
+    void (async () => {
+      await saves.flush(path);
+      const meta = vault.getFileCache(path);
+      const item = meta && tasksIn(vault, path, meta).find((t) => t.index === index);
+      if (!item) return;
+      const known = listNames(vault).find((l) => key(l) === key(list)) ?? list;
+      await makeNote(ws, item, known);
+      ws.notice(`Added to ${known}.`);
+    })().catch((error) => ws.notice((error as Error).message));
+  };
+
   const usingAi = !locked && loaded?.path === path && ws.noteTool?.kind === "ai" && key(ws.noteTool.path) === key(path) && ws.activeLeaf.id === leaf.id;
 
   const readAiSource = (): AiSource => {
@@ -447,6 +460,7 @@ function MarkdownLeaf({
                   }))
                 }
                 detectCode={detectCode}
+                symbols={tasksOn && !sample ? { lists: () => listNames(vault), tags: () => vault.getTags().map(([tag]) => tag.replace(/^#/, "")), toList } : undefined}
                 canBeTask={tasksOn && isList(vault, path)}
                 tables={tablesOn ? { render: (text) => renderInline(text, path, vault), showMenu: ws.showMenu } : undefined}
                 toTitle={() => focusTitle(leaf.id)}
