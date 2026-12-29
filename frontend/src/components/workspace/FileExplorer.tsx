@@ -10,7 +10,7 @@ import {
   FilePlus,
   FolderInput,
   Globe,
-  History,
+  History, LayoutTemplate,
   KeyRound,
   Lock,
   LockOpen,
@@ -34,6 +34,7 @@ import type { EntryStat } from "@/lib/vault/VaultStore";
 import { useVoiceStatus } from "@/lib/voice/jobs";
 import { pluginMenuItems } from "./plugins";
 import { transcribeFile } from "./Voice";
+import { saveAsTemplate } from "./TemplateDialogs";
 import { useWorkspace } from "./WorkspaceContext";
 import { useVaultSnapshot } from "./hooks";
 
@@ -228,6 +229,7 @@ export function FileExplorer() {
             { separator: true },
             { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(entry.path) },
             ...(entry.kind === "file" ? [{ title: "Make a copy", icon: <Copy size={16} />, onClick: () => void ws.copyEntry(entry.path) }] : []),
+            ...(note && !locked ? on("templates", { title: "Save as template…", icon: <LayoutTemplate size={16} />, onClick: () => void saveAsTemplate(ws, entry.path) }) : []),
             { title: "Move to…", icon: <FolderInput size={16} />, onClick: () => void ws.moveEntry(entry.path) },
             { title: "Delete", icon: <Trash2 size={16} />, danger: true, onClick: () => ws.deleteEntry(entry.path) },
           ]

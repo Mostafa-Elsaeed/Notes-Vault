@@ -48,13 +48,16 @@ export const templatesIn = (vault: Pick<VaultStore, "getMarkdownFiles" | "lockOf
     .map((f) => ({ path: f.path, name: f.path.slice(folder.length + 1, -3) }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
+/** What is filled in when a template is used. */
+export const PLACEHOLDER = /\{\{\s*(?:(title)|(date|time)([+-]\d{1,4})?(?::([^{}]+?))?)\s*\}\}/gi;
+
 /**
  * Puts the day and the name into the text of a template. Besides {{date}}, {{time}} and {{title}}, there are other formats
  * such as {{date:dddd D MMMM}}, and other days: {{date+1}} is the day after.
  */
 export function fillTemplate(text: string, title: string, date: Date, settings: TemplateSettings, now = new Date()) {
   const at = moment(date).hour(now.getHours()).minute(now.getMinutes()).second(now.getSeconds());
-  return text.replace(/\{\{\s*(?:(title)|(date|time)([+-]\d{1,4})?(?::([^{}]+?))?)\s*\}\}/gi, (_, isTitle, what, days, format) =>
+  return text.replace(PLACEHOLDER, (_, isTitle, what, days, format) =>
     isTitle ? title : at.clone().add(Number(days ?? 0), "days").format(format ?? (what.toLowerCase() === "date" ? settings.dateFormat : settings.timeFormat)),
   );
 }
@@ -105,10 +108,24 @@ export async function noteFromTemplate(vault: VaultStore, template: string, fold
 
 // ---------- to start with ----------
 
+/** The dates that can be put into a template from a menu. */
+export const DATES: { name: string; code: string }[] = [
+  { name: "Date", code: "{{date}}" },
+  { name: "Date in words", code: "{{date:dddd, D MMMM YYYY}}" },
+  { name: "Weekday", code: "{{date:dddd}}" },
+  { name: "Month", code: "{{date:MMMM YYYY}}" },
+  { name: "Week number", code: "{{date:[Week] W}}" },
+  { name: "The day before", code: "{{date-1}}" },
+  { name: "The day after", code: "{{date+1}}" },
+  { name: "A week later", code: "{{date+7}}" },
+];
+
 export const STARTERS: { name: string; note: string; text: string }[] = [
   { name: "Daily note", note: "Plan, notes, and links to the days around it", text: "[[{{date-1}}]] ← {{date:dddd, D MMMM YYYY}} → [[{{date+1}}]]\n\n## Plan\n\n- [ ] \n\n## Notes\n\n" },
   { name: "Meeting", note: "Who, what about, and what to do next", text: "---\ndate: {{date}}\ntags: [meeting]\n---\n\n**With:** \n\n## About\n\n- \n\n## Decided\n\n- \n\n## To do\n\n- [ ] \n" },
   { name: "Week", note: "Goals and a look back, seven days", text: "---\ndate: {{date}}\n---\n\n# Week {{date:W}}: {{date:D MMM}} to {{date+6:D MMM}}\n\n## Goals\n\n- [ ] \n\n## How it went\n\n" },
+  { name: "Project", note: "What it is for, the steps, and a log", text: "---\nstarted: {{date}}\ntags: [project]\n---\n\n## Goal\n\n\n## Steps\n\n- [ ] \n- [ ] \n\n## Log\n\n- {{date:D MMM}}: started\n" },
+  { name: "Book", note: "What it says, and what you take from it", text: "---\nstarted: {{date}}\ntags: [book]\n---\n\n**Author:** \n\n## In short\n\n\n## Quotes\n\n> \n\n## What I take from it\n\n- \n" },
 ];
 
 export const templatePath = (folder: string, name: string) => join(folder, `${name}.md`);

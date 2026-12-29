@@ -129,7 +129,11 @@ What is still to come is in [future-features.md](future-features.md).
 
 ## Templates
 
-- A template is a normal note in the folder `Templates`. *Make a template* starts with an example (daily note, meeting, week), the open note, or nothing.
+- **The Templates page** (button in the left bar, or Alt+Shift+M) shows every template as a small picture of the note it makes. Add one of five examples with one tap
+  (daily note, meeting, week, project, book), or *New template* for your own. From the menu of a card: use for daily notes, rename, copy, delete.
+- **Editing:** a template is a normal note in the folder `Templates`, with a toolbar above it. *Name*, *Date* and *Time* put in what is filled in later, and the list of dates
+  shows how each will look. *Preview* shows the finished note, *For daily notes* turns it into the start of every new daily note, *Use* makes a note from it.
+- *Save as template…* in the menu of any note makes a template from it.
 - **In the calendar:** choose a day, then *New note from template*. The note gets that day and shows on it. Quanta remembers the folder that was used for each template,
   per device. From anywhere: Alt+Shift+N, for today.
 - **Daily notes** can have a template: with the small button next to *Create daily note*. Voice notes that go to today's note use it, too. Notes that are there already do not change.

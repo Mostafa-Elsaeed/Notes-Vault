@@ -2,8 +2,9 @@
 
 // Making notes from templates, making templates, and choosing the one for daily notes.
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Select } from "@/components/ui/Select";
+import { closeCalendar } from "@/lib/calendar/open";
 import { DAILY_SETTINGS } from "@/lib/dailyNote";
 import { dateOf, dayLabel, isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
@@ -15,25 +16,31 @@ import {
   fillTemplate,
   noteFromTemplate,
   setDailyTemplate,
-  STARTERS,
   type Template,
   TEMPLATE_SETTINGS,
   templatePath,
   templateSettings,
   templatesIn,
 } from "@/lib/templates";
-import { isMarkdown, key, stem, validateName } from "@/lib/vault/paths";
+import { TEMPLATES_TAB } from "@/lib/viewTab";
+import { key, stem, validateName } from "@/lib/vault/paths";
+import { readSettings } from "@/lib/vault/edit";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import { useVaultSettings, useVaultSnapshot } from "./hooks";
 import { Modal } from "./ui";
-import { useWorkspace } from "./WorkspaceContext";
+import { useWorkspace, type Workspace } from "./WorkspaceContext";
 
-type Request = { kind: "note"; day: string } | { kind: "insert" | "make" | "daily" };
+type Request = { kind: "note"; day: string; template?: string } | { kind: "insert" | "daily" };
 const dialog = createStore<Request | null>(null);
 const close = () => dialog.set(null);
-export const newFromTemplate = (day = isoDay(new Date())) => dialog.set({ kind: "note", day });
+export const newFromTemplate = (day = isoDay(new Date()), template?: string) => dialog.set({ kind: "note", day, template });
 export const insertTemplate = () => dialog.set({ kind: "insert" });
-export const makeTemplate = () => dialog.set({ kind: "make" });
+export const openTemplates = (ws: Pick<Workspace, "openFile">) => {
+  close();
+  // It would cover the first cards.
+  closeCalendar();
+  ws.openFile(TEMPLATES_TAB);
+};
 export const chooseDailyTemplate = () => dialog.set({ kind: "daily" });
 
 /** Where templates are; null while they are turned off, when they are notes like all others. */
@@ -43,20 +50,74 @@ export function useTemplateFolder(vault: VaultStore) {
   return on ? folder : null;
 }
 
-export function TemplateDialogs() {
-  const request = dialog.use();
-  const on = useFeature("templates");
-  if (!request || !on) return null;
-  if (request.kind === "note") return <NewNote day={request.day} />;
-  if (request.kind === "insert") return <Insert />;
-  return request.kind === "make" ? <Make /> : <Daily />;
+export function useTemplateSettings() {
+  const text = useVaultSettings(useWorkspace().vault, TEMPLATE_SETTINGS);
+  return useMemo(() => templateSettings(text), [text]);
 }
 
-function useTemplates() {
+export function TemplateDialogs() {
+  const { vault, notice } = useWorkspace();
+  const request = dialog.use();
+  const on = useFeature("templates");
+  // Daily notes keep their template when it gets another name.
+  useEffect(() => {
+    const ref = vault.on("rename", (entry: { path: string }, before: string) => {
+      void readSettings(vault, DAILY_SETTINGS)
+        .then((text) => {
+          const daily = dailyTemplate(text);
+          return daily && key(daily) === key(before) ? setDailyTemplate(vault, entry.path) : undefined;
+        })
+        .catch((error) => notice((error as Error).message));
+    });
+    return () => vault.offref(ref);
+  }, [vault, notice]);
+  if (!request || !on) return null;
+  if (request.kind === "note") return <NewNote day={request.day} template={request.template} />;
+  return request.kind === "insert" ? <Insert /> : <Daily />;
+}
+
+export function useTemplates() {
   const { vault } = useWorkspace();
   useVaultSnapshot(vault);
-  const settings = templateSettings(useVaultSettings(vault, TEMPLATE_SETTINGS));
+  const settings = useTemplateSettings();
   return { settings, templates: templatesIn(vault, settings.folder) };
+}
+
+/** The template that daily notes start with, when it is there. */
+export function useDailyTemplate(): string | null {
+  const now = dailyTemplate(useVaultSettings(useWorkspace().vault, DAILY_SETTINGS));
+  return useTemplates().templates.find((t) => now && key(t.path) === key(now))?.path ?? null;
+}
+
+type Adding = Pick<Workspace, "vault" | "openFile" | "notice" | "askText" | "saves">;
+
+/** Makes a template and opens it. When the name is taken, it gets a number. */
+export async function addTemplate({ vault, openFile, notice }: Adding, folder: string, name: string, text: string) {
+  try {
+    if (vault.lockOf(templatePath(folder, name)) !== null) throw new Error(`The folder "${folder}" is locked. Templates have to be in a folder that is not.`);
+    openFile((await vault.create(vault.getAvailablePath(folder, name, "md"), text)).path);
+  } catch (error) {
+    notice((error as Error).message);
+  }
+}
+
+export async function nameAndAddTemplate(ws: Adding, folder: string, name = "", text = "") {
+  const typed = (await ws.askText("New template", name, "What is it for? For example: Meeting"))?.trim();
+  if (!typed) return;
+  const problem = validateName(typed);
+  if (problem) ws.notice(problem);
+  else await addTemplate(ws, folder, typed, text);
+}
+
+/** Makes a template from a note, which stays as it is. */
+export async function saveAsTemplate(ws: Adding, path: string) {
+  try {
+    await ws.saves.flush(path);
+    const { folder } = templateSettings(await readSettings(ws.vault, TEMPLATE_SETTINGS));
+    await nameAndAddTemplate(ws, folder, stem(path), await ws.vault.refresh(path));
+  } catch (error) {
+    ws.notice((error as Error).message);
+  }
 }
 
 /** Does something once, closes the window when it worked, and says what went wrong when it did not. */
@@ -79,12 +140,13 @@ function useWork() {
 const optionsOf = (templates: Template[]) => templates.map((t) => ({ value: t.path, label: t.name }));
 
 function None() {
+  const ws = useWorkspace();
   return (
     <>
-      <p className="modal-message">There are no templates yet. Make one first: it is a normal note that new notes start with.</p>
+      <p className="modal-message">There are no templates yet. Take one of the examples, or make your own.</p>
       <div className="modal-button-container">
-        <button className="mod-cta" onClick={makeTemplate} autoFocus>
-          Make a template
+        <button className="mod-cta" onClick={() => openTemplates(ws)} autoFocus>
+          Choose a template
         </button>
       </div>
     </>
@@ -107,13 +169,13 @@ function readLast(vault: VaultStore): Last {
   }
 }
 
-function NewNote({ day }: { day: string }) {
+function NewNote({ day, template: wantedTemplate }: { day: string; template?: string }) {
   const ws = useWorkspace();
   const { vault } = ws;
   const { templates } = useTemplates();
   const { busy, work } = useWork();
   const [last] = useState(() => readLast(vault));
-  const [chosen, setChosen] = useState(last.template);
+  const [chosen, setChosen] = useState(wantedTemplate ?? last.template);
   const [typed, setTyped] = useState<string | null>(null);
   const [where, setWhere] = useState<string | null>(null);
 
@@ -159,8 +221,8 @@ function NewNote({ day }: { day: string }) {
             <button type="submit" className="mod-cta" disabled={busy || !name.trim()}>
               Create
             </button>
-            <button type="button" onClick={makeTemplate}>
-              Make a template
+            <button type="button" onClick={() => openTemplates(ws)}>
+              All templates
             </button>
           </div>
         </form>
@@ -213,88 +275,12 @@ function Insert() {
 
 // ---------- templates ----------
 
-const EMPTY = "";
-const THIS = "/this";
-
-function Make() {
-  const ws = useWorkspace();
-  const { vault, saves } = ws;
-  const { settings } = useTemplates();
-  const { busy, work } = useWork();
-  const open = ws.activeLeaf.path ?? "";
-  const canCopy = isMarkdown(open) && vault.exists(open) && vault.lockOf(open) === null;
-  const [start, setStart] = useState(STARTERS[0].name);
-  const [typed, setTyped] = useState<string | null>(null);
-  const [daily, setDaily] = useState<boolean | null>(null);
-  const name = typed ?? (start === THIS ? stem(open) : start);
-  const forDays = daily ?? start === STARTERS[0].name;
-
-  const create = () => {
-    const problem = validateName(name.trim());
-    if (problem) return ws.notice(problem);
-    const path = templatePath(settings.folder, name.trim());
-    if (vault.getMarkdownFiles().some((f) => key(f.path) === key(path))) return ws.notice(`There is a template "${name.trim()}" already. Choose another name.`);
-    if (vault.lockOf(path) !== null) return ws.notice(`The folder "${settings.folder}" is locked. Templates have to be in a folder that is not.`);
-    void work(async () => {
-      if (start === THIS) await saves.flush(open);
-      const text = start === THIS ? await vault.refresh(open) : (STARTERS.find((s) => s.name === start)?.text ?? "");
-      await vault.create(path, text);
-      if (forDays) await setDailyTemplate(vault, path);
-      ws.openFile(path);
-    });
-  };
-
-  return (
-    <Modal title="Make a template" onClose={close}>
-      <form
-        className="template-make"
-        onSubmit={(e) => {
-          e.preventDefault();
-          create();
-        }}
-      >
-        <div className="task-edit-fields">
-          <div>
-            Start with
-            <Select
-              aria-label="Start with"
-              value={start}
-              options={[
-                ...STARTERS.map((s) => ({ value: s.name, label: s.name, note: s.note })),
-                ...(canCopy ? [{ value: THIS, label: "The open note", note: stem(open) }] : []),
-                { value: EMPTY, label: "Nothing", note: "An empty note" },
-              ]}
-              onChange={setStart}
-            />
-          </div>
-          <label>
-            Name
-            <input aria-label="Name" dir="auto" value={name} onChange={(e) => setTyped(e.target.value)} />
-          </label>
-        </div>
-        <label className="template-daily">
-          <input type="checkbox" checked={forDays} onChange={(e) => setDaily(e.target.checked)} /> Use it for new daily notes
-        </label>
-        <p className="modal-message">
-          It opens as a note in the folder {settings.folder}. <code>{"{{date}}"}</code>, <code>{"{{time}}"}</code> and <code>{"{{title}}"}</code> are filled in when it is used. Also <code>{"{{date+1}}"}</code> for the day
-          after, and <code>{"{{date:dddd D MMMM}}"}</code> for another format.
-        </p>
-        <div className="modal-button-container">
-          <button type="submit" className="mod-cta" disabled={busy || !name.trim()}>
-            Make
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
 function Daily() {
-  const { vault } = useWorkspace();
+  const ws = useWorkspace();
+  const { vault } = ws;
   const { templates } = useTemplates();
   const { busy, work } = useWork();
-  const now = dailyTemplate(useVaultSettings(vault, DAILY_SETTINGS));
-  const value = templates.find((t) => now && key(t.path) === key(now))?.path ?? "";
+  const value = useDailyTemplate() ?? "";
   return (
     <Modal title="Template for daily notes" onClose={close}>
       <p className="modal-message">New daily notes start with it. Those that are there stay as they are.</p>
@@ -307,7 +293,7 @@ function Daily() {
         onChange={(path) => void work(() => setDailyTemplate(vault, path || null))}
       />
       <div className="modal-button-container">
-        <button onClick={makeTemplate}>Make a template</button>
+        <button onClick={() => openTemplates(ws)}>All templates</button>
         {value && <EditButton path={value} />}
       </div>
     </Modal>

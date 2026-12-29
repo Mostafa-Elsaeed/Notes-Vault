@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { ArrowLeft, ArrowRight, BookOpen, Code, Copy, FilePlus, Globe, History, Lock, MoreHorizontal, Pencil, PencilLine, Search, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Code, Copy, FilePlus, Globe, History, LayoutTemplate, Lock, MoreHorizontal, Pencil, PencilLine, Search, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { formatAsCode, runInEditor } from "@/components/editor/codeFormat";
 import { type EditorHandle, MarkdownEditor } from "@/components/editor/MarkdownEditor";
@@ -29,7 +29,10 @@ import { PdfView } from "./PdfView";
 import { pluginMenuItems } from "./plugins";
 import { TagView } from "./TagView";
 import { TasksView } from "./TasksView";
-import { TASKS_TAB } from "@/lib/viewTab";
+import { TemplateBar, useTemplateSample } from "./TemplateBar";
+import { saveAsTemplate } from "./TemplateDialogs";
+import { TemplatesView } from "./TemplatesView";
+import { TASKS_TAB, TEMPLATES_TAB } from "@/lib/viewTab";
 import { NoteFields } from "./Fields";
 import { tabTag } from "@/lib/supertags/tab";
 import { TileActions } from "./tiling";
@@ -64,6 +67,15 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
       <div className="workspace-leaf-content" data-type="tasks">
         <ViewHeader leaf={leaf} title="Tasks" />
         {isOn("tasks", features) ? <TasksView /> : <TurnedOff what="The page with all tasks is" safe="The tasks are safe in the notes." />}
+      </div>
+    );
+  }
+
+  if (path === TEMPLATES_TAB) {
+    return (
+      <div className="workspace-leaf-content" data-type="templates">
+        <ViewHeader leaf={leaf} title="Templates" />
+        {isOn("templates", features) ? <TemplatesView /> : <TurnedOff what="Templates are" safe="They are safe as notes in your vault." />}
       </div>
     );
   }
@@ -278,11 +290,12 @@ function MarkdownLeaf({
     setLoaded((current) => (current && latest !== null && current.content !== latest ? { ...current, content: latest } : current));
   }, [leaf.mode]);
 
+  const sample = useTemplateSample(path);
   const html = useMemo(() => {
     if (leaf.mode !== "preview" || !loaded) return "";
-    return renderMarkdown(loaded.content, path, vault);
+    return renderMarkdown(sample ? sample(loaded.content) : loaded.content, path, vault);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leaf.mode, loaded, path, vault, snapshot]);
+  }, [leaf.mode, loaded, path, vault, snapshot, sample]);
 
   const detectCode = useFeature("codeDetection");
   useCodeColors(renderedRef, html, detectCode, pluginVersion);
@@ -372,8 +385,9 @@ function MarkdownLeaf({
   };
 
   return (
-    <div className="workspace-leaf-content" data-type="markdown" data-mode={leaf.mode}>
+    <div className={`workspace-leaf-content${sample ? " is-template" : ""}`} data-type="markdown" data-mode={leaf.mode}>
       <ViewHeader leaf={leaf} title={title} folder={parentOf(path)} path={path} />
+      {sample && !travelling && <TemplateBar leaf={leaf} path={path} sample={sample} />}
       {usingAi && <AiDialog path={path} readSource={readAiSource} onApply={applyAi} onClose={() => ws.setNoteTool(null)} />}
       {travelling && (
         <div className={`view-content${readable ? " is-readable-line-width" : ""}`}>
@@ -542,6 +556,7 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
       ...(locked
         ? [{ title: "Lock folder now", icon: <Lock size={16} />, onClick: () => void ws.lockFolder(ws.vault.lockOf(path)!) }]
         : on("sharing", { title: own ? "Sharing options…" : "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path }) })),
+      ...(locked || !isMarkdown(path) ? [] : on("templates", { title: "Save as template…", icon: <LayoutTemplate size={16} />, onClick: () => void saveAsTemplate(ws, path) })),
       { title: "Find in vault", icon: <Search size={16} />, onClick: () => ws.showSearch(stem(path)) },
       { title: "Copy file path", icon: <Copy size={16} />, onClick: () => navigator.clipboard.writeText(path) },
       { title: "New note in this folder", icon: <FilePlus size={16} />, onClick: () => ws.newNote(parentOf(path)) },
