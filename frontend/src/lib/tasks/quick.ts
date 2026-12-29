@@ -1,13 +1,15 @@
-// Understands a task as it is typed: "Call Omar tomorrow 5pm !high #work ~Clients". A day or time can have an "@" before it.
+// Understands a task as it is typed: "Call Omar tomorrow 5pm ^10m !high #work ~Clients". A day or time can have an "@" before it.
 
 import { addDays, addMonths, isoDay, pad } from "@/lib/days";
-import { type Priority, TAG } from "./format";
+import { minutesOf, type Priority, TAG } from "./format";
 
 export interface Quick {
   title: string;
   due: string | null;
   time: string | null;
   priority: Priority;
+  /** Minutes before: "^10m", or in words. */
+  remind: number | null;
   /** The list after "~". */
   list: string | null;
   /** What was understood, in the order of the text. */
@@ -15,10 +17,12 @@ export interface Quick {
 }
 
 export interface Mark {
-  kind: "day" | "time" | "priority" | "list" | "tag";
+  kind: "day" | "time" | "remind" | "priority" | "list" | "tag";
   from: number;
   to: number;
 }
+
+const REMIND = /(?:^|\s)\^(\d{1,3}) ?(m|h|d|min|minutes?|hours?|days?)?(?=\s|$)|\bremind(?: me)? (\d{1,3}) (minutes?|hours?|days?) before\b/i;
 
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -91,6 +95,9 @@ export function parseQuick(input: string, now = new Date(), skipDate = false): Q
   const list = /(?:^|\s)~(?:"([^"]+)"|([\p{L}\p{N}_-]+))(?=\s|$)/u.exec(text);
   if (list) cut("list", list);
 
+  const early = REMIND.exec(text);
+  if (early) cut("remind", early);
+
   let due: Date | null = null;
   let time: string | null = null;
   if (!skipDate) {
@@ -118,6 +125,7 @@ export function parseQuick(input: string, now = new Date(), skipDate = false): Q
     due: due && isoDay(due),
     time,
     priority: priority ? PRIORITIES[priority[1].toLowerCase()] : null,
+    remind: early ? minutesOf(`${early[1] ?? early[3]}${(early[2] ?? early[4] ?? "m")[0].toLowerCase()}`) : null,
     list: list ? (list[1] ?? list[2]) : null,
     marks: marks.sort((a, b) => a.from - b.from),
   };

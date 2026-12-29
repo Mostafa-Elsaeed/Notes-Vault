@@ -3,7 +3,8 @@
 Not built yet, in the suggested order. Each one gets its own milestone. When one is done, it moves to
 [finished-features.md](finished-features.md).
 
-1. **Reminders for tasks.** *(Size: large.)* A notification at the time of a task, on every device that allows it: browsers, and the Android app, which needs its own code.
+1. **A tasks page as good as TickTick's, and better.** *(Size: medium.)* A list at the side with Today, Next 7 days, Inbox, the lists with an icon and their number of
+   tasks, tags, and what is done. A task opens beside the list, with its details, and not in a window. Everything about a task can be set with a symbol.
 2. **Repeating tasks and matrix.** *(Size: medium.)* Tasks that come back every day, week or month, also counted from the day they were done. The four fields of the
    Eisenhower matrix (urgent, important).
 3. **Habits.** *(Size: medium.)* Things to do every day or some days a week, ticked with one tap, with streaks and how it went. A focus timer could go with it.

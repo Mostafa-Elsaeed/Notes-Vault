@@ -75,6 +75,11 @@ class Fingerprint {
     }
 
     boolean isOn() {
+        return isOn(settings);
+    }
+
+    /** Also while no screen of the app is open. */
+    static boolean isOn(SharedPreferences settings) {
         return settings.contains("sealed");
     }
 

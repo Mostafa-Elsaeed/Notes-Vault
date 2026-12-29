@@ -125,6 +125,7 @@ AspNetUsers 1─0..1 ai_connections (plus one row shared by all users)
 server_settings (key/value, set from the admin panel)
 peer_links 1─* peer_entry_bases · sync_tombstones · peer_user_aliases (server sync)
 AspNetUsers 1─* kept_files (removed by one-way sync, for 30 days) · vaults 1─* voice_jobs
+AspNetUsers 1─* push_devices · vaults 1─* reminders (sent when due; the list comes from the app)
 ```
 
 `vault_entries` holds both files and folders, addressed by vault-relative path ("Projects/Idea.md"), which is

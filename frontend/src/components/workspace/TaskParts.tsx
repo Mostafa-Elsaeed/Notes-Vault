@@ -2,8 +2,9 @@
 
 // One task: as a row of a list, as a card on the board, and the marks that both have.
 
-import { FileText, Flag, ListChecks, MoreVertical } from "lucide-react";
+import { Bell, FileText, Flag, ListChecks, MoreVertical } from "lucide-react";
 import { dayLabel, isoDay } from "@/lib/days";
+import { remindLabel } from "@/lib/tasks/suggest";
 import { idOf, isWhole, type TaskItem } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { Chip } from "./TaskAdd";
@@ -44,7 +45,7 @@ function MoreButton({ item, actions }: { item: TaskItem; actions: TaskActions })
 
 function TaskMarks({ item, onFilter, inOneNote, done }: Pick<TaskShown, "onFilter" | "inOneNote"> & { item: TaskItem; done?: string }) {
   const ws = useWorkspace();
-  const { due, time, priority } = item.task;
+  const { due, time, priority, remind } = item.task;
   return (
     <span className="task-marks">
       {priority && !item.done && <Flag size={14} className={`task-flag is-${priority}`} role="img" aria-label={`${priority} priority`} />}
@@ -52,6 +53,7 @@ function TaskMarks({ item, onFilter, inOneNote, done }: Pick<TaskShown, "onFilte
         <Chip className={!item.done && due < isoDay(new Date()) ? "is-late" : ""}>
           {dayLabel(due)}
           {time && ` ${time}`}
+          {remind !== null && !item.done && <Bell size={12} role="img" aria-label={`Reminder: ${remindLabel(remind, !!time)}`} />}
         </Chip>
       )}
       {done && <Chip icon={<ListChecks size={14} />}>{done}</Chip>}

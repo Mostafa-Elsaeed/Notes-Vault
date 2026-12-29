@@ -261,7 +261,7 @@ export const readDetails = async ({ vault, saves }: Where, path: string) => (awa
 export const writeDetails = ({ vault, saves }: Where, path: string, before: string, after: string) =>
   editNote(vault, saves, path, (source) => withDetails(source, mergeTexts(before, after, detailsOf(source)), writtenAt(vault, path)));
 
-export type NewTask = Pick<Task, "body" | "due" | "time" | "priority" | "finished"> & { status?: Status };
+export type NewTask = Pick<Task, "body" | "due" | "time" | "priority" | "remind" | "finished"> & { status?: Status };
 
 /** A new task as a line of a note. */
 export const taskBlock = ({ status = "todo", ...task }: NewTask) => `- ${boxOf(status)} ${writeTask({ inText: false, other: [], block: null, ...task })}`;

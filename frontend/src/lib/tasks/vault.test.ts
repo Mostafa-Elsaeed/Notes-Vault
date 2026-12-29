@@ -106,7 +106,7 @@ describe("a task that is a note of its own", () => {
 
   it("is made, changed, renamed, moved and deleted", async () => {
     const { notes, where, items } = start({});
-    await addAsNote(where, "Inbox", { body: "Call Omar #work", due: "2026-12-30", time: null, priority: null, finished: null }, "Number: 5");
+    await addAsNote(where, "Inbox", { body: "Call Omar #work", due: "2026-12-30", time: null, priority: null, remind: null, finished: null }, "Number: 5");
     expect(notes).toEqual({ "Tasks/Call Omar.md": "To do, due 2026-12-30 #work\n\nNumber: 5\n" });
     await setStatus(where, items()[0], "done", new Date(2026, 11, 29));
     expect(notes["Tasks/Call Omar.md"]).toBe("Done on 2026-12-29, due 2026-12-30 #work\n\nNumber: 5\n");

@@ -13,7 +13,13 @@ function subscribe(changed: () => void) {
   return () => window.removeEventListener(EVENT, changed);
 }
 
-const read = () => (window as { quantaApp?: { fingerprint?: FingerprintState } }).quantaApp?.fingerprint ?? "none";
+interface AppState {
+  fingerprint?: FingerprintState;
+  /** Missing in versions of the app that have no reminders yet. */
+  reminders?: "on" | "off";
+}
+const app = () => (window as { quantaApp?: AppState }).quantaApp;
+const read = () => app()?.fingerprint ?? "none";
 
 /** "none" in a browser, too. */
 export const useFingerprint = (): FingerprintState => useSyncExternalStore(subscribe, read, () => "none");
@@ -22,3 +28,9 @@ export const useFingerprint = (): FingerprintState => useSyncExternalStore(subsc
 export function setFingerprint(on: boolean, email: string) {
   if (read() !== "none") window.prompt(`quanta-app:fingerprint-${on ? "on" : "off"}`, email);
 }
+
+/** Null in a browser. "old" is a version of the app without reminders. */
+export const appReminders = () => (app() ? (app()!.reminders ?? "old") : null);
+export const onAppChange = subscribe;
+/** The app asks for the permission, and then announces the new state. It gets the reminders from the server by itself, and "changed" says that there are new ones. */
+export const tellAppReminders = (what: "on" | "off" | "changed" | "test") => void window.prompt(`quanta-app:reminders-${what}`, "");

@@ -27,13 +27,15 @@ public static class Features
 	public static readonly Feature Live = Named("live");
 	public static readonly Feature History = Named("history");
 
+	public static readonly Feature Reminders = Named("reminders") with { InDemo = false };
+
 	/// <summary>Lets everyone in who can reach the server, so the admin has to want it.</summary>
 	public static readonly Feature Demo = Named("demo") with { Default = false };
 
 	/// <summary>The rest is work of the app alone: the server only keeps the switch.</summary>
 	public static readonly IReadOnlyList<Feature> All =
 	[
-		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, HandwritingSearch, Live, History, Demo,
+		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, HandwritingSearch, Live, History, Reminders, Demo,
 		Named("whiteboards"), Named("pdfInk"), Named("pdfExport"), Named("lockedFolders"), Named("calendar"), Named("tasks"), Named("templates"), Named("tables"), Named("citing"),
 		Named("split"), Named("pullDown"), Named("codeDetection"), Named("arrangeTools"), Named("tiling"), Named("shortcuts"),
 	];

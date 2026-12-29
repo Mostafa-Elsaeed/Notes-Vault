@@ -35,7 +35,7 @@ What is still to come is in [future-features.md](future-features.md).
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
-- **Server settings**: allow sign-ups, and a switch for each of 27 features, for everyone on the server: calendar, tasks, templates, version
+- **Server settings**: allow sign-ups, and a switch for each of 29 features, for everyone on the server: calendar, tasks, reminders, templates, tables while writing, version
   history, split view, tiles and workspaces, arranging tools, own keyboard shortcuts, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
   save as PDF, search in handwriting, AI, AI chat, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
   public sharing, community plugins, and demo accounts.
@@ -126,7 +126,7 @@ What is still to come is in [future-features.md](future-features.md).
     dots show the days with tasks, and the tasks of the chosen day are below.
 - Cards move with a mouse, a finger or a pen; the menu of a task does the same without moving. Ticking, changing or deleting a task changes the note it is in.
 - **Quick entry** on that page, from anywhere with Alt+A, or from a day or column: `Call Omar tomorrow 5pm !high #work ~Clients` gets a date, a time, a priority,
-  a tag and a list. **Symbols bring suggestions**: `@` a day or time, `!` a priority, `~` a list, `#` a tag. Enter or Tab takes one, and buttons below the field
+  a tag and a list. **Symbols bring suggestions**: `@` a day or time, `^` a reminder, `!` a priority, `~` a list, `#` a tag. Enter or Tab takes one, and buttons below the field
   write the symbols. What was understood is coloured in the text and shown below it, where a cross takes it out.
 - It understands English words, with or without `@`: today, tomorrow, friday, next friday, in 3 days, next week, 5 jan, 2027-01-05, 1/2/2027 (the day first), 17:00, 9am.
   A list with spaces is written `~"New house"`. Several lines that are pasted become several tasks.
@@ -142,6 +142,17 @@ What is still to come is in [future-features.md](future-features.md).
   addition of Quanta. A task ticked on the page gets the day it was done (`✅`).
 - When another device changed the note, the task is looked for again, and nothing else is overwritten.
 - Notes in locked folders are left out.
+
+## Reminders
+
+- A **notification at the time of a task**, on every device where it is turned on (*Settings → Reminders*, or the hint on the tasks page), also while Quanta is closed. Pressing it opens the note.
+- **Earlier than that:** `^10m`, `^1h` or `^1d` in a new task, "remind me 10 minutes before" in the first line of its note, or *Reminder* in the window of the task.
+  A task with only a day reminds you when you ask for it (`^0m`, `^1d`), at 9 in the morning.
+- **Browsers** get them through the service of their maker (Google, Mozilla, Apple), which cannot read them. They need an address with https://, and on an iPhone or iPad,
+  Quanta on the home screen. **The Android app** fetches the list and sets the alarms itself: it needs no Google services, and reminds without a connection, too.
+- With fingerprint sign-in on, the app shows only "Reminder" on the lock screen. Signing out ends the reminders of a device.
+- The times are worked out by the app when it is open: a task that was changed only on the server (GitHub sync, a connected AI app) counts once Quanta was opened somewhere.
+  The Android app looks for changes about every 15 minutes. Tasks in locked folders do not remind you, and a reminder that was missed for 12 hours is left out.
 
 ## Tables while writing
 
@@ -327,6 +338,7 @@ stylus.
 - Pulling a note down from its top with a finger opens the command palette, here and in the browser of a phone or tablet.
 - What was just typed is saved when the app goes out of sight.
 - Links to other sites open in the browser.
+- **Reminders** of tasks, without Google services (see [Reminders](#reminders)).
 
 ## Voice notes
 
@@ -463,7 +475,7 @@ stylus.
   - live updates between open apps
 - 183 frontend tests (Vitest) that run a test plugin through the plugin host and the `obsidian` API layer, and check
   what a public page shows, how versions are compared and how AI answers are put into a note.
-- 19 tests of the Android app's sign-in, 12 of them for the fingerprint, with a stand-in for the sensor.
+- 29 tests of the Android app: signing in, the fingerprint with a stand-in for the sensor, and reminders.
 - GitHub Actions:
   - runs the backend and frontend tests, type-check and lint
   - builds the image

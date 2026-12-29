@@ -3,7 +3,7 @@
 
 import { FRONTMATTER } from "@/lib/ai";
 import { isoDay } from "@/lib/days";
-import { plain, type Priority, TAG, tagsOf, type Task, withoutTags } from "./format";
+import { beforeLabel, plain, type Priority, TAG, tagsOf, type Task, withoutTags } from "./format";
 import { type Status, tasksOf } from "./lines";
 import { parseQuick } from "./quick";
 
@@ -12,6 +12,7 @@ export interface Head {
   due: string | null;
   time: string | null;
   priority: Priority;
+  remind: number | null;
   finished: string | null;
   tags: string[];
 }
@@ -50,10 +51,12 @@ function understand(line: string, now: Date): Understood | null {
   const level = LEVELS.find(([words]) => take(words));
   const quick = parseQuick(rest, now);
   if (quick.title.replace(SMALL_WORDS, " ").replace(/[\s,.;:&!–-]+/g, "")) return null;
-  const isSure = !!(done || doing || todo || level || quick.priority || REMIND.test(line));
+  const isSure = !!(done || doing || todo || level || quick.priority || quick.remind !== null || REMIND.test(line));
+  // Whoever asks for a reminder on a day wants one, and with a time there is one anyway.
+  const remind = quick.due ? (quick.remind ?? (REMIND.test(line) && !quick.time ? 0 : null)) : null;
   if (!isSure && !quick.due) return null;
   const status = done ? "done" : doing ? "doing" : "todo";
-  return { status, due: quick.due, time: quick.time, priority: level ? level[1] : quick.priority, finished: done?.[1] ?? null, tags: tagsOf(line), isSure };
+  return { status, due: quick.due, time: quick.time, priority: level ? level[1] : quick.priority, remind, finished: done?.[1] ?? null, tags: tagsOf(line), isSure };
 }
 
 interface Parts {
@@ -77,24 +80,28 @@ export function headOf(source: string, now: Date): (Head & { line: string }) | n
   const found = understand(line, now);
   // A list can begin with a day.
   if (!found || (!found.isSure && tasksOf(after).length)) return null;
-  const { status, due, time, priority, finished, tags } = found;
-  return { status, due, time, priority, finished, tags, line };
+  const { status, due, time, priority, remind, finished, tags } = found;
+  return { status, due, time, priority, remind, finished, tags, line };
 }
 
 const STATUS_WORDS: Record<Status, string> = { todo: "To do", doing: "Doing", done: "Done" };
 
-export function writeHead({ status, due, time, priority, finished, tags }: Head): string {
+export function writeHead({ status, due, time, priority, remind, finished, tags }: Head): string {
   const first = STATUS_WORDS[status] + (status === "done" && finished ? ` on ${finished}` : "");
-  const words = [first, priority && `${priority} priority`, due && (time ? `remind me on ${due} at ${time}` : `due ${due}`)].filter(Boolean).join(", ");
+  const day = time ? `${due} at ${time}` : due;
+  const early = due && remind !== null && (remind > 0 || !!time) && `remind me ${beforeLabel(remind)}`;
+  const when = due && (!early && (time || remind !== null) ? `remind me on ${day}` : `due ${day}`);
+  const words = [first, priority && `${priority} priority`, when, early].filter(Boolean).join(", ");
   return [words, ...tags.map((t) => `#${t}`)].join(" ");
 }
 
 /** The task that a note with this name is. */
-export const taskOf = (name: string, { due, time, priority, finished, tags }: Head): Task => ({
+export const taskOf = (name: string, { due, time, priority, remind, finished, tags }: Head): Task => ({
   body: [name, ...tags.map((t) => `#${t}`)].join(" "),
   due,
   time,
   priority,
+  remind,
   finished,
   inText: false,
   other: [],
@@ -106,6 +113,7 @@ export const headFor = (task: Pick<Task, "body" | "due" | "time" | "priority"> &
   due: task.due,
   time: task.due ? task.time : null,
   priority: task.priority,
+  remind: task.due ? (task.remind ?? null) : null,
   finished: task.finished ?? null,
   tags: tagsOf(task.body),
 });

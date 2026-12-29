@@ -6,6 +6,7 @@ import { DemoBanner } from "@/components/DemoBanner";
 import { Workspace } from "@/components/workspace/Workspace";
 import { api, ApiError, type Me, type VaultInfo } from "@/lib/api";
 import { isOn, setFeatures } from "@/lib/features";
+import { readAddress } from "@/lib/opened";
 import { loadVaults, openWelcome, startsEmpty } from "@/lib/firstVault";
 
 /** The workspace of whoever is signed in. Others go to the sign-in page. */
@@ -15,6 +16,7 @@ export function Home() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    readAddress((vaultId) => localStorage.setItem("notesvault.lastVault", vaultId));
     void (async () => {
       try {
         const me = await api.auth.me();

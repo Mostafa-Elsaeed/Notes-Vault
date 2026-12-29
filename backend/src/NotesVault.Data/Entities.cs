@@ -438,3 +438,35 @@ public class PeerUserAlias
 	public Guid AliasId { get; set; }
 	public Guid UserId { get; set; }
 }
+
+/// <summary>A browser that gets reminders, at the address that its maker gave it.</summary>
+public class PushDevice
+{
+	public Guid Id { get; set; }
+	public Guid UserId { get; set; }
+	public required string Endpoint { get; set; }
+
+	/// <summary>SHA-256 of the address: a browser has one user at a time, and addresses are too long for an index.</summary>
+	public required string EndpointHash { get; set; }
+
+	/// <summary>The keys of the browser, encrypted with the server's data-protection keys.</summary>
+	public required string EncryptedKeys { get; set; }
+
+	public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>When to remind of a task. The app works it out from the notes, and sends the list again when they change.</summary>
+public class Reminder
+{
+	public Guid Id { get; set; }
+	public Guid VaultId { get; set; }
+	public Vault? Vault { get; set; }
+	public DateTime At { get; set; }
+	public required string Title { get; set; }
+
+	/// <summary>The note that the task is in.</summary>
+	public required string Path { get; set; }
+
+	/// <summary>Kept for a while, so that a device whose clock is behind does not bring it back.</summary>
+	public DateTime? SentAt { get; set; }
+}

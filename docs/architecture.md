@@ -45,6 +45,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Templates (`templates`) | | `lib/templates`, `lib/templateExamples`, `ws/TemplateDialogs`, `ws/TemplatesView`, `ws/TemplateBar`, `editor/templateCompletion` | Daily notes, calendar |
 | Tables while writing (`tables`) | | `lib/tables`, `editor/tables`, `renderInline` in `lib/markdown` | Live preview, NoteView |
 | Tasks (`tasks`) | | `lib/tasks/`, `ws/TasksView`, `ws/TaskBoard`, `ws/TaskCalendar`, `ws/TaskAdd`, `ws/TaskDialogs`, `lib/viewTab` | Boxes in notes, `lib/vault/edit` |
+| Reminders (`reminders`) | `Reminders/` | `lib/tasks/reminders`, `lib/push`, `lib/opened`, `ws/Reminders`, `public/sw.js` | Tasks; `android/` sets its own alarms |
 | Locked folders (`lockedFolders`) | `Vaults/LockedFolder` (recognises, refuses) | `lib/vault/crypto`, `ws/FolderLock` | Every feature that reads content |
 | Whiteboards (`whiteboards`) | `Vaults/Whiteboard` (text for search) | `lib/board/`, `ws/Board`, `ws/BoardView`, `ws/InkTools` | Excalidraw |
 | PDFs, ink (`pdfInk`), export (`pdfExport`) | | `lib/pdf/`, `ws/PdfView`, `ws/PdfInk` | PDF.js, board pen code |
@@ -59,7 +60,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Community plugins (`plugins`) | `Plugins/` (download only) | `lib/plugins/`, `ws/plugins` | |
 | GitHub sync (`github`) | `GitHub/` | `lib/githubSync`, `ws/GitHubSettings` | |
 | Linked servers (`peers`) | `Peers/` | `lib/peerSync`, `lib/peerLinks`, `ws/PeerSettings`, `ws/PeerButton`, `ws/KeptFiles`, `auth/LinkSetup` | Sync stamps, tombstones |
-| Android app | | `lib/androidApp` | `android/`: sign-in, fingerprint, downloads |
+| Android app | | `lib/androidApp` | `android/`: sign-in, fingerprint, downloads, reminders |
 
 **Parts to use again:** `components/ui/` has the building blocks without knowledge of the app (buttons, fields, lists to choose from), each with its
 styles beside it (`Button.tsx`, `Button.module.css`). `components/site/` is the frame of the pages before signing in, `components/auth/` their forms.
