@@ -27,14 +27,12 @@ import { LockedView } from "./FolderLock";
 import { PageView } from "./PageView";
 import { PdfView } from "./PdfView";
 import { pluginMenuItems } from "./plugins";
-import { TagView } from "./TagView";
 import { TasksView } from "./TasksView";
 import { TemplateBar, useTemplateSample } from "./TemplateBar";
-import { saveAsTemplate } from "./TemplateDialogs";
+import { saveAsTemplate, useTemplates } from "./TemplateDialogs";
+import { fillTemplate } from "@/lib/templates";
 import { TemplatesView } from "./TemplatesView";
 import { TASKS_TAB, TEMPLATES_TAB } from "@/lib/viewTab";
-import { NoteFields } from "./Fields";
-import { tabTag } from "@/lib/supertags/tab";
 import { TileActions } from "./tiling";
 import { useKeyHint } from "./useShortcuts";
 import { TimeTravel } from "./TimeTravel";
@@ -51,16 +49,6 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
   const visible = ws.panes.includes(leaf.id);
   const features = useFeatures();
   const { hint } = useKeyHint();
-
-  const tag = tabTag(path);
-  if (tag !== null) {
-    return (
-      <div className="workspace-leaf-content" data-type="tag">
-        <ViewHeader leaf={leaf} title={`#${tag}`} />
-        {isOn("supertags", features) ? <TagView key={tag} tag={tag} /> : <TurnedOff what="Views of tags are" safe="The notes and their fields are safe." />}
-      </div>
-    );
-  }
 
   if (path === TASKS_TAB) {
     return (
@@ -261,7 +249,7 @@ function MarkdownLeaf({
       const base = known.current;
       known.current = content;
       if (content === before || (!fromServer && ownWrites.current.has(content))) return;
-      // Changed by something else here, like a field above the text. It can change it back to what was typed before.
+      // Changed by something else here, like a plugin. It can change it back to what was typed before.
       if (!fromServer) ownWrites.current.clear();
       const merged = mergeTexts(base, before, content);
       // What waits to be saved was written without this change, and would undo it.
@@ -291,6 +279,8 @@ function MarkdownLeaf({
   }, [leaf.mode]);
 
   const sample = useTemplateSample(path);
+  const templatesOn = useFeature("templates");
+  const { templates, settings: templateFormats } = useTemplates();
   const html = useMemo(() => {
     if (leaf.mode !== "preview" || !loaded) return "";
     return renderMarkdown(sample ? sample(loaded.content) : loaded.content, path, vault);
@@ -405,7 +395,6 @@ function MarkdownLeaf({
         {leaf.mode === "source" ? (
           <div className="markdown-source-view-container">
             {inlineTitle && <InlineTitle path={path} />}
-            <NoteFields path={path} />
             {loaded && (
               <MarkdownEditor
                 path={loaded.path}
@@ -432,6 +421,8 @@ function MarkdownLeaf({
                   }))
                 }
                 detectCode={detectCode}
+                templates={templatesOn ? templates : []}
+                readTemplate={async (template) => fillTemplate(await vault.refresh(template), title, new Date(), templateFormats)}
                 notice={ws.notice}
                 uploadFiles={async (files) => {
                   const folder = parentOf(path);
@@ -453,7 +444,6 @@ function MarkdownLeaf({
           <div className="markdown-reading-view">
             <div className="markdown-preview-view markdown-rendered" ref={previewRef} onClick={onPreviewClick}>
               {inlineTitle && <div className="inline-title">{title}</div>}
-              <NoteFields path={path} />
               <div key={pluginVersion} ref={renderedRef} dangerouslySetInnerHTML={{ __html: html }} />
             </div>
           </div>

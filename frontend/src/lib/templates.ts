@@ -6,7 +6,7 @@ import { DAILY_SETTINGS, dailyNotes } from "@/lib/dailyNote";
 import { datesOf } from "@/lib/calendar/entries";
 import { isoDay } from "@/lib/days";
 import { isOn } from "@/lib/features";
-import { setProperty } from "@/lib/supertags/properties";
+import { setProperty } from "@/lib/properties";
 import { readSettings } from "@/lib/vault/edit";
 import { parseMetadata } from "@/lib/vault/metadata";
 import { isSameOrInside, join, key, stem } from "@/lib/vault/paths";
@@ -47,6 +47,16 @@ export const templatesIn = (vault: Pick<VaultStore, "getMarkdownFiles" | "lockOf
     .filter((f) => isSameOrInside(f.path, folder) && vault.lockOf(f.path) === null)
     .map((f) => ({ path: f.path, name: f.path.slice(folder.length + 1, -3) }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+/** Templates whose name, or a word in it, starts with what was typed. The best ones come first. */
+export function matchTemplates(templates: Template[], typed: string): Template[] {
+  const wanted = typed.toLowerCase();
+  const rank = ({ name }: Template) => {
+    const lower = name.toLowerCase();
+    return lower.startsWith(wanted) ? 0 : lower.split(/[\s/_-]+/).some((word) => word.startsWith(wanted)) ? 1 : 2;
+  };
+  return templates.filter((t) => rank(t) < 2).sort((a, b) => rank(a) - rank(b));
+}
 
 /** What is filled in when a template is used. */
 export const PLACEHOLDER = /\{\{\s*(?:(title)|(date|time)([+-]\d{1,4})?(?::([^{}]+?))?)\s*\}\}/gi;

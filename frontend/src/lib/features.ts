@@ -8,7 +8,6 @@ export const FEATURE_GROUPS = [
   {
     title: "Notes",
     features: [
-      { id: "supertags", name: "Supertags and views", description: "Fields for the notes of a tag, and its table, board and calendar. When off, tags are plain tags; the fields stay in the notes." },
       { id: "calendar", name: "Calendar", description: "A small calendar with the daily notes, the dates in notes and the tasks of each day, opened with a button at the side." },
       { id: "tasks", name: "Tasks", description: "A page with the tasks of all notes, by day, and a quick way to add one. When off, tasks are still boxes in the notes." },
       { id: "templates", name: "Templates", description: "Notes that new notes start with, also for daily notes and from the calendar. When off, they are notes like all others." },

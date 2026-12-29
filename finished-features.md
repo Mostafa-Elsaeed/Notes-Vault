@@ -35,7 +35,7 @@ What is still to come is in [future-features.md](future-features.md).
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
-- **Server settings**: allow sign-ups, and a switch for each of 28 features, for everyone on the server: supertags, calendar, tasks, templates, version
+- **Server settings**: allow sign-ups, and a switch for each of 27 features, for everyone on the server: calendar, tasks, templates, version
   history, split view, tiles and workspaces, arranging tools, own keyboard shortcuts, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
   save as PDF, search in handwriting, AI, AI chat, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
   public sharing, community plugins, and demo accounts.
@@ -137,29 +137,11 @@ What is still to come is in [future-features.md](future-features.md).
 - **In the calendar:** choose a day, then *New note from template*. The note gets that day and shows on it. Quanta remembers the folder that was used for each template,
   per device. From anywhere: Alt+Shift+N, for today.
 - **Daily notes** can have a template: with the small button next to *Create daily note*. Voice notes that go to today's note use it, too. Notes that are there already do not change.
+- **While writing:** type `#` and the name of a template, as in `#Meeting` or `#{Meeting}`, and press Enter to insert it. Escape, or a space, leaves a normal tag.
 - Alt+Shift+I inserts a template into the open note. Its properties are only taken along when the note is empty.
 - `{{title}}`, `{{date}}` and `{{time}}` are filled in, `{{date:dddd D MMMM}}` has another format, and `{{date+1}}` or `{{date-7}}` is another day.
 - The folder, the formats and the template for daily notes are in the settings files of Obsidian's own plugins (`templates.json`, `daily-notes.json`), so templates from there work.
 - Templates are left out of the calendar, the tasks page and the views of tags.
-
-## Supertags and views
-
-- A tag can get **fields**, like author, status, rating and due date for `#book` or `#project`. There are ready-made ones for
-  books, meetings, projects and people. Kinds of fields: text, number, date, yes or no, choice, rating, list and picture.
-- Every note with the tag shows these fields under its title, where they can be filled in. A note can have several supertags,
-  and `#book/novel` counts as a `#book`.
-- A click on the supertag in the tag pane opens all of its notes together, in a tab, as:
-  - a **table** where every field can be changed and sorted by
-  - a **board** with a column for each choice, like *To read, Reading, Read*
-  - a **calendar** for a date field, with the notes that have no date below it
-  - a **gallery** with the picture field, or else the first picture in the note
-- Cards move to another column or day with a mouse, a pen or a finger (hold the card for a moment first), or from their menu.
-- *New* makes a note with the tag, in the folder chosen for it, and with the column or day where it was pressed.
-- Any other tag can be opened as a view too, from its menu.
-- Everything stays plain Markdown: values are properties at the top of each note, and a change touches only its own property.
-  Which fields a tag has is in `.obsidian/supertags.json`, so it syncs like the rest of the vault.
-- Notes in locked folders are left out, as in the tag pane.
-- The editor shows the properties of a note as small, quiet text instead of as a heading.
 
 ## Encrypted locked folders
 

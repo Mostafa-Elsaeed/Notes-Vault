@@ -15,6 +15,8 @@ import { codeFence } from "./codeFence";
 import { codeDetection } from "./codeFormat";
 import { livePreview } from "./livePreview";
 import { placeholders } from "./placeholders";
+import { templateCompletion } from "./templateCompletion";
+import type { Template } from "@/lib/templates";
 
 export interface EditorHandle {
   view: EditorView | null;
@@ -29,6 +31,9 @@ interface Props {
   openLink: (linktext: string, newLeaf: boolean) => void;
   isResolved: (linktext: string) => boolean;
   linkSuggestions: () => { label: string; detail?: string }[];
+  /** Those that can be inserted with "#", and the text of one, filled in. */
+  templates: Template[];
+  readTemplate: (path: string) => Promise<string>;
   uploadFiles: (files: File[]) => Promise<string[]>;
   /** Recognise pasted code and the language of code blocks. */
   detectCode?: boolean;
@@ -143,6 +148,12 @@ export function MarkdownEditor(props: Props) {
     };
   }
 
+  const templateSource = templateCompletion({
+    templates: () => latest.current.templates,
+    read: (path) => latest.current.readTemplate(path),
+    notice: (message) => latest.current.notice?.(message),
+  });
+
   function createState(doc: string) {
     return EditorState.create({
       doc,
@@ -156,7 +167,7 @@ export function MarkdownEditor(props: Props) {
         EditorState.allowMultipleSelections.of(true),
         markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: true }),
         syntaxHighlighting(highlightStyle),
-        autocompletion({ override: [wikilinkCompletion], icons: false }),
+        autocompletion({ override: [wikilinkCompletion, templateSource], icons: false }),
         codeDetection({ on: () => latest.current.detectCode ?? false, notice: (text) => latest.current.notice?.(text) }),
         codeFence,
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),

@@ -1,7 +1,6 @@
-Every note with the tag `#book` has the same fields: author, status, rating, finished and cover.
+Every book here has the same properties at the top: author, status, rating, finished and cover.
 
-**Open the tags** (the third icon above the files) and click on **book** to see all of them on a board. Drag a card to another column, and the property at the top of its note changes with it.
-The buttons above the board show the same books as a table, a calendar and a gallery.
+**Try a template:** make a new note, type `#Meeting` and press Enter. The button with the small boxes in the left bar shows all templates, with examples to add.
 
 - [[Dune]]
 - [[Emma]]

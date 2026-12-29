@@ -3,12 +3,12 @@
 // Making notes from templates, making templates, and choosing the one for daily notes.
 
 import { useEffect, useMemo, useState } from "react";
+import { putTemplate } from "@/components/editor/templateCompletion";
 import { Select } from "@/components/ui/Select";
 import { closeCalendar } from "@/lib/calendar/open";
 import { DAILY_SETTINGS } from "@/lib/dailyNote";
 import { dateOf, dayLabel, isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
-import { FRONTMATTER } from "@/lib/ai";
 import { editorViews } from "@/lib/plugins/editors";
 import { createStore } from "@/lib/store";
 import {
@@ -243,11 +243,8 @@ function Insert() {
       const view = editorViews.get(ws.activeLeaf.id);
       if (!view) throw new Error("Open a note for writing first.");
       const text = fillTemplate(await ws.vault.refresh(chosen), stem(path), new Date(), settings);
-      const isEmpty = !view.state.doc.toString().trim();
-      // Properties only work at the top of a note.
-      if (isEmpty) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: view.state.toText(text).length }, userEvent: "input.paste" });
-      else view.dispatch(view.state.replaceSelection(text.replace(FRONTMATTER, "").replace(/^\s*\n/, "")), { userEvent: "input.paste", scrollIntoView: true });
-      view.focus();
+      const { from, to } = view.state.selection.main;
+      putTemplate(view, text, from, to);
     });
 
   return (
