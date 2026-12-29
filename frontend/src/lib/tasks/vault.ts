@@ -7,7 +7,7 @@ import { isSameOrInside, join, key, stem } from "@/lib/vault/paths";
 import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import { parseTask, plain, type Task, tagsOf, withoutTags, writeTask } from "./format";
-import { appendTask, changeLine, cutTask, tasksOf } from "./lines";
+import { appendTask, boxOf, changeLine, cutTask, type Status, tasksOf } from "./lines";
 
 export const TASKS_FOLDER = "Tasks";
 export const INBOX = "Inbox";
@@ -19,6 +19,7 @@ export interface TaskItem {
   /** Which task of the note, counted from 0. */
   index: number;
   parent: number | null;
+  status: Status;
   done: boolean;
   /** As it is in the note. */
   text: string;
@@ -35,9 +36,9 @@ const known = new WeakMap<CachedMetadata, TaskItem[]>();
 export function tasksIn(vault: Pick<VaultStore, "cachedRead">, path: string, meta: CachedMetadata): TaskItem[] {
   let items = known.get(meta);
   if (!items || (items.length && items[0].path !== path)) {
-    items = tasksOf(vault.cachedRead(path) ?? "").map(({ done, text, parent }, index) => {
+    items = tasksOf(vault.cachedRead(path) ?? "").map(({ status, text, parent }, index) => {
       const task = parseTask(text);
-      return { path, index, parent, done, text, task, title: plain(withoutTags(task.body)) || plain(task.body) || stem(path), tags: tagsOf(task.body) };
+      return { path, index, parent, status, done: status === "done", text, task, title: plain(withoutTags(task.body)) || plain(task.body) || stem(path), tags: tagsOf(task.body) };
     });
     known.set(meta, items);
   }
@@ -63,42 +64,58 @@ export function listNames(vault: Pick<VaultStore, "getMarkdownFiles" | "lockOf">
   return [INBOX, ...names];
 }
 
+/** Parts of a task that have no day of their own, by the task they belong to: see {@link idOf}. */
+type Parts = Map<string, TaskItem[]>;
+
 export interface Groups {
   late: TaskItem[];
   today: TaskItem[];
   upcoming: TaskItem[];
   undated: TaskItem[];
   done: TaskItem[];
-  /** Parts of a task that have no day of their own, by the task they belong to: see {@link idOf}. */
-  parts: Map<string, TaskItem[]>;
+  parts: Parts;
 }
 
 export const idOf = (path: string, index: number) => `${path}\n${index}`;
 const RANK = { high: 0, medium: 1, low: 3 };
 const rankOf = (t: Task) => (t.priority ? RANK[t.priority] : 2);
 
-export function groupTasks(items: TaskItem[], today: string): Groups {
-  const groups: Groups = { late: [], today: [], upcoming: [], undated: [], done: [], parts: new Map() };
+/** Those that stand alone, and what is shown below them. */
+export function wholeTasks(items: TaskItem[]): { whole: TaskItem[]; parts: Parts } {
   const here = new Set(items.map((i) => idOf(i.path, i.index)));
-  for (const item of items) {
+  const parts: Parts = new Map();
+  const whole = items.filter((item) => {
+    const above = item.parent === null || item.task.due ? null : idOf(item.path, item.parent);
+    if (!above || !here.has(above)) return true;
+    parts.set(above, [...(parts.get(above) ?? []), item]);
+    return false;
+  });
+  return { whole, parts };
+}
+
+const byPlace = (a: TaskItem, b: TaskItem) => a.path.localeCompare(b.path, undefined, { numeric: true }) || a.index - b.index;
+/** By day, time and priority; those without a day last. */
+export const byDay = (a: TaskItem, b: TaskItem) =>
+  (a.task.due ?? "9999").localeCompare(b.task.due ?? "9999") || (a.task.time ?? "99").localeCompare(b.task.time ?? "99") || rankOf(a.task) - rankOf(b.task) || byPlace(a, b);
+export const byFinish = (a: TaskItem, b: TaskItem) => (b.task.finished ?? "").localeCompare(a.task.finished ?? "") || byPlace(a, b);
+
+export function groupTasks(items: TaskItem[], today: string): Groups {
+  const { whole, parts } = wholeTasks(items);
+  const groups: Groups = { late: [], today: [], upcoming: [], undated: [], done: [], parts };
+  for (const item of whole) {
     const { due } = item.task;
-    const whole = item.parent === null ? null : idOf(item.path, item.parent);
-    if (whole && !due && here.has(whole)) groups.parts.set(whole, [...(groups.parts.get(whole) ?? []), item]);
-    else if (item.done) groups.done.push(item);
+    if (item.done) groups.done.push(item);
     else if (!due) groups.undated.push(item);
     else groups[due < today ? "late" : due === today ? "today" : "upcoming"].push(item);
   }
-  const place = (a: TaskItem, b: TaskItem) => a.path.localeCompare(b.path, undefined, { numeric: true }) || a.index - b.index;
-  const byDay = (a: TaskItem, b: TaskItem) =>
-    a.task.due!.localeCompare(b.task.due!) || (a.task.time ?? "99").localeCompare(b.task.time ?? "99") || rankOf(a.task) - rankOf(b.task) || place(a, b);
   for (const name of ["late", "today", "upcoming"] as const) groups[name].sort(byDay);
   // The lists first: other notes can have long lists of boxes that nobody plans to do on a day.
-  groups.undated.sort((a, b) => Number(isList(b.path)) - Number(isList(a.path)) || rankOf(a.task) - rankOf(b.task) || place(a, b));
-  groups.done.sort((a, b) => (b.task.finished ?? "").localeCompare(a.task.finished ?? "") || place(a, b));
+  groups.undated.sort((a, b) => Number(isList(b.path)) - Number(isList(a.path)) || byDay(a, b));
+  groups.done.sort(byFinish);
   return groups;
 }
 
-interface Where {
+export interface Where {
   vault: VaultStore;
   saves: SaveQueue;
 }
@@ -119,12 +136,14 @@ async function edit({ vault, saves }: Where, item: TaskItem, change: (source: st
   if (!found) throw new Error(`"${item.title}" is not in "${stem(item.path)}" any more, or was changed there.`);
 }
 
-export const changeTask = (where: Where, item: TaskItem, change: (task: Task) => Task) =>
-  edit(where, item, (source, index) => changeLine(source, index, (t) => ({ done: t.done, text: writeTask(change(parseTask(t.text))) })));
+/** @param status Leaves it as it is when it is not given. */
+export const changeTask = (where: Where, item: TaskItem, change: (task: Task) => Task, status?: Status) =>
+  edit(where, item, (source, index) => changeLine(source, index, (t) => ({ status: status ?? t.status, text: writeTask(change(parseTask(t.text))) })));
 
-/** Ticks it, with the day, or opens it again. */
-export const setDone = (where: Where, item: TaskItem, done: boolean, now = new Date()) =>
-  edit(where, item, (source, index) => changeLine(source, index, (t) => ({ done, text: writeTask({ ...parseTask(t.text), finished: done ? isoDay(now) : null }) })));
+/** With the day it was done, or without one. */
+export const finishedOn = (task: Task, status: Status, now = new Date()): Task => ({ ...task, finished: status === "done" ? isoDay(now) : null });
+
+export const setStatus = (where: Where, item: TaskItem, status: Status, now = new Date()) => changeTask(where, item, (t) => finishedOn(t, status, now), status);
 
 export const removeTask = (where: Where, item: TaskItem) => edit(where, item, (source, index) => cutTask(source, index)?.rest ?? null);
 
@@ -148,5 +167,7 @@ export async function moveToList(where: Where, item: TaskItem, list: string) {
   await removeTask(where, item);
 }
 
+export type NewTask = Pick<Task, "body" | "due" | "time" | "priority"> & { status?: Status };
+
 /** A new task as a line of a note. */
-export const taskBlock = (task: Pick<Task, "body" | "due" | "time" | "priority">) => `- [ ] ${writeTask({ inText: false, finished: null, other: [], block: null, ...task })}`;
+export const taskBlock = ({ status = "todo", ...task }: NewTask) => `- ${boxOf(status)} ${writeTask({ inText: false, finished: null, other: [], block: null, ...task })}`;

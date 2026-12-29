@@ -13,6 +13,8 @@ export interface PopupItem {
   /** A second, quieter line. */
   note?: string;
   icon?: ReactNode;
+  /** At the end of the line, such as a number. */
+  hint?: ReactNode;
   danger?: boolean;
   separator?: boolean;
 }
@@ -24,6 +26,10 @@ interface Props {
   items: PopupItem[];
   /** A point, or the field it belongs to. */
   at: { x: number; y: number } | HTMLElement;
+  /** What it starts at, when that is not the left edge of the field. */
+  near?: HTMLElement | null;
+  /** The first line can be taken at once with Enter or Tab. */
+  first?: boolean;
   /** "suggest" leaves the keyboard to the text field, apart from ↑, ↓, Enter and Escape. */
   kind: "menu" | "select" | "suggest";
   /** What it is about. On a phone, where it is far from what was touched. */
@@ -35,11 +41,32 @@ interface Props {
   onClose: () => void;
 }
 
-export function Popup({ items, at, kind, title, selected = -1, id, onPick, onClose }: Props) {
+/** Below the field, but starting where the other one is. */
+function boxOf(field: HTMLElement, near?: HTMLElement | null) {
+  const { left, top, bottom, width } = field.getBoundingClientRect();
+  return near ? { left: near.getBoundingClientRect().left, top, bottom, width: 0 } : { left, top, bottom, width };
+}
+
+/** As large as it wants to be, and not as it was made the last time. */
+function sizeOf(el: HTMLElement) {
+  const { left, width, maxWidth } = el.style;
+  Object.assign(el.style, { left: "0", width: "", maxWidth: "" });
+  // The browser rounds the width: without one more, the longest line could wrap.
+  const size = { width: el.offsetWidth + 1, height: el.scrollHeight + el.offsetHeight - el.clientHeight };
+  Object.assign(el.style, { left, width, maxWidth });
+  return size;
+}
+
+export function Popup({ items, at, near, first, kind, title, selected = -1, id, onPick, onClose }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<Place | null>(null);
-  const [active, setActive] = useState(selected);
+  const [active, setActive] = useState(first ? 0 : selected);
+  const [lines, setLines] = useState(items);
+  if (first && lines !== items) {
+    setLines(items);
+    setActive(0);
+  }
   const typed = useRef({ word: "", at: 0 });
   const sheet = useScreen() === "phone" && kind !== "suggest";
   const field = at instanceof HTMLElement ? at : null;
@@ -52,8 +79,8 @@ export function Popup({ items, at, kind, title, selected = -1, id, onPick, onClo
       if (!el) return;
       // The keyboard on the screen takes its part away.
       const view = { width: window.innerWidth, height: Math.min(window.innerHeight, window.visualViewport?.height ?? Infinity) };
-      const size = { width: el.offsetWidth, height: el.scrollHeight + el.offsetHeight - el.clientHeight };
-      setPlace(field ? placeBy(field.getBoundingClientRect(), size, view) : placeAt({ x, y }, size, view));
+      const size = sizeOf(el);
+      setPlace(field ? placeBy(boxOf(field, near), size, view) : placeAt({ x, y }, size, view));
     };
     update();
     const onScroll = (e: Event) => field && !box.current?.contains(e.target as Node) && update();
@@ -65,7 +92,7 @@ export function Popup({ items, at, kind, title, selected = -1, id, onPick, onClo
       window.visualViewport?.removeEventListener("resize", update);
       window.removeEventListener("scroll", onScroll, { capture: true });
     };
-  }, [sheet, field, x, y, items]);
+  }, [sheet, field, near, x, y, items]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -76,9 +103,9 @@ export function Popup({ items, at, kind, title, selected = -1, id, onPick, onClo
         e.stopPropagation();
       };
       if (e.key === "Escape") return handled(), onClose();
-      if (e.key === "Tab") return onClose();
+      if (e.key === "Tab" && !(first && !e.shiftKey && names[active] !== undefined)) return onClose();
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "Enter" || (e.key === " " && kind !== "suggest")) {
+      if (e.key === "Enter" || e.key === "Tab" || (e.key === " " && kind !== "suggest")) {
         if (names[active] === undefined) return kind === "suggest" ? onClose() : handled();
         handled();
         return onPick(active);
@@ -108,7 +135,7 @@ export function Popup({ items, at, kind, title, selected = -1, id, onPick, onClo
       window.removeEventListener("mousedown", onPress, { capture: true });
       window.removeEventListener("blur", onBlur);
     };
-  }, [items, active, kind, field, onPick, onClose]);
+  }, [items, active, kind, first, field, onPick, onClose]);
 
   useEffect(() => {
     list.current?.querySelector(".menu-item.is-active")?.scrollIntoView({ block: "nearest" });
@@ -149,6 +176,7 @@ export function Popup({ items, at, kind, title, selected = -1, id, onPick, onClo
                   {item.title}
                   {item.note && <small>{item.note}</small>}
                 </span>
+                {item.hint !== undefined && <span className="menu-item-hint">{item.hint}</span>}
                 {i === selected && <Check className="menu-item-check" size={16} />}
               </div>
             ),

@@ -119,13 +119,20 @@ What is still to come is in [future-features.md](future-features.md).
 
 ## Tasks
 
-- A page with the **tasks of all notes** (list icon in the icon bar, or Alt+Shift+T): Late, Today, Upcoming, No day and Done. Parts of a task are
-  below it. Ticking, changing, moving or deleting a task there changes the note it is in.
-- **Quick entry** on that page, from anywhere with Alt+A, or from a day in the calendar: `Call Omar tomorrow 5pm !high #work ~Clients` gets a date, a time,
-  a priority, a tag and a list. What was understood shows below while typing; a wrong date can be put back into the text. It understands English words:
-  today, tomorrow, friday, next friday, in 3 days, next week, 5 jan, 2027-01-05, 17:00, 9am.
-- New tasks go into the folder `Tasks`, where **each note is a list**: `Tasks/Inbox.md` when no other is chosen.
-- Show all notes, all lists or one list, and filter by words or a tag. The menu of a task has Today, Tomorrow, Next week and the priorities.
+- A page with the **tasks of all notes** (list icon in the icon bar, or Alt+Shift+T) in three views, which each device remembers, and which can fill the screen:
+  - **List**: Late, Today, Upcoming, No day and Done. Parts of a task are below it.
+  - **Board**: columns for the status (To do, Doing, Done), the priority or the lists. Moving a card changes the task: its status, its priority, or the note it is in.
+  - **Calendar**: a month with the tasks on their days, and those without a day beside it. Moving a task changes its day; a press on a day adds one. On a phone,
+    dots show the days with tasks, and the tasks of the chosen day are below.
+- Cards move with a mouse, a finger or a pen; the menu of a task does the same without moving. Ticking, changing or deleting a task changes the note it is in.
+- **Quick entry** on that page, from anywhere with Alt+A, or from a day or column: `Call Omar tomorrow 5pm !high #work ~Clients` gets a date, a time, a priority,
+  a tag and a list. **Symbols bring suggestions**: `@` a day or time, `!` a priority, `~` a list, `#` a tag. Enter or Tab takes one, and buttons below the field
+  write the symbols. What was understood is coloured in the text and shown below it, where a cross takes it out.
+- It understands English words, with or without `@`: today, tomorrow, friday, next friday, in 3 days, next week, 5 jan, 2027-01-05, 1/2/2027 (the day first), 17:00, 9am.
+  A list with spaces is written `~"New house"`. Several lines that are pasted become several tasks.
+- New tasks go into the folder `Tasks`, where **each note is a list**: `Tasks/Inbox.md` when no other is written.
+- Show all notes, all lists or one list, with the number of open tasks, and filter by words or a tag.
+- A task that was begun is `- [/] text`, as in many themes and plugins of Obsidian. It has a half full box on the page, in the editor and in the reading view.
 - Tasks stay plain text, in the format of Obsidian's Tasks plugin: `- [ ] Call Omar #work ⏰ 17:00 ⏫ 📅 2026-12-29`. Its other marks are kept. The time is an
   addition of Quanta. A task ticked on the page gets the day it was done (`✅`).
 - When another device changed the note, the task is looked for again, and nothing else is overwritten.

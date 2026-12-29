@@ -1,24 +1,40 @@
 "use client";
 
-// All tasks of the vault on one page: what is late, for today, for later, and without a day.
+// All tasks of the vault on one page: as a list by day, as a board, or on the days of a month.
 
-import { CalendarDays, ChevronRight, FileText, Flag, ListPlus, MoreVertical, Pencil, Trash2 } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
-import { Select } from "@/components/ui/Select";
+import { CalendarDays, ChevronRight, Columns3, Files, Inbox, Layers, List, ListPlus, Maximize2, Minimize2, Rows3, SquareKanban } from "lucide-react";
+import { useMemo, useState } from "react";
+import { type Option, Select } from "@/components/ui/Select";
 import { useSome } from "@/components/ui/useSome";
-import { addDays, dayLabel, isoDay } from "@/lib/days";
-import { withDue } from "@/lib/tasks/format";
-import { allTasks, changeTask, groupTasks, idOf, INBOX, isList, listNames, listPath, setDone, type TaskItem } from "@/lib/tasks/vault";
+import { isoDay } from "@/lib/days";
+import type { BoardBy, Preset } from "@/lib/tasks/board";
+import { setTasksLook, type TasksKind, useTasksLook } from "@/lib/tasks/look";
+import { allTasks, groupTasks, idOf, INBOX, isList, listNames, listPath, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
 import { key, stem, validateName } from "@/lib/vault/paths";
 import { useVaultSnapshot } from "./hooks";
-import { Chip, deleteTask, editTask, openTask, PRIORITIES, QuickAdd } from "./TaskDialogs";
+import { TaskAdd } from "./TaskAdd";
+import { TaskBoard } from "./TaskBoard";
+import { TaskCalendar } from "./TaskCalendar";
+import { askForTask } from "./TaskDialogs";
+import { TaskRow, type TaskShown } from "./TaskParts";
 import { useTemplateFolder } from "./TemplateDialogs";
-import type { MenuItem } from "./ui";
+import { useTaskActions } from "./useTaskActions";
 import { useWorkspace } from "./WorkspaceContext";
 
 /** Not names of lists: those cannot have a slash at the start. */
 const ALL = "/all";
 const LISTS = "/lists";
+
+const KINDS: { id: TasksKind; name: string; icon: React.ReactNode }[] = [
+  { id: "list", name: "List", icon: <Rows3 size={16} /> },
+  { id: "board", name: "Board", icon: <SquareKanban size={16} /> },
+  { id: "calendar", name: "Calendar", icon: <CalendarDays size={16} /> },
+];
+const COLUMNS: Option<BoardBy>[] = [
+  { value: "status", label: "Status", icon: <Columns3 size={16} /> },
+  { value: "priority", label: "Priority", icon: <Columns3 size={16} /> },
+  { value: "list", label: "List", icon: <Columns3 size={16} /> },
+];
 
 export function TasksView() {
   const ws = useWorkspace();
@@ -26,117 +42,35 @@ export function TasksView() {
   const snapshot = useVaultSnapshot(vault);
   const [show, setShow] = useState(ALL);
   const [filter, setFilter] = useState("");
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
-  const now = new Date();
-  const today = isoDay(now);
+  /** Over everything else in the window. */
+  const [full, setFull] = useState(false);
+  const { kind, by } = useTasksLook();
+  const actions = useTaskActions();
 
   const templates = useTemplateFolder(vault);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
   const [items, lists] = useMemo(() => [allTasks(vault, templates), listNames(vault)], [vault, templates, snapshot]);
   const list = lists.includes(show) ? show : null;
-  const groups = useMemo(() => {
+  const wanted = useMemo(() => {
     const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
-    const wanted = (i: TaskItem) => {
+    return items.filter((i) => {
       if (list ? key(i.path) !== key(listPath(list)) : show === LISTS && !isList(i.path)) return false;
       const text = `${i.task.body} ${stem(i.path)}`.toLowerCase();
       return words.every((w) => text.includes(w));
-    };
-    return groupTasks(items.filter(wanted), today);
-  }, [items, list, show, filter, today]);
-
-  /** One change of a task at a time: the next one has to start from its new text. */
-  const run = async (item: TaskItem, work: () => Promise<unknown>) => {
-    const id = idOf(item.path, item.index);
-    if (busy.has(id)) return;
-    setBusy((b) => new Set(b).add(id));
-    try {
-      await work();
-    } catch (error) {
-      ws.notice((error as Error).message);
-    } finally {
-      setBusy((b) => {
-        const next = new Set(b);
-        next.delete(id);
-        return next;
-      });
-    }
-  };
-
-  const menu = (item: TaskItem, at: React.MouseEvent) => {
-    at.preventDefault();
-    const day = (title: string, due: string | null): MenuItem => ({
-      title,
-      icon: <CalendarDays size={16} />,
-      onClick: () => void run(item, () => changeTask(ws, item, (t) => withDue(t, due))),
     });
-    ws.showMenu(
-      at,
-      [
-        { title: "Change…", icon: <Pencil size={16} />, onClick: () => editTask(item) },
-        { title: "Open note", icon: <FileText size={16} />, onClick: () => openTask(ws, item) },
-        { separator: true },
-        day("Today", today),
-        day("Tomorrow", isoDay(addDays(now, 1))),
-        day("Next week", isoDay(addDays(now, 7))),
-        ...(item.task.due ? [day("No day", null)] : []),
-        { separator: true },
-        ...PRIORITIES.filter((p) => p.value !== (item.task.priority ?? "none")).map(({ value, label }) => ({
-          title: value === "none" ? "No priority" : `${label} priority`,
-          icon: <Flag size={16} className={`task-flag is-${value}`} />,
-          onClick: () => void run(item, () => changeTask(ws, item, (t) => ({ ...t, priority: value === "none" ? null : value }))),
-        })),
-        { separator: true },
-        { title: "Delete", icon: <Trash2 size={16} />, danger: true, onClick: () => void deleteTask(ws, item, (work) => run(item, work)) },
-      ],
-      item.title,
-    );
-  };
+  }, [items, list, show, filter]);
+  const { whole, parts } = useMemo(() => wholeTasks(wanted), [wanted]);
 
-  const row = (item: TaskItem): ReactNode => {
-    const id = idOf(item.path, item.index);
-    const { due, time, priority } = item.task;
-    const parts = groups.parts.get(id) ?? [];
-    return (
-      <li key={id}>
-        <div className={`task-row${item.done ? " is-done" : ""}`} onContextMenu={(e) => menu(item, e)}>
-          <input
-            type="checkbox"
-            className="task-list-item-checkbox"
-            aria-label={`Done: ${item.title}`}
-            checked={item.done}
-            disabled={busy.has(id)}
-            onChange={() => void run(item, () => setDone(ws, item, !item.done))}
-          />
-          <button className="task-title" dir="auto" onClick={() => editTask(item)}>
-            {item.title}
-          </button>
-          <span className="task-marks">
-            {priority && !item.done && <Flag size={14} className={`task-flag is-${priority}`} role="img" aria-label={`${priority} priority`} />}
-            {due && (
-              <Chip className={!item.done && due < today ? "is-late" : ""}>
-                {dayLabel(due)}
-                {time && ` ${time}`}
-              </Chip>
-            )}
-            {[...new Set(item.tags)].map((tag) => (
-              <button key={tag} className="task-chip" onClick={() => setFilter(`#${tag}`)}>
-                #{tag}
-              </button>
-            ))}
-            {!list && item.parent === null && (
-              <button className="task-from" title={`Open ${item.path}`} onClick={(e) => openTask(ws, item, e.ctrlKey || e.metaKey)}>
-                {stem(item.path)}
-              </button>
-            )}
-          </span>
-          <button className="clickable-icon" aria-label={`More for ${item.title}`} onClick={(e) => menu(item, e)}>
-            <MoreVertical size={16} />
-          </button>
-        </div>
-        {parts.length > 0 && <ul>{parts.map(row)}</ul>}
-      </li>
-    );
-  };
+  const options = useMemo(() => {
+    const open = items.filter((i) => !i.done);
+    const inLists = open.filter((i) => isList(i.path));
+    const count = (name: string) => inLists.filter((i) => key(i.path) === key(listPath(name))).length;
+    return [
+      { value: ALL, label: "All notes", icon: <Files size={16} />, hint: open.length },
+      { value: LISTS, label: "All lists", icon: <Layers size={16} />, hint: inLists.length },
+      ...lists.map((name) => ({ value: name, label: name, icon: name === INBOX ? <Inbox size={16} /> : <List size={16} />, hint: count(name) })),
+    ];
+  }, [items, lists]);
 
   const newList = async () => {
     const name = (await ws.askText("New list", "", "Lists are notes in the folder Tasks."))?.trim();
@@ -152,35 +86,61 @@ export function TasksView() {
     }
   };
 
-  const empty = !groups.late.length && !groups.today.length && !groups.upcoming.length && !groups.undated.length;
+  const shown: TaskShown = { actions, parts, onFilter: setFilter, inOneNote: !!list };
+  const preset: Preset = list ? { list } : {};
+  const onAdd = (more: Preset) => askForTask({ ...preset, ...more });
   return (
-    <div className="tasks-view" data-scroll="y">
+    <div className={`tasks-view is-${kind}${full ? " is-full" : ""}`} data-scroll="y" onKeyDown={(e) => e.key === "Escape" && setFull(false)}>
       <div className="tasks-page">
-        <QuickAdd key={list ?? ""} list={list ?? INBOX} />
-        <div className="tasks-bar">
-          <Select
-            aria-label="Show"
-            value={list ?? (show === LISTS ? LISTS : ALL)}
-            options={[{ value: ALL, label: "All notes" }, { value: LISTS, label: "All lists" }, ...lists.map((l) => ({ value: l, label: l }))]}
-            onChange={setShow}
-          />
+        <TaskAdd key={list ?? ""} preset={preset} />
+        <div className="tasks-bar" role="toolbar" aria-label="View">
+          <div className="tasks-kinds">
+            {KINDS.map(({ id, name, icon }) => (
+              <button key={id} aria-pressed={kind === id} title={name} aria-label={name} onClick={() => setTasksLook({ kind: id })}>
+                {icon}
+                <span>{name}</span>
+              </button>
+            ))}
+          </div>
+          <Select className="tasks-show" aria-label="Show" value={list ?? (show === LISTS ? LISTS : ALL)} options={options} onChange={setShow} />
+          {kind === "board" && <Select aria-label="Columns" value={by} options={COLUMNS} onChange={(value) => setTasksLook({ by: value })} />}
           <input type="search" aria-label="Filter tasks" placeholder="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} />
           <button className="clickable-icon" aria-label="New list" title="New list" onClick={() => void newList()}>
             <ListPlus size={18} />
           </button>
+          <button className="clickable-icon tasks-full" aria-pressed={full} aria-label="Full screen" title={full ? "Leave full screen (Escape)" : "Full screen"} onClick={() => setFull((f) => !f)}>
+            {full ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+          </button>
         </div>
-        {empty && <p className="tasks-empty">{filter ? "No open task has these words." : "Nothing to do here. Write a task above."}</p>}
-        <Group title="Late" items={groups.late} row={row} isLate />
-        <Group title="Today" items={groups.today} row={row} />
-        <Group title="Upcoming" items={groups.upcoming} row={row} />
-        <Group title="No day" items={groups.undated} row={row} />
-        <Group title="Done" items={groups.done} row={row} closed />
+        {kind === "board" ? (
+          <TaskBoard items={whole} by={by} lists={list ? [list] : lists} onAdd={onAdd} {...shown} />
+        ) : kind === "calendar" ? (
+          <TaskCalendar items={whole} onAdd={onAdd} {...shown} />
+        ) : (
+          <TaskGroups items={wanted} filtered={!!filter} shown={shown} />
+        )}
       </div>
     </div>
   );
 }
 
-function Group({ title, items, row, closed, isLate }: { title: string; items: TaskItem[]; row: (item: TaskItem) => ReactNode; closed?: boolean; isLate?: boolean }) {
+function TaskGroups({ items, filtered, shown }: { items: TaskItem[]; filtered: boolean; shown: TaskShown }) {
+  const today = isoDay(new Date());
+  const groups = useMemo(() => groupTasks(items, today), [items, today]);
+  const empty = !groups.late.length && !groups.today.length && !groups.upcoming.length && !groups.undated.length;
+  return (
+    <>
+      {empty && <p className="tasks-empty">{filtered ? "No open task has these words." : "Nothing to do here. Write a task above."}</p>}
+      <Group title="Late" items={groups.late} shown={shown} isLate />
+      <Group title="Today" items={groups.today} shown={shown} />
+      <Group title="Upcoming" items={groups.upcoming} shown={shown} />
+      <Group title="No day" items={groups.undated} shown={shown} />
+      <Group title="Done" items={groups.done} shown={shown} closed />
+    </>
+  );
+}
+
+function Group({ title, items, shown, closed, isLate }: { title: string; items: TaskItem[]; shown: TaskShown; closed?: boolean; isLate?: boolean }) {
   const [open, setOpen] = useState(!closed);
   const { some, more } = useSome(items, 100);
   if (!items.length) return null;
@@ -194,7 +154,11 @@ function Group({ title, items, row, closed, isLate }: { title: string; items: Ta
       </h2>
       {open && (
         <>
-          <ul>{some.map(row)}</ul>
+          <ul>
+            {some.map((item) => (
+              <TaskRow key={idOf(item.path, item.index)} item={item} {...shown} />
+            ))}
+          </ul>
           {more}
         </>
       )}

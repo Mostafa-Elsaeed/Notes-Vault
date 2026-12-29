@@ -11,6 +11,8 @@ export interface Option<T extends string | number> {
   label: string;
   note?: string;
   icon?: ReactNode;
+  /** At the end of its line in the list. */
+  hint?: ReactNode;
 }
 
 interface SelectProps<T extends string | number> {
@@ -31,7 +33,7 @@ export function Select<T extends string | number>({ value, options, onChange, pr
   const [open, setOpen] = useState(false);
   const selected = options.findIndex((o) => o.value === value);
   const shown = options[Math.max(selected, 0)] as Option<T> | undefined;
-  const items = useMemo(() => options.map(({ label: title, note, icon }) => ({ title, note, icon })), [options]);
+  const items = useMemo(() => options.map(({ label: title, note, icon, hint }) => ({ title, note, icon, hint })), [options]);
   const close = useCallback(() => setOpen(false), []);
   const pick = (i: number) => {
     setOpen(false);

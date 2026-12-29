@@ -1,0 +1,86 @@
+"use client";
+
+// What can be done with a task that is shown, in the list, on the board and in the calendar.
+
+import { CalendarDays, CircleCheck, CircleDashed, CircleDot, FileText, Flag, Pencil, Trash2 } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { addDays, isoDay } from "@/lib/days";
+import { PRIORITIES, priorityOf, STATUSES } from "@/lib/tasks/board";
+import { withDue } from "@/lib/tasks/format";
+import type { Status } from "@/lib/tasks/lines";
+import { changeTask, idOf, setStatus, type TaskItem } from "@/lib/tasks/vault";
+import { deleteTask, editTask, openTask } from "./TaskDialogs";
+import type { MenuItem } from "./ui";
+import { useWorkspace } from "./WorkspaceContext";
+
+export interface TaskActions {
+  isBusy: (item: TaskItem) => boolean;
+  run: (item: TaskItem, work: () => Promise<unknown>) => Promise<void>;
+  tick: (item: TaskItem) => void;
+  setDay: (item: TaskItem, day: string | null) => void;
+  menu: (item: TaskItem, at: React.MouseEvent) => void;
+}
+
+const STATUS_ICONS: Record<Status, ReactNode> = { todo: <CircleDashed size={16} />, doing: <CircleDot size={16} />, done: <CircleCheck size={16} /> };
+
+export function useTaskActions(): TaskActions {
+  const ws = useWorkspace();
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+
+  /** One change of a task at a time: the next one has to start from its new text. */
+  const run: TaskActions["run"] = async (item, work) => {
+    const id = idOf(item.path, item.index);
+    if (busy.has(id)) return;
+    setBusy((b) => new Set(b).add(id));
+    try {
+      await work();
+    } catch (error) {
+      ws.notice((error as Error).message);
+    } finally {
+      setBusy((b) => {
+        const next = new Set(b);
+        next.delete(id);
+        return next;
+      });
+    }
+  };
+  const setDay: TaskActions["setDay"] = (item, day) => void run(item, () => changeTask(ws, item, (t) => withDue(t, day)));
+
+  const menu: TaskActions["menu"] = (item, at) => {
+    at.preventDefault();
+    at.stopPropagation();
+    const now = new Date();
+    const day = (title: string, due: string | null): MenuItem => ({ title, icon: <CalendarDays size={16} />, onClick: () => setDay(item, due) });
+    ws.showMenu(
+      at,
+      [
+        { title: "Change…", icon: <Pencil size={16} />, onClick: () => editTask(item) },
+        { title: "Open note", icon: <FileText size={16} />, onClick: () => openTask(ws, item) },
+        { separator: true },
+        ...STATUSES.filter((s) => s.value !== item.status).map(({ value, label }) => ({ title: label, icon: STATUS_ICONS[value], onClick: () => void run(item, () => setStatus(ws, item, value)) })),
+        { separator: true },
+        day("Today", isoDay(now)),
+        day("Tomorrow", isoDay(addDays(now, 1))),
+        day("Next week", isoDay(addDays(now, 7))),
+        ...(item.task.due ? [day("No day", null)] : []),
+        { separator: true },
+        ...PRIORITIES.filter((p) => p.value !== (item.task.priority ?? "none")).map(({ value, label }) => ({
+          title: value === "none" ? "No priority" : `${label} priority`,
+          icon: <Flag size={16} className={`task-flag is-${value}`} />,
+          onClick: () => void run(item, () => changeTask(ws, item, (t) => ({ ...t, priority: priorityOf(value) }))),
+        })),
+        { separator: true },
+        { title: "Delete", icon: <Trash2 size={16} />, danger: true, onClick: () => void deleteTask(ws, item, (work) => run(item, work)) },
+      ],
+      item.title,
+    );
+  };
+
+  return {
+    isBusy: (item) => busy.has(idOf(item.path, item.index)),
+    run,
+    tick: (item) => void run(item, () => setStatus(ws, item, item.done ? "todo" : "done")),
+    setDay,
+    menu,
+  };
+}

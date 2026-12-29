@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseQuick } from "./quick";
+import { parseQuick, taskLines } from "./quick";
 
 // A Monday, in the middle of the day.
 const now = new Date(2026, 11, 28, 12, 0);
@@ -8,7 +8,7 @@ const day = (text: string) => read(text).due;
 
 describe("a task as it is typed", () => {
   it("has everything in one line", () => {
-    expect(read("Call Omar tomorrow at 5pm !high #work ~Clients")).toEqual({ title: "Call Omar #work", due: "2026-12-29", time: "17:00", priority: "high", list: "Clients" });
+    expect(read("Call Omar tomorrow at 5pm !high #work ~Clients")).toMatchObject({ title: "Call Omar #work", due: "2026-12-29", time: "17:00", priority: "high", list: "Clients" });
     expect(read('Paint ~"New house" !2')).toMatchObject({ title: "Paint", list: "New house", priority: "medium", due: null });
   });
 
@@ -29,4 +29,30 @@ describe("a task as it is typed", () => {
     for (const text of ["Buy sun cream", "Read today's news", "See https://a.b/2026-12-30/tomorrow", "Pay 5 people", "May call"]) expect(read(text)).toMatchObject({ title: text, due: null, time: null });
     expect(parseQuick("Watch Tomorrow", now, true)).toMatchObject({ title: "Watch Tomorrow", due: null });
   });
+
+  it("takes the @ away from a day or a time", () => {
+    expect(read("Call Omar @tomorrow @5pm")).toMatchObject({ title: "Call Omar", due: "2026-12-29", time: "17:00" });
+    expect(read("a @fri 09:30")).toMatchObject({ title: "a", due: "2027-01-01", time: "09:30" });
+    expect(read("mail a@today.com @home")).toMatchObject({ title: "mail a@today.com @home" });
+  });
+
+  it("reads numbers with the day first", () => {
+    expect([day("a 1/2/2027"), day("a 1/13/2027"), day("a 31.12.2027"), day("a @5/1"), day("a 40/1/2027")]).toEqual(["2027-02-01", "2027-01-13", "2027-12-31", "2027-01-05", null]);
+    expect(read("1/2 cup of milk")).toMatchObject({ title: "1/2 cup of milk", due: null });
+  });
+
+  it("says where it understood something", () => {
+    const text = "See https://a.b/c @tomorrow at 5pm !high ~Home #work";
+    expect(read(text).marks.map((m) => [m.kind, text.slice(m.from, m.to)])).toEqual([
+      ["day", "@tomorrow"],
+      ["time", "at 5pm"],
+      ["priority", "!high"],
+      ["list", "~Home"],
+      ["tag", "#work"],
+    ]);
+  });
+});
+
+it("makes a task of each pasted line", () => {
+  expect(taskLines("- [ ] one\r\n\n 2. two\n* three\nfour")).toEqual(["one", "two", "three", "four"]);
 });

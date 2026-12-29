@@ -9,7 +9,7 @@ export const FEATURE_GROUPS = [
     title: "Notes",
     features: [
       { id: "calendar", name: "Calendar", description: "A small calendar with the daily notes, the dates in notes and the tasks of each day, opened with a button at the side." },
-      { id: "tasks", name: "Tasks", description: "A page with the tasks of all notes, by day, and a quick way to add one. When off, tasks are still boxes in the notes." },
+      { id: "tasks", name: "Tasks", description: "A page with the tasks of all notes, as a list, a board or a calendar, and a quick way to add one. When off, tasks are still boxes in the notes." },
       { id: "templates", name: "Templates", description: "Notes that new notes start with, also for daily notes and from the calendar. When off, they are notes like all others." },
       { id: "history", name: "Version history", description: "Look at old versions of a note and restore them. Versions are kept even when this is off." },
       { id: "split", name: "Split view", description: "Two tabs next to each other. Tiles can do that too: when both are off, \"beside\" opens a normal tab." },
