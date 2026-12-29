@@ -32,9 +32,10 @@ import { Select } from "@/components/ui/Select";
 import { useScreen } from "@/lib/screen";
 import { setFingerprint, useFingerprint } from "@/lib/androidApp";
 import { api } from "@/lib/api";
-import { type FeatureId, isOn, useFeatures } from "@/lib/features";
+import { type FeatureId, isOn, useFeature, useFeatures } from "@/lib/features";
 import { signOut } from "@/lib/signOut";
 import { updateSettings, useSettings } from "@/lib/settings";
+import { saveFromServer } from "@/lib/vault/VaultStore";
 import { KeptFiles } from "./KeptFiles";
 import { AdminAiSettings, AiSettings } from "./Ai";
 import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
@@ -301,6 +302,18 @@ function VaultSettings({ initialVaultId }: { initialVaultId?: string }) {
     }
   };
 
+  const exportOn = useFeature("export");
+  /** @param id Without it, all vaults. */
+  const downloadZip = async (id?: string) => {
+    try {
+      await ws.saves.flush();
+      saveFromServer(api.files.zipUrl(id));
+      ws.notice("Your zip file is being made. The download starts in a moment.");
+    } catch (e) {
+      ws.notice((e as Error).message);
+    }
+  };
+
   const remove = async () => {
     const ok = await ws.askConfirm(
       `Delete vault "${vault.name}"?`,
@@ -342,6 +355,11 @@ function VaultSettings({ initialVaultId }: { initialVaultId?: string }) {
       <div className="setting-actions vault-list-actions">
         <button onClick={create}>New vault</button>
       </div>
+      {exportOn && (
+        <Setting name="Download all vaults" description="One zip file with a folder for each vault: all notes, folders and attachments. Locked folders stay encrypted in it.">
+          <button onClick={() => void downloadZip()}>Download all</button>
+        </Setting>
+      )}
 
       <h3 className="vault-settings-title">{vault.name}</h3>
       <Setting name="Vault" description={current ? "This is the open vault." : "Open it to see and edit its notes."}>
@@ -354,6 +372,11 @@ function VaultSettings({ initialVaultId }: { initialVaultId?: string }) {
       <Setting name="Name">
         <button onClick={rename}>Rename</button>
       </Setting>
+      {exportOn && (
+        <Setting name="Download" description="Only this vault, as a zip file.">
+          <button onClick={() => void downloadZip(vault.id)}>Download vault</button>
+        </Setting>
+      )}
 
       <h3 className="vault-settings-title">GitHub sync</h3>
       <GitHubVaultPanel key={vault.id} vaultId={vault.id} vaultName={vault.name} />

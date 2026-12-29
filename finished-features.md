@@ -11,6 +11,8 @@ What is still to come is in [future-features.md](future-features.md).
 - "Keep me signed in on this device" can be switched off; the session then ends with the browser. A new password shows which rules it already meets.
 - The admin can close sign-ups.
 - Each user can have several vaults. Every query is limited to the signed-in owner, so another user's vault answers 404.
+- **Download as a zip:** *Settings → Vaults* downloads all vaults, or one, as a zip file: a folder for each vault, with all notes, folders, attachments and the settings in `.obsidian`.
+  Obsidian can open these folders. The server sends the file while it is made, so its size does not matter. Locked folders are in it as they are stored: encrypted.
 - **Order of the vaults:** drag them in the menu with the vault's name (hold with a finger or pen), or press Shift+↑/↓. Saved in the account, so it is the
   same on every device and on linked servers. New vaults come last. Belongs to the switch "Arrange tools".
 - Disabled accounts are signed out within about a minute.

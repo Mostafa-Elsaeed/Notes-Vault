@@ -959,6 +959,14 @@ export function saveToDevice(name: string, data: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** For what the server makes: the browser saves it while it comes, so it may be larger than the memory. */
+export function saveFromServer(address: string) {
+  const link = document.createElement("a");
+  link.href = address;
+  link.download = "";
+  link.click();
+}
+
 export const safeType = (path: string) => TYPES[extension(path)] ?? "application/octet-stream";
 
 async function runLimited<T>(items: T[], limit: number, fn: (item: T) => Promise<void>) {

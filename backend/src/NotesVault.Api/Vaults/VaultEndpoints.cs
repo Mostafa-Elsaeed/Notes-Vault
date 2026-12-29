@@ -23,6 +23,14 @@ public static class VaultEndpoints
 			return Results.Created($"/api/vaults/{vault.Id}", vault);
 		});
 
+		vaults.MapGet("/export", async (Guid? vaultId, ClaimsPrincipal user, VaultExport export, TimeProvider time, CancellationToken ct) =>
+		{
+			// Before the first byte is sent, so that a wrong id still gets an answer of its own.
+			var chosen = await export.ChooseAsync(UserId(user), vaultId, ct);
+			var name = vaultId is null ? "Quanta" : VaultExport.FolderName(chosen[0].Name, []);
+			return Results.Stream(output => export.WriteAsync(chosen, output, ct), "application/zip", $"{name} {time.GetUtcNow():yyyy-MM-dd}.zip");
+		}).RequireFeature(Features.Export);
+
 		vaults.MapPut("/order", (VaultOrderRequest body, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
 			svc.ArrangeVaultsAsync(UserId(user), body.Ids ?? [], ct));
 

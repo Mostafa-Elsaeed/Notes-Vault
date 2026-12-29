@@ -598,6 +598,8 @@ export const api = {
         method: "PUT",
         body: json({ path, content, expectedVersion, keepRevision }),
       }),
+    /** @param vaultId Without it, all vaults. */
+    zipUrl: (vaultId?: string) => `/api/vaults/export${vaultId ? `?vaultId=${vaultId}` : ""}`,
     rawUrl: (vaultId: string, path: string) => `/api/vaults/${vaultId}/raw?path=${q(path)}`,
     writeRaw: (vaultId: string, path: string, data: Blob | ArrayBuffer) =>
       request<EntryStat>(`/api/vaults/${vaultId}/raw?path=${q(path)}`, { method: "PUT", body: data }),
