@@ -44,7 +44,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Calendar (`calendar`), daily notes | | `lib/calendar/`, `lib/dailyNote`, `lib/days`, `ws/Calendar`, `ui/Month` | Properties, tasks, voice notes |
 | Templates (`templates`) | | `lib/templates`, `lib/templateExamples`, `ws/TemplateDialogs`, `ws/TemplatesView`, `ws/TemplateBar`, `editor/templateCompletion` | Daily notes, calendar |
 | Tables while writing (`tables`) | | `lib/tables`, `editor/tables`, `renderInline` in `lib/markdown` | Live preview, NoteView |
-| Tasks (`tasks`) | | `lib/tasks/`, `ws/TasksView`, `ws/TaskBoard`, `ws/TaskCalendar`, `ws/TaskAdd`, `ws/TaskSide`, `ws/TaskDetail`, `ws/TaskList`, `ws/TaskDialogs`, `lib/viewTab` | Boxes in notes, `lib/vault/edit` |
+| Tasks (`tasks`) | | `lib/tasks/`, `ws/TasksView`, `ws/TaskBoard`, `ws/TaskCalendar`, `ws/TaskAdd`, `ws/TaskSide`, `ws/TaskDetail`, `ws/TaskList`, `ws/TaskCard`, `ws/TaskSettings` (keeps the files of the lists right), `editor/taskHead`, `ws/TaskDialogs`, `lib/viewTab` | Boxes in notes, `lib/vault/edit` |
 | Reminders (`reminders`) | `Reminders/` | `lib/tasks/reminders`, `lib/push`, `lib/opened`, `ws/Reminders`, `public/sw.js` | Tasks; `android/` sets its own alarms |
 | Locked folders (`lockedFolders`) | `Vaults/LockedFolder` (recognises, refuses) | `lib/vault/crypto`, `ws/FolderLock` | Every feature that reads content |
 | Whiteboards (`whiteboards`) | `Vaults/Whiteboard` (text for search) | `lib/board/`, `ws/Board`, `ws/BoardView`, `ws/InkTools` | Excalidraw |

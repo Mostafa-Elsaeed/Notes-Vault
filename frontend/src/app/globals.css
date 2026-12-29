@@ -4552,6 +4552,44 @@ body.is-dragging-card * {
 .task-detail .task-edit-fields :is(input, .dropdown):is(:hover, :focus-visible) {
   background-color: var(--background-modifier-hover);
 }
+.task-note {
+  margin: 4px 0 22px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+}
+/* In line with the text of the editor. */
+.workspace:not(.is-phone) .markdown-source-view-container > .task-note {
+  margin-inline: 32px;
+}
+.task-note .task-edit-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 10px 14px;
+  margin: 0;
+  padding: 14px 16px;
+}
+.task-note footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  border-top: 1px solid var(--background-modifier-border);
+}
+.task-note footer button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.task-note footer button svg {
+  color: var(--color-green);
+}
+.task-folder {
+  display: flex;
+  gap: 8px;
+}
 .task-detail h3 {
   display: flex;
   align-items: center;

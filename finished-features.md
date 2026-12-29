@@ -130,12 +130,14 @@ What is still to come is in [future-features.md](future-features.md).
   write the symbols: Day, Time, Reminder, Priority, List and Tag. What was understood is coloured in the text and shown below it, where a cross takes it out.
 - It understands English words, with or without `@`: today, tomorrow, friday, next friday, in 3 days, next week, 5 jan, 2027-01-05, 1/2/2027 (the day first), 17:00, 9am.
   A list with spaces is written `~"New house"`. Several lines that are pasted become several tasks.
-- **A task is a note of its own**, in the folder `Tasks`, or in `Tasks/Clients` for the list *Clients*. Its name is the task, and there is room for details, which can be
-  written in the window of the task, too. Boxes in the note are parts of the task. With *Own note* below the field turned off, new tasks are lines of a list instead,
-  as in `Tasks/Inbox.md`. *Make it a note* in the menu of a line gives it a note, with what is below it; a note that is no list keeps a link in its place.
-- **The first line of such a note says the rest in plain words**: `high priority, remind me at 3 pm 1/1/2027 #work`, `Doing`, or `Done on 2026-12-29`. A note in the folder
-  is a task when every word of its first line is understood; any other note there is a list. In the editor, "tomorrow" becomes a date when the line is left.
-  Changing the task on the page writes that line anew, and leaves the rest of the note alone. Another text for the task is another name for the note.
+- **Lists are files, and tasks are notes.** The folder for tasks (*Settings → Tasks*, `Tasks` at first) has a file for each list, such as `Home.md`, with a line for each task: a box and its
+  title, which is a link. The folder `Home` beside it has a note for each of these tasks, with all its details. Ticking the line ticks the task, and the other way round,
+  also when it is done on another device or in another editor. Other text in the file of a list stays, and a line that is deleted there comes back: the task is still there.
+- Boxes in the note of a task are its subtasks. With *Own note* below the entry field turned off, new tasks are lines of the list without a note. *Make it a note* in the menu of
+  such a line gives it one, with what is below it; a note that is no list keeps a link in its place.
+- **An opened task looks like one:** its status, day, time, reminder, priority and list are fields above the text, in the editor and in the reading view, and a button marks it as done.
+- In the file, these are the first line, in plain words: `high priority, remind me at 3 pm 1/1/2027 #work`, `Doing`, or `Done on 2026-12-29`. A note in the folder is a task when
+  every word of its first line is understood; any other note there is a list. With *Live preview* off, the line can be seen and written. Another text for the task is another name for the note.
 - **Places at the side:** Today (with what is late), Next 7 days (day by day), all notes, each list, each tag, and what is done, with the number of open tasks. On a narrow
   page they are in a field above the list. Each list has a colour, which can be chosen. A new task gets the day, the list or the tag of the place it is written at. The page can also be filtered by words.
 - **A task opens beside the list** when there is room, and in a window otherwise. Beside the list there is no button to save: changes are written by themselves. Subtasks can be

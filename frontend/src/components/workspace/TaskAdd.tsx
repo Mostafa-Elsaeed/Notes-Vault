@@ -13,14 +13,15 @@ import { remindLabel, suggest, type Suggestion, type Symbol, symbolAt } from "@/
 import { setTasksLook, useTasksLook } from "@/lib/tasks/look";
 import { addAsNote, addToList, INBOX, listNames, taskBlock } from "@/lib/tasks/vault";
 import { key, validateName } from "@/lib/vault/paths";
-import { useVaultSnapshot } from "./hooks";
+import { useTasksFolder, useVaultSnapshot } from "./hooks";
 import { useWorkspace } from "./WorkspaceContext";
 
 export function useLists() {
   const { vault } = useWorkspace();
   const snapshot = useVaultSnapshot(vault);
+  const folder = useTasksFolder(vault);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the files of the vault
-  return useMemo(() => listNames(vault), [vault, snapshot]);
+  return useMemo(() => listNames(vault), [vault, snapshot, folder]);
 }
 
 const ICONS: Record<Suggestion["kind"], ReactNode> = {
@@ -59,7 +60,8 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
   /** The suggestions are only there while something is typed, and not when the field is entered again. */
   const [typing, setTyping] = useState(false);
   const [skipDate, setSkipDate] = useState(false);
-  const [busy, setBusy] = useState(false);
+  /** One after the other. The field is free for the next task at once. */
+  const saving = useRef<Promise<void>>(Promise.resolve());
   const { asNote } = useTasksLook();
   /** The button for a day or a time was used for the "@" at this place. */
   const [asked, setAsked] = useState<{ from: number; only?: "day" | "time" } | null>(null);
@@ -114,29 +116,30 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
     write(text, text.length, false);
   };
 
-  const add = async (all: Quick[]) => {
+  const add = (all: Quick[]) => {
     const tasks = all.filter((q) => q.title).map(resolve);
-    if (!tasks.length || busy) return;
+    if (!tasks.length) return;
     const problem = tasks.flatMap((t) => t.list.split("/")).map(validateName).find(Boolean);
     if (problem) return ws.notice(problem);
-    setBusy(true);
-    try {
-      const [only] = tasks;
-      if (asNote && tasks.length === 1) await addAsNote(ws, only.list, only.task);
-      else for (const name of new Set(tasks.map((t) => t.list))) {
-        await addToList(ws, name, tasks.filter((t) => t.list === name).map((t) => taskBlock(t.task)).join("\n"));
+    const text = input;
+    setInput("");
+    setCursor(0);
+    setSkipDate(false);
+    saving.current = saving.current.then(async () => {
+      try {
+        const [first] = tasks;
+        if (asNote && tasks.length === 1) await addAsNote(ws, first.list, first.task);
+        else for (const name of new Set(tasks.map((t) => t.list))) {
+          await addToList(ws, name, tasks.filter((t) => t.list === name).map((t) => taskBlock(t.task)).join("\n"));
+        }
+        ws.notice(tasks.length > 1 ? `Added ${tasks.length} tasks.` : `Added to ${first.list}${first.task.due ? ` (${dayLabel(first.task.due)})` : ""}.`);
+        onAdded?.();
+      } catch (error) {
+        // To try again, unless the next one is being written already.
+        setInput((now) => now || text);
+        ws.notice((error as Error).message);
       }
-      setInput("");
-      setCursor(0);
-      setSkipDate(false);
-      const [first] = tasks;
-      ws.notice(tasks.length > 1 ? `Added ${tasks.length} tasks.` : `Added to ${first.list}${first.task.due ? ` (${dayLabel(first.task.due)})` : ""}.`);
-      onAdded?.();
-    } catch (error) {
-      ws.notice((error as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   };
   /** Several lines are several tasks. */
   const paste = async (e: ClipboardEvent) => {
@@ -144,7 +147,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
     if (lines.length < 2) return;
     e.preventDefault();
     const names = lines.slice(0, 5).map((l) => `"${l}"`).join(", ");
-    if (await ws.askConfirm(`Add ${lines.length} tasks`, `Make a task of each line: ${names}${lines.length > 5 ? ", …" : ""}?`, "Add")) await add(lines.map((l) => parseQuick(l, new Date(), false, lists)));
+    if (await ws.askConfirm(`Add ${lines.length} tasks`, `Make a task of each line: ${names}${lines.length > 5 ? ", …" : ""}?`, "Add")) add(lines.map((l) => parseQuick(l, new Date(), false, lists)));
   };
 
   const written = (kind: Mark["kind"]) => quick.marks.some((m) => m.kind === kind);
@@ -153,7 +156,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
       className="task-add"
       onSubmit={(e) => {
         e.preventDefault();
-        void add([quick]);
+        add([quick]);
       }}
     >
       <div className="task-add-row">
@@ -183,7 +186,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
             onBlur={close}
           />
         </div>
-        <button type="submit" className="mod-cta" disabled={!quick.title || busy}>
+        <button type="submit" className="mod-cta" disabled={!quick.title}>
           Add
         </button>
       </div>

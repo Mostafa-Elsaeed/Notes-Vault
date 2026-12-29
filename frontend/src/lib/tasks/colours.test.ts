@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { chosenColours, colourOf, COLOURS, LIST_SETTINGS, saveColour } from "./colours";
+import { chosenColours, colourOf, COLOURS, saveColour } from "./colours";
+import { TASK_SETTINGS } from "./settings";
 import { vaultOf } from "./testVault";
 
 it("gives every list a colour, always the same one", () => {
@@ -15,7 +16,7 @@ it("keeps what was chosen, also for another name", async () => {
   await saveColour(vault, "Work", "red");
   await saveColour(vault, "Home", "blue");
   await saveColour(vault, "Office", "green", "Work");
-  expect(chosenColours(notes[LIST_SETTINGS])).toEqual({ home: "blue", office: "green" });
+  expect(chosenColours(notes[TASK_SETTINGS])).toEqual({ home: "blue", office: "green" });
 });
 
 it("does not trust the file", () => {

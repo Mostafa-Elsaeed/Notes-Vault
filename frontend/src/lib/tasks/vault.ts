@@ -1,4 +1,5 @@
-// The tasks of all notes in a vault, and changing them where they are. A note in the folder "Tasks" is a list, or a task itself: see note.ts.
+// The tasks of all notes in a vault, and changing them where they are. In the folder for tasks, a note is a list, or a task itself: see note.ts.
+// The file of a list also shows the tasks that are notes: see listFile.ts.
 
 import { isoDay } from "@/lib/days";
 import { editNote } from "@/lib/vault/edit";
@@ -9,12 +10,21 @@ import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import { parseTask, plain, type Task, tagsOf, withoutTags, writeTask } from "./format";
 import { changeHead, detailsOf, headOf, nameFor, noteFor, taskOf, withDetails } from "./note";
+import { linkedNote, type Listed, syncList } from "./listFile";
+import { tasksFolder } from "./settings";
 import { addPart as addPartLine, appendTask, boxOf, changeLine, cutTask, type Status, tasksOf } from "./lines";
 
-export const TASKS_FOLDER = "Tasks";
 export const INBOX = "Inbox";
-export const listPath = (name: string) => join(TASKS_FOLDER, `${name}.md`);
-export const isList = (path: string) => isSameOrInside(path, TASKS_FOLDER);
+export const listPath = (vault: ReadingOne, name: string) => join(tasksFolder(vault), `${name}.md`);
+export const isList = (vault: ReadingOne, path: string) => isSameOrInside(path, tasksFolder(vault));
+/** A list has a file, and a folder with the tasks that are notes. */
+const folderOf = (vault: ReadingOne, list: string) => join(tasksFolder(vault), list);
+/** Where the file of a list is, or will be. */
+export function listFile(vault: Pick<VaultStore, "cachedRead" | "getEntry" | "getMarkdownFiles">, list: string) {
+  const wanted = listPath(vault, list);
+  const found = vault.getMarkdownFiles().find((f) => key(f.path) === key(wanted));
+  return { path: found?.path ?? wanted, isThere: !!found };
+}
 
 export interface TaskItem {
   path: string;
@@ -36,49 +46,64 @@ export interface TaskItem {
 export const WHOLE = -1;
 export const isWhole = (item: Pick<TaskItem, "index">) => item.index === WHOLE;
 
-type ReadingOne = Pick<VaultStore, "cachedRead" | "getEntry">;
+export type ReadingOne = Pick<VaultStore, "cachedRead" | "getEntry">;
 type Reading = ReadingOne & Pick<VaultStore, "getMarkdownFiles" | "lockOf" | "getFileCache">;
 
 // The metadata of a note is a new object whenever its text changes, so only changed notes are read again.
-const known = new WeakMap<CachedMetadata, { path: string; items: TaskItem[] }>();
+const known = new WeakMap<CachedMetadata, { path: string; folder: string; items: TaskItem[] }>();
 
 /** "Tomorrow" in a note is the day after it was written. */
 const writtenAt = (vault: Pick<VaultStore, "getEntry">, path: string) => new Date(vault.getEntry(path)?.mtime ?? Date.now());
 
-/** Notes in the folder itself are in the inbox, and those in a folder below it in the list with its name. */
-const listOfNote = (path: string) => parentOf(path).slice(TASKS_FOLDER.length + 1) || INBOX;
+/** A task in a folder is in the list with its name, and one beside the lists is in the inbox. */
+const listOfNote = (folder: string, path: string) => parentOf(path).slice(folder.length + 1) || INBOX;
 
 export function tasksIn(vault: ReadingOne, path: string, meta: CachedMetadata): TaskItem[] {
   const before = known.get(meta);
-  if (before?.path === path) return before.items;
+  const folder = tasksFolder(vault);
+  if (before?.path === path && before.folder === folder) return before.items;
   const source = vault.cachedRead(path) ?? "";
-  const head = isList(path) ? headOf(source, writtenAt(vault, path)) : null;
-  const list = head ? listOfNote(path) : isList(path) ? path.slice(TASKS_FOLDER.length + 1, -3) : null;
+  const head = isList(vault, path) ? headOf(source, writtenAt(vault, path)) : null;
+  const list = head ? listOfNote(folder, path) : isList(vault, path) ? path.slice(folder.length + 1, -3) : null;
   const items = tasksOf(source).map(({ status, text, parent }, index): TaskItem => {
     const task = parseTask(text);
     const title = plain(withoutTags(task.body)) || plain(task.body) || stem(path);
     return { path, index, parent: parent ?? (head ? WHOLE : null), status, done: status === "done", text, task, title, tags: tagsOf(task.body), list };
   });
   if (head) items.unshift({ path, index: WHOLE, parent: null, status: head.status, done: head.status === "done", text: head.line, task: taskOf(stem(path), head), title: stem(path), tags: head.tags, list });
-  known.set(meta, { path, items });
+  known.set(meta, { path, folder, items });
   return items;
 }
 
 /** Locked folders are left out, as in the list of tags. So are the folder with templates, and boxes without a text. */
 export function allTasks(vault: Reading, templates: string | null = null): TaskItem[] {
-  return vault.getMarkdownFiles().flatMap(({ path }) => {
+  const all = vault.getMarkdownFiles().flatMap(({ path }) => {
     const meta = vault.getFileCache(path);
     return meta && vault.lockOf(path) === null && !(templates && isSameOrInside(path, templates)) ? tasksIn(vault, path, meta).filter((t) => t.text) : [];
   });
+  // A line that only shows a note is not another task.
+  const notes = new Set(all.filter(isWhole).map((t) => key(t.path)));
+  return all.filter((t) => {
+    const note = isWhole(t) || t.list === null ? null : linkedNote(t.text);
+    return !note || !notes.has(key(note));
+  });
 }
+
+/** The tasks that are notes. */
+export const wholeNotes = (vault: Reading): TaskItem[] =>
+  vault.getMarkdownFiles().flatMap(({ path }) => {
+    const meta = isList(vault, path) && vault.lockOf(path) === null ? vault.getFileCache(path) : undefined;
+    return meta ? tasksIn(vault, path, meta).filter(isWhole) : [];
+  });
 
 /** The names of the lists: of the notes that are one, and of the folders with notes that are tasks. There is always an inbox, which is made with its first task. */
 export function listNames(vault: Reading): string[] {
   const names = new Map<string, string>();
+  const folder = tasksFolder(vault);
   for (const { path } of vault.getMarkdownFiles()) {
-    if (!isList(path) || vault.lockOf(path) !== null) continue;
+    if (!isList(vault, path) || vault.lockOf(path) !== null) continue;
     const meta = vault.getFileCache(path);
-    const name = (meta && tasksIn(vault, path, meta)[0]?.list) ?? path.slice(TASKS_FOLDER.length + 1, -3);
+    const name = (meta && tasksIn(vault, path, meta)[0]?.list) ?? path.slice(folder.length + 1, -3);
     if (!names.has(key(name))) names.set(key(name), name);
   }
   names.delete(key(INBOX));
@@ -164,14 +189,41 @@ async function edit({ vault, saves }: Where, item: TaskItem, change: (source: st
   if (!found) throw gone(item);
 }
 
+/**
+ * Writes the line of a note in the file of its list. When that fails, the keeper does it later: the note itself is right already.
+ * @param before The path it had until now, or that of a deleted one.
+ */
+async function showInList({ vault, saves }: Where, now: string | null, before?: string) {
+  const meta = now ? vault.getFileCache(now) : undefined;
+  const item = now && meta ? tasksIn(vault, now, meta).find(isWhole) : undefined;
+  const write = async (list: string, notes: Listed[], isGone?: (path: string) => boolean) => {
+    const { path, isThere } = listFile(vault, list);
+    if (vault.lockOf(path) !== null || (!isThere && !notes.length)) return;
+    if (!isThere) return void (await vault.create(path, syncList("", notes)));
+    await editNote(vault, saves, path, (source) => {
+      const next = syncList(source, notes, isGone);
+      return next === source ? null : next;
+    });
+  };
+  try {
+    const last = before && listOfNote(tasksFolder(vault), before);
+    if (item) await write(item.list!, [{ path: item.path, status: item.status, before }]);
+    if (last && (!item || key(last) !== key(item.list!))) await write(last, [], (path) => key(path) === key(before));
+  } catch (error) {
+    console.warn("The list could not be written yet", error);
+  }
+}
+
 /** @returns Its new path. */
-async function moveNote({ vault, saves, renameTo }: Where, item: TaskItem, folder: string, name: string) {
+async function moveNote(where: Where, item: TaskItem, folder: string, name: string) {
+  const { vault, saves, renameTo } = where;
   const to = vault.getAvailablePath(folder, name, "md");
   if (vault.lockOf(to) !== null) throw new Error(`"${folder}" is a locked folder, where the list of tasks cannot show it. Choose another list.`);
   await saves.flush(item.path);
   // It has said itself what went wrong.
-  if (renameTo) return (await renameTo(item.path, to)) ? to : item.path;
-  await vault.rename(item.path, to);
+  if (!renameTo) await vault.rename(item.path, to);
+  else if (!(await renameTo(item.path, to))) return item.path;
+  await showInList(where, to, item.path);
   return to;
 }
 
@@ -179,7 +231,7 @@ async function moveNote({ vault, saves, renameTo }: Where, item: TaskItem, folde
 async function changeNote(where: Where, item: TaskItem, change: (task: Task) => Task, status?: Status) {
   const name = stem(item.path);
   let next = name;
-  const { vault, saves, renameTo } = where;
+  const { vault, saves } = where;
   const found = await editNote(vault, saves, item.path, (source) =>
     changeHead(source, name, writtenAt(vault, item.path), (was, before) => {
       const task = change(was);
@@ -188,7 +240,9 @@ async function changeNote(where: Where, item: TaskItem, change: (task: Task) => 
     }),
   );
   if (!found) throw gone(item);
-  return next === name ? item.path : moveNote({ vault, saves, renameTo }, item, parentOf(item.path), next);
+  if (next !== name) return moveNote(where, item, parentOf(item.path), next);
+  if (status && status !== item.status) await showInList(where, item.path);
+  return item.path;
 }
 
 /** @param status Leaves it as it is when it is not given. @returns The path of the note the task is in afterwards. */
@@ -203,28 +257,31 @@ export const finishedOn = (task: Task, status: Status, now = new Date()): Task =
 
 export const setStatus = (where: Where, item: TaskItem, status: Status, now = new Date()) => changeTask(where, item, (t) => finishedOn(t, status, now), status);
 
-export const removeTask = (where: Where, item: TaskItem) =>
-  isWhole(item) ? where.saves.flush(item.path).then(() => where.vault.delete(item.path)) : edit(where, item, (source, index) => cutTask(source, index)?.rest ?? null);
+export async function removeTask(where: Where, item: TaskItem) {
+  if (!isWhole(item)) return edit(where, item, (source, index) => cutTask(source, index)?.rest ?? null);
+  await where.saves.flush(item.path);
+  await where.vault.delete(item.path);
+  await showInList(where, null, item.path);
+}
 
 const lockedList = (path: string) => new Error(`"${path}" is in a locked folder, where the list of tasks cannot show it. Choose another list.`);
 
 /** Adds a task to a list, which is made when it is not there. */
 export async function addToList({ vault, saves }: Where, list: string, block: string) {
-  const wanted = listPath(list);
-  const path = vault.getMarkdownFiles().find((f) => key(f.path) === key(wanted))?.path ?? wanted;
+  const { path } = listFile(vault, list);
   if (vault.lockOf(path) !== null) throw lockedList(path);
   if (vault.exists(path)) await editNote(vault, saves, path, (source) => appendTask(source, block));
   else await vault.create(path, appendTask("", block));
 }
 
-const folderOf = (list: string) => (key(list) === key(INBOX) ? TASKS_FOLDER : join(TASKS_FOLDER, list));
-
 /** Adds a task as a note of its own. @returns Its path. */
-export async function addAsNote({ vault }: Pick<Where, "vault">, list: string, { status = "todo", ...task }: NewTask, details = "") {
+export async function addAsNote(where: Where, list: string, { status = "todo", ...task }: NewTask, details = "") {
+  const { vault } = where;
   const { name, text } = noteFor(task, status, details);
-  const path = vault.getAvailablePath(folderOf(list), name, "md");
+  const path = vault.getAvailablePath(folderOf(vault, list), name, "md");
   if (vault.lockOf(path) !== null) throw lockedList(path);
   await vault.create(path, text);
+  await showInList(where, path);
   return path;
 }
 
@@ -239,7 +296,7 @@ async function blockOf({ vault, saves }: Where, item: TaskItem) {
 
 /** In the new list first: when something goes wrong, the task is there twice and not lost. @returns Where a note is now, and null for a line. */
 export async function moveToList(where: Where, item: TaskItem, list: string) {
-  if (isWhole(item)) return moveNote(where, item, folderOf(list), stem(item.path));
+  if (isWhole(item)) return moveNote(where, item, folderOf(where.vault, list), stem(item.path));
   await addToList(where, list, await blockOf(where, item));
   await removeTask(where, item);
   return null;
@@ -248,8 +305,8 @@ export async function moveToList(where: Where, item: TaskItem, list: string) {
 /** A list is a note, a folder with notes, or both. */
 export async function renameList({ vault, saves, renameTo }: Where, list: string, name: string) {
   const moves = [
-    [listPath(list), listPath(name)],
-    [folderOf(list), folderOf(name)],
+    [listPath(vault, list), listPath(vault, name)],
+    [folderOf(vault, list), folderOf(vault, name)],
   ].filter(([from]) => vault.exists(from));
   const taken = moves.find(([, to]) => vault.exists(to) && key(list) !== key(name));
   if (taken) throw new Error(`There is a list "${name}" already.`);

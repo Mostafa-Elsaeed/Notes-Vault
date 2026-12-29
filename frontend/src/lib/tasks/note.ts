@@ -75,6 +75,18 @@ export function partsOf(source: string): Parts {
   return { before: source.slice(0, start), line: source.slice(start, end), after: source.slice(end) };
 }
 
+/** Where the line is that the card of a task stands for, up to the first place of the text below it. Null when the note is no task, or has only this line without an end. */
+export function hiddenHead(source: string): { from: number; to: number } | null {
+  if (!headOf(source, new Date())) return null;
+  const { before, line, after } = partsOf(source);
+  const gap = /^\r?\n(?:[ \t]*\r?\n)?/.exec(after);
+  return gap && { from: before.length, to: before.length + line.length + gap[0].length };
+}
+export function withoutHead(source: string): string {
+  const head = hiddenHead(source);
+  return head ? source.slice(0, head.from) + source.slice(head.to) : source;
+}
+
 /** What a note says about the task it is, or null for a list or any other note. @param now What "tomorrow" is counted from. */
 export function headOf(source: string, now: Date): (Head & { line: string }) | null {
   const { line, after } = partsOf(source);
@@ -90,7 +102,7 @@ const STATUS_WORDS: Record<Status, string> = { todo: "To do", doing: "Doing", do
 export function writeHead({ status, due, time, priority, remind, finished, tags }: Head): string {
   const first = STATUS_WORDS[status] + (status === "done" && finished ? ` on ${finished}` : "");
   const day = time ? `${due} at ${time}` : due;
-  const early = due && remind !== null && (remind !== AT_ITS_TIME || !!time) && `remind me ${beforeLabel(remind)}`;
+  const early = due && remind !== null && remind !== AT_ITS_TIME && `remind me ${beforeLabel(remind)}`;
   const when = due && (!early && (time || remind !== null) ? `remind me on ${day}` : `due ${day}`);
   const words = [first, priority && `${priority} priority`, when, early].filter(Boolean).join(", ");
   return [words, ...tags.map((t) => `#${t}`)].join(" ");
@@ -114,7 +126,8 @@ export const headFor = (task: Pick<Task, "body" | "due" | "time" | "priority"> &
   due: task.due,
   time: task.due ? task.time : null,
   priority: task.priority,
-  remind: task.due ? (task.remind ?? null) : null,
+  // At its time is when it reminds anyway.
+  remind: task.due && !(task.time && task.remind === AT_ITS_TIME) ? (task.remind ?? null) : null,
   finished: task.finished ?? null,
   tags: tagsOf(task.body),
 });
@@ -154,7 +167,7 @@ const LONGEST_NAME = 100;
 export function nameFor(body: string): string {
   const name = plain(withoutTags(body))
     .replace(/[/\\|:]+/g, " - ")
-    .replace(/[*"<>?]/g, "")
+    .replace(/[*"<>?[\]#^]/g, "")
     .replace(/\s+/g, " ")
     .replace(/^[\s.-]+|[\s.-]+$/g, "");
   if (name.length <= LONGEST_NAME) return name || "Task";

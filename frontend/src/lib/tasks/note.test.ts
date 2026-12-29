@@ -31,7 +31,7 @@ describe("the first line of a task's note", () => {
           for (const remind of due ? [null, "0m", "10m", "1h10m", "1y3mo2d"] : [null]) {
           // At its time is what it does anyway.
           const is = { status, priority, due, time, remind, finished: status === "done" ? "2026-12-28" : null, tags: ["a", "b/c"] };
-          expect(head(writeHead(is)), writeHead(is)).toEqual({ ...is, line: writeHead(is) });
+          expect(head(writeHead(is)), writeHead(is)).toEqual({ ...is, remind: time && remind === "0m" ? null : remind, line: writeHead(is) });
           }
         }
       }

@@ -8,6 +8,7 @@ import { insertTable } from "@/components/editor/tables";
 import { Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { api } from "@/lib/api";
+import { withoutHead } from "@/lib/tasks/note";
 import { isList } from "@/lib/tasks/vault";
 import { tasksOf, toggleTask } from "@/lib/tasks/lines";
 import { isPdf } from "@/lib/cite/place";
@@ -30,6 +31,7 @@ import { LockedView } from "./FolderLock";
 import { PageView } from "./PageView";
 import { PdfView } from "./PdfView";
 import { pluginMenuItems } from "./plugins";
+import { TaskCard, useTaskOf } from "./TaskCard";
 import { TasksView } from "./TasksView";
 import { TemplateBar, useTemplateSample } from "./TemplateBar";
 import { saveAsTemplate, useTemplates } from "./TemplateDialogs";
@@ -297,17 +299,19 @@ function MarkdownLeaf({
   }, [leaf.mode]);
 
   const sample = useTemplateSample(path);
+  const tasksOn = useFeature("tasks");
+  const taskItem = useTaskOf(path);
+  const isTask = tasksOn && !sample && taskItem !== null;
   const templatesOn = useFeature("templates");
   const { templates, settings: templateFormats } = useTemplates();
   const html = useMemo(() => {
     if (leaf.mode !== "preview" || !loaded) return "";
-    return renderMarkdown(sample ? sample(loaded.content) : loaded.content, path, vault);
+    return renderMarkdown(sample ? sample(loaded.content) : isTask ? withoutHead(loaded.content) : loaded.content, path, vault);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leaf.mode, loaded, path, vault, snapshot, sample]);
+  }, [leaf.mode, loaded, path, vault, snapshot, sample, isTask]);
 
   const detectCode = useFeature("codeDetection");
   const tablesOn = useFeature("tables");
-  const tasksOn = useFeature("tasks");
   useCodeColors(renderedRef, html, detectCode, pluginVersion);
 
   // Let plugins post-process the rendered note (code block processors, etc.). The rendered block is re-created
@@ -415,6 +419,7 @@ function MarkdownLeaf({
         {leaf.mode === "source" ? (
           <div className="markdown-source-view-container">
             {inlineTitle && <InlineTitle path={path} />}
+            {isTask && <TaskCard key={path} item={taskItem} />}
             {loaded && (
               <MarkdownEditor
                 path={loaded.path}
@@ -442,7 +447,7 @@ function MarkdownLeaf({
                   }))
                 }
                 detectCode={detectCode}
-                canBeTask={tasksOn && isList(path)}
+                canBeTask={tasksOn && isList(vault, path)}
                 tables={tablesOn ? { render: (text) => renderInline(text, path, vault), showMenu: ws.showMenu } : undefined}
                 toTitle={() => focusTitle(leaf.id)}
                 templates={templatesOn ? templates : []}
@@ -468,6 +473,7 @@ function MarkdownLeaf({
           <div className="markdown-reading-view">
             <div className="markdown-preview-view markdown-rendered" ref={previewRef} onClick={onPreviewClick}>
               {inlineTitle && <div className="inline-title">{title}</div>}
+              {isTask && <TaskCard key={path} item={taskItem} />}
               <div key={pluginVersion} ref={renderedRef} dangerouslySetInnerHTML={{ __html: html }} />
             </div>
           </div>

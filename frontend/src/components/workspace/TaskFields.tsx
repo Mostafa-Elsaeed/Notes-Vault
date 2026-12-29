@@ -2,6 +2,7 @@
 
 // What a task has beside its text. In the window of a task, and beside the list.
 
+import { CircleCheck, RotateCcw } from "lucide-react";
 import { type Option, Select } from "@/components/ui/Select";
 import { PRIORITIES, priorityOf, STATUSES } from "@/lib/tasks/board";
 import { AT_ITS_TIME, isWholeDays, understandEarly } from "@/lib/tasks/early";
@@ -85,5 +86,14 @@ export function TaskFields({ item, task, status, list, onTask, onStatus, onList 
         />
       </div>
     </div>
+  );
+}
+
+export function DoneButton({ status, onStatus }: { status: Status; onStatus: (status: Status) => void }) {
+  const isDone = status === "done";
+  return (
+    <button onClick={() => onStatus(isDone ? "todo" : "done")}>
+      {isDone ? <RotateCcw size={16} /> : <CircleCheck size={16} />} {isDone ? "Open again" : "Mark complete"}
+    </button>
   );
 }
