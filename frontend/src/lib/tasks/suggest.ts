@@ -1,11 +1,11 @@
-// What can follow a symbol in the field for a new task: "@" a day or time, "^" a reminder, "!" a priority, "~" a list, "#" a tag.
+// What can follow a symbol in the field for a new task: "@" a day or time, "^" a reminder, "!" a priority, "%" a status, "~" a list, "#" a tag.
 
 import { dayLabel, isoDay } from "@/lib/days";
 import { AT_ITS_TIME, beforeLabel, endings, readEarly } from "./early";
 import { type Mark, parseQuick, type Quick } from "./quick";
 import { repeatLabel } from "./repeat";
 
-export const SYMBOLS = ["@", "^", "!", "~", "#"] as const;
+export const SYMBOLS = ["@", "^", "!", "%", "~", "#"] as const;
 export type Symbol = (typeof SYMBOLS)[number];
 
 export interface Typed {
@@ -18,7 +18,7 @@ export interface Typed {
 
 /** The symbol that is being written at the cursor. Days and lists can have spaces, so those do not end it. */
 export function symbolAt(text: string, cursor: number): Typed | null {
-  const m = /(?:^|\s)([@^!~#])((?:(?!\s[@^!~#]).)*)$/u.exec(text.slice(0, cursor));
+  const m = /(?:^|\s)([@^!%~#])((?:(?!\s[@^!%~#]).)*)$/u.exec(text.slice(0, cursor));
   if (!m || /^\s/.test(m[2])) return null;
   return { symbol: m[1] as Symbol, from: cursor - m[2].length - 1, query: m[2] };
 }
@@ -98,7 +98,23 @@ interface Around {
   now?: Date;
 }
 
-export function suggest({ symbol, from, query }: Typed, { quick, lists, tags, only, now = new Date() }: Around): Suggestion[] {
+const STATUSES = [
+  { word: "todo", title: "To do" },
+  { word: "doing", title: "Doing" },
+  { word: "done", title: "Done" },
+];
+
+/** "@Date:tom" is "@tom", but only for days. */
+function unnamed(typed: string, only: Around["only"]) {
+  const [, name, query] = /^(\p{L}+):\s?(.*)$/u.exec(typed) ?? [];
+  if (!name) return { query: typed, only };
+  if (/^repeat$/i.test(name)) return { query: /^e/i.test(query) ? query : `every ${query}`, only };
+  return { query, only: /^(?:date|day)$/i.test(name) ? ("day" as const) : /^time$/i.test(name) ? ("time" as const) : only };
+}
+
+export function suggest({ symbol, from, query: typed }: Typed, { quick, lists, tags, only: asked, now = new Date() }: Around): Suggestion[] {
+  const { query, only } = unnamed(typed, asked);
+  if (symbol === "%") return matching(STATUSES, query).map(({ word, title }) => ({ kind: "status", title, insert: `%${word}` }));
   if (symbol === "!") return matching(PRIORITIES, query).map(({ word, kind }) => ({ kind, title: capital(word), insert: `!${word}` }));
   if (symbol === "^") {
     const typed = query.trim();

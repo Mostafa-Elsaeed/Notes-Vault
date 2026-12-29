@@ -3,6 +3,8 @@ import type { Range } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import type { SyntaxNodeRef } from "@lezer/common";
 import { FRONTMATTER } from "@/lib/ai";
+import { endWithComma, fieldsIn } from "@/lib/tasks/fields";
+import { FieldWidget } from "./taskFields";
 import { tickRepeating } from "./tick";
 
 /**
@@ -260,6 +262,19 @@ function build(view: EditorView, options: LivePreviewOptions): DecorationSet {
         Decoration.mark({ class: cls, attributes: { "data-href": linktext } }).range(visibleFrom, end - 2),
       );
       add(end - 2, end, hidden);
+    }
+
+    for (let pos = from; pos <= to; ) {
+      const line = state.doc.lineAt(pos);
+      for (const field of fieldsIn(line.text)) {
+        const start = line.from + field.from;
+        if (start < properties || inCode(start) || touches(start, line.from + field.to)) continue;
+        add(start, line.from + field.to, Decoration.replace({ widget: new FieldWidget(field) }));
+        // The labels are apart from each other without it.
+        const end = line.from + endWithComma(line.text, field);
+        if (!touchesLine(start)) add(line.from + field.to, end, hidden);
+      }
+      pos = line.to + 1;
     }
 
     for (const m of text.matchAll(TAG)) {

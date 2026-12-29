@@ -19,12 +19,12 @@ it("writes a choice at once, and what is typed after a moment", async () => {
   const { draft } = open(notes, "b");
   draft.change({ task: { priority: "high" } }, "now");
   await vi.advanceTimersByTimeAsync(0);
-  expect(notes["Tasks/Work.md"]).toBe("- [ ] a\n- [ ] b ⏫\n");
+  expect(notes["Tasks/Work.md"]).toBe("- [ ] a\n- [ ] b !Priority:High\n");
   draft.change({ task: { due: "2026-12-30" } }, "later");
   await vi.advanceTimersByTimeAsync(100);
-  expect(notes["Tasks/Work.md"]).not.toContain("📅");
+  expect(notes["Tasks/Work.md"]).not.toContain("@Date");
   await vi.advanceTimersByTimeAsync(1000);
-  expect(notes["Tasks/Work.md"]).toBe("- [ ] a\n- [ ] b ⏫ 📅 2026-12-30\n");
+  expect(notes["Tasks/Work.md"]).toBe("- [ ] a\n- [ ] b !Priority:High, @Date:30/12/2026\n");
   expect(draft.getEdits()).toEqual({});
 });
 
@@ -38,7 +38,7 @@ it("waits for a whole year and for a text", async () => {
   expect(notes["Tasks/Work.md"]).toBe("- [ ] b\n");
   draft.change({ task: { body: "c" } }, "left");
   await draft.save();
-  expect(notes["Tasks/Work.md"]).toBe("- [ ] c 📅 2027-12-30\n");
+  expect(notes["Tasks/Work.md"]).toBe("- [ ] c @Date:30/12/2027\n");
 });
 
 it("finds the task again when lines were put above it", async () => {
@@ -47,7 +47,7 @@ it("finds the task again when lines were put above it", async () => {
   notes["Tasks/Work.md"] = "- [ ] new\n- [ ] a\n- [ ] b\n";
   draft.change({ status: "done" }, "now");
   await vi.advanceTimersByTimeAsync(0);
-  expect(notes["Tasks/Work.md"]).toBe("- [ ] new\n- [ ] a\n- [x] b ✅ 2026-12-29\n");
+  expect(notes["Tasks/Work.md"]).toBe("- [ ] new\n- [ ] a\n- [x] b @Done:29/12/2026\n");
 });
 
 it("follows the note of a task to its new name and list, and writes the details there", async () => {

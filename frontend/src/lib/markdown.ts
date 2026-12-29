@@ -1,6 +1,7 @@
 import DOMPurify from "dompurify";
 import { Marked, type Tokens } from "marked";
 import { api } from "@/lib/api";
+import { type Field, fieldClass, fieldsIn, shownValue } from "@/lib/tasks/fields";
 import { parseLinktext, slugifyHeading } from "@/lib/vault/metadata";
 import { isImage, isMarkdown, isSound, stem } from "@/lib/vault/paths";
 
@@ -29,6 +30,9 @@ interface WikiToken extends Tokens.Generic {
   embed: boolean;
   target: string;
 }
+
+/** No field is longer, and a long text is not looked through again for each. */
+const LONGEST_FIELD = 200;
 
 const OWN_TASK = /^\s*(?:[-*+]|\d+[.)])[ \t]+\[(?:([ xX])\][ \t]*(?:\n|$)|(\/)\](?=\s|$))/;
 
@@ -87,6 +91,22 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
           vault.readOnly
             ? `<span class="tag">#${escape(token.text)}</span>`
             : `<a class="tag" data-tag="#${escape(token.text)}" href="#">#${escape(token.text)}</a>`,
+      },
+      {
+        name: "field",
+        level: "inline",
+        start: (src: string) => src.match(/(?<![^\s,(])[!%@^~]\p{L}+:/u)?.index,
+        tokenizer(src: string) {
+          const field = fieldsIn(src.slice(0, LONGEST_FIELD)).find((f) => f.from === 0);
+          if (!field) return undefined;
+          // The labels are apart from each other without a comma.
+          const comma = /^\s*,(?=\s*[!%@^~]\p{L}+:)/u.exec(src.slice(field.to))?.[0] ?? "";
+          return { type: "field", raw: src.slice(0, field.to) + comma, field };
+        },
+        renderer(token) {
+          const field = token.field as Field;
+          return `<span class="${fieldClass(field)}"><span class="task-field-name">${escape(field.name)}</span>${escape(shownValue(field))}</span>`;
+        },
       },
       {
         name: "highlight",

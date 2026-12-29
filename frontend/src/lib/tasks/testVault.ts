@@ -17,10 +17,12 @@ export function vaultOf(notes: Record<string, string>, locked = "", times: Recor
     linkText: (path: string) => path.split("/").at(-1)!.slice(0, -3),
     delete: async (path: string) => void delete notes[path],
     rename: async (from: string, to: string) => {
-      notes[to] = notes[from];
-      delete notes[from];
+      for (const path of Object.keys(notes).filter((p) => p === from || p.startsWith(`${from}/`))) {
+        notes[to + path.slice(from.length)] = notes[path];
+        delete notes[path];
+      }
     },
-    exists: (path: string) => path in notes,
+    exists: (path: string) => path in notes || Object.keys(notes).some((p) => p.startsWith(`${path}/`)),
     refresh: async (path: string) => notes[path],
     modify: async (path: string, text: string) => void (notes[path] = text),
     create: async (path: string, text: string) => void (notes[path] = text),

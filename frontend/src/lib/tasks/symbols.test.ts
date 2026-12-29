@@ -5,16 +5,19 @@ const now = new Date(2026, 11, 28, 12, 0);
 const marks = (text: string) => convertSymbols(text, now)?.text ?? null;
 
 it("makes marks of the symbols in a line", () => {
-  expect(marks("Call mom @today 6pm ^20m !high #family")).toBe("Call mom #family ⏰ 18:00 🔔 20m ⏫ 📅 2026-12-28");
-  expect(marks("Call mom @friday")).toBe("Call mom 📅 2027-01-01");
-  expect(marks("Call @9am")).toBe("Call ⏰ 09:00 📅 2026-12-29");
-  expect(marks("Pay @1/2/2027 ^1mo2d")).toBe("Pay 🔔 1mo2d 📅 2027-02-01");
-  expect(convertSymbols('Clean ~"New house" !low', now)).toEqual({ text: "Clean 🔽", list: "New house" });
+  expect(marks("Call mom @today 6pm ^20m !high #family")).toBe("Call mom #family !Priority:High, @Date:28/12/2026, @Time:6:00pm, ^Reminder:20m");
+  expect(marks("Call mom @friday")).toBe("Call mom @Date:01/01/2027");
+  expect(marks("Call @9am")).toBe("Call @Date:29/12/2026, @Time:9:00am");
+  expect(marks("Pay @1/2/2027 ^1mo2d")).toBe("Pay @Date:01/02/2027, ^Reminder:1mo2d");
+  expect(convertSymbols('Clean ~"New house" !low', now)).toEqual({ text: "Clean !Priority:Low", list: "New house", status: null });
+  expect(convertSymbols("Clean %doing", now)).toEqual({ text: "Clean", list: null, status: "doing" });
+  expect(marks("Clean !Priority:Low, @Date:29/12/2026")).toBeNull();
+  expect(marks("Clean !Priority:Low, @Date:29/12/2026 @5pm")).toBe("Clean !Priority:Low, @Date:29/12/2026, @Time:5:00pm");
 });
 
 it("leaves words without a symbol alone", () => {
   for (const text of ["Call Omar tomorrow at 5pm", "Read the high priority list", "Wow !", "Mail a@b.com", "~~old~~ new", "Remind me 2 days before", "See ^a1b2c3", "a #tag", "@today"]) expect(marks(text), text).toBeNull();
-  expect(marks("Report of monday @tomorrow")).toBe("Report of monday 📅 2026-12-29");
+  expect(marks("Report of monday @tomorrow")).toBe("Report of monday @Date:29/12/2026");
 });
 
 it("changes the marks that are there, and keeps the others", () => {

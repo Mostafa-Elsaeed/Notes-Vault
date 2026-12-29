@@ -2,7 +2,9 @@
 
 import { addDays, addMonths, dateOf, isoDay, pad } from "@/lib/days";
 import { EARLY, EARLY_WORDS, readEarly } from "./early";
+import { endWithComma, type FieldKind, fieldsIn } from "./fields";
 import { type Priority, TAG } from "./format";
+import type { Status } from "./lines";
 import { EVERY, firstDay, readRepeat } from "./repeat";
 
 export interface Quick {
@@ -14,6 +16,8 @@ export interface Quick {
   remind: string | null;
   /** "Every monday", also with an "@": see repeat.ts. */
   repeat: string | null;
+  /** After "%". */
+  status: Status | null;
   /** The list after "~". */
   list: string | null;
   /** What was understood, in the order of the text. */
@@ -21,13 +25,15 @@ export interface Quick {
 }
 
 export interface Mark {
-  kind: "day" | "time" | "remind" | "repeat" | "priority" | "list" | "tag";
+  kind: "day" | "time" | "remind" | "repeat" | "priority" | "status" | "list" | "tag";
   from: number;
   to: number;
 }
 
 /** "^15m", "^1h10m" or "^1y3mo2d", or in words: "remind me 1 hour and 10 minutes before". */
 const REMIND = new RegExp(String.raw`(?:^|\s)\^(${EARLY})(?=\s|$)|(?:,\s*|\band )?\bremind(?: me)? (${EARLY_WORDS}) (?:before|earlier)\b`, "i");
+/** Also with its name, before a word: "@Date:tomorrow". */
+const AT = /(?:^|\s)(@(?:(?:Date|Day|Time|Repeat):\s?)?)$/i;
 const REPEAT = new RegExp(String.raw`(@|\b)(${EVERY})(?: starting(?= ))?(?!\S*\w)`, "i");
 /** As it is said: "and this is high priority". */
 const PRIORITY_WORDS = /(?:,\s*|\band )?(?:\b(?:this is|it is|with) )?\b(high|medium|low) priority\b/i;
@@ -112,43 +118,56 @@ interface Reading {
 export function parseQuick(input: string, now = new Date(), { skipDate = false, lists = [], symbolsOnly = false }: Reading = {}): Quick {
   // Addresses, also those of mail, are left alone. Everything stays as long as it was, so that the places are right.
   const addresses: string[] = [];
-  let text = input.replace(NOT_WORDS, (a) => (addresses.push(a), "\0".repeat(a.length)));
   const marks: Mark[] = [];
+  let text = input;
+  // With its name, it is clear what it is. When it was done is not for a new task.
+  const named: Partial<Record<FieldKind, string>> = {};
+  for (const field of fieldsIn(input)) {
+    if (field.kind === "done" || named[field.kind] || (skipDate && (field.kind === "day" || field.kind === "time" || field.kind === "repeat"))) continue;
+    const to = endWithComma(input, field);
+    named[field.kind] = field.value;
+    marks.push({ kind: field.kind, from: field.from, to });
+    text = text.slice(0, field.from) + " ".repeat(to - field.from) + text.slice(to);
+  }
+  text = text.replace(NOT_WORDS, (a) => (addresses.push(a), "\0".repeat(a.length)));
   const cut = (kind: Mark["kind"], m: RegExpExecArray) => {
     let from = m.index + /^\s*/.exec(m[0])![0].length;
     const to = m.index + m[0].length;
-    if (/(?:^|\s)@$/.test(text.slice(0, from))) from--;
+    from -= AT.exec(text.slice(0, from))?.[1].length ?? 0;
     marks.push({ kind, from, to });
     text = text.slice(0, from) + " ".repeat(to - from) + text.slice(to);
   };
 
-  const priority = symbolsOnly ? /(?:^|\s)!(high|medium|low|[123])(?=\s|$)/i.exec(text) : (/(?:^|\s)!(high|medium|low|[123]|!{1,2})(?=\s|$)/i.exec(text) ?? PRIORITY_WORDS.exec(text));
+  const status = named.status ? null : /(?:^|\s)%(to ?do|doing|done)(?=[\s,]|$)/i.exec(text);
+  if (status) cut("status", status);
+  const priority = named.priority ? null : symbolsOnly ? /(?:^|\s)!(high|medium|low|[123])(?=\s|$)/i.exec(text) : (/(?:^|\s)!(high|medium|low|[123]|!{1,2})(?=\s|$)/i.exec(text) ?? PRIORITY_WORDS.exec(text));
   if (priority) cut("priority", priority);
-  const list = /(?:^|\s)~(?:"([^"]+)"|([\p{L}\p{N}_-]+))(?=\s|$)/u.exec(text);
+  const list = named.list ? null : /(?:^|\s)~(?:"([^"]+)"|([\p{L}\p{N}_-]+))(?=\s|$)/u.exec(text);
   if (list) cut("list", list);
-  const said = list || symbolsOnly ? null : listInWords(text, lists);
+  const said = list || named.list || symbolsOnly ? null : listInWords(text, lists);
   if (said) cut("list", said.m);
 
-  const early = REMIND.exec(text);
+  const early = named.remind ? null : REMIND.exec(text);
   const isEarly = early && (!symbolsOnly || early[1]);
   if (isEarly) cut("remind", early);
 
-  const every = skipDate ? null : REPEAT.exec(text);
-  const repeat = every && (!symbolsOnly || every[1]) ? readRepeat(every[2]) : null;
+  const every = skipDate || named.repeat ? null : REPEAT.exec(text);
+  const saidRepeat = every && (!symbolsOnly || every[1]) ? readRepeat(every[2]) : null;
   // Before the days: "every friday" is not only the next one.
-  if (repeat) cut("repeat", every!);
+  if (saidRepeat) cut("repeat", every!);
+  const repeat = named.repeat ?? saidRepeat;
 
-  let due: Date | null = null;
-  let time: string | null = null;
+  let due = named.day ? dateOf(named.day) : null;
+  let time = named.time ?? null;
   if (!skipDate) {
-    const isMarked = (m: RegExpExecArray) => /(?:^|\s)@$/.test(text.slice(0, m.index));
-    const days = DATES.flatMap(([pattern, read]) => {
+    const isMarked = (m: RegExpExecArray) => AT.test(text.slice(0, m.index));
+    const days = due ? [] : DATES.flatMap(([pattern, read]) => {
       const m = pattern.exec(text);
       const date = m && read(m, now);
       return m && date && !Number.isNaN(date.getTime()) ? [{ m, date }] : [];
     });
     const first = CLOCK.exec(text);
-    const hasSign = !symbolsOnly || !!repeat || (first && isMarked(first)) || days.some((d) => isMarked(d.m));
+    const hasSign = !symbolsOnly || !!repeat || !!due || !!time || (first && isMarked(first)) || days.some((d) => isMarked(d.m));
     // The one with an "@" is meant, whatever else is in the sentence.
     const day = hasSign ? (days.find((d) => isMarked(d.m)) ?? days[0]) : undefined;
     if (day) {
@@ -156,27 +175,27 @@ export function parseQuick(input: string, now = new Date(), { skipDate = false, 
       cut("day", day.m);
     }
     // Looked for again: the "5" of "jan 5 pm" is taken now.
-    const clock = hasSign ? CLOCK.exec(text) : null;
+    const clock = hasSign && !time ? CLOCK.exec(text) : null;
     if (clock) {
       const [, hour, minutes, half, hour24, minutes24] = clock;
       const hours = hour ? (Number(hour) % 12) + (half.toLowerCase() === "p" ? 12 : 0) : Number(hour24);
       time = `${pad(hours)}:${minutes ?? minutes24 ?? "00"}`;
       cut("time", clock);
-      if (repeat) due ??= dateOf(firstDay(repeat, time, now));
-      // Only a time: the next time that it is this late.
-      due ??= time > `${pad(now.getHours())}:${pad(now.getMinutes())}` ? now : addDays(now, 1);
     }
-    if (repeat) due ??= dateOf(firstDay(repeat, time, now));
   }
+  if (repeat) due ??= dateOf(firstDay(repeat, time, now));
+  // Only a time: the next time that it is this late.
+  if (time) due ??= time > `${pad(now.getHours())}:${pad(now.getMinutes())}` ? now : addDays(now, 1);
   for (const m of text.matchAll(TAG)) marks.push({ kind: "tag", from: m.index + m[0].indexOf("#"), to: m.index + m[0].length });
   return {
     title: text.replace(/\0+/g, () => addresses.shift()!).replace(/\s+/g, " ").trim(),
     due: due && isoDay(due),
     time,
-    priority: priority ? PRIORITIES[priority[1].toLowerCase()] : null,
+    priority: (named.priority as Priority | undefined) ?? (priority ? PRIORITIES[priority[1].toLowerCase()] : null),
     repeat,
-    remind: isEarly ? readEarly(early[1] ?? early[2]) : null,
-    list: list ? (list[1] ?? list[2]) : (said?.list ?? null),
+    remind: named.remind ?? (isEarly ? readEarly(early[1] ?? early[2]) : null),
+    status: (named.status ?? status?.[1].toLowerCase().replace(" ", "") ?? null) as Status | null,
+    list: named.list ?? (list ? (list[1] ?? list[2]) : (said?.list ?? null)),
     marks: marks.sort((a, b) => a.from - b.from),
   };
 }

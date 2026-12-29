@@ -4585,39 +4585,66 @@ body.is-dragging-card * {
 .task-detail .task-edit-fields :is(input, .dropdown):is(:hover, :focus-visible) {
   background-color: var(--background-modifier-hover);
 }
-.task-note {
-  margin: 4px 0 22px;
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-l);
+/* A field of a task, "!Priority:High", in any note. */
+.task-field {
+  --mark: var(--interactive-accent);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 1px 4px 1px 0;
+  padding: 1px 9px;
+  color: var(--text-normal);
+  font-size: 0.86em;
+  line-height: 1.6;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--mark) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mark) 45%, transparent);
+  border-radius: 999px;
 }
-/* In line with the text of the editor. */
-.workspace:not(.is-phone) .markdown-source-view-container > .task-note {
-  margin-inline: 32px;
+.task-field-name {
+  color: color-mix(in srgb, var(--mark) 70%, var(--text-normal));
+  font-size: 0.88em;
+  font-weight: 600;
 }
-.task-note .task-edit-fields {
-  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
-  gap: 10px 14px;
-  margin: 0;
-  padding: 14px 16px;
+.cm-content .task-field {
+  cursor: pointer;
 }
-.task-note footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
+.cm-content .task-field:hover {
+  background: color-mix(in srgb, var(--mark) 28%, transparent);
+}
+:is(.task-field, .cm-task-symbol).is-high {
+  --mark: var(--color-red);
+}
+:is(.task-field, .cm-task-symbol):is(.is-priority:not(.is-high, .is-low), .is-time) {
+  --mark: var(--color-orange);
+}
+:is(.task-field, .cm-task-symbol):is(.is-low, .is-list, .is-doing) {
+  --mark: var(--color-blue);
+}
+:is(.task-field, .cm-task-symbol):is(.is-done, .is-repeat) {
+  --mark: var(--color-green);
+}
+:is(.task-field, .cm-task-symbol).is-remind {
+  --mark: var(--color-yellow);
+}
+:is(.task-field, .cm-task-symbol).is-todo {
+  --mark: var(--text-muted);
+}
+.task-field-add {
+  width: 24px;
+  height: 24px;
+  padding: 0;
   color: var(--text-muted);
-  font-size: var(--font-ui-small);
-  border-top: 1px solid var(--background-modifier-border);
+  line-height: 1;
+  vertical-align: middle;
+  background: none;
+  border: 1px dashed var(--background-modifier-border-hover, var(--background-modifier-border));
+  border-radius: 999px;
+  box-shadow: none;
 }
-.task-note footer button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.task-note footer button svg {
-  color: var(--color-green);
+.is-phone .task-field-add {
+  width: 32px;
+  height: 32px;
 }
 .task-folder {
   display: flex;
@@ -4853,12 +4880,6 @@ body.is-dragging-card * {
   padding: 2px 0;
   background: color-mix(in srgb, var(--mark) 24%, transparent);
   border-radius: 4px;
-}
-.cm-task-symbol.is-priority {
-  --mark: var(--color-orange);
-}
-.cm-task-symbol.is-list {
-  --mark: var(--color-blue);
 }
 .task-add-row > button {
   height: 42px;

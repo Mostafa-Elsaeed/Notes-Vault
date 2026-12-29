@@ -7,7 +7,7 @@ import { doneDays } from "./doneDays";
 import { type Status, tasksOf } from "./lines";
 import { noteOfLine, syncList } from "./listFile";
 import { TASK_SETTINGS } from "./settings";
-import { listFile, otherNotes, setStatus, type TaskItem, type Where, wholeNotes } from "./vault";
+import { listFile, otherNotes, setStatus, type TaskItem, type Where, wholeNotes, writeListIn } from "./vault";
 
 export class ListKeeper {
   /** The status that a note and its line had when they were the same. */
@@ -50,6 +50,8 @@ export class ListKeeper {
     for (const { name, notes } of lists.values()) await this.write(listFile(vault, name), (source) => syncList(source, listed(notes), isGone));
     for (const { path } of others) await this.write({ path, isThere: true }, (source) => syncList(source, listed(all), isGone, true));
     for (const path of gone) this.forget(path);
+    // A list was renamed, or a note came to it. Later, another list in its text is a wish: see taskHead.
+    for (const { path } of all) if (!this.lists.has(key(path))) await writeListIn(this.where, path);
     for (const n of all) {
       this.same.set(key(n.path), status.get(n)!);
       this.lists.set(key(n.path), n.list!);
