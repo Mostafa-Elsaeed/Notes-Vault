@@ -2,8 +2,8 @@
 
 // The places at the side of the page with tasks: days, lists and tags.
 
-import { CalendarDays, CalendarRange, CircleCheck, CirclePlus, Files, Hash, Inbox, Layers } from "lucide-react";
-import type { ReactNode } from "react";
+import { CalendarDays, CalendarRange, CircleCheck, Files, Hash, Inbox, Layers, Pencil, Plus } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
 import type { Option } from "@/components/ui/Select";
 import { ALL, DONE, LISTS, type Place, type Places, TODAY, WEEK } from "@/lib/tasks/places";
 import { INBOX } from "@/lib/tasks/vault";
@@ -33,11 +33,15 @@ interface TaskSideProps {
   place: string;
   colourOf: ColourOf;
   onPlace: (id: string) => void;
-  onNewList: () => void;
+  /** The list that is changed, null for a new one. */
+  editing?: { list: string | null };
+  onEdit: (list: string | null) => void;
+  /** The line in place of the list that is changed. */
+  editor: ReactNode;
   onListMenu: (list: string, at: React.MouseEvent) => void;
 }
 
-export function TaskSide({ places, place, colourOf, onPlace, onNewList, onListMenu }: TaskSideProps) {
+export function TaskSide({ places, place, colourOf, onPlace, editing, onEdit, editor, onListMenu }: TaskSideProps) {
   const button = (p: Place, onMenu?: (at: React.MouseEvent) => void) => (
     <button key={p.id} className={`task-place is-${p.id.startsWith("/") ? p.id.slice(1) : "other"}`} aria-current={p.id === place || undefined} onClick={() => onPlace(p.id)} onContextMenu={onMenu}>
       {iconOf(p, colourOf)}
@@ -49,14 +53,34 @@ export function TaskSide({ places, place, colourOf, onPlace, onNewList, onListMe
   );
   return (
     <nav className="tasks-side" aria-label="Places">
+      <h2>Views</h2>
       {places.days.map((p) => button(p))}
       {button(places.done)}
-      <h2>Lists</h2>
-      {places.lists.map((p) => button(p, p.id === INBOX || p.id === LISTS ? undefined : (at) => onListMenu(p.id, at)))}
-      <button className="task-place" onClick={onNewList}>
-        <CirclePlus size={16} />
-        <span className="task-place-name">Add a list</span>
-      </button>
+      <h2>
+        My lists
+        <button aria-label="Add a list" title="Add a list" onClick={() => onEdit(null)}>
+          <Plus size={16} />
+        </button>
+      </h2>
+      {places.lists.map((p) =>
+        p.id === LISTS ? (
+          <Fragment key={p.id}>
+            {editing?.list === null && editor}
+            {button(p)}
+          </Fragment>
+        ) : p.id === INBOX ? (
+          button(p)
+        ) : editing?.list === p.id ? (
+          <Fragment key={p.id}>{editor}</Fragment>
+        ) : (
+          <div key={p.id} className="task-place-line" onDoubleClick={() => onEdit(p.id)}>
+            {button(p, (at) => onListMenu(p.id, at))}
+            <button className="clickable-icon" aria-label={`Change ${p.name}`} title="Name and icon" onClick={() => onEdit(p.id)}>
+              <Pencil size={14} />
+            </button>
+          </div>
+        ),
+      )}
       <h2>Tags</h2>
       {places.tags.length ? places.tags.map((p) => button(p)) : <p>Write #work in a task to give it a tag.</p>}
     </nav>

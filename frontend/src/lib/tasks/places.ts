@@ -68,7 +68,7 @@ export function placesOf(items: TaskItem[], lists: string[], now = new Date()): 
   for (const tag of open.flatMap((i) => i.tags)) if (!tags.has(key(tag))) tags.set(key(tag), tag);
   const named = lists.map((list) => ({ ...place(list, list), ...emojiOf(list) }));
   return {
-    days: [place(TODAY, "Today"), place(WEEK, "Next 7 days"), place(ALL, "All notes")],
+    days: [place(ALL, "All tasks"), place(TODAY, "Today"), place(WEEK, "Next 7 days")],
     lists: [...named, place(LISTS, "All lists")],
     tags: [...tags.values()].sort((a, b) => a.localeCompare(b)).map((tag) => place(`#${tag}`, `#${tag}`)),
     done: { id: DONE, name: "Done", open: 0 },
