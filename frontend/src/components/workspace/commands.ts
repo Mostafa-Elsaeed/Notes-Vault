@@ -12,9 +12,10 @@ import { editorViews } from "@/lib/plugins/editors";
 import { getSettings, updateSettings } from "@/lib/settings";
 import { currentOrder, saveOrder, swapSides } from "@/lib/tools";
 import { isMarkdown, parentOf, stem } from "@/lib/vault/paths";
-import { openDailyNote, toggleCalendar } from "./Calendar";
+import { toggleCalendar } from "@/lib/calendar/open";
+import { openDailyNote } from "./Calendar";
 import { askForTask, openTasks } from "./TaskDialogs";
-import { chooseDailyTemplate, insertTemplate, makeTemplate, newFromTemplate } from "./TemplateDialogs";
+import { chooseDailyTemplate, insertTemplate, newFromTemplate, openTemplates, saveAsTemplate } from "./TemplateDialogs";
 import type { Section } from "./SettingsModal";
 import type { Command, Layout, Panel, Workspace } from "./WorkspaceContext";
 
@@ -99,7 +100,8 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     { id: "tasks:add", name: "Tasks: New task", keys: ["Alt+A"], run: () => askForTask(), available: () => isOn("tasks") },
     { id: "templates:new", name: "Templates: New note from a template", keys: ["Alt+Shift+N"], run: () => newFromTemplate(), available: () => isOn("templates") },
     { id: "templates:insert", name: "Templates: Insert a template into this note", keys: ["Alt+Shift+I"], run: insertTemplate, available: () => isOn("templates") && canWrite() },
-    { id: "templates:make", name: "Templates: Make a template", run: makeTemplate, available: () => isOn("templates") },
+    { id: "templates:open", name: "Templates: Show all templates", keys: ["Alt+Shift+M"], run: () => openTemplates(ws), available: () => isOn("templates") },
+    { id: "templates:save", name: "Templates: Save this note as a template", run: () => void saveAsTemplate(ws, path()), available: () => isOn("templates") && isMarkdown(path()) && ws.vault.exists(path()) && ws.vault.lockOf(path()) === null },
     { id: "templates:daily", name: "Templates: Choose the one for daily notes", run: chooseDailyTemplate, available: () => isOn("templates") },
     { id: "file-explorer:new-folder", name: "Create new folder", run: () => void ws.newFolder(parentOf(path())) },
     { id: "file:move", name: "Move current file to a folder", run: () => void ws.moveEntry(path()), available: hasFile },

@@ -7,12 +7,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from "react-dom";
 import { MonthBar, MonthDays } from "@/components/ui/Month";
 import { type Entry, entriesByDay, marksOf } from "@/lib/calendar/entries";
+import { calendarOpen, closeCalendar, toggleCalendar } from "@/lib/calendar/open";
 import { DAILY_SETTINGS, dailyNotes } from "@/lib/dailyNote";
 import { dayAfterKey, firstWeekday, isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
 import { type Place, placeBeside } from "@/lib/popup";
 import { useScreen } from "@/lib/screen";
-import { createStore } from "@/lib/store";
 import { ensureDailyNote } from "@/lib/templates";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import { useVaultSettings, useVaultSnapshot } from "./hooks";
@@ -21,14 +21,10 @@ import { chooseDailyTemplate, newFromTemplate, useTemplateFolder } from "./Templ
 import { useKeyHint } from "./useShortcuts";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
 
-const store = createStore(false);
-export const toggleCalendar = () => store.set(!store.get());
-const close = () => store.set(false);
-
 const BUTTON = "calendar-button";
 
 export function CalendarRibbonButton() {
-  const open = store.use();
+  const open = calendarOpen.use();
   const { hint } = useKeyHint();
   return (
     <button
@@ -61,7 +57,7 @@ function useDailyNotes(vault: VaultStore, snapshot: number) {
 export function CalendarPanel() {
   const { vault } = useWorkspace();
   const on = useFeature("calendar");
-  return store.use() && on && vault.loaded ? <Panel key={vault.id} /> : null;
+  return calendarOpen.use() && on && vault.loaded ? <Panel key={vault.id} /> : null;
 }
 
 /** Next to its button. When that is hidden, at the top right. */
@@ -135,7 +131,7 @@ function Panel() {
       if (e.key !== "Escape") return;
       e.preventDefault();
       e.stopPropagation();
-      close();
+      closeCalendar();
     };
     window.addEventListener("keydown", onKey, { capture: true });
     return () => window.removeEventListener("keydown", onKey, { capture: true });
@@ -143,21 +139,21 @@ function Panel() {
 
   const open = (e: Entry, newLeaf: boolean) => {
     ws.openFile(e.path, { newLeaf, to: e.task === undefined ? undefined : { task: e.task } });
-    if (sheet) close();
+    if (sheet) closeCalendar();
   };
   const openDaily = (date: Date, newLeaf: boolean) => {
     void openDailyNote(ws, date, newLeaf);
-    if (sheet) close();
+    if (sheet) closeCalendar();
   };
 
   /** Opens a window, which the sheet would cover. */
   const ask = (open: () => void) => {
-    if (sheet) close();
+    if (sheet) closeCalendar();
     open();
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") return e.preventDefault(), close();
+    if (e.key === "Escape") return e.preventDefault(), closeCalendar();
     if (e.altKey || !(e.target as Element).classList.contains("calendar-day")) return;
     if (e.key === "Enter") return e.preventDefault(), openDaily(chosen, e.ctrlKey || e.metaKey);
     const next = e.ctrlKey || e.metaKey ? null : dayAfterKey(e.key, chosen, firstWeekday(navigator.language));
@@ -180,7 +176,7 @@ function Panel() {
     >
       <div className="calendar-head">
         <MonthBar shown={shown} onShow={setShown} onToday={() => choose(new Date())} />
-        <button className="clickable-icon" aria-label="Close calendar" onClick={close}>
+        <button className="clickable-icon" aria-label="Close calendar" onClick={closeCalendar}>
           <X size={18} />
         </button>
       </div>
@@ -254,7 +250,7 @@ function Panel() {
   return createPortal(
     sheet ? (
       <>
-        <div className="popup-backdrop" onClick={close} />
+        <div className="popup-backdrop" onClick={closeCalendar} />
         {panel}
       </>
     ) : (

@@ -30,6 +30,8 @@ interface WikiToken extends Tokens.Generic {
   target: string;
 }
 
+const EMPTY_TASK = /^\s*(?:[-*+]|\d+[.)])[ \t]+\[([ xX])\][ \t]*(?:\n|$)/;
+
 /**
  * Renders a note for reading view, with Obsidian's markdown flavour:
  * [[wikilinks]], ![[embeds]], #tags, ==highlights== and > [!callouts].
@@ -137,6 +139,15 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
         return dest ? `<img src="${escape(fileUrl(vault, dest.path))}" alt="${escape(text)}">` : "";
       },
       listitem(item) {
+        // A box without a text is a task here and in the editor. Marked leaves it as "[ ]", and then the wrong box would be ticked.
+        const empty = item.task ? null : EMPTY_TASK.exec(item.raw);
+        const [first, ...others] = item.tokens;
+        if (empty && (first?.type === "text" || first?.type === "paragraph")) {
+          const checked = empty[1] !== " ";
+          const text = (first as Tokens.Text).text.replace(/^\[[ xX]\]\s*/, "");
+          const rest = [{ ...first, text, raw: text, tokens: marked.Lexer.lexInline(text) }, ...others];
+          return `<li class="task-list-item${checked ? " is-checked" : ""}" data-task="${checked ? "x" : " "}">${this.parser.renderer.checkbox({ type: "checkbox", raw: "", checked })}${this.parser.parse(rest as Tokens.Generic[])}</li>\n`;
+        }
         const body = this.parser.parse(item.tokens);
         if (!item.task) return `<li>${body}</li>\n`;
         return `<li class="task-list-item${item.checked ? " is-checked" : ""}" data-task="${item.checked ? "x" : " "}">${body}</li>\n`;

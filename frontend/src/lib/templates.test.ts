@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dailyTemplate, ensureDailyNote, fillTemplate, noteFromTemplate, onDay, setDailyTemplate, STARTERS, templateSettings, templatesIn } from "./templates";
+import { DATES, dailyTemplate, ensureDailyNote, fillTemplate, noteFromTemplate, onDay, setDailyTemplate, STARTERS, templateSettings, templatesIn } from "./templates";
 
 const settings = templateSettings("{}");
 const day = new Date(2026, 11, 30);
@@ -78,5 +78,12 @@ describe("the template for daily notes", () => {
     delete notes["Secret/Day.md"];
     await ensureDailyNote(vaultOf(notes), day);
     expect(notes["2026-12-30.md"]).toBe("");
+  });
+});
+
+describe("the dates in the menu", () => {
+  it("are all filled in", () => {
+    const filled = DATES.map((d) => fill(d.code));
+    expect(filled).toEqual(["2026-12-30", "Wednesday, 30 December 2026", "Wednesday", "December 2026", "Week 53", "2026-12-29", "2026-12-31", "2027-01-06"]);
   });
 });

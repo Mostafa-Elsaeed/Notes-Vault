@@ -14,6 +14,7 @@ import { editorViews, type ExtensionSource } from "@/lib/plugins/editors";
 import { codeFence } from "./codeFence";
 import { codeDetection } from "./codeFormat";
 import { livePreview } from "./livePreview";
+import { placeholders } from "./placeholders";
 
 export interface EditorHandle {
   view: EditorView | null;
@@ -160,6 +161,7 @@ export function MarkdownEditor(props: Props) {
         codeFence,
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
         placeholder("Start writing…"),
+        placeholders,
         previewMode.current.of(latest.current.livePreview ? livePreviewExtension() : []),
         pluginMode.current.of(latest.current.pluginExtensions ? pluginExtensionsSafe(latest.current.pluginExtensions) : []),
         EditorView.updateListener.of((update) => {
