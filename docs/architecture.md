@@ -46,6 +46,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Tables while writing (`tables`) | | `lib/tables`, `editor/tables`, `renderInline` in `lib/markdown` | Live preview, NoteView |
 | Tasks (`tasks`) | | `lib/tasks/`, `ws/TasksView`, `ws/TaskBoard`, `ws/TaskCalendar`, `ws/TaskAdd`, `ws/TaskSide`, `ws/TaskDetail`, `ws/TaskList`, `ws/TaskCard`, `ws/TaskSettings` (keeps the files of the lists right), `editor/taskHead`, `ws/TaskDialogs`, `lib/viewTab` | Boxes in notes, `lib/vault/edit` |
 | Reminders (`reminders`) | `Reminders/` | `lib/tasks/reminders`, `lib/push`, `lib/opened`, `ws/Reminders`, `public/sw.js` | Tasks; `android/` sets its own alarms |
+| Icons of folders (`folderIcons`) | | `lib/folderIcons`, `components/ui/icons`, `components/ui/IconPicker`, `ws/FolderIcon` | `VaultStore.rename` takes them along; lists of tasks show them |
 | Locked folders (`lockedFolders`) | `Vaults/LockedFolder` (recognises, refuses) | `lib/vault/crypto`, `ws/FolderLock` | Every feature that reads content |
 | Whiteboards (`whiteboards`) | `Vaults/Whiteboard` (text for search) | `lib/board/`, `ws/Board`, `ws/BoardView`, `ws/InkTools` | Excalidraw |
 | PDFs, ink (`pdfInk`), export (`pdfExport`) | | `lib/pdf/`, `ws/PdfView`, `ws/PdfInk` | PDF.js, board pen code |

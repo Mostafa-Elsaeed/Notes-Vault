@@ -11,6 +11,7 @@ export const FEATURE_GROUPS = [
       { id: "calendar", name: "Calendar", description: "A small calendar with the daily notes, the dates in notes and the tasks of each day, opened with a button at the side." },
       { id: "tasks", name: "Tasks", description: "A page with the tasks of all notes, as a list, a board or a calendar, and a quick way to add one. When off, tasks are still boxes in the notes." },
       { id: "reminders", name: "Reminders", description: "Notifications at the time of a task, on the devices that want them. Browsers get them through the service of their maker (Google, Mozilla, Apple), encrypted; the Android app fetches them itself." },
+      { id: "folderIcons", name: "Icons of folders", description: "Every folder in the list of files can have an icon. When off, they are hidden there; the chosen ones are kept." },
       { id: "templates", name: "Templates", description: "Notes that new notes start with, also for daily notes and from the calendar. When off, they are notes like all others." },
       { id: "tables", name: "Tables while writing", description: "Tables in the editor are real tables: write in the cells, and add or move rows and columns. When off, they are text there; the reading view shows them always." },
       { id: "history", name: "Version history", description: "Look at old versions of a note and restore them. Versions are kept even when this is off." },

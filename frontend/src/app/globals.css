@@ -5018,28 +5018,28 @@ button.task-chip,
   background: var(--task-colour, var(--text-faint));
   border-radius: 50%;
 }
-.task-dot.is-purple {
+:is(.task-dot, .task-icon).is-purple {
   --task-colour: var(--color-purple);
 }
-.task-dot.is-blue {
+:is(.task-dot, .task-icon).is-blue {
   --task-colour: var(--color-blue);
 }
-.task-dot.is-green {
+:is(.task-dot, .task-icon).is-green {
   --task-colour: var(--color-green);
 }
-.task-dot.is-yellow {
+:is(.task-dot, .task-icon).is-yellow {
   --task-colour: var(--color-yellow);
 }
-.task-dot.is-orange {
+:is(.task-dot, .task-icon).is-orange {
   --task-colour: var(--color-orange);
 }
-.task-dot.is-red {
+:is(.task-dot, .task-icon).is-red {
   --task-colour: var(--color-red);
 }
-.task-dot.is-pink {
+:is(.task-dot, .task-icon).is-pink {
   --task-colour: var(--color-pink);
 }
-.task-dot.is-cyan {
+:is(.task-dot, .task-icon).is-cyan {
   --task-colour: var(--color-cyan);
 }
 .task-place.is-today > svg {
@@ -5094,13 +5094,106 @@ button.task-chip,
 .task-list-edit p {
   color: var(--text-error);
 }
-.task-list-icons {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(28px, 1fr));
-  gap: 2px;
+.task-list-edit .task-colours {
+  display: flex;
+  justify-content: space-between;
   margin-top: 4px;
   padding-top: 4px;
   border-top: 1px solid var(--background-modifier-border);
+}
+.task-list-edit .task-colours button {
+  width: 22px;
+}
+.icon-picker label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 4px 0;
+}
+.icon-picker label svg {
+  position: absolute;
+  inset-inline-start: 8px;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+.icon-picker label input {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px 0 28px;
+  font-size: var(--font-ui-small);
+  background: var(--background-modifier-form-field);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+}
+.icon-picker-all {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(28px, 1fr));
+  gap: 2px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+.icon-picker-all button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 28px;
+  padding: 0;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  box-shadow: none;
+}
+.icon-picker-all button:is(:hover, [aria-pressed="true"]) {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+.icon-picker-all button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+.icon-picker p {
+  margin: 4px 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.workspace.is-phone .icon-picker label input {
+  height: 38px;
+  font-size: 16px;
+}
+.workspace.is-phone .icon-picker-all {
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+}
+.workspace.is-phone .icon-picker-all button {
+  height: 38px;
+}
+.folder-icon-picker {
+  margin: 2px 4px 6px;
+  padding: 2px 6px 4px;
+  background: var(--background-primary);
+  border: 1px solid var(--interactive-accent);
+  border-radius: var(--radius-m);
+}
+.folder-icon-picker footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+.folder-icon-picker footer button:first-child:not(:last-child) {
+  height: 28px;
+  margin-inline-end: auto;
+  font-size: var(--font-ui-smaller);
+}
+.nav-folder-icon {
+  display: flex;
+  flex: none;
+  margin-inline-end: 6px;
+  color: var(--text-accent);
+}
+.task-icon {
+  display: flex;
+  flex: none;
+  color: var(--task-colour);
 }
 .tasks-where .task-list-edit {
   flex: 1 0 100%;
@@ -5112,9 +5205,6 @@ button.task-chip,
 .workspace.is-phone .task-list-edit input {
   height: 38px;
   font-size: 16px;
-}
-.workspace.is-phone .task-list-icons {
-  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
 }
 .task-place-line {
   position: relative;

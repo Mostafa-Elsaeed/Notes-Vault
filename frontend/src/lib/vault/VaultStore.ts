@@ -15,6 +15,7 @@ import {
 import { Events } from "./events";
 import { parseLinktext, parseMetadata, type CachedMetadata } from "./metadata";
 import type { SaveQueue } from "./SaveQueue";
+import { moveIcons } from "@/lib/folderIcons";
 import { inkedPdf, inkPath, isInk } from "@/lib/pdf/files";
 import { basename, extension, isHidden, isMarkdown, isSameOrInside, join, key, parentOf, stem } from "./paths";
 
@@ -616,7 +617,9 @@ export class VaultStore extends Events {
     const follows = ink !== null && inkedPdf(target) !== null && !this.exists(target);
     if (follows) await this.renameOne(ink, target);
     try {
-      return await this.renameOne(from, to);
+      const stat = await this.renameOne(from, to);
+      if (stat.kind === "folder") await moveIcons(this, from, stat.path).catch(() => {});
+      return stat;
     } catch (error) {
       if (follows) await this.renameOne(target, ink).catch(() => {});
       throw error;

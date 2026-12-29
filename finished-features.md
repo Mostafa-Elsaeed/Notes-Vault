@@ -55,6 +55,8 @@ What is still to come is in [future-features.md](future-features.md).
   change the size, 0 makes all the same, B hides the sidebars. Alt + 1 to 9 are workspaces with their own tabs and tiles; with Shift the tile goes along.
   Alt + / lists the keys, and everything is in the command palette. The lines between tiles can be dragged. With one tile, Alt + ←/→ still go back and
   forward. Saved per device and vault.
+- **Icons for folders:** "Icon…" in the menu of a folder opens 140 icons below it, which can be searched. An icon goes along when the folder is renamed or moved, and is the same on
+  all devices (`.obsidian/quanta-icons.json`). A list of tasks and its folder have the same icon.
 - Dark and light themes and an accent colour.
 - File explorer: drag and drop, context menus, rename and move folders with everything inside them.
 - **Menus and select boxes** have one design in both themes. On a phone they open as a sheet at the bottom. With the keyboard: ↑ ↓, Home, End, Enter,
@@ -142,8 +144,8 @@ What is still to come is in [future-features.md](future-features.md).
   page they are in a field above the list. Each list has a colour, which can be chosen. A new task gets the day, the list or the tag of the place it is written at. The page can also be filtered by words.
 - **A task opens beside the list** when there is room, and in a window otherwise. Beside the list there is no button to save: changes are written by themselves. Subtasks can be
   added and ticked there; they are boxes in the note.
-- A list whose name starts with an emoji has it as its icon: `🏠 Home`. The + above the lists adds one right there: its name and its icon, a colour
-  or an emoji, are written in its own line, without a window. The pencil of a list, or a double click, changes them later, and its notes move along.
+- A list whose name starts with an emoji has it as its icon: `🏠 Home`. The + above the lists adds one right there: its name, its colour
+  and its icon are chosen in its own line, without a window. The pencil of a list, or a double click, changes them later, and its notes move along.
 - A task that was begun is `- [/] text`, as in many themes and plugins of Obsidian. It has a half full box on the page, in the editor and in the reading view.
 - Tasks stay plain text, in the format of Obsidian's Tasks plugin: `- [ ] Call Omar #work ⏰ 17:00 ⏫ 📅 2026-12-29`. Its other marks are kept. The time is an
   addition of Quanta. A task ticked on the page gets the day it was done (`✅`).
