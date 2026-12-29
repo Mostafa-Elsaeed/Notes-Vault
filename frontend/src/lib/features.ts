@@ -14,6 +14,7 @@ export const FEATURE_GROUPS = [
       { id: "folderIcons", name: "Icons of folders", description: "Every folder in the list of files can have an icon. When off, they are hidden there; the chosen ones are kept." },
       { id: "templates", name: "Templates", description: "Notes that new notes start with, also for daily notes and from the calendar. When off, they are notes like all others." },
       { id: "tables", name: "Tables while writing", description: "Tables in the editor are real tables: write in the cells, and add or move rows and columns. When off, they are text there; the reading view shows them always." },
+      { id: "export", name: "Download as a zip", description: "Everyone can download their vaults, with all notes, folders and attachments, as one zip file." },
       { id: "history", name: "Version history", description: "Look at old versions of a note and restore them. Versions are kept even when this is off." },
       { id: "split", name: "Split view", description: "Two tabs next to each other. Tiles can do that too: when both are off, \"beside\" opens a normal tab." },
       { id: "tiling", name: "Tiles and workspaces", description: "Many notes on the screen at once, arranged with the keyboard (Alt). When off, all tabs are in one row again." },
