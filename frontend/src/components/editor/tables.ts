@@ -1,0 +1,504 @@
+// Tables in the editor. Each is shown as a real table, whose cells are written in directly; the note keeps the Markdown.
+// With the cursor inside its text, such as after a search, the text itself is shown.
+
+import { redo, undo } from "@codemirror/commands";
+import { EditorState, type Extension, Prec, type Range, StateField, Transaction } from "@codemirror/state";
+import { Decoration, type DecorationSet, EditorView, keymap, WidgetType } from "@codemirror/view";
+import * as tables from "@/lib/tables";
+import type { Table } from "@/lib/tables";
+
+export interface TableMenuItem {
+  title?: string;
+  separator?: boolean;
+  danger?: boolean;
+  onClick?: () => void;
+}
+
+export interface TableOptions {
+  /** The text of a cell as HTML that is safe to show. */
+  render: (markdown: string) => string;
+  openLink: (linktext: string, newLeaf: boolean) => void;
+  showMenu: (at: { clientX: number; clientY: number }, items: TableMenuItem[], title: string) => void;
+}
+
+interface Place {
+  from: number;
+  to: number;
+}
+interface Found {
+  places: Place[];
+  shown: DecorationSet;
+}
+
+/** A cell: its row and column, and whether the cursor goes to its start. */
+interface Target {
+  row: number;
+  column: number;
+  atStart?: boolean;
+}
+
+const cellIn = (dom: Element, { row, column }: Target) => dom.querySelector<HTMLElement>(`[data-cell="${row},${column}"]`);
+const readCell = (cell: HTMLElement) => cell.innerText.replace(/\n$/, "");
+
+function putCursor(cell: HTMLElement, atStart = false) {
+  cell.focus();
+  const range = document.createRange();
+  range.selectNodeContents(cell);
+  range.collapse(atStart);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  cell.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+class TableWidget extends WidgetType {
+  readonly table: Table;
+  constructor(
+    readonly source: string,
+    readonly options: TableOptions,
+  ) {
+    super();
+    this.table = tables.parseTable(source);
+  }
+  eq(other: TableWidget) {
+    return other.source === this.source;
+  }
+  get estimatedHeight() {
+    return this.table.rows.length * 36 + 40;
+  }
+  /** Events in it are its own, and not the editor's. */
+  ignoreEvent() {
+    return true;
+  }
+
+  toDOM(view: EditorView) {
+    const dom = document.createElement("div");
+    dom.className = "cm-table";
+    this.fill(dom, view);
+    listen(dom, view, this.options);
+    return dom;
+  }
+
+  /** The same table with another text: the cell that is written in must stay. */
+  updateDOM(dom: HTMLElement, view: EditorView) {
+    if (!dom.classList.contains("cm-table")) return false;
+    const { rows, align } = this.table;
+    if (dom.dataset.size !== `${rows.length},${align.length}`) this.fill(dom, view);
+    else rows.forEach((r, row) => r.forEach((text, column) => this.fillCell(cellIn(dom, { row, column })!, text, column)));
+    return true;
+  }
+
+  private fill(dom: HTMLElement, view: EditorView) {
+    const { rows, align } = this.table;
+    dom.dataset.size = `${rows.length},${align.length}`;
+    const table = document.createElement("table");
+    rows.forEach((r, row) => {
+      const line = table.insertRow();
+      r.forEach((text, column) => {
+        const cell = document.createElement(row ? "td" : "th");
+        cell.dataset.cell = `${row},${column}`;
+        cell.dir = "auto";
+        cell.tabIndex = 0;
+        if (!view.state.readOnly) cell.contentEditable = "plaintext-only";
+        cell.setAttribute("aria-label", `${row ? `Row ${row}` : "Head"}, column ${column + 1}`);
+        this.fillCell(cell, text, column);
+        line.append(cell);
+      });
+    });
+    const scroll = document.createElement("div");
+    scroll.className = "cm-table-scroll";
+    scroll.append(table);
+    const button = (name: string, sign: string, action: string) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = sign;
+      b.title = name;
+      b.setAttribute("aria-label", name);
+      b.dataset.action = action;
+      return b;
+    };
+    dom.replaceChildren(scroll, ...(view.state.readOnly ? [] : [button("Table options", "⋮", "menu"), button("Add a column", "+", "column"), button("Add a row", "+", "row")]));
+  }
+
+  private fillCell(cell: HTMLElement, text: string, column: number) {
+    cell.style.textAlign = this.table.align[column] ?? "";
+    if (cell === document.activeElement) {
+      if (readCell(cell).trim() !== text) {
+        cell.textContent = text;
+        putCursor(cell);
+      }
+    } else if (cell.dataset.text !== text || cell.dataset.raw) {
+      cell.innerHTML = this.options.render(text);
+      delete cell.dataset.raw;
+    }
+    cell.dataset.text = text;
+  }
+}
+
+function find(state: EditorState, options: TableOptions): Found {
+  const { doc, selection } = state;
+  const places: Place[] = [];
+  const shown: Range<Decoration>[] = [];
+  for (const lines of tables.findTables(doc.iterLines())) {
+    const from = doc.line(lines.from + 1).from;
+    const to = doc.line(lines.to).to;
+    places.push({ from, to });
+    const inside = (at: number) => at > from && at < to;
+    if (selection.ranges.some((r) => inside(r.from) || inside(r.to))) continue;
+    shown.push(Decoration.replace({ widget: new TableWidget(doc.sliceString(from, to), options), block: true }).range(from, to));
+  }
+  return { places, shown: Decoration.set(shown) };
+}
+
+/** Set when the extension is on, for the commands below. */
+const fields = new WeakMap<EditorView, StateField<Found>>();
+const foundIn = (view: EditorView) => fields.get(view) && view.state.field(fields.get(view)!, false);
+
+const placeOf = (view: EditorView, dom: HTMLElement) => {
+  const at = view.posAtDOM(dom);
+  return foundIn(view)?.places.find((p) => p.from <= at && at <= p.to);
+};
+const domOf = (view: EditorView, place: Place) => [...view.contentDOM.querySelectorAll<HTMLElement>(".cm-table")].find((d) => placeOf(view, d)?.from === place.from);
+
+function goTo(view: EditorView, place: Place, target: Target) {
+  const dom = domOf(view, place);
+  const cell = dom && cellIn(dom, target);
+  if (cell) putCursor(cell, target.atStart);
+  return !!cell;
+}
+
+/** Writes the table anew, and goes to a cell of it. */
+function rewrite(view: EditorView, place: Place, table: Table | null, target?: Target) {
+  const { doc } = view.state;
+  if (table) {
+    view.dispatch({ changes: { from: place.from, to: place.to, insert: tables.writeTable(table) }, userEvent: "input.table" });
+    if (target) goTo(view, place, target);
+    return;
+  }
+  // The line it was on goes, too.
+  const to = Math.min(doc.length, place.to + 1);
+  view.dispatch({ changes: { from: place.from, to }, selection: { anchor: place.from }, userEvent: "delete.table" });
+  view.focus();
+}
+
+/** Puts the cursor of the note above or below a table. There is always a line for it. */
+function leave(view: EditorView, place: Place, below: boolean) {
+  const { doc } = view.state;
+  const line = below ? doc.lineAt(place.to) : doc.lineAt(place.from);
+  if (below && line.number === doc.lines) view.dispatch({ changes: { from: place.to, insert: "\n" }, selection: { anchor: place.to + 1 }, userEvent: "input" });
+  else if (!below && line.number === 1) view.dispatch({ changes: { from: 0, insert: "\n" }, selection: { anchor: 0 }, userEvent: "input" });
+  else view.dispatch({ selection: { anchor: below ? line.to + 1 : line.from - 1 }, scrollIntoView: true });
+  view.focus();
+}
+
+function menuItems(view: EditorView, place: Place, table: Table, { row, column }: Target): TableMenuItem[] {
+  const { rows, align } = table;
+  const to = (next: Table, target: Target) => () => rewrite(view, place, next, target);
+  const alignment = (["left", "center", "right"] as const).filter((a) => (align[column] ?? "left") !== a);
+  return [
+    ...(row ? [{ title: "Add row above", onClick: to(tables.addRow(table, row), { row, column }) }] : []),
+    { title: "Add row below", onClick: to(tables.addRow(table, row + 1), { row: row + 1, column }) },
+    { title: "Add column before", onClick: to(tables.addColumn(table, column), { row, column }) },
+    { title: "Add column after", onClick: to(tables.addColumn(table, column + 1), { row, column: column + 1 }) },
+    { separator: true },
+    ...(row > 1 ? [{ title: "Move row up", onClick: to(tables.moveRow(table, row, row - 1), { row: row - 1, column }) }] : []),
+    ...(row && row < rows.length - 1 ? [{ title: "Move row down", onClick: to(tables.moveRow(table, row, row + 1), { row: row + 1, column }) }] : []),
+    ...(column ? [{ title: "Move column back", onClick: to(tables.moveColumn(table, column, column - 1), { row, column: column - 1 }) }] : []),
+    ...(column < align.length - 1 ? [{ title: "Move column on", onClick: to(tables.moveColumn(table, column, column + 1), { row, column: column + 1 }) }] : []),
+    { separator: true },
+    { title: "Sort A to Z", onClick: to(tables.sortBy(table, column, false), { row: 0, column }) },
+    { title: "Sort Z to A", onClick: to(tables.sortBy(table, column, true), { row: 0, column }) },
+    ...alignment.map((a) => ({ title: `Align ${a}`, onClick: to(tables.alignColumn(table, column, a), { row, column }) })),
+    { separator: true },
+    { title: "Edit as text", onClick: () => (view.dispatch({ selection: { anchor: place.from + 1 } }), view.focus()) },
+    ...(row ? [{ title: "Delete row", danger: true, onClick: to(tables.removeRow(table, row), { row: Math.min(row, rows.length - 2), column }) }] : []),
+    ...(align.length > 1 ? [{ title: "Delete column", danger: true, onClick: to(tables.removeColumn(table, column), { row, column: Math.max(0, column - 1) }) }] : []),
+    { title: "Delete table", danger: true, onClick: () => rewrite(view, place, null) },
+  ];
+}
+
+/** Whether the cursor is on the first or last line of a cell, which can have several. */
+function atEdge(cell: HTMLElement, down: boolean) {
+  const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null;
+  const at = range?.getClientRects()[0];
+  if (!at) return true;
+  const all = document.createRange();
+  all.selectNodeContents(cell);
+  const box = all.getBoundingClientRect();
+  return down ? box.bottom - at.bottom < at.height / 2 : at.top - box.top < at.height / 2;
+}
+
+function textBeside(cell: HTMLElement, after: boolean) {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount || !selection.isCollapsed) return "x";
+  const range = selection.getRangeAt(0).cloneRange();
+  if (after) range.setEnd(cell, cell.childNodes.length);
+  else range.setStart(cell, 0);
+  return range.toString();
+}
+
+function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
+  const cellOf = (e: Event) => (e.target as Element).closest?.<HTMLElement>("[data-cell]") ?? null;
+  const targetOf = (cell: HTMLElement): Target => {
+    const [row, column] = cell.dataset.cell!.split(",").map(Number);
+    return { row, column };
+  };
+  /** The one that was used last: buttons take the focus away. */
+  let last: Target = { row: 0, column: 0 };
+  const now = () => {
+    const place = placeOf(view, dom);
+    return place && { place, table: tables.parseTable(view.state.sliceDoc(place.from, place.to)) };
+  };
+  const openMenu = (at: { clientX: number; clientY: number }, target: Target) => {
+    const here = now();
+    if (here && !view.state.readOnly) options.showMenu(at, menuItems(view, here.place, here.table, target), "Table");
+  };
+
+  /** The Markdown of a cell, to write in it. False when it looks like that already, and the cursor can stay. */
+  const showText = (cell: HTMLElement) => {
+    const text = cell.dataset.text ?? "";
+    cell.dataset.raw = "yes";
+    if (readCell(cell) === text && !cell.querySelector("*")) return false;
+    cell.textContent = text;
+    return true;
+  };
+
+  dom.addEventListener("focusin", (e) => {
+    const cell = cellOf(e);
+    if (!cell) return;
+    last = targetOf(cell);
+    if (showText(cell)) putCursor(cell);
+  });
+  dom.addEventListener("focusout", (e) => {
+    const cell = cellOf(e);
+    if (!cell?.isConnected) return;
+    delete cell.dataset.raw;
+    cell.innerHTML = options.render(cell.dataset.text ?? "");
+    view.requestMeasure();
+  });
+  dom.addEventListener("input", (e) => {
+    const cell = cellOf(e);
+    const here = now();
+    if (!cell || !here || (e as InputEvent).isComposing) return;
+    save(cell, here.place);
+  });
+  dom.addEventListener("compositionend", (e) => {
+    const cell = cellOf(e);
+    const here = now();
+    if (cell && here) save(cell, here.place);
+  });
+  function save(cell: HTMLElement, { from, to }: Place) {
+    const { row, column } = targetOf(cell);
+    const before = view.state.sliceDoc(from, to);
+    const after = tables.setCell(before, row, column, readCell(cell));
+    cell.dataset.text = readCell(cell).trim();
+    if (before === after) return;
+    let start = 0;
+    while (before[start] === after[start] && start < Math.min(before.length, after.length)) start++;
+    let end = 0;
+    while (end < Math.min(before.length, after.length) - start && before.at(-1 - end) === after.at(-1 - end)) end++;
+    view.dispatch({ changes: { from: from + start, to: to - end, insert: after.slice(start, after.length - end) }, userEvent: "input.type" });
+  }
+  // The note has its own history, in which the cells are too.
+  dom.addEventListener("beforeinput", (e) => {
+    if (e.inputType !== "historyUndo" && e.inputType !== "historyRedo") return;
+    e.preventDefault();
+    (e.inputType === "historyUndo" ? undo : redo)(view);
+  });
+
+  dom.addEventListener("keydown", (e) => {
+    const cell = cellOf(e);
+    if (!cell || e.isComposing) return;
+    const here = now();
+    if (!here) return;
+    const { place, table } = here;
+    const { row, column } = targetOf(cell);
+    const [rows, columns] = [table.rows.length, table.align.length];
+    const done = () => (e.preventDefault(), e.stopPropagation());
+    const go = (target: Target) => (done(), goTo(view, place, target));
+
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      const key = e.key.toLowerCase();
+      if (key === "z" || key === "y") {
+        done();
+        (key === "y" || e.shiftKey ? redo : undo)(view);
+      }
+      // For the browser, these are about the whole note.
+      if ((key === "home" || key === "end") && !e.shiftKey) {
+        done();
+        putCursor(cell, key === "home");
+      }
+      if (key === "a") {
+        done();
+        window.getSelection()?.selectAllChildren(cell);
+      }
+      return;
+    }
+    if (e.altKey) return;
+    if (e.key === "Tab") {
+      const next = row * columns + column + (e.shiftKey ? -1 : 1);
+      if (next < 0) return done(), leave(view, place, false);
+      if (next >= rows * columns) return done(), rewrite(view, place, tables.addRow(table, rows), { row: rows, column: 0 });
+      return go({ row: Math.floor(next / columns), column: next % columns });
+    }
+    if (e.key === "Enter" && !e.shiftKey) {
+      if (row < rows - 1) return go({ row: row + 1, column });
+      done();
+      // Enter in an empty last row ends the table, as it ends a list.
+      if (row && table.rows[row].every((c) => !c)) {
+        rewrite(view, place, tables.removeRow(table, row));
+        const after = placeOf(view, dom);
+        return after && leave(view, after, true);
+      }
+      return rewrite(view, place, tables.addRow(table, rows), { row: rows, column });
+    }
+    if (e.key === "Escape") return done(), leave(view, place, true);
+    if (e.shiftKey) return;
+    if (e.key === "ArrowDown" && atEdge(cell, true)) return row < rows - 1 ? go({ row: row + 1, column }) : (done(), leave(view, place, true));
+    if (e.key === "ArrowUp" && atEdge(cell, false)) return row ? go({ row: row - 1, column }) : (done(), leave(view, place, false));
+    const back = getComputedStyle(cell).direction === "rtl" ? "ArrowRight" : "ArrowLeft";
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const by = e.key === back ? -1 : 1;
+    const next = row * columns + column + by;
+    if (textBeside(cell, by > 0) || next < 0 || next >= rows * columns) return;
+    go({ row: Math.floor(next / columns), column: next % columns, atStart: by > 0 });
+  });
+
+  dom.addEventListener("mousedown", (e) => {
+    const target = e.target as Element;
+    // The cell keeps the focus, and with it the keyboard on the screen.
+    if (target.closest("button")) return e.preventDefault();
+    const link = target.closest<HTMLElement>("a");
+    const cell = cellOf(e);
+    // The browser would look for the place of the cursor in the text that was there before.
+    if (!link && cell && e.button === 0 && cell !== document.activeElement && !view.state.readOnly && showText(cell)) {
+      e.preventDefault();
+      putCursor(cell);
+      const at = document.caretPositionFromPoint?.(e.clientX, e.clientY);
+      if (at && cell.contains(at.offsetNode)) window.getSelection()?.collapse(at.offsetNode, at.offset);
+    }
+    if (!link || e.button !== 0) return;
+    e.preventDefault();
+    if (link.dataset.href) options.openLink(link.dataset.href, e.ctrlKey || e.metaKey);
+    else if (/^https?:/.test(link.getAttribute("href") ?? "")) window.open(link.getAttribute("href")!, "_blank", "noopener,noreferrer");
+  });
+  dom.addEventListener("click", (e) => {
+    const target = e.target as Element;
+    if (target.closest("a")) e.preventDefault();
+    const action = target.closest<HTMLElement>("button")?.dataset.action;
+    const here = now();
+    if (!action || !here) return;
+    const [rows, columns] = [here.table.rows.length, here.table.align.length];
+    if (action === "row") return rewrite(view, here.place, tables.addRow(here.table, rows), { row: rows, column: 0 });
+    if (action === "column") return rewrite(view, here.place, tables.addColumn(here.table, columns), { row: 0, column: columns });
+    const box = target.closest("button")!.getBoundingClientRect();
+    openMenu({ clientX: box.left, clientY: box.bottom + 4 }, { row: Math.min(last.row, rows - 1), column: Math.min(last.column, columns - 1) });
+  });
+  dom.addEventListener("contextmenu", (e) => {
+    const cell = cellOf(e);
+    // With text selected, the browser's own menu has "Copy".
+    if (!cell || view.state.readOnly || !window.getSelection()?.isCollapsed) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openMenu(e, targetOf(cell));
+  });
+}
+
+/** Arrow keys and deleting go into a table that is in the way, instead of over it or through it. */
+function enter(forward: boolean, by: "line" | "char" | "delete") {
+  return (view: EditorView) => {
+    const { selection, doc } = view.state;
+    const { main } = selection;
+    if (!main.empty || selection.ranges.length > 1) return false;
+    const line = doc.lineAt(main.head);
+    const place = foundIn(view)?.places.find((p) => (forward ? p.from === line.to + 1 : p.to === line.from - 1));
+    if (!place) return false;
+    if (by === "line") {
+      const next = view.moveVertically(main, forward);
+      // The line can be so long that it goes on below.
+      if (next.head !== main.head && next.head >= line.from && next.head <= line.to) return false;
+    } else if (main.head !== (forward ? line.to : line.from)) return false;
+    if (by === "delete" && !line.length) {
+      view.dispatch({ changes: forward ? { from: line.from, to: line.to + 1 } : { from: line.from - 1, to: line.to }, userEvent: "delete" });
+    }
+    const now = foundIn(view)?.places.find((p) => (forward ? p.from >= Math.min(place.from, main.head) : p.from === place.from));
+    if (!now) return false;
+    const rows = tables.parseTable(view.state.sliceDoc(now.from, now.to)).rows;
+    return goTo(view, now, forward ? { row: 0, column: 0, atStart: true } : { row: rows.length - 1, column: by === "line" ? 0 : rows[0].length - 1 });
+  };
+}
+
+/** What is written directly below a table would be a row of it, so it gets an empty line above. */
+const keepApart = (field: StateField<Found>) =>
+  EditorState.transactionFilter.of((tr) => {
+    if (!tr.docChanged || !tr.isUserEvent("input")) return tr;
+    const { doc } = tr.startState;
+    const typed: { at: number; text: string }[] = [];
+    let others = 0;
+    tr.changes.iterChanges((from, to, _start, _end, text) => {
+      const line = doc.lineAt(from);
+      const isBelow = tr.startState.field(field).places.some((p) => p.to === line.from - 1);
+      if (from === to && !line.length && text.line(1).text.trim() && isBelow) typed.push({ at: from, text: text.toString() });
+      else others++;
+    });
+    if (typed.length !== 1 || others) return tr;
+    const [{ at, text }] = typed;
+    const { anchor, head } = tr.newSelection.main;
+    const userEvent = tr.annotation(Transaction.userEvent);
+    return { changes: { from: at, insert: `\n${text}` }, selection: { anchor: anchor + 1, head: head + 1 }, effects: tr.effects, scrollIntoView: tr.scrollIntoView, userEvent };
+  });
+
+export function tableEditing(options: TableOptions): Extension {
+  const field = StateField.define<Found>({
+    create: (state) => find(state, options),
+    update: (value, tr) => (tr.docChanged || tr.selection ? find(tr.state, options) : value),
+    provide: (f) => [EditorView.decorations.from(f, (v) => v.shown), EditorView.atomicRanges.of((view) => view.state.field(f, false)?.shown ?? Decoration.none)],
+  });
+  return [
+    field,
+    keepApart(field),
+    EditorView.updateListener.of(({ view }) => void fields.set(view, field)),
+    Prec.high(
+      keymap.of([
+        { key: "ArrowDown", run: enter(true, "line") },
+        { key: "ArrowUp", run: enter(false, "line") },
+        { key: "ArrowRight", run: enter(true, "char") },
+        { key: "ArrowLeft", run: enter(false, "char") },
+        { key: "Delete", run: enter(true, "delete") },
+        { key: "Backspace", run: enter(false, "delete") },
+      ]),
+    ),
+    EditorView.domEventHandlers({
+      paste(event, view) {
+        const table = view.state.readOnly ? null : tables.tableFromTabs(event.clipboardData?.getData("text/plain") ?? "");
+        if (!table) return false;
+        event.preventDefault();
+        putTable(view, table);
+        return true;
+      },
+    }),
+  ];
+}
+
+/** Puts a table at the cursor, with an empty line around it, and returns where it is. */
+function putTable(view: EditorView, table: Table) {
+  const { doc, selection } = view.state;
+  const { from, to } = selection.main;
+  const line = doc.lineAt(to);
+  const [before, after] = [doc.sliceString(doc.lineAt(from).from, from), doc.sliceString(to, line.to)];
+  const above = doc.lineAt(from).number > 1 && doc.line(doc.lineAt(from).number - 1).text.trim();
+  const below = line.number < doc.lines && doc.line(line.number + 1).text.trim();
+  const start = before.trim() ? "\n\n" : above ? "\n" : "";
+  const end = after.trim() ? "\n\n" : below ? "\n" : "";
+  const text = tables.writeTable(table);
+  const at = from + start.length;
+  view.dispatch({ changes: { from, to, insert: start + text + end }, selection: { anchor: at + text.length }, scrollIntoView: true, userEvent: "input.table" });
+  return at;
+}
+
+export function insertTable(view: EditorView) {
+  if (view.state.readOnly) return;
+  const at = putTable(view, tables.emptyTable(3, 3));
+  const place = foundIn(view)?.places.find((p) => p.from === at);
+  if (!place || !goTo(view, place, { row: 0, column: 0 })) view.focus();
+}

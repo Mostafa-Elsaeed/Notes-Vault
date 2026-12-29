@@ -167,6 +167,13 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
   });
 }
 
+/** One line of a note, or some, without a paragraph around it: a cell of a table. */
+export function renderInline(source: string, sourcePath: string, vault: RenderVault): string {
+  // Only what is in a line: a cell that begins with "#" or "-" is not a heading or a list.
+  const text = source.split("\n").map((line) => line.replace(/^(\s*)([#>+-]|\d+(?=[.)]))/, (_, space: string, sign: string) => `${space}${/\d/.test(sign) ? `${sign}\\` : `\\${sign}`}`));
+  return renderMarkdown(text.join("<br>"), sourcePath, vault).trim().replace(/^<p>([\s\S]*)<\/p>$/, "$1");
+}
+
 /**
  * Renders an AI's answer. Nothing in it may load by itself: a note with hidden instructions could otherwise make the AI
  * write an image address that carries the user's notes to someone else's server.

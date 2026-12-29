@@ -1,16 +1,17 @@
 ﻿"use client";
 
-import { ArrowLeft, ArrowRight, BookOpen, Code, Copy, FilePlus, Globe, History, LayoutTemplate, Lock, MoreHorizontal, Pencil, PencilLine, Search, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Code, Copy, FilePlus, Globe, History, LayoutTemplate, Lock, MoreHorizontal, Pencil, PencilLine, Search, Sparkles, Table2, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { formatAsCode, runInEditor } from "@/components/editor/codeFormat";
 import { type EditorHandle, MarkdownEditor } from "@/components/editor/MarkdownEditor";
+import { insertTable } from "@/components/editor/tables";
 import { Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { api } from "@/lib/api";
 import { tasksOf, toggleTask } from "@/lib/tasks/lines";
 import { isPdf } from "@/lib/cite/place";
 import { isBoard } from "@/lib/board/file";
-import { renderMarkdown } from "@/lib/markdown";
+import { renderInline, renderMarkdown } from "@/lib/markdown";
 import { editsBetween, mergeTexts } from "@/lib/merge";
 import { editorViews } from "@/lib/plugins/editors";
 import { Component } from "@/lib/plugins/obsidian";
@@ -304,6 +305,7 @@ function MarkdownLeaf({
   }, [leaf.mode, loaded, path, vault, snapshot, sample]);
 
   const detectCode = useFeature("codeDetection");
+  const tablesOn = useFeature("tables");
   useCodeColors(renderedRef, html, detectCode, pluginVersion);
 
   // Let plugins post-process the rendered note (code block processors, etc.). The rendered block is re-created
@@ -438,6 +440,7 @@ function MarkdownLeaf({
                   }))
                 }
                 detectCode={detectCode}
+                tables={tablesOn ? { render: (text) => renderInline(text, path, vault), showMenu: ws.showMenu } : undefined}
                 toTitle={() => focusTitle(leaf.id)}
                 templates={templatesOn ? templates : []}
                 readTemplate={async (template) => fillTemplate(await vault.refresh(template), title, new Date(), templateFormats)}
@@ -570,6 +573,10 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
       ...(leaf.mode === "source" && isMarkdown(path)
         ? [{ title: "Format as code", icon: <Code size={16} />, onClick: () => runInEditor(leaf.id, formatAsCode, ws.notice) }]
         : []),
+      ...(leaf.mode === "source" && isMarkdown(path) ? on("tables", { title: "Insert table", icon: <Table2 size={16} />, onClick: () => {
+        const view = editorViews.get(leaf.id);
+        if (view) insertTable(view);
+      } }) : []),
       ...on("history", { title: "Version history", icon: <History size={16} />, onClick: () => ws.setNoteTool({ kind: "history", path }) }),
       ...(locked
         ? [{ title: "Lock folder now", icon: <Lock size={16} />, onClick: () => void ws.lockFolder(ws.vault.lockOf(path)!) }]

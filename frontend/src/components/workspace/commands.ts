@@ -9,6 +9,7 @@ import { isBoard } from "@/lib/board/file";
 import { isPdf } from "@/lib/cite/place";
 import { isOn } from "@/lib/features";
 import { editorViews } from "@/lib/plugins/editors";
+import { insertTable } from "@/components/editor/tables";
 import { getSettings, updateSettings } from "@/lib/settings";
 import { currentOrder, saveOrder, swapSides } from "@/lib/tools";
 import { isMarkdown, parentOf, stem } from "@/lib/vault/paths";
@@ -49,13 +50,15 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
   const hasFile = () => ws.vault.getEntry(path())?.kind === "file";
   const editor = () => editorViews.get(ws.activeLeaf.id);
   const canWrite = () => ws.activeLeaf.mode === "source" && isMarkdown(path()) && !!editor();
+  // These change the text at the cursor of the note, which is somewhere else while a cell is written in.
+  const inText = () => canWrite() && !document.activeElement?.closest(".cm-table");
   const write = (id: string, name: string, run: (view: EditorView) => void, keys?: string[]): Command => ({
     id: `editor:${id}`,
     name: `Text: ${name}`,
     keys,
     when: writing,
     whenText: "While writing in a note",
-    available: canWrite,
+    available: inText,
     run: () => {
       const view = editor();
       if (!view) return;
@@ -86,6 +89,16 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     write("quote", "Quote", toggleQuote, ["Alt+'"]),
     ...[1, 2, 3, 4, 5, 6].map((n) => write(`heading-${n}`, `Heading ${n}`, (v) => setHeading(v, n), [`Mod+Alt+${n}`])),
     write("heading-0", "No heading", (v) => setHeading(v, 0), ["Mod+Alt+0"]),
+
+    {
+      id: "editor:table",
+      name: "Text: Insert table",
+      keys: ["Alt+G"],
+      when: writing,
+      whenText: "While writing in a note",
+      available: () => isOn("tables") && inText(),
+      run: () => editor() && insertTable(editor()!),
+    },
 
     { id: "workspace:next-tab", name: "Next tab", keys: ["Alt+]"], repeats: true, run: () => step(1) },
     { id: "workspace:previous-tab", name: "Previous tab", keys: ["Alt+["], repeats: true, run: () => step(-1) },
