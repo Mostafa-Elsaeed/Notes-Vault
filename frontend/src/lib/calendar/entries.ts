@@ -1,6 +1,6 @@
 // What the notes of a vault have on which day: dates in their properties, and tasks with a date.
 
-import { dayOf } from "@/lib/supertags/properties";
+import { dayOf } from "@/lib/properties";
 import { type TaskItem, tasksIn } from "@/lib/tasks/vault";
 import type { CachedMetadata } from "@/lib/vault/metadata";
 import { isSameOrInside, stem } from "@/lib/vault/paths";

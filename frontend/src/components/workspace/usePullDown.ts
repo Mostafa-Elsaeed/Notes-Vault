@@ -7,7 +7,7 @@ const START = 16;
 /** A finger that rests first selects text or picks up a card. */
 const REST_MS = 450;
 /** These have their own use for a finger. */
-const BUSY = ".board, .tag-column-cards > .is-moving, input, select, textarea, .modal-container, .menu";
+const BUSY = ".board, .is-moving, input, select, textarea, .modal-container, .menu";
 
 /** Whether nothing under the finger can scroll up any further. */
 function isAtTop(target: Element) {

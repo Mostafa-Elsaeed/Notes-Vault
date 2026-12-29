@@ -39,7 +39,9 @@ export function TemplatesView() {
   return (
     <div className="tasks-view templates-view">
       <header>
-        <p>New notes can start with a template instead of an empty page.</p>
+        <p>
+          In any note, type <code>#</code> and the name of a template to insert it.
+        </p>
         <button className="mod-cta" onClick={() => void nameAndAddTemplate(ws, settings.folder)}>
           <Plus size={16} /> New template
         </button>

@@ -69,17 +69,10 @@ To update: `docker compose pull && docker compose up -d`.
 
 ![The command palette with its keyboard shortcuts](docs/screenshots/palette.webp)
 
-### Supertags and views
+### Templates
 
-Give a tag like `#book` or `#project` its own **fields**, such as status, rating and due date. All of its notes then open together
-as a table, a board, a calendar or a gallery. Cards can be dragged to another column or day, and every value stays a plain
-property at the top of its note.
-
-| Board | Gallery |
-| --- | --- |
-| ![Books on a board with the columns To read, Reading and Read](docs/screenshots/tags-board.webp) | ![Books as a gallery with their covers](docs/screenshots/tags-gallery.webp) |
-| **Table** | **Calendar** |
-| ![Books in a table where every field can be changed](docs/screenshots/tags-table.webp) | ![Books in a calendar, on the day they were finished](docs/screenshots/tags-calendar.webp) |
+Start notes with a **template** instead of an empty page: a daily note, a meeting, a project, or your own. Type `#` and its name in any
+note to insert it, or choose a day in the calendar. Dates and the name are filled in, and a preview shows the finished note while you write it.
 
 ### Whiteboard
 

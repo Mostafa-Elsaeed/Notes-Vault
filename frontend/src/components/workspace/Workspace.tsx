@@ -54,9 +54,6 @@ import { ShareDialog } from "./Sharing";
 import { TaskDialogs } from "./TaskDialogs";
 import { TemplateDialogs } from "./TemplateDialogs";
 import { usePullDown } from "./usePullDown";
-import { SupertagDialog } from "./SupertagDialog";
-import { useSupertagLoader, useSupertags } from "@/lib/supertags/store";
-import { tagTab } from "@/lib/supertags/tab";
 import { viewTitle } from "@/lib/viewTab";
 import { getAiStatus, refreshAiStatus } from "@/lib/ai";
 import { followHandwriting } from "@/lib/handwriting/reader";
@@ -166,11 +163,6 @@ export function Workspace({
     setNotices((n) => [...n, { id, message }]);
     setTimeout(() => setNotices((n) => n.filter((x) => x.id !== id)), 5000);
   }, []);
-
-  useSupertagLoader(vault, notice);
-  const supertags = useSupertags(vault);
-  /** The tag whose fields are being changed; null for a new one, false for none. */
-  const [supertagOpen, setSupertagOpen] = useState<string | null | false>(false);
 
   useSuggestionLoader(
     vault.id,
@@ -536,8 +528,6 @@ export function Workspace({
       { id: "theme:toggle", name: "Toggle light/dark mode", run: () => import("@/lib/settings").then((s) => s.updateSettings({ theme: s.getSettings().theme === "dark" ? "light" : "dark" })) },
       { id: "outline:open", name: "Outline: Show outline", run: () => showPanel("outline") },
       { id: "backlink:open", name: "Backlinks: Show backlinks", run: () => showPanel("backlinks") },
-      { id: "supertag:new", name: "Supertags: New supertag", run: () => setSupertagOpen(null), available: () => isOn("supertags", features) },
-      ...supertags.map((s) => ({ id: `supertag:open:${s.tag}`, name: `Supertags: Open #${s.tag}`, run: () => api.openTag(s.tag) })),
       { id: "tag-pane:open", name: "Tags view: Show tags", run: () => showPanel("tags") },
       { id: "file-explorer:open", name: "Files: Show file explorer", run: () => showPanel("files") },
       ...tilingCommands({ layout: () => layout, setLayout, blank: newLeaf, openSwitcher: () => setPrompt("switcher"), showHelp: () => setTilingHelp(true) }),
@@ -767,8 +757,6 @@ export function Workspace({
           if (index < 0 || index >= leaf.history.length) return leaf;
           return { ...leaf, index, path: leaf.history[index] };
         }),
-      openTag: (tag, options) => openFile(tagTab(tag), options),
-      editSupertag: setSupertagOpen,
       showSearch: (query) => {
         setSearchQuery(query);
         showPanel("search");
@@ -790,7 +778,7 @@ export function Workspace({
     return api;
     // pluginVersion: plugins added or removed commands.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, jump, settings.tools, settings.chatPlace, voiceOn, supertags, features]);
+  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, jump, settings.tools, settings.chatPlace, voiceOn, features]);
 
   const ws = useMoreCommands(base, withPanel);
   useEffect(() => {
@@ -992,7 +980,6 @@ export function Workspace({
       {clipping && <ClipDialog onClose={() => setClipping(false)} />}
       {reviewing && <SuggestionsDialog onClose={() => setReviewing(false)} />}
       {noteTool?.kind === "share" && <ShareDialog key={noteTool.path} path={noteTool.path} onClose={() => setNoteTool(null)} />}
-      {supertagOpen !== false && <SupertagDialog key={supertagOpen} tag={supertagOpen} onClose={() => setSupertagOpen(false)} />}
       {folderLock && <FolderLockDialog key={`${folderLock.kind} ${folderLock.folder}`} request={folderLock} onClose={() => setFolderLock(null)} />}
       {dialog && <Dialog request={dialog} onDone={() => setDialog(null)} />}
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}

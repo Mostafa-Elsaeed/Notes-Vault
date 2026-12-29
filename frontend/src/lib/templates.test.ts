@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DATES, dailyTemplate, ensureDailyNote, fillTemplate, noteFromTemplate, onDay, setDailyTemplate, STARTERS, templateSettings, templatesIn } from "./templates";
+import { DATES, dailyTemplate, ensureDailyNote, fillTemplate, matchTemplates, noteFromTemplate, onDay, setDailyTemplate, STARTERS, templateSettings, templatesIn } from "./templates";
 
 const settings = templateSettings("{}");
 const day = new Date(2026, 11, 30);
@@ -85,5 +85,17 @@ describe("the dates in the menu", () => {
   it("are all filled in", () => {
     const filled = DATES.map((d) => fill(d.code));
     expect(filled).toEqual(["2026-12-30", "Wednesday, 30 December 2026", "Wednesday", "December 2026", "Week 53", "2026-12-29", "2026-12-31", "2027-01-06"]);
+  });
+});
+
+describe("typing the name of a template", () => {
+  it("finds names and words that start with it, the best first", () => {
+    const all = ["Client meeting", "Daily note", "Meeting", "Work/Sprint"].map((name) => ({ name, path: `Templates/${name}.md` }));
+    const names = (typed: string) => matchTemplates(all, typed).map((t) => t.name);
+    expect(names("meet")).toEqual(["Meeting", "Client meeting"]);
+    expect(names("daily n")).toEqual(["Daily note"]);
+    expect(names("spr")).toEqual(["Work/Sprint"]);
+    expect(names("eet")).toEqual([]);
+    expect(names("")).toHaveLength(4);
   });
 });

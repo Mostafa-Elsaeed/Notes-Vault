@@ -21,7 +21,7 @@ Browser / Android WebView ──> ASP.NET Core :3000 (web app as plain files, AP
 
 - The browser talks to one origin only, so the login cookie can be `SameSite=Strict` and no CORS is needed.
 - **Everything is a file in a vault**: notes, whiteboards (`.excalidraw`), ink on PDFs (`Paper.pdf.ink`), plugins, settings (`.obsidian/`),
-  supertag fields (`.obsidian/supertags.json`), folder locks (`.locked.json`). So sync, history and live updates work for new kinds of content by themselves.
+  folder locks (`.locked.json`). So sync, history and live updates work for new kinds of content by themselves.
 - The image has no Node.js. Next.js only builds the web app (`output: "export"`), and `WebApp.cs` sends the files. So pages cannot run code on
   a server: no route handlers, no server functions, no `cookies()`. A page with a variable part in its address, like `/s/<token>`, needs a line in
   `WebApp.cs` and in the rewrites of `next.config.ts`, which stand in for it during development.
@@ -41,9 +41,8 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Tabs, split (`split`), tiles and workspaces (`tiling`), commands (`pullDown`) | | `ws/Workspace`, `ws/Panes`, `lib/tiles`, `ws/tiling`, `ws/Prompt`, `ws/usePullDown` | |
 | Order of icons and panels (`arrangeTools`) | | `lib/tools`, `ws/tools`, `ws/ToolSettings`, `ws/Sidebars`, `ws/useCardDrag` | Settings of the device |
 | Commands and their keys (`shortcuts`) | | `lib/shortcuts`, `ws/useShortcuts`, `ws/commands`, `ws/ShortcutSettings`, `ws/CheatSheet`, `lib/holdKey`, `editor/markdownFormat` | Settings of the device |
-| Supertags (`supertags`) | | `lib/supertags/`, `ws/TagView`, `ws/Fields`, `ws/SupertagDialog` | Properties in notes |
-| Calendar (`calendar`), daily notes | | `lib/calendar/`, `lib/dailyNote`, `lib/days`, `ws/Calendar`, `ui/Month` | Properties, tasks, supertag calendar, voice notes |
-| Templates (`templates`) | | `lib/templates`, `ws/TemplateDialogs`, `ws/TemplatesView`, `ws/TemplateBar` | Daily notes, calendar |
+| Calendar (`calendar`), daily notes | | `lib/calendar/`, `lib/dailyNote`, `lib/days`, `ws/Calendar`, `ui/Month` | Properties, tasks, voice notes |
+| Templates (`templates`) | | `lib/templates`, `ws/TemplateDialogs`, `ws/TemplatesView`, `ws/TemplateBar`, `editor/templateCompletion` | Daily notes, calendar |
 | Tasks (`tasks`) | | `lib/tasks/`, `ws/TasksView`, `ws/TaskDialogs`, `lib/viewTab` | Boxes in notes, `lib/vault/edit` |
 | Locked folders (`lockedFolders`) | `Vaults/LockedFolder` (recognises, refuses) | `lib/vault/crypto`, `ws/FolderLock` | Every feature that reads content |
 | Whiteboards (`whiteboards`) | `Vaults/Whiteboard` (text for search) | `lib/board/`, `ws/Board`, `ws/BoardView`, `ws/InkTools` | Excalidraw |

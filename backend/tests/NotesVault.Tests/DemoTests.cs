@@ -78,7 +78,7 @@ public sealed class DemoTests : IDisposable
 		Assert.Contains("Welcome.md", paths);
 		Assert.Contains("Books/Dune.md", paths);
 		Assert.Contains("Plan of the week.excalidraw", paths);
-		Assert.Contains(".obsidian/supertags.json", paths);
+		Assert.Contains("Templates/Meeting.md", paths);
 
 		// The days in the examples are near today.
 		var emma = (await one.GetFromJsonAsync<FileContentDto>($"{await VaultAsync(one)}/files?path=Books/Emma.md"))!;

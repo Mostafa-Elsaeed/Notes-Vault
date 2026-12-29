@@ -129,7 +129,6 @@ AspNetUsers 1─* kept_files (removed by one-way sync, for 30 days) · vaults 1�
 
 `vault_entries` holds both files and folders, addressed by vault-relative path ("Projects/Idea.md"), which is
 how Obsidian's `Vault` API addresses them too. Text files keep `Content`, attachments keep `BinaryContent`.
-The fields of supertags are in `.obsidian/supertags.json`; their values are properties in the notes.
 Community plugins, their settings and data live in the same table under `.obsidian/`, exactly where Obsidian keeps them.
 
 ## API
