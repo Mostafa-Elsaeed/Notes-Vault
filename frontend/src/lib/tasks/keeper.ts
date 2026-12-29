@@ -4,6 +4,7 @@ import { editNote, readSettings } from "@/lib/vault/edit";
 import { key } from "@/lib/vault/paths";
 import { isoDay } from "@/lib/days";
 import { doneDays } from "./doneDays";
+import { isWaiting } from "./habits";
 import { type Status, tasksOf } from "./lines";
 import { noteOfLine, syncList } from "./listFile";
 import { TASK_SETTINGS } from "./settings";
@@ -90,9 +91,8 @@ export class ListKeeper {
   }
 
   /** Another device has seen the same tick, and the note is here before its line. */
-  private isDoneToday({ path, task }: TaskItem) {
-    const today = isoDay(new Date());
-    return (task.due ?? "") > today && doneDays(this.where.vault.cachedRead(path) ?? "").includes(today);
+  private isDoneToday(item: TaskItem) {
+    return !!item.task.due && !isWaiting(item) && doneDays(this.where.vault.cachedRead(item.path) ?? "").includes(isoDay(new Date()));
   }
 
   /** Whether the box in the list was ticked, and not the note changed. */

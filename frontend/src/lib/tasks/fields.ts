@@ -3,7 +3,7 @@
 
 import { dateOf, isoDay, pad } from "@/lib/days";
 import { EARLY, readEarly } from "./early";
-import { EVERY, readRepeat } from "./repeat";
+import { readRepeat, REPEAT_VALUE } from "./repeat";
 import { readSpent, SPENT } from "./spent";
 
 export type FieldKind = "priority" | "status" | "day" | "time" | "remind" | "repeat" | "done" | "spent" | "list";
@@ -33,14 +33,14 @@ function writeDay(day: string) {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
 function readTime(text: string): string | null {
-  const [, hour, minutes = "00", half] = /^(\d{1,2})(?::(\d{2}))? ?([ap]m)?$/i.exec(text)!;
+  const [, hour, minutes = "00", seconds, half] = /^(\d{1,2})(?::(\d{2}))?(?::(\d{2}))? ?([ap]m)?$/i.exec(text)!;
   const n = Number(hour);
-  if (Number(minutes) > 59 || (half ? n < 1 || n > 12 : n > 23)) return null;
-  return `${pad(half ? (n % 12) + (half.toLowerCase() === "pm" ? 12 : 0) : n)}:${minutes}`;
+  if (Number(minutes) > 59 || Number(seconds ?? 0) > 59 || (half ? n < 1 || n > 12 : n > 23)) return null;
+  return `${pad(half ? (n % 12) + (half.toLowerCase() === "pm" ? 12 : 0) : n)}:${minutes}${Number(seconds ?? 0) ? `:${seconds}` : ""}`;
 }
 function writeTime(time: string) {
-  const [hour, minutes] = time.split(":");
-  return `${Number(hour) % 12 || 12}:${minutes}${Number(hour) < 12 ? "am" : "pm"}`;
+  const [hour, ...others] = time.split(":");
+  return `${Number(hour) % 12 || 12}:${others.join(":")}${Number(hour) < 12 ? "am" : "pm"}`;
 }
 const oneOf = (words: Record<string, string>) => (text: string) => words[text.toLowerCase().replace(/\s/g, "")] ?? null;
 
@@ -49,9 +49,9 @@ const SPECS: Spec[] = [
   { kind: "priority", sign: "!", names: ["Priority"], value: String.raw`\p{L}+`, read: oneOf({ high: "high", medium: "medium", low: "low" }), write: capital },
   { kind: "status", sign: "%", names: ["Status"], value: String.raw`to do|\p{L}+`, read: oneOf({ todo: "todo", doing: "doing", done: "done" }), write: capital },
   { kind: "day", sign: "@", names: ["Date", "Day"], value: DAY, read: readDay, write: writeDay },
-  { kind: "time", sign: "@", names: ["Time"], value: String.raw`\d{1,2}(?::\d{2})?(?: ?[ap]m)?`, read: readTime, write: writeTime },
+  { kind: "time", sign: "@", names: ["Time"], value: String.raw`\d{1,2}(?::\d{2}){0,2}(?: ?[ap]m)?`, read: readTime, write: writeTime },
   { kind: "remind", sign: "^", names: ["Reminder", "Remind"], value: EARLY, read: readEarly, write: (v) => v },
-  { kind: "repeat", sign: "@", names: ["Repeat"], value: EVERY, read: readRepeat, write: (v) => v },
+  { kind: "repeat", sign: "@", names: ["Repeat"], value: REPEAT_VALUE, read: readRepeat, write: (v) => v },
   { kind: "done", sign: "@", names: ["Done"], value: DAY, read: readDay, write: writeDay },
   { kind: "spent", sign: "@", names: ["Spent"], value: SPENT, read: readSpent, write: (v) => v },
   { kind: "list", sign: "~", names: ["List"], value: String.raw`"[^"\n]+"|[\p{L}\p{N}_-]+`, read: (v) => v.replace(/^"|"$/g, ""), write: (v) => (/^[\p{L}\p{N}_-]+$/u.test(v) ? v : `"${v}"`) },

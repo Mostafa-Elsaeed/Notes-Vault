@@ -5442,6 +5442,10 @@ button.task-chip,
   color: var(--text-muted);
   border-color: var(--color-green);
 }
+.habit-check b {
+  font-size: var(--font-ui-medium);
+  font-variant-numeric: tabular-nums;
+}
 .habit-check[aria-pressed="true"] {
   color: var(--background-primary);
   background: var(--color-green);
@@ -5479,6 +5483,12 @@ button.task-chip,
 }
 .habit-days button.is-free {
   border-color: transparent;
+}
+.habit-days .habit-less {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
 }
 .habit-days button:hover {
   border-color: var(--color-green);

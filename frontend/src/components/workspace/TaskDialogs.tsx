@@ -94,12 +94,13 @@ function EditTask({ item }: { item: TaskItem }) {
   const save = () =>
     run(async () => {
       const written = { ...task, body: task.body.replace(/\s+/g, " ").trim() };
-      const next = status === item.status ? written : finishedOn(written, status);
+      const at = new Date();
+      const next = status === item.status ? written : finishedOn(written, status, at);
       // Only what was changed is written: a task keeps the way it was written by hand.
       const isChanged = status !== item.status || JSON.stringify(task) !== JSON.stringify(item.task);
       if (details && details.now !== details.before) await writeDetails(ws, item.path, details.before, details.now);
-      const path = isChanged ? await changeTask(ws, item, () => next, status) : item.path;
-      if (list !== now) await moveToList(ws, { ...item, path, text: isChanged ? writeTask(comesBack(next, item.status, status) ? again(next) : next) : item.text }, list);
+      const path = isChanged ? await changeTask(ws, item, () => next, status, at) : item.path;
+      if (list !== now) await moveToList(ws, { ...item, path, text: isChanged ? writeTask(comesBack(next, item.status, status) ? again(next, at) : next) : item.text }, list);
     });
 
   return (

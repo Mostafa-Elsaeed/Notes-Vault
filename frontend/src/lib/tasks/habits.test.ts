@@ -49,10 +49,10 @@ describe("a day of a habit", () => {
 });
 
 it("makes a habit of what was written, or of what was chosen", () => {
-  expect(newHabit("Drink water", [0, 1, 2, 3, 4, 5, 6], "08:00", now)).toMatchObject({ body: "Drink water", repeat: "every day", due: "2026-12-29", time: "08:00" });
-  expect(newHabit("Run every monday at 7am", [2], null, now)).toMatchObject({ body: "Run", repeat: "every week on Monday", due: "2027-01-04", time: "07:00" });
-  expect(newHabit("Read", [4, 1], null, now)?.repeat).toBe("every week on Monday, Thursday");
-  expect([newHabit(" ", [1], null, now), newHabit("Read", [], null, now)]).toEqual([null, null]);
+  expect(newHabit("Drink water", repeatOn([0, 1, 2, 3, 4, 5, 6]), "08:00", now)).toMatchObject({ body: "Drink water", repeat: "every day", due: "2026-12-29", time: "08:00" });
+  expect(newHabit("Run every monday at 7am", repeatOn([2]), null, now)).toMatchObject({ body: "Run", repeat: "every week on Monday", due: "2027-01-04", time: "07:00" });
+  expect(newHabit("Read", repeatOn([4, 1]), null, now)?.repeat).toBe("every week on Monday, Thursday");
+  expect([newHabit(" ", repeatOn([1]), null, now), newHabit("Read", repeatOn([]), null, now)]).toEqual([null, null]);
   expect([repeatOn([]), repeatOn([1, 2, 3, 4, 5]), repeatOn([0, 6])]).toEqual([null, "every weekday", "every week on Saturday, Sunday"]);
 });
 
@@ -71,4 +71,31 @@ it("reminds of a habit on its next days, too, also of one that was missed", () =
   expect(at("Run @Date:20/12/2026, @Time:5:00pm, @Repeat:every day").slice(0, 3)).toEqual([29, 30, 31]);
   expect(at("Run @Date:29/12/2026, @Time:5:00pm, @Repeat:every week")).toEqual([29, 5, 12]);
   expect(at("Run @Date:29/12/2026, @Time:5:00pm, @Repeat:every week", "Home")).toEqual([29]);
+});
+
+describe("a habit for more than once a day", () => {
+  const note = (time: string, done: string) => `${done && `---\ndone: [${done}]\n---\n`}%Status:Todo, @Date:29/12/2026, @Time:${time}, @Repeat:45m, ~List:Habits\n`;
+  const change = (source: string, isDone: boolean, day = "2026-12-29") => changeHabitDay(source, { name: "Drink", now, list: "Habits" }, day, isDone, now);
+  it("counts each time, and is there again a little later", () => {
+    const once = change(note("11:30am", ""), true)!;
+    expect(once).toBe(note("12:15pm", "2026-12-29"));
+    const twice = change(once, true)!;
+    expect(twice).toBe(note("1:00pm", "2026-12-29x2"));
+    expect(change(twice, false)).toBe(note("1:00pm", "2026-12-29"));
+    expect(change(once, true, "2026-12-28")).toBe(note("12:15pm", "2026-12-28, 2026-12-29"));
+    expect(habitDays(twice, "45m", now)).toMatchObject({ streak: 1, counts: new Map([["2026-12-29", 2]]) });
+  });
+  it("is made from a sentence or a chosen length", () => {
+    expect(newHabit("Drink water every 45 minutes", null, null, now)).toMatchObject({ body: "Drink water", repeat: "45m", due: "2026-12-29", time: "12:45" });
+    expect(newHabit("Stretch", "2h", "09:00", now)).toMatchObject({ due: "2026-12-29", time: "13:00" });
+    expect(newHabit("Stretch", "2h", "18:00", now)).toMatchObject({ due: "2026-12-29", time: "18:00" });
+  });
+  it("reminds each time, but not of every second, and leaves room for others", () => {
+    const at = (repeat: string, list = "Habits") => remindersOf([{ done: false, task: parseTask(`Drink @Date:29/12/2026, @Time:11:30am, @Repeat:${repeat}`), title: "Drink", path: "a.md", index: -1, list } as TaskItem], now).map((r) => (r.at - now.getTime()) / 60_000);
+    expect(at("45m").slice(0, 4)).toEqual([-30, 15, 60, 105]);
+    expect(at("45m", "Home").slice(0, 2)).toEqual([-30, 15]);
+    expect(at("45m")).toHaveLength(100);
+    const fast = at("1s");
+    expect(fast.slice(2).every((t, i) => t - fast[i + 1] > 0.99)).toBe(true);
+  });
 });

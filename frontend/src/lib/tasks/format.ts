@@ -4,7 +4,7 @@
 
 import { EARLY_SHORT, readEarly } from "./early";
 import { type FieldKind, takeFields, writeField, writeFields } from "./fields";
-import { EVERY, readRepeat } from "./repeat";
+import { readRepeat, REPEAT_VALUE } from "./repeat";
 
 export type Priority = "high" | "medium" | "low" | null;
 
@@ -37,11 +37,11 @@ const mark = (signs: string, value: string) => new RegExp(String.raw`(?:${signs}
 const DUE = new RegExp(String.raw`[[(]?(?:📅|📆|🗓|\bdue::?)\uFE0F?\s*${DAY}[\])]?`, "iu");
 const PLANNED = mark("⏳|⌛", DAY);
 const FINISHED = mark("✅", DAY);
-const TIME = mark("⏰", String.raw`(\d{1,2}:\d{2})(?!\d)`);
+const TIME = mark("⏰", String.raw`(\d{1,2}:\d{2}(?::\d{2})?)(?!\d)`);
 /** Ours, too: "🔔 10m" or "🔔 1h10m". */
 const REMIND = mark("🔔", String.raw`(${EARLY_SHORT})(?!\w)`);
 /** With other words after it, it can be a rule of the plugin that would be misread here. */
-const REPEAT = new RegExp(String.raw`🔁\uFE0F?\s*(${EVERY})(?=\s*(?:$|[^\s\w,!]))`, "iu");
+const REPEAT = new RegExp(String.raw`🔁\uFE0F?\s*(${REPEAT_VALUE})(?=\s*(?:$|[^\s\w,!]))`, "iu");
 const PRIORITY = /(🔺|⏫|🔼|🔽|⏬)\uFE0F?/u;
 const OTHER = new RegExp(String.raw`(?:(?:➕|🛫|⏳|⌛|❌)\uFE0F?\s*${DAY}|🔁\uFE0F?\s*[\w ,!]+|(?:🆔|⛔|🏁)\uFE0F?\s*[\w,-]+)`, "gu");
 const BARE_DAY = new RegExp(DAY, "u");
@@ -83,7 +83,7 @@ export function parseTask(text: string): Task {
     body,
     due: values.day ?? due ?? planned ?? inText,
     inText: !!inText,
-    time: values.time ?? time?.padStart(5, "0") ?? null,
+    time: values.time ?? time?.replace(/^\d:/, "0$&") ?? null,
     priority: (values.priority as Priority | undefined) ?? (sign ? LEVELS[sign] : null),
     remind: values.remind ?? (remind && readEarly(remind)),
     repeat: values.repeat ?? (repeat && readRepeat(repeat)),
