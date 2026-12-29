@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DATES, dailyTemplate, ensureDailyNote, fillTemplate, matchTemplates, noteFromTemplate, onDay, setDailyTemplate, STARTERS, templateSettings, templatesIn } from "./templates";
+import { DATES, dailyTemplate, ensureDailyNote, fillTemplate, matchTemplates, noteFromTemplate, onDay, setDailyTemplate, templateSettings, templatesIn } from "./templates";
+import { EXAMPLES, lookOf } from "./templateExamples";
 
 const settings = templateSettings("{}");
 const day = new Date(2026, 11, 30);
@@ -46,7 +47,14 @@ describe("a template", () => {
   });
 
   it("to start with has nothing left to fill in", () => {
-    for (const { text } of STARTERS) expect(fill(text)).not.toContain("{{");
+    for (const { text, picture } of EXAMPLES) {
+      expect(fill(text)).not.toMatch(/\{\{|[‹›]/);
+      expect(fill(picture)).not.toMatch(/\{\{|[‹›]/);
+      expect(text).not.toContain("Omar");
+      expect(picture.split("\n")).toHaveLength(text.split("\n").length);
+    }
+    expect(lookOf("meeting").icon).toBe("meeting");
+    expect(lookOf("My own")).toEqual(lookOf("My own"));
   });
 });
 

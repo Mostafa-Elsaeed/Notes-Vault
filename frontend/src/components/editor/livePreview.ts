@@ -52,6 +52,20 @@ class CheckboxWidget extends WidgetType {
   }
 }
 
+class TextWidget extends WidgetType {
+  constructor(readonly text: string) {
+    super();
+  }
+  eq(other: TextWidget) {
+    return other.text === this.text;
+  }
+  toDOM() {
+    const span = document.createElement("span");
+    span.textContent = this.text;
+    return span;
+  }
+}
+
 class RuleWidget extends WidgetType {
   toDOM() {
     const hr = document.createElement("hr");
@@ -177,10 +191,20 @@ function build(view: EditorView, options: LivePreviewOptions): DecorationSet {
             break;
 
           case "Blockquote": {
+            const head = state.doc.lineAt(node.from);
+            const callout = /^(>\s*)(\[!([\w-]+)\][+-]?[ \t]*)(.*)$/.exec(state.sliceDoc(node.from, head.to));
+            const attributes = callout ? { "data-callout": callout[3].toLowerCase() } : undefined;
             for (let pos = node.from; pos <= node.to; ) {
               const line = state.doc.lineAt(pos);
-              decorations.push(Decoration.line({ class: "cm-blockquote-line" }).range(line.from));
+              const edges = callout ? ` cm-callout${line.from === head.from ? " cm-callout-title" : ""}${line.to >= node.to ? " cm-callout-end" : ""}` : "";
+              decorations.push(Decoration.line({ class: `cm-blockquote-line${edges}`, attributes }).range(line.from));
               pos = line.to + 1;
+            }
+            // The kind is only words when there is no title.
+            if (callout && !touchesLine(node.from)) {
+              const at = node.from + callout[1].length;
+              const name = callout[3][0].toUpperCase() + callout[3].slice(1).toLowerCase();
+              add(at, at + callout[2].length, callout[4].trim() ? hidden : Decoration.replace({ widget: new TextWidget(name) }));
             }
             break;
           }

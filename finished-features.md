@@ -97,7 +97,7 @@ What is still to come is in [future-features.md](future-features.md).
   In an indented line, Shift+Tab takes the indent back first.
 - The reading view renders:
   - wikilinks and `![[embeds]]` (images and notes)
-  - `#tags`, `==highlights==`, `> [!callouts]` and tasks
+  - `#tags`, `==highlights==`, `> [!callouts]` as coloured boxes, and tasks
 - Links resolve the way Obsidian does (shortest unambiguous path). Clicking an unresolved link creates the note.
 
 ## Navigation and search
@@ -140,8 +140,8 @@ What is still to come is in [future-features.md](future-features.md).
 
 ## Templates
 
-- **The Templates page** (button in the left bar, or Alt+Shift+M) shows every template as a small picture of the note it makes. Add one of five examples with one tap
-  (daily note, meeting, week, project, book), or *New template* for your own. From the menu of a card: use for daily notes, rename, copy, delete.
+- **The Templates page** (button in the left bar, or Alt+Shift+M) shows every template as a small picture of the note it makes. Each has a colour and an icon. Add one of eight examples with one tap
+  (daily note, meeting, week, project, book, study notes, trip, recipe); their pictures are filled in, to show what they are for, or *New template* for your own. From the menu of a card: use for daily notes, rename, copy, delete.
 - **Editing:** a template is a normal note in the folder `Templates`, with a toolbar above it. *Name*, *Date* and *Time* put in what is filled in later, and the list of dates
   shows how each will look. *Preview* shows the finished note, *For daily notes* turns it into the start of every new daily note, *Use* makes a note from it.
 - *Save as template…* in the menu of any note makes a template from it.
