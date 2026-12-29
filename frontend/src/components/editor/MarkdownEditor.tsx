@@ -31,6 +31,8 @@ interface Props {
   openLink: (linktext: string, newLeaf: boolean) => void;
   isResolved: (linktext: string) => boolean;
   linkSuggestions: () => { label: string; detail?: string }[];
+  /** Goes to the title above the text; false when there is none. */
+  toTitle?: () => boolean;
   /** Those that can be inserted with "#", and the text of one, filled in. */
   templates: Template[];
   readTemplate: (path: string) => Promise<string>;
@@ -91,8 +93,12 @@ export function MarkdownEditor(props: Props) {
   useEffect(() => {
     const editor = view.current;
     if (!editor) return;
-    editor.setState(createState(latest.current.initialContent));
-    editor.scrollDOM.scrollTop = 0;
+    const { doc, selection } = editor.state;
+    const next = createState(latest.current.initialContent);
+    // Another name for the same note: whoever went on writing after changing the title stays where they are.
+    const sameText = next.doc.eq(doc);
+    editor.setState(sameText ? next.update({ selection }).state : next);
+    if (!sameText) editor.scrollDOM.scrollTop = 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.path]);
 
@@ -154,6 +160,14 @@ export function MarkdownEditor(props: Props) {
     notice: (message) => latest.current.notice?.(message),
   });
 
+  /** Only when there is no indent that Shift+Tab could take back. */
+  function leaveToTitle({ state }: EditorView) {
+    const { from, to, empty } = state.selection.main;
+    const indented = /^[ \t]/.test(state.doc.lineAt(from).text);
+    if (!empty && state.doc.lineAt(from).number !== state.doc.lineAt(to).number) return false;
+    return !indented && (latest.current.toTitle?.() ?? false);
+  }
+
   function createState(doc: string) {
     return EditorState.create({
       doc,
@@ -170,7 +184,7 @@ export function MarkdownEditor(props: Props) {
         autocompletion({ override: [wikilinkCompletion, templateSource], icons: false }),
         codeDetection({ on: () => latest.current.detectCode ?? false, notice: (text) => latest.current.notice?.(text) }),
         codeFence,
-        keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
+        keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, { key: "Shift-Tab", run: leaveToTitle }, indentWithTab]),
         placeholder("Start writing…"),
         placeholders,
         previewMode.current.of(latest.current.livePreview ? livePreviewExtension() : []),
