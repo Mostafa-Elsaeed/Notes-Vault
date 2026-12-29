@@ -90,7 +90,8 @@ What is still to come is in [future-features.md](future-features.md).
   hand. It is worked out on the device, without AI.
 - Code has the colours of its language in reading view too, on shared pages, in old versions and in chat answers.
 - `[[` link autocomplete. Paste or drop images to upload them.
-- An editable inline title that renames the file.
+- An editable inline title that renames the file. Shift+Tab goes from the text to the title, with the name selected, and Tab goes back to the same place in the text.
+  In an indented line, Shift+Tab takes the indent back first.
 - The reading view renders:
   - wikilinks and `![[embeds]]` (images and notes)
   - `#tags`, `==highlights==`, `> [!callouts]` and tasks

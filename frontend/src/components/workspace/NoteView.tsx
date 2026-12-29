@@ -12,6 +12,7 @@ import { isPdf } from "@/lib/cite/place";
 import { isBoard } from "@/lib/board/file";
 import { renderMarkdown } from "@/lib/markdown";
 import { editsBetween, mergeTexts } from "@/lib/merge";
+import { editorViews } from "@/lib/plugins/editors";
 import { Component } from "@/lib/plugins/obsidian";
 import { useAiStatus } from "@/lib/ai";
 import { useCodeColors } from "@/lib/code/useCodeColors";
@@ -217,8 +218,23 @@ function MarkdownLeaf({
   const plugins = locked ? null : ws.plugins;
   const pluginVersion = useSyncExternalStore(plugins?.subscribe ?? noSubscribe, plugins?.getSnapshot ?? zero, zero);
 
+  /** The open note got another name, which the next render has. Until then, what is typed is already saved under it. */
+  const renamed = useRef<{ from: string; to: string } | null>(null);
+  useEffect(() => {
+    const ref = vault.on("rename", (entry: EntryStat, from: string) => {
+      if (key(from) !== key(path) || draft.current === null) return;
+      renamed.current = { from, to: entry.path };
+      setLoaded({ path: entry.path, content: draft.current });
+    });
+    return () => vault.offref(ref);
+  }, [vault, path]);
+
   // Load the note (from the in-memory cache when possible).
   useEffect(() => {
+    // The same note under another name: the text is here, and may be newer than what is saved.
+    const isSame = renamed.current !== null && key(renamed.current.to) === key(path);
+    renamed.current = null;
+    if (isSame) return;
     let cancelled = false;
     vault.read(path).then(
       (content) => {
@@ -409,7 +425,8 @@ function MarkdownLeaf({
                   if (ownWrites.current.size > 50) ownWrites.current.clear();
                   ownWrites.current.add(text);
                   // loaded.path, not path: while another file loads, the editor still shows the old one.
-                  saves.schedule(loaded.path, text);
+                  const moved = renamed.current;
+                  saves.schedule(moved && key(moved.from) === key(loaded.path) ? moved.to : loaded.path, text);
                   plugins?.editorChanged();
                 }}
                 openLink={(linktext, newLeaf) => void ws.openLink(linktext, path, newLeaf)}
@@ -421,6 +438,7 @@ function MarkdownLeaf({
                   }))
                 }
                 detectCode={detectCode}
+                toTitle={() => focusTitle(leaf.id)}
                 templates={templatesOn ? templates : []}
                 readTemplate={async (template) => fillTemplate(await vault.refresh(template), title, new Date(), templateFormats)}
                 notice={ws.notice}
@@ -453,6 +471,16 @@ function MarkdownLeaf({
   );
 }
 
+/** Goes from the text to the title above it, with the name selected, ready for another one. */
+function focusTitle(leafId: string) {
+  const title = editorViews.get(leafId)?.dom.closest(".markdown-source-view-container")?.querySelector<HTMLElement>(".inline-title");
+  if (!title) return false;
+  title.focus();
+  window.getSelection()?.selectAllChildren(title);
+  title.scrollIntoView({ block: "nearest" });
+  return true;
+}
+
 /** The editable note title above the text; renaming it renames the file. */
 function InlineTitle({ path }: { path: string }) {
   const ws = useWorkspace();
@@ -482,11 +510,11 @@ function InlineTitle({ path }: { path: string }) {
       spellCheck={false}
       onBlur={commit}
       onKeyDown={(e) => {
-        if (e.key === "Enter") {
+        const text = ref.current?.parentElement?.querySelector<HTMLElement>(".cm-content");
+        if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey && text)) {
           e.preventDefault();
-          (e.target as HTMLElement).blur();
-          const cm = (e.target as HTMLElement).parentElement?.querySelector<HTMLElement>(".cm-content");
-          cm?.focus();
+          ref.current?.blur();
+          text?.focus();
         }
         if (e.key === "Escape") {
           (e.target as HTMLElement).textContent = stem(path);
