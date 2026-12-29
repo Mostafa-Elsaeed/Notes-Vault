@@ -4,9 +4,6 @@ import type { VaultStore } from "@/lib/vault/VaultStore";
 
 export const DAILY_SETTINGS = ".obsidian/daily-notes.json";
 
-/** The settings of Obsidian's daily notes, as text; the defaults when there are none. */
-export const readDailySettings = (vault: VaultStore) => (vault.exists(DAILY_SETTINGS) ? vault.refresh(DAILY_SETTINGS).catch(() => "{}") : Promise.resolve("{}"));
-
 /**
  * Finds the daily note of a day, as Obsidian's core plugin names it: a note with the date as its name that exists already, or
  * a new one in the folder that the plugin's settings give.

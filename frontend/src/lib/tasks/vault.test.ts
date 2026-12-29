@@ -40,6 +40,10 @@ describe("the tasks of a vault", () => {
     expect(allTasks(vaultOf({ "Private/a.md": "- [ ] secret" }, "Private").vault)).toEqual([]);
   });
 
+  it("leave out templates, and boxes without a text", () => {
+    expect(allTasks(vaultOf({ "Templates/a.md": "- [ ] {{title}}", "b.md": "- [ ] \n- [ ] b" }).vault, "Templates").map((t) => [t.title, t.index])).toEqual([["b", 1]]);
+  });
+
   it("have a list for each note in the folder, and always an inbox", () => {
     expect(listNames(vaultOf({ "a.md": "" }).vault)).toEqual(["Inbox"]);
     expect(listNames(vaultOf({ "Tasks/Work.md": "", "tasks/inbox.md": "", "Tasks/Home/Garden.md": "" }).vault)).toEqual(["Inbox", "Home/Garden", "Work"]);

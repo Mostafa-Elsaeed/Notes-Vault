@@ -4521,6 +4521,20 @@ body.is-dragging-card * {
   width: 100%;
 }
 
+.calendar-daily {
+  display: flex;
+  align-items: center;
+}
+.calendar-daily .clickable-icon {
+  flex: none;
+}
+.template-daily {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
 /* ---------- tasks ---------- */
 .tasks-view {
   flex: 1;

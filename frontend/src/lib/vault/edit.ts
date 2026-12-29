@@ -16,3 +16,6 @@ export async function editNote(vault: VaultStore, saves: SaveQueue, path: string
     }
   }
 }
+
+/** A settings file in the vault, as text; "{}" when there is none. */
+export const readSettings = (vault: VaultStore, path: string) => (vault.exists(path) ? vault.refresh(path).catch(() => "{}") : Promise.resolve("{}"));

@@ -14,6 +14,7 @@ import { currentOrder, saveOrder, swapSides } from "@/lib/tools";
 import { isMarkdown, parentOf, stem } from "@/lib/vault/paths";
 import { openDailyNote, toggleCalendar } from "./Calendar";
 import { askForTask, openTasks } from "./TaskDialogs";
+import { chooseDailyTemplate, insertTemplate, makeTemplate, newFromTemplate } from "./TemplateDialogs";
 import type { Section } from "./SettingsModal";
 import type { Command, Layout, Panel, Workspace } from "./WorkspaceContext";
 
@@ -96,6 +97,10 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     { id: "calendar:today", name: "Calendar: Open today's daily note", run: () => void openDailyNote(ws, new Date()), available: () => isOn("calendar") },
     { id: "tasks:open", name: "Tasks: Show all tasks", keys: ["Alt+Shift+T"], run: () => openTasks(ws), available: () => isOn("tasks") },
     { id: "tasks:add", name: "Tasks: New task", keys: ["Alt+A"], run: () => askForTask(), available: () => isOn("tasks") },
+    { id: "templates:new", name: "Templates: New note from a template", keys: ["Alt+Shift+N"], run: () => newFromTemplate(), available: () => isOn("templates") },
+    { id: "templates:insert", name: "Templates: Insert a template into this note", keys: ["Alt+Shift+I"], run: insertTemplate, available: () => isOn("templates") && canWrite() },
+    { id: "templates:make", name: "Templates: Make a template", run: makeTemplate, available: () => isOn("templates") },
+    { id: "templates:daily", name: "Templates: Choose the one for daily notes", run: chooseDailyTemplate, available: () => isOn("templates") },
     { id: "file-explorer:new-folder", name: "Create new folder", run: () => void ws.newFolder(parentOf(path())) },
     { id: "file:move", name: "Move current file to a folder", run: () => void ws.moveEntry(path()), available: hasFile },
     { id: "file:copy", name: "Make a copy of the current file", run: () => void ws.copyEntry(path()), available: hasFile },

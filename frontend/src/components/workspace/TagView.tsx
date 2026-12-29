@@ -11,6 +11,7 @@ import type { Field } from "@/lib/supertags/schema";
 import { useSupertags } from "@/lib/supertags/store";
 import { isImage, join, validateName } from "@/lib/vault/paths";
 import { FieldInput, setField } from "./Fields";
+import { useTemplateFolder } from "./TemplateDialogs";
 import { useVaultSnapshot } from "./hooks";
 import { useCardDrag } from "./useCardDrag";
 import { useWorkspace } from "./WorkspaceContext";
@@ -70,8 +71,9 @@ export function TagView({ tag }: { tag: string }) {
     localStorage.setItem(lookKey(vault.id), JSON.stringify({ ...readLooks(vault.id), [tag.toLowerCase()]: next }));
   };
 
+  const templates = useTemplateFolder(vault);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const all = useMemo(() => itemsOf(vault, tag), [vault, tag, snapshot]);
+  const all = useMemo(() => itemsOf(vault, tag, templates), [vault, tag, templates, snapshot]);
   const groups = fields.filter(canGroup);
   const dates = fields.filter((f) => f.type === "date");
   const group = groups.find((f) => f.name === look.group) ?? groups.find((f) => f.type === "select") ?? groups[0];

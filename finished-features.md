@@ -35,7 +35,7 @@ What is still to come is in [future-features.md](future-features.md).
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
-- **Server settings**: allow sign-ups, and a switch for each of 27 features, for everyone on the server: supertags, calendar, tasks, version
+- **Server settings**: allow sign-ups, and a switch for each of 28 features, for everyone on the server: supertags, calendar, tasks, templates, version
   history, split view, tiles and workspaces, arranging tools, own keyboard shortcuts, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
   save as PDF, search in handwriting, AI, AI chat, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
   public sharing, community plugins, and demo accounts.
@@ -126,6 +126,17 @@ What is still to come is in [future-features.md](future-features.md).
   addition of Quanta. A task ticked on the page gets the day it was done (`✅`).
 - When another device changed the note, the task is looked for again, and nothing else is overwritten.
 - Notes in locked folders are left out.
+
+## Templates
+
+- A template is a normal note in the folder `Templates`. *Make a template* starts with an example (daily note, meeting, week), the open note, or nothing.
+- **In the calendar:** choose a day, then *New note from template*. The note gets that day and shows on it. Quanta remembers the folder that was used for each template,
+  per device. From anywhere: Alt+Shift+N, for today.
+- **Daily notes** can have a template: with the small button next to *Create daily note*. Voice notes that go to today's note use it, too. Notes that are there already do not change.
+- Alt+Shift+I inserts a template into the open note. Its properties are only taken along when the note is empty.
+- `{{title}}`, `{{date}}` and `{{time}}` are filled in, `{{date:dddd D MMMM}}` has another format, and `{{date+1}}` or `{{date-7}}` is another day.
+- The folder, the formats and the template for daily notes are in the settings files of Obsidian's own plugins (`templates.json`, `daily-notes.json`), so templates from there work.
+- Templates are left out of the calendar, the tasks page and the views of tags.
 
 ## Supertags and views
 
