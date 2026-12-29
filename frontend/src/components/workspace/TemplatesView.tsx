@@ -2,14 +2,26 @@
 
 // The page with all templates: how a note from each will look, and examples to start with.
 
-import { CalendarDays, Copy, FilePlus, MoreVertical, Pencil, PencilLine, Plus, Trash2 } from "lucide-react";
+import { BookOpen, CalendarDays, CalendarRange, CookingPot, Copy, FilePlus, FileText, GraduationCap, MoreVertical, Pencil, PencilLine, Plane, Plus, Sun, Target, Trash2, Users } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import { FRONTMATTER } from "@/lib/ai";
 import { renderMarkdown } from "@/lib/markdown";
-import { fillTemplate, setDailyTemplate, STARTERS, type TemplateSettings } from "@/lib/templates";
+import { fillTemplate, setDailyTemplate, type TemplateSettings } from "@/lib/templates";
+import { EXAMPLES, type ExampleIcon, lookOf } from "@/lib/templateExamples";
 import { key, stem } from "@/lib/vault/paths";
 import { addTemplate, newFromTemplate, nameAndAddTemplate, useDailyTemplate, useTemplates } from "./TemplateDialogs";
 import { useWorkspace } from "./WorkspaceContext";
+
+const ICONS: Record<ExampleIcon, ReactNode> = {
+  day: <Sun size={16} />,
+  meeting: <Users size={16} />,
+  week: <CalendarRange size={16} />,
+  project: <Target size={16} />,
+  book: <BookOpen size={16} />,
+  study: <GraduationCap size={16} />,
+  trip: <Plane size={16} />,
+  recipe: <CookingPot size={16} />,
+};
 
 export function TemplatesView() {
   const ws = useWorkspace();
@@ -17,7 +29,7 @@ export function TemplatesView() {
   const { templates, settings } = useTemplates();
   const daily = useDailyTemplate();
   const names = new Set(templates.map((t) => key(t.name)));
-  const examples = STARTERS.filter((s) => !names.has(key(s.name)));
+  const examples = EXAMPLES.filter((s) => !names.has(key(s.name)));
 
   const setDaily = (path: string | null) => void setDailyTemplate(vault, path).catch((error) => ws.notice((error as Error).message));
   const menu = (e: React.MouseEvent, path: string, name: string) =>
@@ -70,7 +82,7 @@ export function TemplatesView() {
             {examples.map((s) => {
               const add = () => void addTemplate(ws, settings.folder, s.name, s.text);
               return (
-                <Card key={s.name} name={s.name} text={s.text} settings={settings} label={`Add ${s.name}`} onOpen={add} note={s.note}>
+                <Card key={s.name} name={s.name} text={s.picture} settings={settings} label={`Add ${s.name}`} onOpen={add} note={s.note}>
                   <button onClick={add}>
                     <Plus size={16} /> Add
                   </button>
@@ -99,14 +111,20 @@ interface CardProps {
 function Card({ name, text, settings, label, onOpen, badge, note, children }: CardProps) {
   const { vault } = useWorkspace();
   const html = useMemo(() => renderMarkdown(fillTemplate(text, stem(name), new Date(), settings).replace(FRONTMATTER, ""), "", vault), [text, name, settings, vault]);
+  const { icon, color } = lookOf(name);
   return (
-    <article className="template-card">
+    <article className="template-card" data-color={color}>
       <button className="template-paper" aria-label={label} title={label} onClick={onOpen}>
         {/* Only a picture of the note: nothing in it can be used. */}
-        <div className="markdown-rendered" dir="auto" inert dangerouslySetInnerHTML={{ __html: html }} />
-        {!html.trim() && <span>Empty</span>}
+        <span className="template-sheet">
+          <div className="markdown-rendered" dir="auto" inert dangerouslySetInnerHTML={{ __html: html }} />
+          {!html.trim() && <span>Empty</span>}
+        </span>
       </button>
-      <h3 dir="auto">{name}</h3>
+      <h3>
+        <span className="template-icon">{icon ? ICONS[icon] : <FileText size={16} />}</span>
+        <span dir="auto">{name}</span>
+      </h3>
       {badge && (
         <span className="template-badge">
           <CalendarDays size={12} /> {badge}

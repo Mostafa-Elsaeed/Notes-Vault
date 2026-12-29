@@ -130,12 +130,4 @@ export const DATES: { name: string; code: string }[] = [
   { name: "A week later", code: "{{date+7}}" },
 ];
 
-export const STARTERS: { name: string; note: string; text: string }[] = [
-  { name: "Daily note", note: "Plan, notes, and links to the days around it", text: "[[{{date-1}}]] ← {{date:dddd, D MMMM YYYY}} → [[{{date+1}}]]\n\n## Plan\n\n- [ ] \n\n## Notes\n\n" },
-  { name: "Meeting", note: "Who, what about, and what to do next", text: "---\ndate: {{date}}\ntags: [meeting]\n---\n\n**With:** \n\n## About\n\n- \n\n## Decided\n\n- \n\n## To do\n\n- [ ] \n" },
-  { name: "Week", note: "Goals and a look back, seven days", text: "---\ndate: {{date}}\n---\n\n# Week {{date:W}}: {{date:D MMM}} to {{date+6:D MMM}}\n\n## Goals\n\n- [ ] \n\n## How it went\n\n" },
-  { name: "Project", note: "What it is for, the steps, and a log", text: "---\nstarted: {{date}}\ntags: [project]\n---\n\n## Goal\n\n\n## Steps\n\n- [ ] \n- [ ] \n\n## Log\n\n- {{date:D MMM}}: started\n" },
-  { name: "Book", note: "What it says, and what you take from it", text: "---\nstarted: {{date}}\ntags: [book]\n---\n\n**Author:** \n\n## In short\n\n\n## Quotes\n\n> \n\n## What I take from it\n\n- \n" },
-];
-
 export const templatePath = (folder: string, name: string) => join(folder, `${name}.md`);
