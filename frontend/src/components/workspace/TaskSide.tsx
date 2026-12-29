@@ -2,16 +2,17 @@
 
 // The places at the side of the page with tasks: days, lists and tags.
 
-import { CalendarDays, CalendarRange, CircleCheck, Files, Hash, Inbox, Layers, Pencil, Plus } from "lucide-react";
+import { CalendarDays, CalendarRange, CircleCheck, Files, Flame, Hash, Inbox, Layers, Pencil, Plus } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import type { Option } from "@/components/ui/Select";
-import { ALL, DONE, LISTS, type Place, type Places, TODAY, WEEK } from "@/lib/tasks/places";
+import { ALL, DONE, HABITS, LISTS, type Place, type Places, TODAY, WEEK } from "@/lib/tasks/places";
 import { INBOX } from "@/lib/tasks/vault";
 import { ListMark, type LookOf } from "./TaskList";
 
 const ICONS: Record<string, ReactNode> = {
   [TODAY]: <CalendarDays size={16} />,
   [WEEK]: <CalendarRange size={16} />,
+  [HABITS]: <Flame size={16} />,
   [ALL]: <Files size={16} />,
   [LISTS]: <Layers size={16} />,
   [INBOX]: <Inbox size={16} />,

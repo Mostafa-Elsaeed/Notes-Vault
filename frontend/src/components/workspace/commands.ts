@@ -15,6 +15,7 @@ import { currentOrder, saveOrder, swapSides } from "@/lib/tools";
 import { isMarkdown, parentOf, stem } from "@/lib/vault/paths";
 import { toggleCalendar } from "@/lib/calendar/open";
 import { openDailyNote } from "./Calendar";
+import { HABITS } from "@/lib/tasks/places";
 import { askForTask, openTasks } from "./TaskDialogs";
 import { chooseDailyTemplate, insertTemplate, newFromTemplate, openTemplates, saveAsTemplate } from "./TemplateDialogs";
 import type { Section } from "./SettingsModal";
@@ -114,6 +115,7 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     { id: "tasks:board", name: "Tasks: Show as a board", run: () => openTasks(ws, "board"), available: () => isOn("tasks") },
     { id: "tasks:matrix", name: "Tasks: Show as a matrix", run: () => openTasks(ws, "matrix"), available: () => isOn("tasks") },
     { id: "tasks:calendar", name: "Tasks: Show as a calendar", run: () => openTasks(ws, "calendar"), available: () => isOn("tasks") },
+    { id: "tasks:habits", name: "Tasks: Show the habits", keys: ["Alt+Shift+H"], run: () => openTasks(ws, undefined, HABITS), available: () => isOn("tasks") && isOn("habits") },
     { id: "tasks:add", name: "Tasks: New task", keys: ["Alt+A"], run: () => askForTask(), available: () => isOn("tasks") },
     { id: "templates:new", name: "Templates: New note from a template", keys: ["Alt+Shift+N"], run: () => newFromTemplate(), available: () => isOn("templates") },
     { id: "templates:insert", name: "Templates: Insert a template into this note", keys: ["Alt+Shift+I"], run: insertTemplate, available: () => isOn("templates") && canWrite() },

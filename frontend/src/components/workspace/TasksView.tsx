@@ -10,7 +10,7 @@ import { useWidth } from "@/components/ui/useWidth";
 import { useFeature } from "@/lib/features";
 import { type BoardBy, columnsOf, matrixOf, type Preset } from "@/lib/tasks/board";
 import { setTasksLook, type TasksKind, useTasksLook } from "@/lib/tasks/look";
-import { DONE, follow, type Group as TaskGroup, groupsAt, placeIn, placesOf, presetOf, tasksAt } from "@/lib/tasks/places";
+import { DONE, follow, HABITS, type Group as TaskGroup, groupsAt, placeIn, placesOf, presetOf, tasksAt } from "@/lib/tasks/places";
 import { allTasks, idOf, INBOX, listNames, partsOf, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { useTasksFolder, useVaultSnapshot } from "./hooks";
@@ -21,6 +21,7 @@ import { TaskCalendar } from "./TaskCalendar";
 import { TaskDetail } from "./TaskDetail";
 import { askForTask } from "./TaskDialogs";
 import { TaskRow, type TaskShown } from "./TaskParts";
+import { HabitsPage } from "./HabitsPage";
 import { ListEditor, useListLooks } from "./TaskList";
 import { placeName, placeOptions, TaskSide } from "./TaskSide";
 import { useTemplateFolder } from "./TemplateDialogs";
@@ -53,8 +54,12 @@ export function TasksView() {
   const [filter, setFilter] = useState("");
   /** Over everything else in the window. */
   const [full, setFull] = useState(false);
-  const { kind, by, place: wantedPlace } = useTasksLook();
+  const { kind: wantedKind, by, place: wantedPlace } = useTasksLook();
   const remindersOn = useFeature("reminders");
+  const habitsOn = useFeature("habits");
+  /** They have a page of their own, whatever the tasks are shown as. */
+  const isHabits = habitsOn && wantedPlace === HABITS;
+  const kind = isHabits ? "list" : wantedKind;
   const [measure, width] = useWidth();
   const hasSide = width >= (kind === "list" ? SIDE_FROM : WIDE_SIDE_FROM);
   const hasDetail = width >= (kind === "list" ? DETAIL_FROM : WIDE_DETAIL_FROM);
@@ -67,7 +72,7 @@ export function TasksView() {
   const folder = useTasksFolder(vault);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
   const [items, lists] = useMemo(() => [allTasks(vault, templates), listNames(vault)], [vault, templates, folder, snapshot]);
-  const places = useMemo(() => placesOf(items, lists), [items, lists]);
+  const places = useMemo(() => placesOf(items, lists, habitsOn), [items, lists, habitsOn]);
   const place = placeIn(places, wantedPlace);
   const setPlace = (id: string) => setTasksLook({ place: id });
   const list = lists.includes(place) ? place : null;
@@ -110,7 +115,7 @@ export function TasksView() {
         <header className="tasks-head">
           {hasSide ? (
             <h1 dir="auto">
-              {title} <span className="tree-item-flair">{`${open} ${open === 1 ? "task" : "tasks"}`}</span>
+              {title} <span className="tree-item-flair">{isHabits ? `${open} for today` : `${open} ${open === 1 ? "task" : "tasks"}`}</span>
             </h1>
           ) : (
             <div className="tasks-where">
@@ -127,28 +132,34 @@ export function TasksView() {
             </div>
           )}
           <div className="tasks-bar" role="toolbar" aria-label="View">
-            <label className="tasks-filter">
-              <Search size={16} />
-              <input type="search" aria-label="Filter tasks" placeholder="Filter tasks" value={filter} onChange={(e) => setFilter(e.target.value)} />
-            </label>
+            {!isHabits && (
+              <label className="tasks-filter">
+                <Search size={16} />
+                <input type="search" aria-label="Filter tasks" placeholder="Filter tasks" value={filter} onChange={(e) => setFilter(e.target.value)} />
+              </label>
+            )}
             {kind === "board" && <Select aria-label="Columns" value={by} options={COLUMNS} onChange={(value) => setTasksLook({ by: value })} />}
-            <div className="tasks-kinds">
-              {KINDS.map(({ id, name, icon }) => (
-                <button key={id} aria-pressed={kind === id} title={name} aria-label={name} onClick={() => setTasksLook({ kind: id })}>
-                  {icon}
-                  <span>{name}</span>
-                </button>
-              ))}
-            </div>
+            {!isHabits && (
+              <div className="tasks-kinds">
+                {KINDS.map(({ id, name, icon }) => (
+                  <button key={id} aria-pressed={kind === id} title={name} aria-label={name} onClick={() => setTasksLook({ kind: id })}>
+                    {icon}
+                    <span>{name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <button className="clickable-icon tasks-full" aria-pressed={full} aria-label="Full screen" title={full ? "Leave full screen (Escape)" : "Full screen"} onClick={() => setFull((f) => !f)}>
               {full ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
             </button>
           </div>
         </header>
         <div className="tasks-page">
-          <TaskAdd key={`add ${place}`} preset={preset} />
+          {!isHabits && <TaskAdd key={`add ${place}`} preset={preset} />}
           {remindersOn && <ReminderHint items={items} />}
-          {kind === "board" ? (
+          {isHabits ? (
+            <HabitsPage items={items} actions={actions} />
+          ) : kind === "board" ? (
             <TaskBoard items={whole} columns={columnsOf(whole, by, list ? [list] : lists)} onAdd={onAdd} {...shown} />
           ) : kind === "matrix" ? (
             <TaskBoard items={whole} columns={matrixOf(whole)} isMatrix onAdd={onAdd} {...shown} />

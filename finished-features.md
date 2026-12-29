@@ -167,6 +167,16 @@ What is still to come is in [future-features.md](future-features.md).
 - When another device changed the note, the task is looked for again, and nothing else is overwritten.
 - Notes in locked folders are left out.
 
+## Habits
+- **Habits** is a place on the tasks page (`Alt+Shift+H`), for what is done every day or on some days of the week. One tap on the round button says that it is done today, another one takes that back.
+- A new one needs a name; its days are chosen with a button for each, and a time to be reminded at if wanted. It can also be written: `Run every monday and thursday at 7am`.
+- Beside each habit are the last six days, which can be ticked later, and its streak: how often it was done in a row. Days that it is not for do not break it, and neither does today while it can still be done.
+- *How it went* shows a square for each day of the past months, the best streak, and how often it was done this month and in all. Above the habits is how many of today's are done.
+- A habit is a task that repeats, with its own note in the list *Habits* (`Tasks/Habits/Read.md`); the days are in the properties of the note (`done: [2026-12-28, 2026-12-29]`). So it can also be ticked
+  among the tasks, in the note or on another device. A task that repeats becomes a habit when it is moved to that list.
+- A habit that was missed is there again on its next day. Its reminders come on the next days, too, for two weeks after Quanta was last open.
+- The switch *Habits* hides the page; the notes stay tasks that repeat.
+
 ## Reminders
 
 - A **notification at the time of a task**, on every device where it is turned on (*Settings → Reminders*, or the hint on the tasks page), also while Quanta is closed. Pressing it opens the note.

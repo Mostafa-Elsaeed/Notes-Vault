@@ -3,7 +3,7 @@
 
 import { addDays, addMonths, dateOf, isoDay, pad } from "@/lib/days";
 
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 // "Sun" and "sat" are words, too.
 const DAY = "(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|mon|tues?|wed|thu(?:rs?)?|fri)";
 const DAYS = String.raw`${DAY}(?:(?:, and |, ?| and | & )${DAY})*`;
@@ -85,13 +85,26 @@ export function nextDay(repeat: string, due: string | null, doneOn: string): str
   return isoDay(day);
 }
 
+/** Whether it is for this day. For "every 3 days", every day can be one. */
+export const isDayOf = (repeat: string, day: Date) => isRuleDay(ruleOf(repeat)!, day);
+const isRuleDay = ({ unit, days, date }: Rule, day: Date) =>
+  unit === "weekday" ? day.getDay() % 6 > 0 : days.length ? days.includes(day.getDay()) : !date || isoDay(day) === isoDay(inMonth(day.getFullYear(), day.getMonth(), date));
+
+/** Until when it can be done again without having missed it. What is only "every week" can be done on any day of the next one. */
+export function lastDay(repeat: string, doneOn: string): string {
+  const rule = ruleOf(repeat)!;
+  const next = step(dateOf(doneOn), rule);
+  if (rule.days.length || rule.date) return isoDay(next);
+  if (rule.unit === "week") return isoDay(addDays(next, 6 - fromMonday(next.getDay())));
+  if (rule.unit === "month") return isoDay(new Date(next.getFullYear(), next.getMonth() + 1, 0));
+  return isoDay(next);
+}
+
 /** The first day of a new one: today, when it is such a day and its time is still to come. */
 export function firstDay(repeat: string, time: string | null, now: Date): string {
   const rule = ruleOf(repeat)!;
   const today = addDays(now, 0);
-  const isDay =
-    rule.unit === "weekday" ? today.getDay() % 6 > 0 : rule.days.length ? rule.days.includes(today.getDay()) : !rule.date || isoDay(today) === isoDay(inMonth(today.getFullYear(), today.getMonth(), rule.date));
-  if (isDay && !(time && time <= `${pad(now.getHours())}:${pad(now.getMinutes())}`)) return isoDay(today);
+  if (isRuleDay(rule, today) && !(time && time <= `${pad(now.getHours())}:${pad(now.getMinutes())}`)) return isoDay(today);
   // Every second week on Monday starts with the next Monday.
   return isoDay(step(today, { ...rule, n: rule.days.length || rule.date ? 1 : rule.n }));
 }

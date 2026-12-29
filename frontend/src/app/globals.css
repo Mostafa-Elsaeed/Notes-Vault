@@ -5377,6 +5377,209 @@ button.task-chip,
   height: 34px;
   padding-inline-start: 32px;
 }
+.habits-today {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.habits-today progress {
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  accent-color: var(--color-green);
+  background: var(--background-modifier-border);
+  border: 0;
+  border-radius: 999px;
+}
+.habits-today progress::-webkit-progress-bar {
+  background: var(--background-modifier-border);
+}
+.habits-today progress::-webkit-progress-value {
+  background: var(--color-green);
+  border-radius: 999px;
+  transition: inline-size 0.2s;
+}
+.habits-today progress::-moz-progress-bar {
+  background: var(--color-green);
+}
+.habit-group h2 {
+  margin: 16px 0 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.habit-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.habit {
+  margin-bottom: 8px;
+  padding: 10px 8px 10px 12px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.habit-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.habit-check {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: transparent;
+  background: none;
+  border: 2px solid var(--text-faint);
+  border-radius: 50%;
+  box-shadow: none;
+}
+.habit-check:hover {
+  color: var(--text-muted);
+  border-color: var(--color-green);
+}
+.habit-check[aria-pressed="true"] {
+  color: var(--background-primary);
+  background: var(--color-green);
+  border-color: var(--color-green);
+}
+.habit-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.habit-text .task-title {
+  max-width: 100%;
+}
+.habit-text > span,
+.habit-when {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.habit-days {
+  display: flex;
+  gap: 4px;
+}
+.habit-days button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  background: none;
+  border: 1px solid var(--text-faint);
+  border-radius: 50%;
+  box-shadow: none;
+}
+.habit-days button.is-free {
+  border-color: transparent;
+}
+.habit-days button:hover {
+  border-color: var(--color-green);
+}
+.habit-days button[aria-pressed="true"] {
+  color: var(--text-normal);
+  background: color-mix(in srgb, var(--color-green) 40%, transparent);
+  border-color: var(--color-green);
+}
+.habit-streak {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 44px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.habit-streak.is-on {
+  color: var(--text-normal);
+}
+.habit-streak.is-on svg {
+  color: var(--color-orange);
+}
+.habit svg.is-open {
+  transform: rotate(90deg);
+}
+.habit-history {
+  padding: 12px 4px 4px;
+}
+.habit-history p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.habit-history p span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.habit-weeks {
+  display: grid;
+  grid-template-rows: repeat(7, 14px);
+  grid-auto-columns: 14px;
+  grid-auto-flow: column;
+  gap: 3px;
+  height: 116px;
+}
+.habit-weeks i {
+  background: var(--background-modifier-border);
+  border-radius: 3px;
+}
+.habit-weeks i.is-free {
+  opacity: 0.45;
+}
+.habit-weeks i.is-later {
+  visibility: hidden;
+}
+.habit-weeks i.is-done {
+  background: var(--color-green);
+}
+.habit-add input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+}
+.habit-add .mod-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.habit-ideas,
+.habit-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 10px;
+}
+.habit-ideas {
+  gap: 8px;
+}
+@container (max-width: 560px) {
+  .habit-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    gap: 8px;
+  }
+  .habit-row > .habit-days {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+  .habit-row > .habit-days button {
+    width: 36px;
+    height: 36px;
+  }
+}
 .tasks-empty {
   display: flex;
   flex-direction: column;

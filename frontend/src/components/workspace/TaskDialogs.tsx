@@ -25,8 +25,9 @@ const dialog = createStore<Request | null>(null);
 const close = () => dialog.set(null);
 export const askForTask = (preset?: Preset) => dialog.set({ kind: "add", preset });
 export const editTask = (item: TaskItem) => dialog.set({ kind: "edit", item });
-export function openTasks(ws: Pick<Workspace, "openFile">, kind?: TasksKind) {
-  if (kind) setTasksLook({ kind });
+/** @param place See places.ts. */
+export function openTasks(ws: Pick<Workspace, "openFile">, kind?: TasksKind, place?: string) {
+  setTasksLook({ ...(kind && { kind }), ...(place && { place }) });
   ws.openFile(TASKS_TAB);
 }
 

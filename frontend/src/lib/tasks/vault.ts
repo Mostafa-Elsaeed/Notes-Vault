@@ -12,6 +12,7 @@ import { changeNoteText, changeTaskLine, finishedOn } from "./finish";
 import { parseTask, plain, type Task, tagsOf, withoutTags, writeTask } from "./format";
 import { changeHead, detailsOf, headOf, noteFor, taskOf, withDetails } from "./note";
 import { linkedNote, linkTo, type Listed, syncList } from "./listFile";
+import { changeHabitDay } from "./habits";
 import { tasksFolder } from "./settings";
 import { addPart as addPartLine, appendTask, boxOf, cutTask, type Status, tasksOf } from "./lines";
 
@@ -274,6 +275,11 @@ async function changeNote(where: Where, item: TaskItem, change: (task: Task) => 
 }
 
 /** @param status Leaves it as it is when it is not given. @returns The path of the note the task is in afterwards. */
+/** Marks a habit as done on a day, or not. */
+export async function setHabitDay({ vault, saves }: Where, item: TaskItem, day: string, isDone: boolean, now = new Date()) {
+  const found = await editNote(vault, saves, item.path, (source) => changeHabitDay(source, { name: stem(item.path), now: writtenAt(vault, item.path), list: item.list! }, day, isDone, now));
+  if (!found) throw gone(item);
+}
 export async function changeTask(where: Where, item: TaskItem, change: (task: Task) => Task, status?: Status): Promise<string> {
   if (isWhole(item)) return changeNote(where, item, change, status);
   await edit(where, item, (source, index) => changeTaskLine(source, index, change, status));
