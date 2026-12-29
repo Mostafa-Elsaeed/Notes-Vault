@@ -7,11 +7,13 @@ import { useMemo, useState } from "react";
 import { type Option, Select } from "@/components/ui/Select";
 import { useSome } from "@/components/ui/useSome";
 import { isoDay } from "@/lib/days";
+import { useFeature } from "@/lib/features";
 import type { BoardBy, Preset } from "@/lib/tasks/board";
 import { setTasksLook, type TasksKind, useTasksLook } from "@/lib/tasks/look";
 import { allTasks, groupTasks, idOf, INBOX, listNames, listPath, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
 import { key, stem, validateName } from "@/lib/vault/paths";
 import { useVaultSnapshot } from "./hooks";
+import { ReminderHint } from "./Reminders";
 import { TaskAdd } from "./TaskAdd";
 import { TaskBoard } from "./TaskBoard";
 import { TaskCalendar } from "./TaskCalendar";
@@ -46,6 +48,7 @@ export function TasksView() {
   const [full, setFull] = useState(false);
   const { kind, by } = useTasksLook();
   const actions = useTaskActions();
+  const remindersOn = useFeature("reminders");
 
   const templates = useTemplateFolder(vault);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
@@ -93,6 +96,7 @@ export function TasksView() {
     <div className={`tasks-view is-${kind}${full ? " is-full" : ""}`} data-scroll="y" onKeyDown={(e) => e.key === "Escape" && setFull(false)}>
       <div className="tasks-page">
         <TaskAdd key={list ?? ""} preset={preset} />
+        {remindersOn && <ReminderHint items={items} />}
         <div className="tasks-bar" role="toolbar" aria-label="View">
           <div className="tasks-kinds">
             {KINDS.map(({ id, name, icon }) => (

@@ -52,6 +52,7 @@ import { SettingsModal, type Section } from "./SettingsModal";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { ShareDialog } from "./Sharing";
 import { entryActions } from "./entryActions";
+import { ReminderKeeper } from "./Reminders";
 import { TaskDialogs } from "./TaskDialogs";
 import { TemplateDialogs } from "./TemplateDialogs";
 import { usePullDown } from "./usePullDown";
@@ -930,6 +931,7 @@ export function Workspace({
       <VoicePanel />
       <CalendarPanel />
       <TaskDialogs />
+      {isOn("reminders", features) && isOn("tasks", features) && <ReminderKeeper />}
       <TemplateDialogs />
       <div className="pull-hint" ref={pullHint} aria-hidden="true">
         <Terminal size={16} /> Commands

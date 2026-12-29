@@ -1,9 +1,10 @@
-// What can follow a symbol in the field for a new task: "@" a day or time, "!" a priority, "~" a list, "#" a tag.
+// What can follow a symbol in the field for a new task: "@" a day or time, "^" a reminder, "!" a priority, "~" a list, "#" a tag.
 
 import { dayLabel } from "@/lib/days";
+import { beforeLabel, minutesOf } from "./format";
 import { parseQuick, type Quick } from "./quick";
 
-export const SYMBOLS = ["@", "!", "~", "#"] as const;
+export const SYMBOLS = ["@", "^", "!", "~", "#"] as const;
 export type Symbol = (typeof SYMBOLS)[number];
 
 export interface Typed {
@@ -16,13 +17,13 @@ export interface Typed {
 
 /** The symbol that is being written at the cursor. Days and lists can have spaces, so those do not end it. */
 export function symbolAt(text: string, cursor: number): Typed | null {
-  const m = /(?:^|\s)([@!~#])((?:(?!\s[@!~#]).)*)$/u.exec(text.slice(0, cursor));
+  const m = /(?:^|\s)([@^!~#])((?:(?!\s[@^!~#]).)*)$/u.exec(text.slice(0, cursor));
   if (!m || /^\s/.test(m[2])) return null;
   return { symbol: m[1] as Symbol, from: cursor - m[2].length - 1, query: m[2] };
 }
 
 export interface Suggestion {
-  kind: "day" | "time" | "priority" | "list" | "tag";
+  kind: "day" | "time" | "remind" | "priority" | "list" | "tag";
   title: string;
   note?: string;
   /** Takes the place of the symbol and what is after it. */
@@ -32,6 +33,7 @@ export interface Suggestion {
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const TIMES = ["9:00", "12:00", "15:00", "18:00", "21:00"];
+export const REMINDERS = ["0m", "5m", "10m", "30m", "1h", "2h", "1d", "2d"];
 const PRIORITIES = [
   { word: "high", kind: "priority" as const },
   { word: "medium", kind: "priority" as const },
@@ -66,10 +68,19 @@ function matching<T extends { word: string }>(options: T[], query: string): T[] 
   return [...starts, ...has((w) => [...w].some((_, i) => i > 0 && /[\s/_-]/.test(w[i - 1]) && w.startsWith(typed, i))).filter((o) => !starts.includes(o))];
 }
 
+/** Without a time, a reminder comes in the morning. */
+export const remindLabel = (minutes: number, hasTime: boolean) => (minutes ? beforeLabel(minutes) : hasTime ? "At its time" : "On the day");
+
 const MOST = 12;
 
 export function suggest({ symbol, query }: Typed, { quick, lists, tags, now = new Date() }: { quick: Quick; lists: string[]; tags: string[]; now?: Date }): Suggestion[] {
   if (symbol === "!") return matching(PRIORITIES, query).map(({ word, kind }) => ({ kind, title: capital(word), insert: `!${word}` }));
+  if (symbol === "^") {
+    // Any number, in each unit.
+    const typed = /^(\d{1,3})$/.exec(query.trim())?.[1];
+    const words = typed ? [...new Set([...REMINDERS.filter((r) => r.startsWith(typed)), `${typed}m`, `${typed}h`, `${typed}d`])] : REMINDERS;
+    return matching(words.map((word) => ({ word })), query).map(({ word }) => ({ kind: "remind", title: remindLabel(minutesOf(word), !!quick.time), note: `^${word}`, insert: `^${word}` }));
+  }
   if (symbol === "~") {
     const words = lists.map((word) => ({ word }));
     return matching(words, query.replace(/^"/, "")).slice(0, MOST).map(({ word }) => ({ kind: "list", title: word, insert: /^[\p{L}\p{N}_-]+$/u.test(word) ? `~${word}` : `~"${word}"` }));

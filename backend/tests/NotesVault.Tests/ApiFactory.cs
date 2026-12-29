@@ -10,6 +10,7 @@ using NotesVault.Api.Clipper;
 using NotesVault.Api.GitHub;
 using NotesVault.Api.Peers;
 using NotesVault.Api.Plugins;
+using NotesVault.Api.Reminders;
 using NotesVault.Api.Voice;
 
 namespace NotesVault.Tests;
@@ -41,14 +42,17 @@ public class ApiFactory : WebApplicationFactory<Program>
 	/// <summary>What the web clipper of this server downloads.</summary>
 	public Func<HttpRequestMessage, HttpResponseMessage> Clipped { get; set; } = _ => new HttpResponseMessage(HttpStatusCode.NotFound);
 
+	/// <summary>The makers of browsers, who pass reminders on.</summary>
+	public Func<HttpRequestMessage, HttpResponseMessage> Pushed { get; set; } = _ => new HttpResponseMessage(HttpStatusCode.Created);
+
 	/// <summary>What this server hears in recordings.</summary>
 	public FakeSpeech Speech { get; } = new();
 
-	private sealed class ClippedHandler(ApiFactory server) : HttpMessageHandler
+	private sealed class AnsweringHandler(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
 	{
 		protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
 		{
-			var response = server.Clipped(request);
+			var response = answer(request);
 			response.RequestMessage = request;
 			return Task.FromResult(response);
 		}
@@ -61,6 +65,7 @@ public class ApiFactory : WebApplicationFactory<Program>
 		builder.UseSetting("Voice:Path", _dbPath + "-voice");
 		builder.UseSetting("GitHub:BackgroundSync", "false");
 		builder.UseSetting("Peers:BackgroundSync", "false");
+		builder.UseSetting("Reminders:Background", "false");
 		foreach (var (key, value) in Settings)
 		{
 			builder.UseSetting(key, value);
@@ -72,7 +77,8 @@ public class ApiFactory : WebApplicationFactory<Program>
 			services.AddHttpClient(GitHubClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => GitHub);
 			services.AddHttpClient(PluginInstaller.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Web);
 			services.AddHttpClient(AiClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Ai);
-			services.AddHttpClient(WebClipper.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new ClippedHandler(this));
+			services.AddHttpClient(WebClipper.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new AnsweringHandler(r => Clipped(r)));
+			services.AddHttpClient(PushSender.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new AnsweringHandler(r => Pushed(r)));
 			services.AddHttpClient(PeerSyncService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() =>
 				PeerHandler?.Invoke() ?? throw new HttpRequestException("No linked server in this test."));
 		});

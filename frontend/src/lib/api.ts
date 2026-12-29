@@ -41,6 +41,14 @@ export interface VaultChange {
   relist: boolean;
 }
 
+export interface ReminderItem {
+  /** Milliseconds since 1970. */
+  at: number;
+  title: string;
+  /** The note that the task is in. */
+  path: string;
+}
+
 export interface VoiceStatus {
   enabled: boolean;
   model: string;
@@ -500,6 +508,14 @@ export const api = {
     run: (body: AiRun, signal: AbortSignal) => send("/api/ai/run", { method: "POST", body: json(body), signal }),
     /** The answer is a stream; see ask in lib/chat.ts. */
     chat: (body: AiChatRequest, signal: AbortSignal) => send("/api/ai/chat", { method: "POST", body: json(body), signal }),
+  },
+  reminders: {
+    /** Replaces those of a vault. */
+    set: (vaultId: string, items: ReminderItem[]) => request<void>(`/api/vaults/${vaultId}/reminders`, { method: "PUT", body: json({ items }) }),
+    push: () => request<{ publicKey: string; devices: number }>("/api/push"),
+    addDevice: (device: PushSubscriptionJSON) => request<void>("/api/push/devices", { method: "POST", body: json(device) }),
+    removeDevice: (endpoint: string) => request<void>("/api/push/devices/remove", { method: "POST", body: json({ endpoint }) }),
+    test: (endpoint: string) => request<void>("/api/push/test", { method: "POST", body: json({ endpoint }) }),
   },
   handwriting: {
     /** The files that were read, with the version that was read. */

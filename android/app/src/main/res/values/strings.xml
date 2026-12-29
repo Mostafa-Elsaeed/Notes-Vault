@@ -62,5 +62,9 @@
     <string name="download_done">Saved.</string>
     <string name="download_failed">The file could not be saved.</string>
     <string name="no_app">No app on this device can open this.</string>
+    <string name="reminders">Reminders</string>
+    <string name="reminder">Reminder</string>
+    <string name="reminder_test">Reminders work on this device</string>
+    <string name="no_notifications">Android blocks notifications from Quanta. Allow them in the device\'s settings, under Apps.</string>
     <string name="no_microphone">Without the microphone permission, voice notes cannot be recorded.</string>
 </resources>

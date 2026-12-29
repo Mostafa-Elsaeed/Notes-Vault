@@ -35,6 +35,13 @@ describe("suggestions", () => {
     expect(titles("a 5pm @t")).toEqual(["Today", "Tomorrow", "Thursday", "Tuesday", "Next tuesday", "Next thursday"]);
   });
 
+  it("have reminders after a ^", () => {
+    expect(titles("a 5pm ^")).toEqual(["At its time", "5 minutes before", "10 minutes before", "30 minutes before", "1 hour before", "2 hours before", "1 day before", "2 days before"]);
+    expect(titles("a today ^")?.[0]).toBe("On the day");
+    expect(titles("a ^15")).toEqual(["15 minutes before", "15 hours before", "15 days before"]);
+    expect(titles("a ^10m")).toEqual([]);
+  });
+
   it("have priorities, lists and tags", () => {
     expect(titles("a !")).toEqual(["High", "Medium", "Low"]);
     expect(at("a ~new h")).toEqual([{ kind: "list", title: "New house", insert: '~"New house"' }]);
@@ -46,6 +53,6 @@ describe("suggestions", () => {
   });
 
   it("are understood when they are chosen", () => {
-    for (const text of ["a @", "a @5", "a @in", "a @next", "a !", "a ~"]) for (const s of at(text)!) expect(parseQuick(`a ${s.insert}`, now).title, s.insert).toBe("a");
+    for (const text of ["a @", "a @5", "a @in", "a @next", "a ^", "a !", "a ~"]) for (const s of at(text)!) expect(parseQuick(`a ${s.insert}`, now).title, s.insert).toBe("a");
   });
 });

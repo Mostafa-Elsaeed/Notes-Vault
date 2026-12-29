@@ -36,6 +36,13 @@ describe("a task as it is typed", () => {
     expect(read("mail a@today.com @home")).toMatchObject({ title: "mail a@today.com @home" });
   });
 
+  it("knows how long before to remind", () => {
+    expect(read("Call Omar tomorrow 5pm ^10m")).toMatchObject({ title: "Call Omar", time: "17:00", remind: 10 });
+    expect(read("a friday ^1d !high")).toMatchObject({ title: "a", remind: 1440, priority: "high" });
+    expect(read("a today, remind me 2 hours before")).toMatchObject({ remind: 120 });
+    for (const text of ["2^10", "a ^b"]) expect(read(text)).toMatchObject({ title: text, remind: null });
+  });
+
   it("reads numbers with the day first", () => {
     expect([day("a 1/2/2027"), day("a 1/13/2027"), day("a 31.12.2027"), day("a @5/1"), day("a 40/1/2027")]).toEqual(["2027-02-01", "2027-01-13", "2027-12-31", "2027-01-05", null]);
     expect(read("1/2 cup of milk")).toMatchObject({ title: "1/2 cup of milk", due: null });

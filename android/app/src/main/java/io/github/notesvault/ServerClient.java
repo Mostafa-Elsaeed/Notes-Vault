@@ -49,6 +49,17 @@ final class ServerClient {
         }
     }
 
+    static final class Fetched {
+        final JSONArray list;
+        /** The session, when the server has renewed it */
+        final List<String> cookies;
+
+        Fetched(JSONArray list, List<String> cookies) {
+            this.list = list;
+            this.cookies = cookies;
+        }
+    }
+
     private static final class Answer {
         int status;
         String body = "";
@@ -58,7 +69,7 @@ final class ServerClient {
 
     private static final int CONNECT_MS = 8_000;
     private static final int READ_MS = 20_000;
-    private static final int MAX_BODY = 200_000;
+    private static final int MAX_BODY = 2_000_000;
     private static final Pattern ADDRESS =
             Pattern.compile("^(?:(https?)://)?(\\[[0-9a-f:.]+]|[^\\s/?#:@\\[\\]]+)(?::(\\d{1,5}))?(?:[/?#].*)?$", Pattern.CASE_INSENSITIVE);
 
@@ -121,7 +132,7 @@ final class ServerClient {
         String path = "/api/auth/options";
         String url = origin + path;
         for (int i = 0; i < 5; i++) {
-            Answer answer = send("GET", url, null);
+            Answer answer = send("GET", url, null, null);
             if (answer.status >= 300 && answer.status < 400 && answer.location != null) {
                 String next;
                 try {
@@ -150,7 +161,7 @@ final class ServerClient {
 
     /** @return the cookies that keep the user signed in, as the server wrote them */
     static List<String> signIn(String origin, String email, String password) throws Problem {
-        Answer answer = send("POST", origin + "/api/auth/login?useCookies=true", credentials(email, password));
+        Answer answer = send("POST", origin + "/api/auth/login?useCookies=true", credentials(email, password), null);
         if (answer.status == 200 && !answer.cookies.isEmpty()) return answer.cookies;
         if (answer.status == 429) throw new Problem(Kind.LOCKED, "");
         if (answer.status == 401) {
@@ -162,8 +173,21 @@ final class ServerClient {
     }
 
     static void register(String origin, String email, String password) throws Problem {
-        Answer answer = send("POST", origin + "/api/auth/register", credentials(email, password));
+        Answer answer = send("POST", origin + "/api/auth/register", credentials(email, password), null);
         if (answer.status != 200) throw new Problem(Kind.SERVER, detail(answer));
+    }
+
+    /** What to remind of, for the account that the cookie belongs to. */
+    static Fetched reminders(String origin, String cookie) throws Problem {
+        Answer answer = send("GET", origin + "/api/reminders", null, cookie);
+        if (answer.status == 401) throw new Problem(Kind.CREDENTIALS, "");
+        if (answer.status == 403) throw new Problem(Kind.NOT_ALLOWED, "");
+        if (answer.status != 200) throw new Problem(Kind.SERVER, "HTTP " + answer.status);
+        try {
+            return new Fetched(new JSONArray(answer.body), answer.cookies);
+        } catch (JSONException e) {
+            throw new Problem(Kind.NOT_NOTES_VAULT, origin);
+        }
     }
 
     private static String credentials(String email, String password) {
@@ -195,7 +219,7 @@ final class ServerClient {
         return "HTTP " + answer.status;
     }
 
-    private static Answer send(String method, String url, String body) throws Problem {
+    private static Answer send(String method, String url, String body, String cookie) throws Problem {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(url).openConnection();
@@ -205,6 +229,7 @@ final class ServerClient {
             connection.setUseCaches(false);
             connection.setRequestMethod(method);
             connection.setRequestProperty("Accept", "application/json");
+            if (cookie != null) connection.setRequestProperty("Cookie", cookie);
             if (body != null) {
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
                 connection.setDoOutput(true);

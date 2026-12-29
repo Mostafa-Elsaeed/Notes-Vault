@@ -4514,6 +4514,27 @@ body.is-dragging-card * {
   font: inherit;
   font-weight: 600;
 }
+.reminder-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 8px 8px 8px 12px;
+  font-size: var(--font-ui-small);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+}
+.reminder-hint > svg {
+  flex: none;
+  color: var(--text-accent);
+}
+.reminder-hint > span {
+  flex: 1;
+}
+.task-chip svg[role="img"] {
+  margin-inline-start: 2px;
+}
 .task-add-note {
   margin-inline-start: auto;
 }

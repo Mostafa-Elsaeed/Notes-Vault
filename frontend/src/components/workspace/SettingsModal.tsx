@@ -1,7 +1,8 @@
-﻿"use client";
+"use client";
 
 import { useRouter } from "next/navigation";
 import {
+  Bell,
   Bot,
   ChevronLeft,
   ChevronRight,
@@ -37,6 +38,7 @@ import { AdminAiSettings, AiSettings } from "./Ai";
 import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
 import { ConnectedAppsSettings } from "./ConnectedApps";
 import { GitHubSettings, GitHubVaultPanel, VaultStatusRow } from "./GitHubSettings";
+import { ReminderSettings } from "./Reminders";
 import { SharedNotesSettings } from "./Sharing";
 import { PeerSettings } from "./PeerSettings";
 import { AdminVoiceSettings } from "./Voice";
@@ -46,7 +48,7 @@ import { ShortcutSettings } from "./ShortcutSettings";
 import { ToolSettings } from "./ToolSettings";
 import { useWorkspace } from "./WorkspaceContext";
 
-export type Section = "editor" | "appearance" | "shortcuts" | "tools" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
+export type Section = "editor" | "appearance" | "shortcuts" | "tools" | "reminders" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
 
 type SectionInfo = { id: Section; label: string; icon: React.ReactNode };
 
@@ -57,12 +59,13 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
   // On phones, plain "open settings" starts at the list of sections; a link to a section opens it directly.
   const [listOpen, setListOpen] = useState(initial === "editor");
   const features = useFeatures();
-  const needs: Partial<Record<Section, FeatureId>> = { tools: "arrangeTools", shortcuts: "shortcuts", github: "github", shares: "sharing", ai: "ai", apps: "mcp", plugins: "plugins" };
+  const needs: Partial<Record<Section, FeatureId>> = { tools: "arrangeTools", reminders: "reminders", shortcuts: "shortcuts", github: "github", shares: "sharing", ai: "ai", apps: "mcp", plugins: "plugins" };
   const allSections: SectionInfo[] = [
     { id: "editor", label: "Editor", icon: <PenLine size={18} /> },
     { id: "appearance", label: "Appearance", icon: <Palette size={18} /> },
     { id: "shortcuts", label: "Keyboard shortcuts", icon: <Keyboard size={18} /> },
     { id: "tools", label: "Tools and panels", icon: <SlidersHorizontal size={18} /> },
+    { id: "reminders", label: "Reminders", icon: <Bell size={18} /> },
     { id: "vaults", label: "Vaults", icon: <FolderOpen size={18} /> },
     { id: "github", label: "GitHub sync", icon: <GitBranch size={18} /> },
     { id: "shares", label: "Shared notes", icon: <Globe size={18} /> },
@@ -96,6 +99,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
       {section === "appearance" && <AppearanceSettings />}
       {section === "shortcuts" && <ShortcutSettings />}
       {section === "tools" && <ToolSettings />}
+      {section === "reminders" && <ReminderSettings />}
       {section === "vaults" && <VaultSettings initialVaultId={vaultId} />}
       {section === "plugins" && (
         <CommunityPluginSettings

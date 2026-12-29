@@ -2,14 +2,14 @@
 
 // The field for a new task. A symbol brings suggestions, and what was understood is coloured in the text and shown below it.
 
-import { CalendarDays, Clock, FileText, Flag, List, Tag, X } from "lucide-react";
+import { Bell, CalendarDays, Clock, FileText, Flag, List, Tag, X } from "lucide-react";
 import { type ClipboardEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popup } from "@/components/ui/Popup";
 import { dayLabel } from "@/lib/days";
 import { type Preset, PRIORITIES, STATUSES } from "@/lib/tasks/board";
 import { tagsOf } from "@/lib/tasks/format";
 import { type Mark, parseQuick, type Quick, taskLines } from "@/lib/tasks/quick";
-import { suggest, type Suggestion, type Symbol, symbolAt } from "@/lib/tasks/suggest";
+import { remindLabel, suggest, type Suggestion, type Symbol, symbolAt } from "@/lib/tasks/suggest";
 import { setTasksLook, useTasksLook } from "@/lib/tasks/look";
 import { addAsNote, addToList, INBOX, listNames, taskBlock } from "@/lib/tasks/vault";
 import { key, validateName } from "@/lib/vault/paths";
@@ -26,6 +26,7 @@ export function useLists() {
 const ICONS: Record<Suggestion["kind"], ReactNode> = {
   day: <CalendarDays size={16} />,
   time: <Clock size={16} />,
+  remind: <Bell size={16} />,
   priority: <Flag size={16} />,
   list: <List size={16} />,
   tag: <Tag size={16} />,
@@ -33,6 +34,7 @@ const ICONS: Record<Suggestion["kind"], ReactNode> = {
 /** For a finger, and to learn the symbols. */
 const BUTTONS: { symbol: Symbol; name: string; kind: Mark["kind"] }[] = [
   { symbol: "@", name: "Day", kind: "day" },
+  { symbol: "^", name: "Reminder", kind: "remind" },
   { symbol: "!", name: "Priority", kind: "priority" },
   { symbol: "~", name: "List", kind: "list" },
   { symbol: "#", name: "Tag", kind: "tag" },
@@ -68,7 +70,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
   /** What a task will be: written, or else from the place it is added at. */
   const resolve = (q: Quick) => ({
     list: (q.list && (lists.find((l) => key(l) === key(q.list!)) ?? q.list)) || (preset.list ?? INBOX),
-    task: { body: q.title, due: q.due ?? preset.day ?? null, time: q.time, priority: q.priority ?? preset.priority ?? null, finished: null, status: preset.status },
+    task: { body: q.title, due: q.due ?? preset.day ?? null, time: q.time, remind: q.remind, priority: q.priority ?? preset.priority ?? null, finished: null, status: preset.status },
   });
   const { list, task } = resolve(quick);
   const status = STATUSES.find((s) => s.value === preset.status && s.value !== "todo");
@@ -187,6 +189,12 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
             {dayLabel(task.due)}
             {task.time && ` ${task.time}`}
             {quick.due && <Cross label="This is not a date" title="Remove the date" onClick={() => remove("day", "time")} />}
+          </Chip>
+        )}
+        {task.due && task.remind !== null && (
+          <Chip icon={<Bell size={14} />} className="is-set">
+            {remindLabel(task.remind, !!task.time)}
+            {written("remind") && <Cross label="Remove the reminder" title="Remove the reminder" onClick={() => remove("remind")} />}
           </Chip>
         )}
         {priority && (

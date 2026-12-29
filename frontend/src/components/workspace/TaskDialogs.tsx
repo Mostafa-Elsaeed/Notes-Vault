@@ -8,7 +8,8 @@ import { Select } from "@/components/ui/Select";
 import { useFeature } from "@/lib/features";
 import { createStore } from "@/lib/store";
 import { type Preset, PRIORITIES, priorityOf, STATUSES } from "@/lib/tasks/board";
-import { plain, type Task, withDue, writeTask } from "@/lib/tasks/format";
+import { REMINDERS, remindLabel } from "@/lib/tasks/suggest";
+import { minutesOf, plain, type Task, withDue, writeTask } from "@/lib/tasks/format";
 import { setTasksLook, type TasksKind } from "@/lib/tasks/look";
 import { changeTask, finishedOn, isWhole, makeNote, moveToList, readDetails, removeTask, type TaskItem, writeDetails } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
@@ -52,6 +53,15 @@ export function TaskDialogs() {
 
 /** What it is in when that is not a list. No list can have this name. */
 const HERE = "/";
+
+function reminderOptions({ due, time, remind }: Task) {
+  const none = { value: "none", label: "None" };
+  if (!due) return [none];
+  const minutes = [...new Set([...REMINDERS.map(minutesOf), ...(remind === null ? [] : [remind])])].sort((a, b) => a - b);
+  // A task with a time always has one. Hours before a morning make no sense.
+  const choices = minutes.filter((m) => time || m % 1440 === 0 || m === remind).map((m) => ({ value: String(m), label: remindLabel(m, !!time) }));
+  return time ? choices : [none, ...choices];
+}
 
 function EditTask({ item }: { item: TaskItem }) {
   const ws = useWorkspace();
@@ -118,6 +128,15 @@ function EditTask({ item }: { item: TaskItem }) {
             Time
             <input type="time" value={task.time ?? ""} disabled={!task.due} onChange={(e) => set({ time: e.target.value || null })} />
           </label>
+          <div>
+            Reminder
+            <Select
+              aria-label="Reminder"
+              value={task.due ? String(task.remind ?? (task.time ? 0 : "none")) : "none"}
+              options={reminderOptions(task)}
+              onChange={(value) => set({ remind: value === "none" || (value === "0" && task.time) ? null : Number(value) })}
+            />
+          </div>
           <div>
             Priority
             <Select aria-label="Priority" value={task.priority ?? "none"} options={PRIORITIES} onChange={(p) => set({ priority: priorityOf(p) })} />
