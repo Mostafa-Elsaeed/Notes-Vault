@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { type BoardBy, columnsOf, moveToColumn } from "./board";
+import { type BoardBy, columnsOf, matrixOf, moveToColumn } from "./board";
+import { withDue } from "./format";
+import { addDays, isoDay } from "@/lib/days";
 import { vaultOf } from "./testVault";
 import { ListKeeper } from "./keeper";
 import { addAsNote, addToList, allTasks, changeTask, groupTasks, isWhole, listNames, makeNote, moveToList, readDetails, removeTask, renameList, setStatus, wholeTasks, writeDetails } from "./vault";
@@ -81,7 +83,7 @@ describe("a task that is a note of its own", () => {
 
   it("is made, changed, renamed, moved and deleted", async () => {
     const { notes, where, items } = start({});
-    await addAsNote(where, "Inbox", { body: "Call Omar #work", due: "2026-12-30", time: null, priority: null, remind: null, finished: null }, "Number: 5");
+    await addAsNote(where, "Inbox", { body: "Call Omar #work", due: "2026-12-30", time: null, priority: null, remind: null, repeat: null, finished: null }, "Number: 5");
     expect(notes).toEqual({ "Tasks/Inbox/Call Omar.md": "To do, due 2026-12-30 #work\n\nNumber: 5\n", "Tasks/Inbox.md": "- [ ] [[Tasks/Inbox/Call Omar|Call Omar]]\n" });
     await setStatus(where, items()[0], "done", new Date(2026, 11, 29));
     expect(notes["Tasks/Inbox/Call Omar.md"]).toBe("Done on 2026-12-29, due 2026-12-30 #work\n\nNumber: 5\n");
@@ -108,7 +110,7 @@ describe("a task that is a note of its own", () => {
     const { notes, where, items } = start({ "a.md": "- [ ] top\n  - [/] Call [[Omar]] ⏫ 🔁 every day ^x\n    - [ ] number\n      - deep\n  - [ ] two", "Tasks/Home.md": "- [ ] Clean\n- [ ] Cook\n" });
     await makeNote(where, items()[1]);
     expect(notes["a.md"]).toBe("- [ ] top\n  - [/] [[Tasks/Inbox/Call Omar|Call Omar]] ^x\n  - [ ] two");
-    expect(notes["Tasks/Inbox/Call Omar.md"]).toBe("Doing, high priority\n\nCall [[Omar]]\n\n🔁 every day\n\n- [ ] number\n  - deep\n");
+    expect(notes["Tasks/Inbox/Call Omar.md"]).toBe("Doing, high priority, every day\n\nCall [[Omar]]\n\n- [ ] number\n  - deep\n");
     await makeNote(where, items().find((i) => i.title === "Clean")!);
     expect(notes["Tasks/Home.md"]).toBe("- [ ] Cook\n- [ ] [[Tasks/Home/Clean|Clean]]\n");
     expect(notes["Tasks/Home/Clean.md"]).toBe("To do\n");
@@ -161,7 +163,7 @@ describe("the file of a list", () => {
     const where = vaultOf(notes, "", times);
     return { notes, where, keeper: new ListKeeper(where), items: () => allTasks((where as { vault: never }).vault) };
   };
-  const task = { body: "Call Omar", due: null, time: null, priority: null, remind: null, finished: null };
+  const task = { body: "Call Omar", due: null, time: null, priority: null, remind: null, repeat: null, finished: null };
 
   it("has a line for each task, and follows it", async () => {
     const { notes, where, items } = start({ "Tasks/Home.md": "# Home\n\n- [ ] by hand\n" });
@@ -252,5 +254,61 @@ describe("the file of a list", () => {
     expect(notes["To do/Mine/Inbox/Call Omar.md"]).toBe("To do\n");
     expect(notes["To do/Mine/Inbox.md"]).toBe("- [ ] [[To do/Mine/Inbox/Call Omar|Call Omar]]\n");
     expect(items().map((t) => [t.title, t.list])).toEqual([["Call Omar", "Inbox"]]);
+  });
+});
+
+describe("a task that repeats", () => {
+  const today = isoDay(new Date());
+  const later = (n: number) => isoDay(addDays(new Date(), n));
+  const start = (notes: Record<string, string>) => {
+    const where = vaultOf(notes);
+    return { notes, where, keeper: new ListKeeper(where), items: () => allTasks((where as { vault: never }).vault) };
+  };
+
+  it("keeps its note, which gets the next day and open parts", async () => {
+    const { notes, where, items } = start({ "Tasks/Home/Clean.md": `To do, remind me on ${today} at 09:00, every week #a\n\n- [x] floor ✅ ${today}\n- [x] [[Tasks/Home/Other]]\n` });
+    await setStatus(where, items().find(isWhole)!, "done");
+    expect(notes["Tasks/Home/Clean.md"]).toBe(`---\ndone: [${today}]\n---\nTo do, remind me on ${later(7)} at 09:00, every week #a\n\n- [ ] floor\n- [x] [[Tasks/Home/Other]]\n`);
+    expect(items().find(isWhole)).toMatchObject({ status: "todo", task: { due: later(7), repeat: "every week" } });
+  });
+
+  it("is open again in the file of its list, and one tick counts once on all devices", async () => {
+    const { notes, items, keeper } = start({ "Tasks/Home/Clean.md": `To do, due ${today}, every day\n` });
+    await keeper.run();
+    const list = notes["Tasks/Home.md"];
+    expect(list).toContain("- [ ] [[Tasks/Home/Clean|Clean]]");
+    notes["Tasks/Home.md"] = list.replace("[ ]", "[x]");
+    await keeper.run();
+    expect(notes["Tasks/Home.md"]).toBe(list);
+    expect(items().find(isWhole)!.task.due).toBe(later(1));
+    // The note came from another device, and its list has the tick still.
+    notes["Tasks/Home.md"] = list.replace("[ ]", "[x]");
+    await keeper.run();
+    expect(notes["Tasks/Home.md"]).toBe(list);
+    expect(items().find(isWhole)!.task.due).toBe(later(1));
+  });
+
+  it("stops when it has no day any more", async () => {
+    const { notes, where, items } = start({ "a.md": `- [ ] a 🔁 every day 📅 ${today}` });
+    await changeTask(where, items()[0], (t) => withDue(t, null));
+    expect(notes["a.md"]).toBe("- [ ] a");
+  });
+});
+
+describe("the matrix", () => {
+  const now = new Date(2026, 11, 29);
+  it("has a field for each pair of urgent and important, and moving a task changes only what has to be", async () => {
+    const notes: Record<string, string> = { "a.md": "- [ ] A ⏫ 📅 2026-12-30\n- [ ] B 🔼 📅 2027-01-02\n- [ ] C 🔽 📅 2026-12-01\n- [ ] D\n- [x] E ⏫" };
+    const where = vaultOf(notes);
+    const items = () => allTasks((where as { vault: never }).vault);
+    const fields = () => matrixOf(items(), now).map((c) => c.items.map((i) => i.title).join());
+    expect(fields()).toEqual(["A", "B", "C", "D"]);
+    const move = async (title: string, id: string) => moveToColumn(where, items().find((i) => i.title === title)!, matrixOf(items(), now).find((c) => c.id === id)!);
+    await move("A", "plan");
+    await move("B", "first");
+    await move("C", "later");
+    await move("D", "first");
+    expect(notes["a.md"]).toBe("- [ ] A ⏫ 📅 2027-01-05\n- [ ] B 🔼 📅 2026-12-29\n- [ ] C 🔽 📅 2027-01-05\n- [ ] D ⏫ 📅 2026-12-29\n- [x] E ⏫");
+    expect(fields()).toEqual(["D,B", "A", "", "C"]);
   });
 });

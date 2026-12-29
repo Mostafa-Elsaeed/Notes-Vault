@@ -4,7 +4,7 @@ import { createStore } from "@/lib/store";
 import type { BoardBy } from "./board";
 import { ALL } from "./places";
 
-export type TasksKind = "list" | "board" | "calendar";
+export type TasksKind = "list" | "board" | "matrix" | "calendar";
 interface Look {
   kind: TasksKind;
   by: BoardBy;

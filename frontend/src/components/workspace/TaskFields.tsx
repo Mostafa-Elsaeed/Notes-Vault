@@ -8,7 +8,8 @@ import { PRIORITIES, priorityOf, STATUSES } from "@/lib/tasks/board";
 import { AT_ITS_TIME, isWholeDays, understandEarly } from "@/lib/tasks/early";
 import { type Task, withDue } from "@/lib/tasks/format";
 import type { Status } from "@/lib/tasks/lines";
-import { REMINDERS, remindLabel } from "@/lib/tasks/suggest";
+import { firstDay, readRepeat, repeatLabel } from "@/lib/tasks/repeat";
+import { REMINDERS, remindLabel, REPEATS } from "@/lib/tasks/suggest";
 import type { TaskItem } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { useLists } from "./TaskAdd";
@@ -27,6 +28,12 @@ function reminderOptions({ due, time, remind }: Task): Option<string>[] {
   const choices = all.filter((r) => time || isWholeDays(r) || r === remind).map((r) => ({ value: r, label: remindLabel(r, !!time) }));
   return [...(time ? [] : [none]), ...choices, { value: ANOTHER, label: "Another…" }];
 }
+
+const repeatOptions = (repeat: string | null): Option<string>[] => [
+  { value: "none", label: "Never" },
+  ...[...new Set([...REPEATS, ...(repeat ? [repeat] : [])])].map((r) => ({ value: r, label: repeatLabel(r) })),
+  { value: ANOTHER, label: "Another…" },
+];
 
 interface TaskFieldsProps {
   item: TaskItem;
@@ -48,6 +55,15 @@ export function TaskFields({ item, task, status, list, onTask, onStatus, onList 
     const remind = understandEarly(text);
     if (remind) onTask({ remind });
     else notice(`"${text}" is not a length of time. Write it like 1h10m or 2d.`);
+  };
+  const setRepeat = (repeat: string | null) => onTask({ ...(repeat && !task.due && withDue(task, firstDay(repeat, task.time, new Date()))), repeat });
+  const chooseRepeat = async (value: string) => {
+    if (value !== ANOTHER) return setRepeat(value === "none" ? null : value);
+    const text = await askText("Repeat", task.repeat ?? "every ", "How often? Such as every 2 weeks, every monday, every month on the 5th, or every 3 days when done.");
+    if (!text?.trim()) return;
+    const repeat = readRepeat(text);
+    if (repeat) setRepeat(repeat);
+    else notice(`"${text}" is not understood. Write it like every 2 weeks, or every monday and friday.`);
   };
   return (
     <div className="task-edit-fields">
@@ -71,6 +87,10 @@ export function TaskFields({ item, task, status, list, onTask, onStatus, onList 
           options={reminderOptions(task)}
           onChange={(value) => void chooseReminder(value)}
         />
+      </div>
+      <div>
+        Repeat
+        <Select aria-label="Repeat" value={task.repeat ?? "none"} options={repeatOptions(task.repeat)} onChange={(value) => void chooseRepeat(value)} />
       </div>
       <div>
         Priority

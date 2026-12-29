@@ -112,6 +112,7 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     { id: "calendar:today", name: "Calendar: Open today's daily note", run: () => void openDailyNote(ws, new Date()), available: () => isOn("calendar") },
     { id: "tasks:open", name: "Tasks: Show all tasks", keys: ["Alt+Shift+T"], run: () => openTasks(ws), available: () => isOn("tasks") },
     { id: "tasks:board", name: "Tasks: Show as a board", run: () => openTasks(ws, "board"), available: () => isOn("tasks") },
+    { id: "tasks:matrix", name: "Tasks: Show as a matrix", run: () => openTasks(ws, "matrix"), available: () => isOn("tasks") },
     { id: "tasks:calendar", name: "Tasks: Show as a calendar", run: () => openTasks(ws, "calendar"), available: () => isOn("tasks") },
     { id: "tasks:add", name: "Tasks: New task", keys: ["Alt+A"], run: () => askForTask(), available: () => isOn("tasks") },
     { id: "templates:new", name: "Templates: New note from a template", keys: ["Alt+Shift+N"], run: () => newFromTemplate(), available: () => isOn("templates") },

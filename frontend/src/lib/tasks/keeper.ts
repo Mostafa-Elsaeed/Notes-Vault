@@ -2,6 +2,8 @@
 
 import { editNote, readSettings } from "@/lib/vault/edit";
 import { key } from "@/lib/vault/paths";
+import { isoDay } from "@/lib/days";
+import { doneDays } from "./doneDays";
 import { type Status, tasksOf } from "./lines";
 import { noteOfLine, syncList } from "./listFile";
 import { TASK_SETTINGS } from "./settings";
@@ -65,8 +67,10 @@ export class ListKeeper {
     for (const { text, status } of tasksOf(vault.cachedRead(path) ?? "")) {
       const note = noteOfLine(text, notes, inOtherNote);
       if (!note || status === known.get(note) || known.get(note) !== note.status || !this.isLineNewer(status, note, path)) continue;
-      await setStatus(this.where, note, status);
-      known.set(note, status);
+      const isRepeating = note.task.repeat !== null && status === "done";
+      if (!isRepeating || !this.isDoneToday(note)) await setStatus(this.where, note, status);
+      // One that repeats is open again, and so is its line.
+      known.set(note, isRepeating ? "todo" : status);
     }
   }
 
@@ -81,6 +85,12 @@ export class ListKeeper {
     if (next === null) return;
     if (isThere) await editNote(vault, saves, path, sync);
     else await vault.create(path, next);
+  }
+
+  /** Another device has seen the same tick, and the note is here before its line. */
+  private isDoneToday({ path, task }: TaskItem) {
+    const today = isoDay(new Date());
+    return (task.due ?? "") > today && doneDays(this.where.vault.cachedRead(path) ?? "").includes(today);
   }
 
   /** Whether the box in the list was ticked, and not the note changed. */

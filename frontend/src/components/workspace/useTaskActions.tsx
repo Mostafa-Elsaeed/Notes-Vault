@@ -6,6 +6,7 @@ import { CalendarDays, CircleCheck, CircleDashed, CircleDot, FileText, FilePlus,
 import { type ReactNode, useState } from "react";
 import { addDays, isoDay } from "@/lib/days";
 import { PRIORITIES, priorityOf, STATUSES } from "@/lib/tasks/board";
+import { backAgain } from "@/lib/tasks/finish";
 import { withDue } from "@/lib/tasks/format";
 import type { Status } from "@/lib/tasks/lines";
 import { changeTask, idOf, isWhole, makeNote, setStatus, type TaskItem } from "@/lib/tasks/vault";
@@ -47,6 +48,12 @@ export function useTaskActions(open = editTask): TaskActions {
       });
     }
   };
+  const setTo = (item: TaskItem, status: Status) =>
+    void run(item, async () => {
+      await setStatus(ws, item, status);
+      const back = backAgain(item, status);
+      if (back) ws.notice(back);
+    });
   const setDay: TaskActions["setDay"] = (item, day) => void run(item, () => changeTask(ws, item, (t) => withDue(t, day)));
 
   const menu: TaskActions["menu"] = (item, at) => {
@@ -61,7 +68,7 @@ export function useTaskActions(open = editTask): TaskActions {
         { title: "Open note", icon: <FileText size={16} />, onClick: () => openTask(ws, item) },
         ...(isWhole(item) ? [] : [{ title: "Make it a note", icon: <FilePlus size={16} />, onClick: () => void run(item, () => makeNote(ws, item)) }]),
         { separator: true },
-        ...STATUSES.filter((s) => s.value !== item.status).map(({ value, label }) => ({ title: label, icon: STATUS_ICONS[value], onClick: () => void run(item, () => setStatus(ws, item, value)) })),
+        ...STATUSES.filter((s) => s.value !== item.status).map(({ value, label }) => ({ title: label, icon: STATUS_ICONS[value], onClick: () => setTo(item, value) })),
         { separator: true },
         day("Today", isoDay(now)),
         day("Tomorrow", isoDay(addDays(now, 1))),
@@ -84,7 +91,7 @@ export function useTaskActions(open = editTask): TaskActions {
     open,
     isBusy: (item) => busy.has(idOf(item.path, item.index)),
     run,
-    tick: (item) => void run(item, () => setStatus(ws, item, item.done ? "todo" : "done")),
+    tick: (item) => setTo(item, item.done ? "todo" : "done"),
     setDay,
     menu,
   };

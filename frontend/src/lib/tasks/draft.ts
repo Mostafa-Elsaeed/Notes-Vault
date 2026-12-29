@@ -1,10 +1,11 @@
 // A task that is being changed beside the list. There is no button to save: what is changed is written after a moment, and when its field is left.
 
+import { finishedOn } from "./finish";
 import type { Task } from "./format";
 import type { Status } from "./lines";
 import { detailsOf, joinParts, splitParts } from "./note";
 import { follow } from "./places";
-import { addPart, changeTask, finishedOn, isWhole, makeNote, moveToList, type TaskItem, tasksIn, type Where, WHOLE, writeDetails } from "./vault";
+import { addPart, changeTask, isWhole, makeNote, moveToList, type TaskItem, tasksIn, type Where, WHOLE, writeDetails } from "./vault";
 
 const WAIT_MS = 800;
 

@@ -1,6 +1,7 @@
 // The tasks in columns, and what moving one to another column changes.
 
-import type { Priority } from "./format";
+import { addDays, isoDay } from "@/lib/days";
+import { type Priority, type Task, withDue } from "./format";
 import type { Status } from "./lines";
 import { byDay, byFinish, changeTask, moveToList, setStatus, type TaskItem, type Where } from "./vault";
 import { key } from "@/lib/vault/paths";
@@ -22,6 +23,9 @@ export interface Column {
   items: TaskItem[];
   /** Null when a task cannot be put there. */
   preset: Preset | null;
+  hint?: string;
+  /** What moving a task there does, when it is more than the preset. */
+  change?: (task: Task) => Task;
 }
 
 export const STATUSES: { value: Status; label: string }[] = [
@@ -59,9 +63,39 @@ export function columnsOf(items: TaskItem[], by: BoardBy, lists: string[]): Colu
   ];
 }
 
-export async function moveToColumn(where: Where, item: TaskItem, { preset, items }: Column) {
+/** A week later is not urgent, and the task is not forgotten. */
+const LATER_DAYS = 7;
+
+/** The Eisenhower matrix. Important is a high or medium priority, and urgent is what is late or for today or tomorrow. */
+export function matrixOf(items: TaskItem[], now = new Date()): Column[] {
+  const tomorrow = isoDay(addDays(now, 1));
+  const isUrgent = ({ due }: Task) => !!due && due <= tomorrow;
+  const isImportant = ({ priority }: Task) => priority === "high" || priority === "medium";
+  const open = items.filter((i) => !i.done).sort(byDay);
+  const field = (id: string, name: string, hint: string, important: boolean, urgent: boolean): Column => ({
+    id,
+    name,
+    hint,
+    items: open.filter(({ task }) => isImportant(task) === important && isUrgent(task) === urgent),
+    preset: { ...(important && { priority: "high" }), ...(urgent && { day: isoDay(now) }) },
+    change: (t) => {
+      const next = isUrgent(t) === urgent ? t : withDue(t, isoDay(addDays(now, urgent ? 0 : LATER_DAYS)));
+      return isImportant(t) === important ? next : { ...next, priority: important ? "high" : null };
+    },
+  });
+  return [
+    field("first", "Do first", "Urgent and important", true, true),
+    field("plan", "Plan", "Important, not urgent", true, false),
+    field("quick", "Do quickly", "Urgent, not important", false, true),
+    field("later", "Later", "Not urgent, not important", false, false),
+  ];
+}
+
+export async function moveToColumn(where: Where, item: TaskItem, column: Column) {
+  const { preset, items } = column;
   if (!preset || items.includes(item)) return;
-  if (preset.status) await setStatus(where, item, preset.status);
+  if (column.change) await changeTask(where, item, column.change);
+  else if (preset.status) await setStatus(where, item, preset.status);
   else if (preset.list) await moveToList(where, item, preset.list);
   else await changeTask(where, item, (t) => ({ ...t, priority: preset.priority ?? null }));
 }

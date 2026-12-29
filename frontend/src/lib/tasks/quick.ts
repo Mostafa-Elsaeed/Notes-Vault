@@ -1,8 +1,9 @@
 // Understands a task as it is typed: "Call Omar tomorrow 5pm ^10m !high #work ~Clients". A day or time can have an "@" before it.
 
-import { addDays, addMonths, isoDay, pad } from "@/lib/days";
+import { addDays, addMonths, dateOf, isoDay, pad } from "@/lib/days";
 import { EARLY, EARLY_WORDS, readEarly } from "./early";
 import { type Priority, TAG } from "./format";
+import { EVERY, firstDay, readRepeat } from "./repeat";
 
 export interface Quick {
   title: string;
@@ -11,6 +12,8 @@ export interface Quick {
   priority: Priority;
   /** How long before: "^10m" or "^1h10m", or in words. */
   remind: string | null;
+  /** "Every monday", also with an "@": see repeat.ts. */
+  repeat: string | null;
   /** The list after "~". */
   list: string | null;
   /** What was understood, in the order of the text. */
@@ -18,13 +21,14 @@ export interface Quick {
 }
 
 export interface Mark {
-  kind: "day" | "time" | "remind" | "priority" | "list" | "tag";
+  kind: "day" | "time" | "remind" | "repeat" | "priority" | "list" | "tag";
   from: number;
   to: number;
 }
 
 /** "^15m", "^1h10m" or "^1y3mo2d", or in words: "remind me 1 hour and 10 minutes before". */
 const REMIND = new RegExp(String.raw`(?:^|\s)\^(${EARLY})(?=\s|$)|(?:,\s*|\band )?\bremind(?: me)? (${EARLY_WORDS}) (?:before|earlier)\b`, "i");
+const REPEAT = new RegExp(String.raw`(@|\b)(${EVERY})(?: starting(?= ))?(?!\S*\w)`, "i");
 /** As it is said: "and this is high priority". */
 const PRIORITY_WORDS = /(?:,\s*|\band )?(?:\b(?:this is|it is|with) )?\b(high|medium|low) priority\b/i;
 
@@ -129,6 +133,11 @@ export function parseQuick(input: string, now = new Date(), { skipDate = false, 
   const isEarly = early && (!symbolsOnly || early[1]);
   if (isEarly) cut("remind", early);
 
+  const every = skipDate ? null : REPEAT.exec(text);
+  const repeat = every && (!symbolsOnly || every[1]) ? readRepeat(every[2]) : null;
+  // Before the days: "every friday" is not only the next one.
+  if (repeat) cut("repeat", every!);
+
   let due: Date | null = null;
   let time: string | null = null;
   if (!skipDate) {
@@ -139,7 +148,7 @@ export function parseQuick(input: string, now = new Date(), { skipDate = false, 
       return m && date && !Number.isNaN(date.getTime()) ? [{ m, date }] : [];
     });
     const first = CLOCK.exec(text);
-    const hasSign = !symbolsOnly || (first && isMarked(first)) || days.some((d) => isMarked(d.m));
+    const hasSign = !symbolsOnly || !!repeat || (first && isMarked(first)) || days.some((d) => isMarked(d.m));
     // The one with an "@" is meant, whatever else is in the sentence.
     const day = hasSign ? (days.find((d) => isMarked(d.m)) ?? days[0]) : undefined;
     if (day) {
@@ -153,9 +162,11 @@ export function parseQuick(input: string, now = new Date(), { skipDate = false, 
       const hours = hour ? (Number(hour) % 12) + (half.toLowerCase() === "p" ? 12 : 0) : Number(hour24);
       time = `${pad(hours)}:${minutes ?? minutes24 ?? "00"}`;
       cut("time", clock);
+      if (repeat) due ??= dateOf(firstDay(repeat, time, now));
       // Only a time: the next time that it is this late.
       due ??= time > `${pad(now.getHours())}:${pad(now.getMinutes())}` ? now : addDays(now, 1);
     }
+    if (repeat) due ??= dateOf(firstDay(repeat, time, now));
   }
   for (const m of text.matchAll(TAG)) marks.push({ kind: "tag", from: m.index + m[0].indexOf("#"), to: m.index + m[0].length });
   return {
@@ -163,6 +174,7 @@ export function parseQuick(input: string, now = new Date(), { skipDate = false, 
     due: due && isoDay(due),
     time,
     priority: priority ? PRIORITIES[priority[1].toLowerCase()] : null,
+    repeat,
     remind: isEarly ? readEarly(early[1] ?? early[2]) : null,
     list: list ? (list[1] ?? list[2]) : (said?.list ?? null),
     marks: marks.sort((a, b) => a.from - b.from),

@@ -10,6 +10,7 @@ import { EditorView } from "@codemirror/view";
 import { api } from "@/lib/api";
 import { withoutHead } from "@/lib/tasks/note";
 import { isList, listNames, makeNote, tasksIn } from "@/lib/tasks/vault";
+import { tickLine } from "@/lib/tasks/finish";
 import { tasksOf, toggleTask } from "@/lib/tasks/lines";
 import { isPdf } from "@/lib/cite/place";
 import { isBoard } from "@/lib/board/file";
@@ -360,7 +361,7 @@ function MarkdownLeaf({
     if (target instanceof HTMLInputElement && target.classList.contains("task-list-item-checkbox")) {
       const boxes = [...(previewRef.current?.querySelectorAll(".task-list-item-checkbox") ?? [])];
       const index = boxes.indexOf(target);
-      const updated = toggleTask(draft.current ?? "", index);
+      const updated = (isOn("tasks") ? tickLine : toggleTask)(draft.current ?? "", index);
       if (updated !== null) {
         draft.current = updated;
         setLoaded({ path, content: updated });

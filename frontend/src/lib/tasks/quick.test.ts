@@ -88,3 +88,23 @@ describe("a task as it is said", () => {
     expect(said("Clean in new house list")).toMatchObject({ title: "Clean", list: "New house" });
   });
 });
+
+describe("a task that repeats", () => {
+  const now = new Date(2026, 11, 29, 12, 0); // a Tuesday
+  const read = (text: string) => {
+    const { title, due, time, repeat } = parseQuick(text, now);
+    return [title, due, time, repeat];
+  };
+  it("is understood as it is said, and starts on the first such day", () => {
+    expect(read("Clean every friday at 5pm")).toEqual(["Clean", "2027-01-01", "17:00", "every week on Friday"]);
+    expect(read("Water the plants @every 3 days when done")).toEqual(["Water the plants", "2026-12-29", null, "every 3 days when done"]);
+    expect(read("Pills every day 9am")).toEqual(["Pills", "2026-12-30", "09:00", "every day"]);
+    expect(read("Rent every month on the 1st")).toEqual(["Rent", "2027-01-01", null, "every month on the 1st"]);
+    expect(read("Gym every 2 weeks starting tomorrow")).toEqual(["Gym", "2026-12-30", null, "every 2 weeks"]);
+  });
+  it("is not found in other words", () => {
+    for (const text of ["Call every client", "Read every day's news", "every everyday thing"]) expect(read(text), text).toEqual([text, null, null, null]);
+    expect(parseQuick("Clean every day", now, { symbolsOnly: true }).repeat).toBeNull();
+    expect(parseQuick("Clean @every day", now, { symbolsOnly: true })).toMatchObject({ title: "Clean", repeat: "every day", due: "2026-12-29" });
+  });
+});

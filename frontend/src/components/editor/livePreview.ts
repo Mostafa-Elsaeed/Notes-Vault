@@ -3,6 +3,7 @@ import type { Range } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import type { SyntaxNodeRef } from "@lezer/common";
 import { FRONTMATTER } from "@/lib/ai";
+import { tickRepeating } from "./tick";
 
 /**
  * "Live preview": markdown syntax is hidden and rendered in place, except around the cursor,
@@ -43,6 +44,7 @@ class CheckboxWidget extends WidgetType {
     box.checked = this.checked;
     box.addEventListener("mousedown", (e) => {
       e.preventDefault();
+      if (!this.checked && tickRepeating(view, this.pos)) return;
       view.dispatch({ changes: { from: this.pos + 1, to: this.pos + 2, insert: this.checked ? " " : "x" } });
     });
     return box;

@@ -2,13 +2,14 @@
 
 // The field for a new task. A symbol brings suggestions, and what was understood is coloured in the text and shown below it.
 
-import { Bell, CalendarDays, CirclePlus, Clock, FileText, Flag, List, Tag, X } from "lucide-react";
+import { Bell, CalendarDays, CirclePlus, Clock, FileText, Flag, List, Repeat, Tag, X } from "lucide-react";
 import { type ClipboardEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popup } from "@/components/ui/Popup";
 import { dayLabel } from "@/lib/days";
 import { type Preset, PRIORITIES, STATUSES } from "@/lib/tasks/board";
 import { tagsOf } from "@/lib/tasks/format";
 import { type Mark, parseQuick, type Quick, taskLines } from "@/lib/tasks/quick";
+import { repeatLabel } from "@/lib/tasks/repeat";
 import { remindLabel, suggest, type Suggestion, type Symbol, symbolAt } from "@/lib/tasks/suggest";
 import { setTasksLook, useTasksLook } from "@/lib/tasks/look";
 import { addAsNote, addToList, INBOX, listNames, taskBlock } from "@/lib/tasks/vault";
@@ -28,15 +29,17 @@ const ICONS: Record<Suggestion["kind"], ReactNode> = {
   day: <CalendarDays size={16} />,
   time: <Clock size={16} />,
   remind: <Bell size={16} />,
+  repeat: <Repeat size={16} />,
   priority: <Flag size={16} />,
   list: <List size={16} />,
   tag: <Tag size={16} />,
 };
 /** For a finger, and to learn the symbols. */
-const BUTTONS: { symbol: Symbol; name: string; kind: Mark["kind"]; only?: "day" | "time" }[] = [
+const BUTTONS: { symbol: Symbol; name: string; kind: Mark["kind"]; only?: "day" | "time"; more?: string }[] = [
   { symbol: "@", name: "Day", kind: "day", only: "day" },
   { symbol: "@", name: "Time", kind: "time", only: "time" },
   { symbol: "^", name: "Reminder", kind: "remind" },
+  { symbol: "@", name: "Repeat", kind: "repeat", more: "every " },
   { symbol: "!", name: "Priority", kind: "priority" },
   { symbol: "~", name: "List", kind: "list" },
   { symbol: "#", name: "Tag", kind: "tag" },
@@ -77,7 +80,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
   /** What a task will be: written, or else from the place it is added at. */
   const resolve = (q: Quick) => ({
     list: (q.list && (lists.find((l) => key(l) === key(q.list!)) ?? q.list)) || (preset.list ?? INBOX),
-    task: { body: withTag(q.title, preset.tag), due: q.due ?? preset.day ?? null, time: q.time, remind: q.remind, priority: q.priority ?? preset.priority ?? null, finished: null, status: preset.status },
+    task: { body: withTag(q.title, preset.tag), due: q.due ?? preset.day ?? null, time: q.time, remind: q.remind, repeat: q.repeat, priority: q.priority ?? preset.priority ?? null, finished: null, status: preset.status },
   });
   const { list, task } = resolve(quick);
   const status = STATUSES.find((s) => s.value === preset.status && s.value !== "todo");
@@ -99,11 +102,11 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
     const before = input.slice(0, typed.from) + found[i].insert;
     write(`${before} ${input.slice(cursor).trimStart()}`, before.length + 1, false);
   };
-  const putSymbol = (symbol: Symbol, only?: "day" | "time") => {
+  const putSymbol = (symbol: Symbol, only?: "day" | "time", more = "") => {
     const before = input.slice(0, cursor);
-    const start = before + (before && !/\s$/.test(before) ? " " : "") + symbol;
+    const start = before + (before && !/\s$/.test(before) ? " " : "") + symbol + more;
     const after = input.slice(cursor);
-    setAsked({ from: start.length - 1, only });
+    setAsked({ from: start.length - more.length - 1, only });
     write(start + (after && !/^\s/.test(after) ? " " : "") + after, start.length, true);
   };
   /** Takes the words of these kinds out of the text. */
@@ -201,9 +204,9 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
           written={written}
           onRemove={remove}
         />
-        {BUTTONS.filter((b) => b.kind === "tag" || !written(b.kind)).map(({ symbol, name, only }) => (
+        {BUTTONS.filter((b) => b.kind === "tag" || !written(b.kind)).map(({ symbol, name, only, more }) => (
           // The field keeps the focus, and with it the keyboard on the screen.
-          <button key={name} type="button" className="task-add-symbol" title={`${name}: type ${symbol}`} onMouseDown={(e) => e.preventDefault()} onClick={() => putSymbol(symbol, only)}>
+          <button key={name} type="button" className="task-add-symbol" title={`${name}: type ${symbol}${more ?? ""}`} onMouseDown={(e) => e.preventDefault()} onClick={() => putSymbol(symbol, only, more)}>
             <kbd aria-hidden="true">{symbol}</kbd> {name}
           </button>
         ))}
@@ -222,7 +225,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded }: { preset?: Preset; 
   );
 }
 
-interface TaskChipsProps extends Pick<Quick, "due" | "time" | "remind" | "priority" | "list"> {
+interface TaskChipsProps extends Pick<Quick, "due" | "time" | "remind" | "repeat" | "priority" | "list"> {
   isNewList?: boolean;
   tags: string[];
   /** What was written itself, and can be taken out. */
@@ -231,7 +234,7 @@ interface TaskChipsProps extends Pick<Quick, "due" | "time" | "remind" | "priori
 }
 
 /** What was understood of a task. */
-export function TaskChips({ due, time, remind, priority, list, isNewList, tags, written, onRemove }: TaskChipsProps) {
+export function TaskChips({ due, time, remind, repeat, priority, list, isNewList, tags, written, onRemove }: TaskChipsProps) {
   const cross = (label: string, title: string, ...kinds: Mark["kind"][]) => onRemove && written?.(kinds[0]) && <Cross label={label} title={title} onClick={() => onRemove(...kinds)} />;
   return (
     <>
@@ -251,6 +254,12 @@ export function TaskChips({ due, time, remind, priority, list, isNewList, tags, 
         <Chip icon={<Bell size={14} />} className="is-set">
           {remindLabel(remind, !!time)}
           {cross("Remove the reminder", "Remove the reminder", "remind")}
+        </Chip>
+      )}
+      {repeat && (
+        <Chip icon={<Repeat size={14} />} className="is-set">
+          {repeatLabel(repeat)}
+          {cross("Do not repeat", "Do not repeat", "repeat")}
         </Chip>
       )}
       {priority && (

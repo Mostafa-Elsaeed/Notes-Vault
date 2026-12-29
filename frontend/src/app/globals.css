@@ -4721,8 +4721,8 @@ body.is-dragging-card * {
   margin: 0 auto;
   padding: 16px 16px 64px;
 }
-/* The board fills the page, and its columns scroll. */
-.tasks-view.is-board .tasks-page {
+/* The board and the matrix fill the page, and their columns scroll. */
+.tasks-view:is(.is-board, .is-matrix) .tasks-page {
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
@@ -5549,6 +5549,37 @@ button.task-chip,
   min-height: 60px;
   padding: 6px 8px 12px;
   overflow-y: auto;
+}
+.task-column-hint {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Four fields: important ones above, urgent ones first. */
+.task-board.is-matrix {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(160px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.is-matrix .task-column {
+  max-width: none;
+}
+/* The name is more important than what it means. */
+.is-matrix .task-column h2 {
+  flex: none;
+}
+@container (max-width: 480px) {
+  .tasks-view.is-matrix .tasks-page {
+    flex: 1 0 auto;
+  }
+  .task-board.is-matrix {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+    flex: none;
+    overflow: visible;
+  }
 }
 .task-column-empty {
   margin: 12px 0;
