@@ -97,8 +97,8 @@ Needs the .NET 11 SDK and Node.js 26. `dotnet ef`: run `dotnet tool restore` in 
 1. `git fetch`, then branch from `origin/dev`: `feature/…`, `fix/…`, `docs/…`.
 2. Write the test that shows the bug or the behaviour, then the code.
 3. Run all backend and frontend checks above. For UI, look at it in a browser too.
-4. Push the branch. When it is finished and all checks pass, merge it into `dev` with `git merge --no-ff` and push `dev`, without asking.
-   Never commit, merge or push to `main`: the owner does that with a pull request from `dev`.
+4. Push the branch and open a pull request into `dev`. When its checks pass, merge it with a merge commit, without asking.
+   Never push to `dev` directly. Never touch `main`: no commit, merge, push or pull request. That is for the owner alone.
 5. CI (`.github/workflows/docker.yml`) runs on pull requests, `dev` and `main`. When everything passes, it publishes the image: `:dev` from `dev`, `:latest` from `main`.
    Look at the run after a merge into `dev`, and repair what fails.
 
