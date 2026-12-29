@@ -12,11 +12,11 @@ export function tickRepeating(view: EditorView, pos: number): boolean {
   const { doc } = view.state;
   const line = doc.lineAt(pos);
   // Most tasks do not, and need no look at the whole note.
-  if (!isOn("tasks") || !line.text.includes("🔁")) return false;
+  if (!isOn("tasks") || parseTask(line.text).repeat === null) return false;
   const source = doc.toString();
   const tasks = tasksOf(source);
   const index = tasks.findIndex((t) => t.line === line.number - 1);
-  if (index < 0 || tasks[index].status === "done" || parseTask(tasks[index].text).repeat === null) return false;
+  if (index < 0 || tasks[index].status === "done") return false;
   view.dispatch({ changes: editsBetween(source, tickLine(source, index)!), userEvent: "input" });
   return true;
 }
