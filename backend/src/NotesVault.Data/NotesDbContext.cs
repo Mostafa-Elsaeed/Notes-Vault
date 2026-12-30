@@ -31,6 +31,7 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<PeerUserAlias> PeerUserAliases => Set<PeerUserAlias>();
 	public DbSet<PushDevice> PushDevices => Set<PushDevice>();
 	public DbSet<Reminder> Reminders => Set<Reminder>();
+	public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
 
 	/// <summary>
 	/// Set while applying changes received from a linked server: rows written are marked as coming from that link,
@@ -278,6 +279,14 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.Property(x => x.Endpoint).HasMaxLength(2000);
 			e.Property(x => x.EndpointHash).HasMaxLength(64);
 			e.HasIndex(x => x.EndpointHash).IsUnique();
+			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<UserPreference>(e =>
+		{
+			e.ToTable("user_preferences");
+			e.HasKey(x => new { x.UserId, x.Name });
+			e.Property(x => x.Name).HasMaxLength(40);
 			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
 		});
 

@@ -15,13 +15,27 @@ const results = (t: Table) => t.rows.slice(1).map((r, i) => `${r[0]}${[...calcul
 it("keeps every formula with its cells", () => {
   const same = ["a6", "b2", "c4"];
   expect(results(table)).toEqual(same);
-  expect(results(addRow(table, 1))).toEqual(["", ...same]);
+  expect(results(addRow(table, 1))).toEqual(["0", ...same]);
   expect(results(addColumn(table, 1))).toEqual(same);
   expect(results(removeRow(table, 1))).toEqual(["b2", "c4"]);
   expect(results(moveRow(table, 1, 3))).toEqual(["b2", "c4", "a6"]);
   expect(results(moveRow(table, 3, 1))).toEqual(["c4", "a6", "b2"]);
   expect(moveColumn(table, 1, 2).rows[1]).toEqual(["a", "=C2*2", "3"]);
   expect(removeColumn(table, 1).rows[1]).toEqual(["a", "=#gone*2"]);
+});
+
+it("gives a new row the formulas of its columns", () => {
+  const rows = (t: Table) => t.rows.slice(1).map((r) => r.at(-1));
+  expect(rows(addRow(table, 4))).toEqual(["=B2*2", "=B3*2", "=B4*2", "=B5*2"]);
+  expect(rows(addRow(table, 2))).toEqual(["=B2*2", "=B3*2", "=B4*2", "=B5*2"]);
+  expect(rows(addRow(parseTable("| x | y |\n| - | - |\n| 1 | =x*2 |"), 2))).toEqual(["=x*2", "=x*2"]);
+  const added = alone(addRow(table, 4));
+  expect([changes.isUntouched(added, 4), changes.isUntouched(added, 3)]).toEqual([true, false]);
+  // A total and a formula of only one row are not for the others.
+  const total = parseTable("| x | y |\n| - | - |\n| 1 | =A2*2 |\n| 2 | =A3*2 |\n| Total | =sum(y) |");
+  expect(rows(addRow(total, 3))).toEqual(["=A2*2", "=A3*2", "=A4*2", "=sum(y)"]);
+  expect(rows(addRow(total, 4)).at(-1)).toBe("");
+  expect(rows(addRow(parseTable("| x | y |\n| - | - |\n| 1 | 5 |\n| 2 | =A3*2 |"), 3))).toEqual(["5", "=A3*2", ""]);
 });
 
 it("sorts by the results", () => {

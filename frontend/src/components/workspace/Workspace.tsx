@@ -57,6 +57,9 @@ import { TemplateDialogs } from "./TemplateDialogs";
 import { usePullDown } from "./usePullDown";
 import { viewTitle } from "@/lib/viewTab";
 import { followRename, foldersInUse } from "@/lib/ownFolders";
+import { usePreferences } from "@/lib/preferences";
+import { listOfNote } from "@/lib/tasks/lists";
+import { renameWithLinks } from "@/lib/vault/followLinks";
 import { getAiStatus, refreshAiStatus } from "@/lib/ai";
 import { followHandwriting } from "@/lib/handwriting/reader";
 import { useSuggestionLoader } from "@/lib/suggestions";
@@ -126,6 +129,7 @@ export function Workspace({
   useVaultSnapshot(vault);
   useShareLoader(vault);
   useFeatureLoader();
+  usePreferences(email);
   const features = useFeatures();
   const splitOn = isOn("split", features);
   const tilingOn = isOn("tiling", features);
@@ -470,13 +474,15 @@ export function Workspace({
       if (from === to) return true;
       try {
         await saves.flush();
-        await vault.rename(from, to);
+        const links = await renameWithLinks(vault, saves, from, to, (path) => listOfNote(vault, path) !== null);
         await followRename(vault, from, to);
         const remap = (p: string | null) =>
           p && (p.toLowerCase() === from.toLowerCase() || p.toLowerCase().startsWith(from.toLowerCase() + "/"))
             ? to + p.slice(from.length)
             : p;
         setLayout((l) => mapLeaves(l, (leaf) => ({ ...leaf, path: remap(leaf.path), history: leaf.history.map(remap) })));
+        if (links.changed) notice(`Links in ${links.changed} ${links.changed === 1 ? "note" : "notes"} follow the new name.`);
+        if (links.failed.length) notice(`The links in these notes could not be changed: ${links.failed.map(stem).join(", ")}`);
         return true;
       } catch (error) {
         report(error);

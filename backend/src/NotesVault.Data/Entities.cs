@@ -439,6 +439,16 @@ public class PeerUserAlias
 	public Guid UserId { get; set; }
 }
 
+/// <summary>A setting that a user has on all devices, such as the shortcuts. Only the app knows what is in it.</summary>
+public class UserPreference
+{
+	public Guid UserId { get; set; }
+	public required string Name { get; set; }
+
+	/// <summary>JSON. "null" when the user has gone back to the usual one.</summary>
+	public required string Value { get; set; }
+}
+
 /// <summary>A browser that gets reminders, at the address that its maker gave it.</summary>
 public class PushDevice
 {

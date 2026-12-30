@@ -64,7 +64,7 @@ export interface AppSettings {
   lockAfter: number;
 }
 
-const DEFAULTS: AppSettings = {
+export const DEFAULTS: AppSettings = {
   theme: "dark",
   livePreview: true,
   readableLineLength: true,

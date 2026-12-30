@@ -16,7 +16,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229125133_Reminders";
+    public override string LastMigrationId => "20261230155220_UserPreferences";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -793,6 +793,24 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("sync_tombstones");
             });
 
+        modelBuilder.Entity("NotesVault.Data.UserPreference", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("UserId", "Name");
+
+                b.ToTable("user_preferences");
+            });
+
         modelBuilder.Entity("NotesVault.Data.Vault", b =>
             {
                 b.Property<Guid>("Id")
@@ -1138,6 +1156,15 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Vault");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.UserPreference", b =>
+            {
+                b.HasOne("NotesVault.Data.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("NotesVault.Data.Vault", b =>

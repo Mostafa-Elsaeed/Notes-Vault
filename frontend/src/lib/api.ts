@@ -509,6 +509,11 @@ export const api = {
     /** The answer is a stream; see ask in lib/chat.ts. */
     chat: (body: AiChatRequest, signal: AbortSignal) => send("/api/ai/chat", { method: "POST", body: json(body), signal }),
   },
+  /** Settings that are the same on all devices of the user: see lib/preferences.ts. */
+  preferences: {
+    get: () => request<Record<string, unknown>>("/api/preferences"),
+    set: (name: string, value: unknown) => request<void>(`/api/preferences/${name}`, { method: "PUT", body: json({ value }) }),
+  },
   reminders: {
     /** Replaces those of a vault. */
     set: (vaultId: string, items: ReminderItem[]) => request<void>(`/api/vaults/${vaultId}/reminders`, { method: "PUT", body: json({ items }) }),
