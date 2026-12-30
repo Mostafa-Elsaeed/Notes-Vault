@@ -3004,6 +3004,38 @@ select.dropdown {
 .prompt-input:focus {
   box-shadow: none;
 }
+.prompt .task-add-field {
+  background: none;
+}
+.prompt .task-add-field > * {
+  height: 34px;
+  padding: 0 6px;
+  line-height: 34px;
+  border: none;
+}
+.prompt-group {
+  padding: 8px 12px 4px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+}
+.prompt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.prompt-chips:not(:empty) {
+  margin-top: 4px;
+}
+.suggestion-icon {
+  display: flex;
+  flex: none;
+  margin-inline-end: 10px;
+  color: var(--text-muted);
+}
+.suggestion-item.is-selected .suggestion-icon {
+  color: var(--text-accent);
+}
 .prompt-results {
   max-height: 50vh;
   overflow-y: auto;
@@ -3036,7 +3068,8 @@ select.dropdown {
 }
 .prompt-instructions {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   padding: 8px 14px;
   border-top: 1px solid var(--background-modifier-border);
   color: var(--text-faint);

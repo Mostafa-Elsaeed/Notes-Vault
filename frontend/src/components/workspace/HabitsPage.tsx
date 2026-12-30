@@ -10,15 +10,16 @@ import { useWidth } from "@/components/ui/useWidth";
 import { isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
 import { ALL_HABITS, ANY_TIME, areasOf, byTime, isAt, TIMES } from "@/lib/tasks/habitPlaces";
-import { habitDays, habitOf, isHabit, isWaiting } from "@/lib/tasks/habits";
-import { habitList, INBOX, isHabitList, listCalled, listName } from "@/lib/tasks/lists";
+import { habitDays, isHabit, isWaiting } from "@/lib/tasks/habits";
+import { habitList, INBOX, isHabitList, listName } from "@/lib/tasks/lists";
 import { emojiOf } from "@/lib/tasks/places";
 import { idOf, moveToList, placeOf, type TaskItem } from "@/lib/tasks/vault";
 import { HABITS_TAB } from "@/lib/viewTab";
 import { HabitForm, type HabitStart } from "./HabitForm";
 import { HabitMonth, type HabitRow, HabitSummary, HabitTable } from "./HabitTable";
 import { ReminderHint } from "./Reminders";
-import { type AddKind, TaskAdd, useLists, withTag } from "./TaskAdd";
+import { TaskAdd } from "./TaskAdd";
+import { habitKind, useLists } from "./useQuickAdd";
 import { Dot } from "./Dot";
 import { ListButtons, useListEditor, useListLooks } from "./TaskList";
 import { TaskFilter, TaskPage, useTaskPane } from "./TaskPage";
@@ -107,16 +108,6 @@ export function HabitsPage() {
   const start: HabitStart = {
     list: isHabitList(here.id) ? here.id : undefined,
     time: TIMES.find((r) => r.id === here.id)?.time, area: here.id.startsWith("#") ? here.id.slice(1) : undefined };
-  const kind: AddKind = {
-    name: "habit",
-    example: "Read every day 9pm #learning",
-    buttons: { Repeat: "Repeat", Time: "Time", Reminder: "Reminder", List: "Routine", Tag: "Area" },
-    ofHabits: true,
-    read: (quick, lists) => {
-      const task = habitOf(quick, "every day", start.time ?? null);
-      return { list: quick.list ? listCalled(quick.list, lists, true) : (start.list ?? inbox), task: { ...task, body: withTag(task.body, start.area) } };
-    },
-  };
   const ask = (from: HabitStart) => setForm((f) => ({ start: from, nr: (f?.nr ?? 0) + 1 }));
 
   return (
@@ -159,7 +150,7 @@ export function HabitsPage() {
       }
       pane={pane}
     >
-      {form ? <HabitForm key={form.nr} start={form.start} areas={areas} lists={lists} onClose={() => setForm(null)} /> : <TaskAdd key={here.id} as={kind} />}
+      {form ? <HabitForm key={form.nr} start={form.start} areas={areas} lists={lists} onClose={() => setForm(null)} /> : <TaskAdd key={here.id} as={habitKind(start)} />}
       {remindersOn && <ReminderHint items={habits} what="habits" />}
       {!hasSide && progress}
       {shown.length > 0 ? (

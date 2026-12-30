@@ -14,7 +14,7 @@ import { isByClock } from "@/lib/tasks/repeat";
 import { AGAIN, remindLabel } from "@/lib/tasks/suggest";
 import { addAsNote } from "@/lib/tasks/vault";
 import { RepeatSelect } from "./RepeatSelect";
-import { withTag } from "./TaskAdd";
+import { withTag } from "./useQuickAdd";
 import { useWorkspace } from "./WorkspaceContext";
 
 const ONCE = "once";

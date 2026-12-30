@@ -14,7 +14,8 @@ import { DONE, type Group as TaskGroup, groupsAt, placeIn, placesOf, presetOf, t
 import { idOf, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { ReminderHint } from "./Reminders";
-import { TaskAdd, useLists } from "./TaskAdd";
+import { TaskAdd } from "./TaskAdd";
+import { useLists } from "./useQuickAdd";
 import { StatusBoard, TaskBoard } from "./TaskBoard";
 import { TaskCalendar } from "./TaskCalendar";
 import { TaskRow, type TaskShown } from "./TaskParts";
