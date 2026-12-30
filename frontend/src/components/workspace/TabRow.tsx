@@ -74,7 +74,7 @@ export function TabRow() {
             </div>
           </div>
         ))}
-        <button className="clickable-icon workspace-tab-header-new-tab" aria-label="New tab" onClick={() => ws.newTab()}>
+        <button className="clickable-icon workspace-tab-header-new-tab" aria-label="New tab" data-drop={END} data-kind="tab" onClick={() => ws.newTab()}>
           <Plus size={16} />
         </button>
       </div>
