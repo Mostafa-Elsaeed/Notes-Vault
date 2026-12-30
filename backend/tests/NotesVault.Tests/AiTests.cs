@@ -264,4 +264,68 @@ public sealed class AiTests(ApiFactory server) : IClassFixture<ApiFactory>, IAsy
 
 		Assert.Empty(_server.Ai.Calls);
 	}
+
+	private static readonly byte[] Png = [0x89, (byte)'P', (byte)'N', (byte)'G', 1, 2, 3];
+
+	[Theory]
+	[InlineData("anthropic", "claude-opus-5-6")]
+	[InlineData("openai", "gpt")]
+	public async Task A_board_is_sent_with_its_text_its_notes_and_its_picture(string provider, string model)
+	{
+		var user = await _server.UserClientAsync();
+		(await SaveAsync(user, provider, "sk", model)).EnsureSuccessStatusCode();
+		_server.Ai.Answer = _ => provider == "anthropic" ? FakeAi.Claude("end_turn", "- A ", "and B") : FakeAi.OpenAi("stop", "- A ", "and B");
+		var (text, last) = await AnswerAsync(await user.PostAsJsonAsync("/api/ai/board", new
+		{
+			task = "connections",
+			text = "Launch in May",
+			notes = new[] { new { path = "Plans/Budget.md", text = "Paid in June" } },
+			picture = Png,
+		}));
+		Assert.Equal("- A and B", text);
+		Assert.True(last.Done);
+
+		var body = Assert.Single(_server.Ai.Calls).Body;
+		Assert.Contains(Convert.ToBase64String(Png), body);
+		Assert.Contains("Find the connections", body);
+		using var json = JsonDocument.Parse(body);
+		var parts = json.RootElement.GetProperty("messages").EnumerateArray().Last().GetProperty("content").EnumerateArray().ToList();
+		var material = parts.Single(p => p.GetProperty("type").GetString() == "text").GetProperty("text").GetString()!;
+		Assert.Contains("<board>\nLaunch in May\n</board>", material);
+		Assert.Contains("<note path=\"Plans/Budget.md\">\nPaid in June\n</note>", material);
+	}
+
+	[Fact]
+	public async Task A_board_of_text_alone_is_sent_without_a_picture_and_with_the_users_question()
+	{
+		var user = await _server.UserClientAsync();
+		(await SaveAsync(user, "openai", "sk")).EnsureSuccessStatusCode();
+		_server.Ai.Answer = _ => FakeAi.OpenAi("stop", "Yes");
+		await AnswerAsync(await user.PostAsJsonAsync("/api/ai/board", new { task = "ask", text = "Launch", instruction = "Is it too early?" }));
+		var body = Assert.Single(_server.Ai.Calls).Body;
+		Assert.Contains("Request: Is it too early?", body);
+		Assert.DoesNotContain("image_url", body);
+	}
+
+	[Fact]
+	public async Task A_board_with_nothing_too_much_or_a_wrong_picture_is_refused()
+	{
+		var user = await _server.UserClientAsync();
+		(await SaveAsync(user, "openai", "sk")).EnsureSuccessStatusCode();
+		object[] bad =
+		[
+			new { task = "gaps" },
+			new { task = "gaps", text = " " },
+			new { task = "other", text = "x" },
+			new { task = "ask", text = "x" },
+			new { task = "gaps", text = new string('x', AiPrompts.MaxTextLength + 1) },
+			new { task = "gaps", text = "x", picture = "not a picture"u8.ToArray() },
+		];
+		foreach (var body in bad)
+		{
+			Assert.Equal(HttpStatusCode.BadRequest, (await user.PostAsJsonAsync("/api/ai/board", body)).StatusCode);
+		}
+
+		Assert.Empty(_server.Ai.Calls);
+	}
 }

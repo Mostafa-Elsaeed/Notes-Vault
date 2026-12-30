@@ -2217,6 +2217,11 @@ select.dropdown {
 .ai-instruction button {
   flex: none;
 }
+/* An answer in Markdown, not the text of a note. */
+.ai-preview.mod-rendered {
+  white-space: normal;
+  user-select: text;
+}
 .ai-preview {
   max-height: 50vh;
   min-height: 60px;
@@ -2346,6 +2351,21 @@ select.dropdown {
 .board-short-end {
   margin-left: auto;
 }
+.board-wide,
+.board-narrow,
+.board-roomy {
+  display: contents;
+}
+@container board (min-width: 1120px) {
+  .board-narrow {
+    display: none;
+  }
+}
+@container board (max-width: 1119.9px) {
+  .board-wide {
+    display: none;
+  }
+}
 .board-ink-button,
 .board-short-end {
   display: none;
@@ -2472,6 +2492,7 @@ select.dropdown {
     padding: 2px 6px;
   }
   .board-bar .view-header-nav-buttons,
+  .board-roomy,
   .board-end {
     display: none;
   }

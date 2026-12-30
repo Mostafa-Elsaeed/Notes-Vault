@@ -4,7 +4,6 @@ import "@excalidraw/excalidraw/index.css";
 import {
   CaptureUpdateAction,
   Excalidraw,
-  exportToBlob,
   getCommonBounds,
   getFreeDrawSvgPath,
   hashElementsVersion,
@@ -14,16 +13,23 @@ import {
 } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawFreeDrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
-import { ArrowLeft, ArrowRight, Eraser, FileText, Hand, Highlighter, ImageDown, Lasso, Maximize, Minimize, MoreVertical, PenLine, Redo2, Shapes, Trash2, Undo2 } from "@/components/ui/appIcons";
+import { ArrowLeft, ArrowRight, Eraser, FileText, Hand, Highlighter, ExternalLink, FilePlus, ImageDown, Lasso, Maximize, Minimize, MoreVertical, PenLine, Redo2, Shapes, Sparkles, Trash2, Undo2 } from "@/components/ui/appIcons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { EntryStat } from "@/lib/api";
 import { type BoardElement, type BoardFile, mergeBoards, type Paper, PAPER_LINE, PAPERS, parseBoard, sameElements, writeBoard } from "@/lib/board/file";
 import { FingerGestures, type View } from "@/lib/board/fingers";
 import { isCaught, type Point, Stroke } from "@/lib/board/ink";
+import { targetOf } from "@/lib/board/links";
+import { boardPicture } from "@/lib/board/picture";
+import { DRAGGED, draggedPaths } from "@/lib/draggedFiles";
+import { useFeature } from "@/lib/features";
 import { type BoardSettings, type BoardTool, getSettings, updateSettings, useSettings } from "@/lib/settings";
 import { key, parentOf, stem } from "@/lib/vault/paths";
+import { BoardAi } from "./BoardAi";
+import { BoardFiles } from "./BoardFiles";
 import { FINGER_NAMES, InkOptions, INKS } from "./InkTools";
+import { useBoardCards } from "./useBoardCards";
 import { useWorkspace } from "./WorkspaceContext";
 
 const TOOLS: { id: BoardTool; name: string; icon: React.ReactNode }[] = [
@@ -65,6 +71,10 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
   const [paper, setPaper] = useState(file.paper);
   const [hasSelection, setHasSelection] = useState(false);
   const [full, setFull] = useState(false);
+  const [asking, setAsking] = useState<"files" | "ai" | null>(null);
+  const cards = useBoardCards(path, excalidraw);
+  /** Locked folders are private: nothing in them goes to an AI. */
+  const aiOn = useFeature("boardAi") && !vault.lockOf(path);
   /** On narrow screens the widths and colors only show when asked for. */
   const [optionsOpen, setOptionsOpen] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
@@ -573,17 +583,7 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
     const elements = excalidraw?.getSceneElements() ?? [];
     if (!elements.length) return notice("There is nothing on this board yet.");
     try {
-      const blob = await exportToBlob({
-        elements,
-        files: excalidraw!.getFiles(),
-        appState: { exportBackground: true, viewBackgroundColor: "#ffffff" },
-        exportPadding: 24,
-        // Sharp, but never too large for a tablet to handle.
-        getDimensions: (width: number, height: number) => {
-          const scale = Math.min(2, 8000 / Math.max(width, height));
-          return { width: width * scale, height: height * scale, scale };
-        },
-      });
+      const blob = await boardPicture(elements, excalidraw!.getFiles(), 8000);
       const { path: saved } = await vault.upload(parentOf(path), new File([blob], `${stem(path)}.png`, { type: "image/png" }));
       notice(`Saved as "${saved}".`);
     } catch (e) {
@@ -624,6 +624,34 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
     return () => document.removeEventListener("fullscreenchange", changed);
   }, []);
 
+  const open = useCallback((name: string, newLeaf: boolean) => void ws.openLink(name, path, newLeaf), [ws, path]);
+  const openRef = useRef(open);
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
+  /** The sign with a link on a card. */
+  const onLinkOpen = useCallback((element: { link: string | null }, e: CustomEvent<{ nativeEvent: MouseEvent | React.PointerEvent<HTMLCanvasElement> }>) => {
+    const name = targetOf(element.link);
+    if (!name) return;
+    e.preventDefault();
+    const { ctrlKey, metaKey } = e.detail.nativeEvent;
+    openRef.current(name, ctrlKey || metaKey);
+  }, []);
+  const chosenFile = hasSelection ? cards.chosenFile() : null;
+  const ask = (what: "files" | "ai") => {
+    // The last lines are part of the board, too.
+    settle.current();
+    setOptionsOpen(false);
+    setAsking(what);
+  };
+  const drop = (e: React.DragEvent) => {
+    const paths = draggedPaths(e.dataTransfer);
+    if (!paths.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (cards.addFiles(paths, e) < paths.length) notice("Only notes and PDFs can be put on a board as cards.");
+  };
+
   const choosePaper = (at: ReturnType<typeof below>) => choose(at, PAPERS, PAPER_NAMES, paper, changePaper);
   const chooseFingers = (at: ReturnType<typeof below>) =>
     choose(at, ["move", "ignore", "draw"], FINGER_NAMES, board.fingers, (fingers) => updateSettings({ board: { ...getSettings().board, fingers } }));
@@ -634,6 +662,9 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
     const leaf = ws.activeLeaf;
     setOptionsOpen(false);
     ws.showMenu(at, [
+      ...(chosenFile ? [{ title: `Open "${stem(chosenFile)}"`, icon: <ExternalLink size={16} />, onClick: () => ws.openFile(chosenFile) }] : []),
+      { title: "Add a note or PDF", icon: <FilePlus size={16} />, onClick: () => ask("files") },
+      ...(aiOn ? [{ title: hasSelection ? "Ask AI about the selection" : "Ask AI about this board", icon: <Sparkles size={16} />, onClick: () => ask("ai") }] : []),
       { title: `Paper: ${PAPER_NAMES[paper]}`, icon: <FileText size={16} />, onClick: () => choosePaper(at) },
       { title: FINGER_NAMES[board.fingers], icon: <Hand size={16} />, onClick: () => chooseFingers(at) },
       { title: "Save as picture or PDF", icon: <ImageDown size={16} />, onClick: () => chooseSave(at) },
@@ -664,6 +695,7 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
         onChange={onChange}
         theme={settings.theme}
         aiEnabled={false}
+        onLinkOpen={onLinkOpen}
         UIOptions={{ canvasActions: { toggleTheme: false, changeViewBackgroundColor: false, saveToActiveFile: false } }}
       >
         <MainMenu>
@@ -675,7 +707,7 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
         </MainMenu>
       </Excalidraw>
     ),
-    [initialData, onChange, settings.theme],
+    [initialData, onChange, onLinkOpen, settings.theme],
   );
 
   return (
@@ -690,13 +722,25 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
             ))}
           </div>
           {inkTool && <InkOptions tool={inkTool} open={optionsOpen} setOpen={setOptionsOpen} />}
-          {hasSelection && tool === "lasso" && <div className="board-options">{button("Delete selected", <Trash2 size={20} />, removeSelected)}</div>}
+          {hasSelection && tool === "lasso" && (
+            <div className="board-options">
+              {button("Delete selected", <Trash2 size={20} />, removeSelected)}
+              <span className="board-roomy">
+                {chosenFile && button(`Open "${stem(chosenFile)}"`, <ExternalLink size={20} />, () => ws.openFile(chosenFile))}
+              </span>
+            </div>
+          )}
           <div className="board-group board-end">
             {button("Undo", <Undo2 size={20} />, () => press("undo"))}
             {button("Redo", <Redo2 size={20} />, () => press("redo"))}
-            {button(`Paper: ${PAPER_NAMES[paper]}`, <FileText size={20} />, (e) => choosePaper(below(e)))}
-            {button(FINGER_NAMES[board.fingers], <Hand size={20} />, (e) => chooseFingers(below(e)))}
-            {button("Save as picture or PDF", <ImageDown size={20} />, (e) => chooseSave(below(e)))}
+            {button("Add a note or PDF", <FilePlus size={20} />, () => ask("files"))}
+            {aiOn && button(hasSelection ? "Ask AI about the selection" : "Ask AI about this board", <Sparkles size={20} />, () => ask("ai"))}
+            <span className="board-wide">
+              {button(`Paper: ${PAPER_NAMES[paper]}`, <FileText size={20} />, (e) => choosePaper(below(e)))}
+              {button(FINGER_NAMES[board.fingers], <Hand size={20} />, (e) => chooseFingers(below(e)))}
+              {button("Save as picture or PDF", <ImageDown size={20} />, (e) => chooseSave(below(e)))}
+            </span>
+            <span className="board-narrow">{button("More tools", <MoreVertical size={20} />, showMore)}</span>
             {button(full ? "Leave full screen" : "Full screen", full ? <Minimize size={20} /> : <Maximize size={20} />, toggleFull, full)}
           </div>
           <div className="board-group board-short-end">
@@ -706,10 +750,12 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
           </div>
         </div>
       </div>
-      <div className={`board-stage theme-${settings.theme}`} data-paper={paper} ref={stage} onPointerDownCapture={() => setOptionsOpen(false)}>
+      <div className={`board-stage theme-${settings.theme}`} data-paper={paper} ref={stage} onPointerDownCapture={() => setOptionsOpen(false)} onDragOverCapture={(e) => e.dataTransfer.types.includes(DRAGGED) && e.preventDefault()} onDropCapture={drop}>
         {editor}
         <canvas className="board-ink" ref={ink} />
       </div>
+      {asking === "files" && <BoardFiles board={path} onChoose={(file) => cards.addFiles([file])} onClose={() => setAsking(null)} />}
+      {asking === "ai" && <BoardAi path={path} getPart={cards.getPart} onAdd={cards.addText} onClose={() => setAsking(null)} />}
     </div>
   );
 }

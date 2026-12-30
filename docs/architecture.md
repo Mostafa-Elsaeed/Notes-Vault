@@ -59,6 +59,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Web clipper (`clipper`) | `Clipper/` | `lib/clip/`, `ws/ClipDialog`, `ws/PageView` | |
 | AI actions (`ai`), chat (`chat`) | `Ai/` | `lib/ai`, `lib/chat`, `lib/noteSearch`, `ws/Ai`, `ws/ChatView` | Diff review |
 | Handwriting search (`handwritingSearch`) | `Handwriting/` | `lib/handwriting/` | AI with pictures, boards, ink |
+| AI on whiteboards (`boardAi`) | `Ai/AiPrompts.BuildBoard`, `Ai/AiPicture` | `lib/board/material` (what is sent), `readFiles`, `picture`, `links` and `cards` (files on a board, also without AI), `ws/BoardAi`, `ws/BoardFiles`, `ws/useBoardCards` | AI, boards, `lib/pdf/text`; `lib/vault/followLinks` keeps the cards right |
 | Connected AI apps (`mcp`) | `Mcp/` | `ws/ConnectedApps`, `lib/suggestions` | Vault search, diff review |
 | Voice notes (`voice`) | `Voice/` | `lib/voice/`, `ws/Voice` | AI for summaries |
 | Public sharing (`sharing`) | `Sharing/` | `app/s`, `ws/Sharing`, `lib/publicVault` | `lib/markdown` |

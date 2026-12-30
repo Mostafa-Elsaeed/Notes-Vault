@@ -1,9 +1,12 @@
 // Links to a note, and formulas about its tables, go along when it gets another name or place.
 
+import { isBoard, parseBoard } from "@/lib/board/file";
+import { changeBoardLinks, namesIn } from "@/lib/board/links";
 import { changeNotes, notesIn } from "@/lib/otherNotes";
 import type { SaveQueue } from "./SaveQueue";
+import { changeLinks, pathIn } from "./changeLinks";
 import { editNote } from "./edit";
-import { type LinkCache, parseLinktext, parseMetadata } from "./metadata";
+import type { LinkCache } from "./metadata";
 import { isMarkdown, isSameOrInside, key } from "./paths";
 import type { VaultStore } from "./VaultStore";
 
@@ -11,31 +14,32 @@ const linksOf = (vault: VaultStore, path: string): LinkCache[] => {
   const found = vault.getFileCache(path);
   return [...(found?.links ?? []), ...(found?.embeds ?? [])];
 };
-/** Written the same way, a link in one note always leads to the same file. */
-const pathIn = (link: LinkCache) => parseLinktext(link.link).path;
-
-/** A bracket would end the address of a Markdown link. */
-const inAddress = (path: string) => encodeURI(path).replace(/[()#?]/g, (sign) => `%${sign.charCodeAt(0).toString(16).toUpperCase()}`);
-
-/** The same text with other targets for its links. What a link shows and the heading it goes to stay. @param to Gets the target and the line it is in. Null leaves a link as it is. */
-export function changeLinks(text: string, to: (path: string, line: string) => string | null): string {
-  const { links, embeds } = parseMetadata(text);
-  const lines = text.split("\n");
-  // From the end, so that the places of those before stay right.
-  const all = [...links, ...embeds].sort((a, b) => b.position.line - a.position.line || b.position.col - a.position.col);
-  for (const link of all) {
-    const { line, col } = link.position;
-    const { original } = link;
-    const next = pathIn(link) ? to(pathIn(link), lines[line]) : null;
-    if (next === null || !lines[line].startsWith(original, col)) continue;
-    const changed = /^!?\[\[/.test(original) ? original.replace(/^(!?\[\[)[^#|\]]*/, (_, start: string) => start + next) : original.replace(/\]\([^)#]*/, () => `](${inAddress(next)}`);
-    lines[line] = lines[line].slice(0, col) + changed + lines[line].slice(col + original.length);
-  }
-  return lines.join("\n");
-}
-
 /** A box with a link: the line that shows a task which is a note. */
 const TASK_LINE = /^\s*(?:[-*+]|\d+[.)])\s+\[.\]\s+\[\[/;
+
+interface Linking {
+  path: string;
+  /** What is written, and the file it leads to. */
+  targets: Map<string, string | undefined>;
+  /** Those that lead to a task. */
+  tasks: Set<string>;
+}
+
+/** The whiteboards with cards or texts that link to files. They are not kept in memory like notes, so they are read here. */
+async function boardsWithLinks(vault: VaultStore, saves: SaveQueue): Promise<Linking[]> {
+  const found: Linking[] = [];
+  for (const { path } of vault.getFiles(true)) {
+    if (!isBoard(path) || vault.isClosed(path)) continue;
+    try {
+      await saves.flush(path);
+      const names = parseBoard(await vault.read(path)).elements.flatMap(namesIn);
+      if (names.length) found.push({ path, targets: new Map(names.map((name) => [name, vault.getFirstLinkpathDest(name, path)?.path])), tasks: new Set() });
+    } catch {
+      // A damaged board, or no connection: the rename itself says so.
+    }
+  }
+  return found;
+}
 
 /**
  * Renames a file or folder, and changes the links that would lead to nothing, or to another file, afterwards.
@@ -44,17 +48,18 @@ const TASK_LINE = /^\s*(?:[-*+]|\d+[.)])\s+\[.\]\s+\[\[/;
  */
 export async function renameWithLinks(vault: VaultStore, saves: SaveQueue, from: string, to: string, isTask: (path: string) => boolean = () => false): Promise<{ changed: number; failed: string[] }> {
   const moved = (path: string) => (isSameOrInside(path, from) ? to + path.slice(from.length) : path);
-  const before = vault.getMarkdownFiles().flatMap(({ path }) => {
+  const before: Linking[] = vault.getMarkdownFiles().flatMap(({ path }) => {
     const written = [...linksOf(vault, path).map(pathIn), ...notesIn(vault.cachedRead(path) ?? "")].filter(Boolean);
     const targets = new Map(written.map((name) => [name, vault.getFirstLinkpathDest(name, path)?.path] as const));
     const tasks = new Set([...targets].flatMap(([written, target]) => (target && isTask(target) ? [written] : [])));
     return targets.size ? [{ path, targets, tasks }] : [];
   });
+  const boards = await boardsWithLinks(vault, saves);
   await vault.rename(from, to);
 
   let changed = 0;
   const failed: string[] = [];
-  for (const { path, targets, tasks } of before) {
+  for (const { path, targets, tasks } of [...before, ...boards]) {
     const source = moved(path);
     const wanted = new Map<string, string>();
     for (const [written, target] of targets) {
@@ -68,6 +73,7 @@ export async function renameWithLinks(vault: VaultStore, saves: SaveQueue, from:
     if (!wanted.size) continue;
     try {
       if (await editNote(vault, saves, source, (text) => {
+        if (isBoard(source)) return changeBoardLinks(text, (written) => wanted.get(written) ?? null);
         const links = changeLinks(text, (written, line) => (tasks.has(written) && TASK_LINE.test(line) ? null : (wanted.get(written) ?? null)));
         const next = changeNotes(links, (written) => wanted.get(written) ?? null);
         return next === text ? null : next;

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { mergeTexts } from "@/lib/merge";
 import { FakeServer } from "@/lib/plugins/test/fakeServer";
-import { changeLinks, renameWithLinks } from "./followLinks";
+import { changeLinks } from "./changeLinks";
+import { renameWithLinks } from "./followLinks";
 import { saveNote } from "./live";
 import { SaveQueue } from "./SaveQueue";
 import { VaultStore } from "./VaultStore";
@@ -62,4 +63,12 @@ it("lets formulas follow a note whose tables they use", async () => {
   expect(changed).toBe(1);
   expect(text("B.md")).toBe(table("=[My cards].[Cards]!A2+[My cards].Table1!B2").replace("[[Cards]]", "[[My cards]]"));
   expect(text("C.md")).toContain("[Cards].x!A1");
+});
+
+it("cards on a whiteboard follow, too", async () => {
+  const board = `{"elements":[{"id":"a","type":"rectangle","version":1,"versionNonce":1,"link":"[[Old]]"}]}`;
+  const { changed, text } = await renamed({ "Old.md": "", "Plan.excalidraw": board, "Empty.excalidraw": "", "Broken.excalidraw": "{" }, "Old.md", "New.md");
+  expect(changed).toBe(1);
+  expect(text("Plan.excalidraw")).toContain('"link":"[[New]]"');
+  expect(text("Broken.excalidraw")).toBe("{");
 });
