@@ -151,7 +151,10 @@ async function save(ws: Workspace, item: Pending, options: VoiceSettings, open: 
   const time = item.kind === "recording" ? ` ${clock(new Date(item.recording.startedAt))}` : `: ${stem(audio)}`;
   if (!vault.exists(note)) {
     if (options.target === "new") await vault.create(note, "");
-    else note = await ensurePeriodNote(vault, "day", new Date());
+    else {
+      await saves.flush();
+      note = await ensurePeriodNote(vault, "day", new Date());
+    }
   }
   await editNote(vault, saves, note, (text) => append(text, `## Recording${time}\n\n![[${vault.linkText(audio, note)}]]\n\n${waitingLine(id)}`));
   try {

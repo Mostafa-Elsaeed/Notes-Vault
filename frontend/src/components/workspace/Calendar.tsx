@@ -41,8 +41,9 @@ export function CalendarRibbonButton() {
 }
 
 /** Opens the note of a day or of its month, which is made when there is none. */
-export async function openPeriodNote({ vault, openFile, notice }: Pick<Workspace, "vault" | "openFile" | "notice">, period: Period, date: Date, newLeaf = false) {
+export async function openPeriodNote({ vault, saves, openFile, notice }: Pick<Workspace, "vault" | "saves" | "openFile" | "notice">, period: Period, date: Date, newLeaf = false) {
   try {
+    await saves.flush();
     openFile(await ensurePeriodNote(vault, period, date), { newLeaf });
   } catch (error) {
     notice((error as Error).message);
