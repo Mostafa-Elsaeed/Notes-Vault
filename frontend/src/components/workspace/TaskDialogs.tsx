@@ -116,7 +116,7 @@ function EditTask({ item }: { item: TaskItem }) {
         {details && (
           <label className="task-edit-details">
             Description
-            <textarea className="modal-input" dir="auto" placeholder="Write a description, notes or links…" rows={6} value={details.now} onChange={(e) => setDetails({ ...details, now: e.target.value })} />
+            <textarea className="modal-input" dir="auto" aria-label="Description" placeholder="Write a description, notes or links…" rows={6} value={details.now} onChange={(e) => setDetails({ ...details, now: e.target.value })} />
           </label>
         )}
         <div className="modal-button-container">

@@ -95,6 +95,7 @@ export function TaskDetail({ item, isGone, parts, lookOf, actions, extra, onMove
           Description
           <textarea
             dir="auto"
+            aria-label="Description"
             placeholder="Write a description, notes or links…"
             value={typed ?? draft.details()}
             onFocus={() => {
