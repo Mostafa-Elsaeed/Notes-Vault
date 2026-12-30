@@ -9,15 +9,16 @@ you, and your notes stay plain Markdown.
 
 **[Quick start](#quick-start)** · **[Features](#features)** · **[Compare](#how-it-compares)** · **[Android app](#android-app)** · **[Documentation](#documentation)** · **[Download the APK](https://github.com/cloudcodes-uk/Quanta-Vault/raw/main/android/quanta.apk)**
 
-![Demo of all features: writing and linking notes, tag views, version history, whiteboard, PDFs, quotes, web clipper, voice notes, AI, live updates, sharing, locked folders, sync, plugins and the admin panel](docs/screenshots/demo.gif)
+![A tour: writing and linking notes, tag views, version history, whiteboard, PDFs, quotes, web clipper, voice notes, AI, live updates, sharing, locked folders, sync, plugins and the admin panel](docs/screenshots/demo.gif)
 
-<p align="center"><sub>All features in a minute and a half. It starts again by itself.</sub></p>
+<p align="center"><sub>A tour of a minute and a half. It starts again by itself.</sub></p>
 
 ## Who it is for
 
 | | |
 | --- | --- |
 | **Students and researchers** | Read PDFs and web pages next to your notes, and quote them with a link back to the exact place. |
+| **People who plan their day** | Tasks, habits, reminders and a calendar, kept as notes beside the others. |
 | **People who write by hand** | A pen with pressure on whiteboards and PDFs. The resting hand is ignored. |
 | **Families and small teams** | One server, with an account and private vaults for each person. |
 | **People who want their data at home** | One Docker container on a small server or a Raspberry Pi. Notes can sync with GitHub and open in Obsidian. |
@@ -65,9 +66,31 @@ To update: `docker compose pull && docker compose up -d`.
 - **Backlinks**, also for mentions that are not linked yet, outgoing links, an outline and a list of tags beside each note.
 - Links find their note the way Obsidian does. A click on a link without a note creates it.
 - **Full-text search** in names and contents, and a quick switcher (<kbd>Alt</kbd> <kbd>O</kbd>).
-- The **command palette** (<kbd>Alt</kbd> <kbd>P</kbd>) runs everything. On a touch screen, pull a note down from its top.
+- The **command prompt** (<kbd>Alt</kbd> <kbd>P</kbd>) runs everything: open notes, add tasks, arrange tiles, work out a sum. It puts first what you use often, and takes
+  favourites and short names of your own. On a touch screen, pull a note down from its top.
 
 ![The command palette with its keyboard shortcuts](docs/screenshots/palette.webp)
+
+### Tasks and habits
+
+- **Tasks** as a list, a board, a matrix or a calendar. Write them as you would say them: `Call Omar tomorrow 5pm !high #work ~Clients`. They can repeat, have
+  subtasks, and get statuses of your own.
+- **Habits** with one tap for each day, streaks, and routines such as "Gym days".
+- **Reminders** on your devices, also while Quanta is closed, and quiet for habits while you sleep.
+- A **focus timer** for a task or habit, with breaks. The time is added to the task.
+- All of them are plain Markdown notes in your vault.
+
+### Calendar
+
+A small calendar beside your notes opens the note of a day or a month, and shows the tasks of each day. The events of **Google, Outlook and other
+calendars** can be shown there, too. They are only read: you change them where they are from.
+
+### Tables that calculate
+
+Write in the cells of a Markdown table, and move, sort or copy rows and columns, also from and to Excel. A cell that begins with `=` calculates:
+
+- `=Limit-Remaining` or `=B2*2` in a table, `=sum(Limit)` for a column.
+- `=Cards!C5` from another table in the note, `=[Note1].Cards!C5` from **a table in another note**.
 
 ### Templates
 
@@ -82,6 +105,8 @@ An endless page to write and draw on, made for tablets with a stylus.
 - **Fingers never write:** they move and zoom the page, or do nothing. The resting hand is ignored. Without a pen, fingers can be allowed to write.
 - Two devices can work on the same board, and the lines of both are kept.
 - Boards are saved as `.excalidraw` files, and can be exported as a picture or PDF.
+- Put **notes and PDFs on the board** as cards that open them.
+- **Ask your AI about the board**, or a part of it, together with those notes and PDFs: find connections or gaps, or turn it into a document.
 - **Search in handwriting**, if you turn it on: your AI reads what you wrote, and search finds it.
 
 ![A whiteboard with shapes, arrows and handwriting](docs/screenshots/whiteboard.webp)
@@ -125,6 +150,7 @@ Click on a line to open it. Every detail is in the [full list of features](finis
 - **Code:** paste Python, C#, SQL and 20 other languages, and it becomes a code block in the right colours.
 - `[[` suggests your notes while you type. Paste or drop an image to add it.
 - The **reading view** shows embedded notes and images, callouts, tasks, tables, `==highlights==` and tags.
+- **Your own icons** for the app and for folders.
 - **Your own keyboard shortcuts** for every command, also those of plugins. Hold Alt to see them all.
 - **Tiles and workspaces** with the keyboard, as in Hyprland: Alt + Enter opens a note in a new tile, Alt + 1 to 9 switch workspaces.
 - Tabs, and an icon bar and a sidebar on each side: drag the tools to where you want them, or swap the sides. Dark and light theme, and an accent colour of your choice.
@@ -236,6 +262,7 @@ have been tried and do. [What plugins can use](docs/integrations.md#community-pl
 <summary><b>Accounts and administration</b>: users, storage and a switch for every larger feature</summary>
 
 - Each user has their own vaults, which no other user can open. Sign-ups can be closed.
+- **Export and import:** save your vaults as one zip file, and add vaults from one, also from Obsidian.
 - **Demo accounts**, if you want them: visitors try the app with a vault of examples, which is deleted after 24 hours.
 - The admin sees users, storage and versions, and can disable accounts or reset passwords.
 - **Every larger feature has a switch**, so you can start small and turn on what you trust. Turning one off deletes nothing.
