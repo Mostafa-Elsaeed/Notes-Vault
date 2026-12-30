@@ -4,6 +4,7 @@
 import { redo, undo } from "@codemirror/commands";
 import { EditorState, type Extension, Prec, type Range, StateField, Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, WidgetType } from "@codemirror/view";
+import { dragCard } from "@/lib/cardDrag";
 import { isOn } from "@/lib/features";
 import { calculate, cellName, columnLetter, columnWord, fillColumn, followName, isFormula, type Result, writingAt } from "@/lib/formulas";
 import * as changes from "@/lib/tableChanges";
@@ -43,6 +44,9 @@ interface Target {
 
 const cellIn = (dom: Element, { row, column }: Target) => dom.querySelector<HTMLElement>(`[data-cell="${row},${column}"]`);
 const readCell = (cell: HTMLElement) => cell.innerText.replace(/\n$/, "");
+/** The sides of a table that can be moved. */
+type Axis = "row" | "column";
+let madeTables = 0;
 /** What each shown table has in it now: its text cannot be asked for while the editor is changing. */
 const latest = new WeakMap<HTMLElement, Table>();
 const resultsOf = (table: Table) => (isOn("formulas") ? calculate(table) : new Map<string, Result>());
@@ -115,7 +119,7 @@ class TableWidget extends WidgetType {
     const results = resultsOf(this.table);
     latest.set(dom, this.table);
     const table = document.createElement("table");
-    dom.classList.toggle("has-names", isOn("formulas") && !view.state.readOnly);
+    dom.classList.toggle("has-names", !view.state.readOnly);
     rows.forEach((r, row) => {
       const line = table.insertRow();
       r.forEach((text, column) => {
@@ -127,6 +131,7 @@ class TableWidget extends WidgetType {
         cell.setAttribute("aria-label", `${cellName(row, column)}${row ? "" : ", head"}`);
         if (!row) cell.dataset.letter = columnLetter(column);
         if (!column) cell.dataset.number = String(row + 1);
+        cell.dataset.drop = cell.dataset.cell;
         this.fillCell(cell, text, column, results.get(`${row},${column}`));
         line.append(cell);
       });
@@ -214,34 +219,44 @@ function leave(view: EditorView, place: Place, below: boolean) {
   view.focus();
 }
 
-function menuItems(view: EditorView, place: Place, table: Table, { row, column }: Target, startFormula: () => void): TableMenuItem[] {
+/** What can be done with a table from one of its cells. */
+function menusFor(view: EditorView, place: Place, table: Table, { row, column }: Target, startFormula: () => void) {
   const { rows, align } = table;
   const to = (next: Table, target: Target) => () => rewrite(view, place, next, target);
   const alignment = (["left", "center", "right"] as const).filter((a) => (align[column] ?? "left") !== a);
   const text = rows[row][column];
-  const hasFormula = !!row && isOn("formulas") && isFormula(text);
-  return [
-    ...(row && !text && isOn("formulas") ? [{ title: "Write a formula", onClick: startFormula }, { separator: true }] : []),
-    ...(hasFormula && rows.length > 2 ? [{ title: "Use this formula in the whole column", onClick: to(fillColumn(table, row, column), { row, column }) }, { separator: true }] : []),
+  const canCalculate = !!row && isOn("formulas");
+  const formula: TableMenuItem[] = [
+    ...(canCalculate && !text ? [{ title: "Write a formula", onClick: startFormula }] : []),
+    ...(canCalculate && isFormula(text) && rows.length > 2 ? [{ title: "Use this formula in the whole column", onClick: to(fillColumn(table, row, column), { row, column }) }] : []),
+  ];
+  const ofRow: TableMenuItem[] = [
     ...(row ? [{ title: "Add row above", onClick: to(changes.addRow(table, row), { row, column }) }] : []),
     { title: "Add row below", onClick: to(changes.addRow(table, row + 1), { row: row + 1, column }) },
-    { title: "Add column before", onClick: to(changes.addColumn(table, column), { row, column }) },
-    { title: "Add column after", onClick: to(changes.addColumn(table, column + 1), { row, column: column + 1 }) },
-    { separator: true },
     ...(row > 1 ? [{ title: "Move row up", onClick: to(changes.moveRow(table, row, row - 1), { row: row - 1, column }) }] : []),
     ...(row && row < rows.length - 1 ? [{ title: "Move row down", onClick: to(changes.moveRow(table, row, row + 1), { row: row + 1, column }) }] : []),
+    ...(row ? [{ title: "Delete row", danger: true, onClick: to(changes.removeRow(table, row), { row: Math.min(row, rows.length - 2), column }) }] : []),
+  ];
+  const ofColumn: TableMenuItem[] = [
+    { title: "Add column before", onClick: to(changes.addColumn(table, column), { row, column }) },
+    { title: "Add column after", onClick: to(changes.addColumn(table, column + 1), { row, column: column + 1 }) },
     ...(column ? [{ title: "Move column back", onClick: to(changes.moveColumn(table, column, column - 1), { row, column: column - 1 }) }] : []),
     ...(column < align.length - 1 ? [{ title: "Move column on", onClick: to(changes.moveColumn(table, column, column + 1), { row, column: column + 1 }) }] : []),
-    { separator: true },
     { title: "Sort A to Z", onClick: to(changes.sortBy(table, column, false), { row: 0, column }) },
     { title: "Sort Z to A", onClick: to(changes.sortBy(table, column, true), { row: 0, column }) },
     ...alignment.map((a) => ({ title: `Align ${a}`, onClick: to(tables.alignColumn(table, column, a), { row, column }) })),
+    ...(align.length > 1 ? [{ title: "Delete column", danger: true, onClick: to(changes.removeColumn(table, column), { row, column: Math.max(0, column - 1) }) }] : []),
+  ];
+  const all: TableMenuItem[] = [
+    ...(formula.length ? [...formula, { separator: true }] : []),
+    ...ofRow,
+    { separator: true },
+    ...ofColumn,
     { separator: true },
     { title: "Edit as text", onClick: () => (view.dispatch({ selection: { anchor: place.from + 1 } }), view.focus()) },
-    ...(row ? [{ title: "Delete row", danger: true, onClick: to(changes.removeRow(table, row), { row: Math.min(row, rows.length - 2), column }) }] : []),
-    ...(align.length > 1 ? [{ title: "Delete column", danger: true, onClick: to(changes.removeColumn(table, column), { row, column: Math.max(0, column - 1) }) }] : []),
     { title: "Delete table", danger: true, onClick: () => rewrite(view, place, null) },
   ];
+  return { row: ofRow, column: ofColumn, all };
 }
 
 /** Whether the cursor is on the first or last line of a cell, which can have several. */
@@ -279,8 +294,62 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
   };
   const openMenu = (at: { clientX: number; clientY: number }, target: Target) => {
     const here = now();
-    if (here && !view.state.readOnly) options.showMenu(at, menuItems(view, here.place, here.table, target, () => startFormula(target)), isOn("formulas") ? `Cell ${cellName(target.row, target.column)}` : "Table");
+    if (here && !view.state.readOnly) options.showMenu(at, menusFor(view, here.place, here.table, target, () => startFormula(target)).all, isOn("formulas") ? `Cell ${cellName(target.row, target.column)}` : "Table");
   };
+
+  // ----- the letters and numbers at the edges -----
+  // They are drawn by the cells beside them (see globals.css), which so stay nothing but text.
+  const edgeAt = (e: MouseEvent): { axis: Axis; cell: HTMLElement; target: Target } | null => {
+    const cell = dom.classList.contains("has-names") && cellOf(e);
+    if (!cell) return null;
+    const box = cell.getBoundingClientRect();
+    const axis = cell.dataset.letter && e.clientY < box.top ? "column" : cell.dataset.number && e.clientX < box.left ? "row" : null;
+    return axis && { axis, cell, target: targetOf(cell) };
+  };
+  const openEdge = (at: { clientX: number; clientY: number }, axis: Axis, target: Target) => {
+    const here = now();
+    if (!here) return;
+    const name = axis === "row" ? `Row ${target.row + 1}` : `Column ${columnLetter(target.column)}`;
+    options.showMenu(at, menusFor(view, here.place, here.table, target, () => {})[axis], name);
+  };
+  /** Tables have places of their own: a row does not go into another table. */
+  const kind = `table-${++madeTables}`;
+  const markLine = (axis: Axis, from: number, to: number | null) => {
+    for (const cell of dom.querySelectorAll<HTMLElement>("[data-cell]")) {
+      const at = targetOf(cell)[axis];
+      cell.toggleAttribute("data-moving", to !== null && at === from);
+      if (to !== null && at === to && to !== from) cell.dataset.put = `${axis}-${to < from ? "before" : "after"}`;
+      else delete cell.dataset.put;
+    }
+  };
+  let endDrag = () => {};
+  dom.addEventListener("pointerdown", (e) => {
+    const edge = edgeAt(e);
+    if (!edge || !e.isPrimary) return;
+    const { axis, cell, target } = edge;
+    // The head stays the first row.
+    if (axis === "row" && !target.row) return;
+    for (const c of dom.querySelectorAll<HTMLElement>("[data-cell]")) c.dataset.kind = kind;
+    const placeIn = (dropped: string) => {
+      const [row, column] = dropped.split(",").map(Number);
+      return axis === "row" ? Math.max(1, row) : column;
+    };
+    const from = target[axis];
+    endDrag();
+    endDrag = dragCard(
+      e,
+      cell,
+      axis,
+      (_, dropped, at) => {
+        const to = placeIn(dropped);
+        const here = now();
+        // Held and let go again, without a move. The browser still sends a mouse press for it, which would close the menu.
+        if (to === from) return void (at.touch && setTimeout(openEdge, 60, { clientX: at.x, clientY: at.y }, axis, target));
+        if (here) rewrite(view, here.place, (axis === "row" ? changes.moveRow : changes.moveColumn)(here.table, from, to));
+      },
+      { kind, onOver: (dropped) => markLine(axis, from, dropped === null ? null : placeIn(dropped)) },
+    );
+  });
 
   // ----- formulas -----
   const beforeCursor = (cell: HTMLElement) => {
@@ -471,7 +540,7 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
   dom.addEventListener("mousedown", (e) => {
     const target = e.target as Element;
     // The cell keeps the focus, and with it the keyboard on the screen.
-    if (target.closest("button")) return e.preventDefault();
+    if (target.closest("button") || edgeAt(e)) return e.preventDefault();
     const link = target.closest<HTMLElement>("a");
     const cell = cellOf(e);
     if (!link && cell && e.button === 0 && !view.state.readOnly && takeCell(cell)) return e.preventDefault();
@@ -490,6 +559,8 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
   dom.addEventListener("click", (e) => {
     const target = e.target as Element;
     if (target.closest("a")) e.preventDefault();
+    const edge = view.state.readOnly ? null : edgeAt(e);
+    if (edge) return openEdge(e, edge.axis, edge.target);
     const action = target.closest<HTMLElement>("button")?.dataset.action;
     const here = now();
     if (!action || !here) return;
@@ -505,7 +576,9 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     if (!cell || view.state.readOnly || !window.getSelection()?.isCollapsed) return;
     e.preventDefault();
     e.stopPropagation();
-    openMenu(e, targetOf(cell));
+    const edge = edgeAt(e);
+    if (edge) openEdge(e, edge.axis, edge.target);
+    else openMenu(e, targetOf(cell));
   });
 }
 

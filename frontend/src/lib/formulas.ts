@@ -515,10 +515,11 @@ export function followName(table: Table, column: number, before: string): Table 
 /** Whether a formula adds up the column that it is in. */
 const isTotal = (text: string, column: number, names: string[]) =>
   isFormula(text) && tokens(text, names).some((t, i, all) => t.kind === "column" && t.column === column && all[i - 2]?.kind === "function" && all[i + 1]?.kind === "sign");
-/** The rows with totals of what is above them. */
+const TOTAL_NAME = /^(?:(?:grand |sub)?total|sum|الإجمالي|المجموع)$/i;
+/** The rows with totals of what is above them, or that are called "Total". */
 export function totalRows(table: Table): Set<number> {
   const names = namesOf(table);
-  return new Set(table.rows.flatMap((r, row) => (row && r.some((text, column) => isTotal(text, column, names)) ? [row] : [])));
+  return new Set(table.rows.flatMap((r, row) => (row && (TOTAL_NAME.test(plain(r[0]).replace(/:$/, "")) || r.some((text, column) => isTotal(text, column, names))) ? [row] : [])));
 }
 
 /** Puts the formula of a cell into the other rows of its column. Only where nothing else is written, and not over a total. */
