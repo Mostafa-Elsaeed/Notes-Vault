@@ -995,6 +995,8 @@ kbd {
 }
 .markdown-source-view .cm-editor {
   flex: 1;
+  /* Something wide in a note does not make its lines longer. */
+  min-width: 0;
   font-family: var(--font-text);
   font-size: var(--font-text-size);
   line-height: var(--line-height-normal);
@@ -1010,6 +1012,7 @@ kbd {
   overflow: visible;
 }
 .markdown-source-view .cm-content {
+  min-width: 0;
   padding: 0 32px 50vh;
   caret-color: var(--text-normal);
 }
@@ -1087,7 +1090,8 @@ kbd {
 .cm-table {
   position: relative;
   width: fit-content;
-  max-width: 100%;
+  /* A wide one goes on into the empty space beside the text: see freeSpace in tables.ts. */
+  max-width: calc(100% + var(--free-space, 0px));
   padding: 6px 26px 26px 0;
 }
 .cm-table-scroll {
@@ -1102,7 +1106,8 @@ kbd {
   height: 34px;
   padding: 5px 10px;
   white-space: pre-wrap;
-  /* Words and numbers stay whole: a table that is too wide scrolls. */
+  /* Words and numbers stay whole: a table that is too wide scrolls. The editor itself breaks them, in two ways. */
+  word-break: normal;
   overflow-wrap: break-word;
   text-align: start;
   border: 1px solid var(--background-modifier-border);
@@ -1165,16 +1170,25 @@ kbd {
   left: 0;
   height: 20px;
 }
-/* The letters of the columns and the numbers of the rows are in the margin, so that the table stays in line with the text. */
+/* The letters of the columns and the numbers of the rows are in the margin, so that the table stays in line with the text.
+   They can be pressed and moved. */
+.cm-table {
+  --names: 18px;
+}
+@media (pointer: coarse) {
+  .cm-table {
+    --names: 24px;
+  }
+}
 .cm-table.has-names .cm-table-scroll {
-  margin-left: -20px;
-  padding: 16px 0 0 20px;
+  margin-left: -21px;
+  padding: var(--names) 0 0 21px;
 }
 .cm-table.has-names > [data-action="menu"] {
-  top: 22px;
+  top: calc(6px + var(--names));
 }
 .cm-table.has-names > [data-action="column"] {
-  top: 56px;
+  top: calc(40px + var(--names));
 }
 .has-names :is([data-letter], [data-number]) {
   position: relative;
@@ -1182,23 +1196,64 @@ kbd {
 .has-names [data-letter]::before,
 .has-names [data-number]::after {
   position: absolute;
+  display: grid;
+  place-items: center;
   color: var(--text-faint);
-  font: 500 10px/14px var(--font-interface);
-  text-align: center;
+  font: 500 10px/1 var(--font-interface);
+  border-radius: 4px;
   opacity: 0.65;
-  pointer-events: none;
+  cursor: grab;
+  user-select: none;
 }
 .has-names [data-letter]::before {
   content: attr(data-letter);
-  top: -16px;
+  top: calc(-1px - var(--names));
   right: 0;
   left: 0;
+  height: var(--names);
 }
 .has-names [data-number]::after {
   content: attr(data-number);
-  top: calc(50% - 7px);
-  left: -21px;
-  width: 19px;
+  top: 0;
+  bottom: 0;
+  left: -22px;
+  width: 20px;
+}
+@media (hover: hover) {
+  .has-names tr:first-child:hover [data-letter]:hover::before,
+  .has-names [data-number]:hover::after {
+    background: var(--background-modifier-hover);
+  }
+}
+.cm-table [data-moving] {
+  background: var(--background-modifier-hover);
+  opacity: 0.45;
+}
+.cm-table [data-put] {
+  outline: none;
+}
+.cm-table [data-put="column-before"] {
+  box-shadow: inset 3px 0 0 var(--interactive-accent);
+}
+.cm-table [data-put="column-after"] {
+  box-shadow: inset -3px 0 0 var(--interactive-accent);
+}
+.cm-table [data-put="row-before"] {
+  box-shadow: inset 0 3px 0 var(--interactive-accent);
+}
+.cm-table [data-put="row-after"] {
+  box-shadow: inset 0 -3px 0 var(--interactive-accent);
+}
+/* What is in the hand while a row or a column is moved. */
+.is-ghost[data-cell] {
+  display: block;
+  height: auto !important;
+  padding: 6px 10px;
+  color: var(--text-normal);
+  font-weight: 600;
+  background: var(--background-secondary);
+  border: 1px solid var(--interactive-accent);
+  border-radius: var(--radius-m);
 }
 .has-names:is(:hover, :focus-within) [data-letter]::before,
 .has-names:is(:hover, :focus-within) [data-number]::after {
@@ -1507,6 +1562,7 @@ li[data-task="/"] > .task-list-item-checkbox {
   border-radius: var(--radius-s);
 }
 .markdown-rendered table {
+  word-break: normal;
   border-collapse: collapse;
   margin: 1em 0;
 }

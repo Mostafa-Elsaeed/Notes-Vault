@@ -9,7 +9,7 @@ This is your new vault. Notes are stored in the server's database, one vault per
 ## Things to try
 - Press **Alt + N** to create a note and **Alt + O** to jump between notes.
 - Link notes with [[Second note]]: clicking an unresolved link creates the note.
-- Press **Alt + P** for the command palette and **Alt + E** to toggle reading view.
+- Press **Alt + P** for the command palette and **Alt + R** to read a note and **Alt + E** to edit it.
 - Hold **Alt** to see all shortcuts.
 - Add #tags, ==highlights== and tasks:
   - [ ] Write my first note

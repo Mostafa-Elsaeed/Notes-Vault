@@ -608,6 +608,7 @@ function NavButtons({ leaf }: { leaf: Leaf }) {
 
 function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; folder?: string; path?: string }) {
   const ws = useWorkspace();
+  const { hint } = useKeyHint();
   const features = useFeatures();
   const on = <T,>(id: FeatureId, item: T) => (isOn(id, features) ? [item] : []);
   const shares = useShares(ws.vault.id);
@@ -672,6 +673,7 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
           <button
             className="clickable-icon view-action"
             aria-label={leaf.mode === "source" ? "Current view: editing. Click to read" : "Current view: reading. Click to edit"}
+            title={leaf.mode === "source" ? `Read${hint("view:read")}` : `Edit${hint("view:edit")}`}
             onClick={() => ws.setMode(leaf.id, leaf.mode === "source" ? "preview" : "source")}
           >
             {leaf.mode === "source" ? <BookOpen size={18} /> : <PencilLine size={18} />}

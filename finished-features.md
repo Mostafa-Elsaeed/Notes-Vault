@@ -48,6 +48,7 @@ What is still to come is in [future-features.md](future-features.md).
 ## Workspace (Obsidian-style)
 
 - An icon bar at each edge, file explorer, tabs with back/forward history, resizable left and right sidebars, status bar.
+- **Read and edit with the keyboard:** Alt+R shows the note to read, Alt+E to edit, with the cursor in the text.
 - **Sidebars with the keyboard:** Alt+V opens or closes the left one, Alt+M the right one, and Alt+B both.
 - **Arrange the tabs:** drag a tab to another place; with a finger or pen, hold it first. With the keyboard, Alt+Shift+[ and ] move the open one. Its menu has *Move left* and *Move right*, too.
 - **Arrange the tools:** drag the icons of the two bars, and the panels of the two sidebars (files, search, tags, backlinks, outgoing links, outline,
@@ -237,13 +238,15 @@ What is still to come is in [future-features.md](future-features.md).
   in the cell. The arrow keys go through the cells, into the table and out of it. Escape leaves it. Undo works for cells, too.
 - The buttons beside and below a table add a column and a row. Its menu (the dots, or a right click on a cell) adds, moves and deletes rows and columns, sorts, and aligns.
 - **Letters and numbers:** while writing, the columns have letters above them and the rows numbers beside them (the head is row 1), so that `B2` is easy to find. Those of the open cell stand out.
+- **Rearranging:** drag a letter to move its column, or a number to move its row; with a finger or pen, hold it first. A press on one has the menu of that column or row: add, move, sort, align, delete.
+- **Wide tables** use the empty space on the right of the text before they scroll. Words and numbers in cells are never cut in two.
 - **Formulas:** a cell that begins with `=` shows its result, in the editor, while reading, in templates and on shared pages. A press shows the formula again; the note always keeps the formula.
   - Columns of the same row by their name, `=Limit-Remaining` (`[Total cost (EUR)]` when it has other signs than letters), one cell with `=B2-C2`, and numbers with `+ - * / ^ %`.
   - `sum`, `avg`, `min`, `max` and `count` of a whole column (`=sum(Limit)`) or of cells (`=sum(B2:B5)`). A total does not count itself or other totals of its column. Also `round`, `floor`, `ceil`, `abs`,
     `sqrt`, `if(Used > 100, "High", "OK")`, `and`, `or` and `not`.
   - `26,000`, `24.081,70`, `$5`, `15%` and Arabic digits are understood, and results are written the same way as the numbers they come from.
   - Typing `=` shows the columns and functions. Where a value is missing, a press on another cell puts it in. *Use this formula in the whole column* in the menu of a cell fills the empty cells of its column.
-  - Sorting goes by the results, and rows with totals stay below. Cells go along when rows and columns are added, moved, sorted or deleted, and names when the head of a column is changed. A mistake says what is wrong in the cell.
+  - Sorting goes by the results, and rows with totals, or called "Total", stay below. Cells go along when rows and columns are added, moved, sorted or deleted, and names when the head of a column is changed. A mistake says what is wrong in the cell.
   - Other apps, such as Obsidian, show the formula itself.
 - Bold, links, tags and pictures in cells look as in the rest of the note, and show their Markdown while the cell is written in.
 - *Edit as text* shows the Markdown of the table. So does a search that finds something in it. Tables in lists and quotes stay text in the editor.

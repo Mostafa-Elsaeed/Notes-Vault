@@ -21,7 +21,8 @@ import { openHabits } from "./HabitsPage";
 import { askForTask, openTasks } from "./TaskDialogs";
 import { choosePeriodTemplate, insertTemplate, newFromTemplate, openTemplates, saveAsTemplate } from "./TemplateDialogs";
 import type { Section } from "./SettingsModal";
-import type { Command, Layout, Panel, Workspace } from "./WorkspaceContext";
+import { focusOpened } from "./tiling";
+import type { Command, Layout, Panel, ViewMode, Workspace } from "./WorkspaceContext";
 
 /** Whether the cursor is in the text of a note. */
 const writing = () => !!document.activeElement?.closest(".workspace-leaf .cm-content");
@@ -57,6 +58,12 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
   const canWrite = () => ws.activeLeaf.mode === "source" && isMarkdown(path()) && !!editor();
   // These change the text at the cursor of the note, which is somewhere else while a cell is written in.
   const inText = () => canWrite() && !document.activeElement?.closest(".cm-table");
+  const isNote = () => isMarkdown(path());
+  /** To read or to edit, and then one can go on with the keyboard. */
+  const show = (mode: ViewMode) => {
+    ws.setMode(ws.activeLeaf.id, mode);
+    focusOpened();
+  };
   const write = (id: string, name: string, run: (view: EditorView) => void, keys?: string[]): Command => ({
     id: `editor:${id}`,
     name: `Text: ${name}`,
@@ -110,6 +117,9 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
       run: () => editor() && insertTable(editor()!),
     },
 
+    { id: "view:edit", name: "Note: Edit it", keys: ["Alt+E"], run: () => show("source"), available: isNote },
+    { id: "view:read", name: "Note: Read it", keys: ["Alt+R"], run: () => show("preview"), available: isNote },
+    { id: "markdown:toggle-preview", name: "Note: Switch between reading and editing", run: () => show(ws.activeLeaf.mode === "source" ? "preview" : "source"), available: isNote },
     { id: "app:toggle-left-sidebar", name: "Sidebars: Open or close the left one", keys: ["Alt+V"], run: () => ws.setLayout((l) => ({ ...l, leftOpen: !l.leftOpen })) },
     { id: "app:toggle-right-sidebar", name: "Sidebars: Open or close the right one", keys: ["Alt+M"], run: () => ws.setLayout((l) => ({ ...l, rightOpen: !l.rightOpen })) },
     {

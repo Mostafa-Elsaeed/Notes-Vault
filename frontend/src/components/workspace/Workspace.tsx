@@ -502,7 +502,6 @@ export function Workspace({
       { id: "command-palette:open", name: "Command palette: Open command palette", keys: ["Alt+P"], opensPrompt: true, run: () => setPrompt("commands") },
       { id: "switcher:open", name: "Quick switcher: Open quick switcher", keys: ["Alt+O"], opensPrompt: true, run: () => setPrompt("switcher") },
       { id: "global-search:open", name: "Search: Search in all files", keys: ["Alt+Shift+F"], run: () => api.showSearch("") },
-      { id: "markdown:toggle-preview", name: "Toggle reading view", keys: ["Alt+E"], run: () => toggleMode() },
       { id: "editor:format-code", name: "Code: Format as code", run: () => runInEditor(layoutRef.current.activeId, formatAsCode, notice), available: () => activeLeaf.mode === "source" && hasNote() },
       { id: "editor:unformat-code", name: "Code: Turn a code block into normal text", run: () => runInEditor(layoutRef.current.activeId, codeToText, notice), available: () => activeLeaf.mode === "source" && hasNote() },
       { id: "workspace:close", name: "Close current tab", keys: ["Alt+W"], run: () => api.closeLeaf(layoutRef.current.activeId) },
@@ -546,11 +545,6 @@ export function Workspace({
     const aiOff = () => getAiStatus()?.mode === "off";
     const openTool = (kind: NoteTool["kind"]) => {
       if (hasNote()) setNoteTool({ kind, path: activePath()! });
-    };
-
-    const toggleMode = () => {
-      const id = layoutRef.current.activeId;
-      updateLeaf(id, (leaf) => ({ ...leaf, mode: leaf.mode === "source" ? "preview" : "source" }));
     };
 
     const pluginCommands: Command[] = (plugins?.commands() ?? []).map((c) => ({
