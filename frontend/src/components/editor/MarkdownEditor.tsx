@@ -160,7 +160,11 @@ export function MarkdownEditor(props: Props) {
         label: s.label,
         detail: s.detail,
         type: "text",
-        apply: closed ? s.label : `${s.label}]]`,
+        // What is typed next belongs after the link, also when its end was there already.
+        apply: (view: EditorView, _: unknown, from: number, to: number) => {
+          const insert = `${s.label}]]`;
+          view.dispatch({ changes: { from, to: closed ? to + 2 : to, insert }, selection: { anchor: from + insert.length }, userEvent: "input.complete" });
+        },
       })),
       validFor: /^[^\]\n|#]*$/,
     };

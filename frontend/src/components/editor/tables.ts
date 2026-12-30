@@ -680,7 +680,7 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
       if (row < rows - 1) return go({ row: row + 1, column });
       done();
       // Enter in an empty last row ends the table, as it ends a list.
-      if (row && table.rows[row].every((c) => !c)) {
+      if (row && changes.isUntouched(here, row)) {
         rewrite(view, here, changes.removeRow(here, row));
         const after = placeOf(view, dom);
         return after && leave(view, after, true);

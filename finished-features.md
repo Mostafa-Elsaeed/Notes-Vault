@@ -54,7 +54,7 @@ What is still to come is in [future-features.md](future-features.md).
 - **Arrange the tools:** drag the icons of the two bars, and the panels of the two sidebars (files, search, tags, backlinks, outgoing links, outline,
   AI chat, views of plugins), to any place on either side; with a finger or pen, hold one first. Right-click one to move or hide it.
   Settings → Tools and panels is a small picture of the app: drag a tool to a side or to "Hidden", or tap it for a menu. Swap both sides, or
-  reset everything (with undo). Saved per device.
+  reset everything (with undo). The same on all your devices.
 - **Tiles and workspaces**, with the keyboard, in the manner of the window manager Hyprland. Alt + Enter opens a note in a new tile, which splits the
   active one. Alt with the arrows or H J K L goes to another tile, with Shift it swaps them. Alt + Q closes, F shows only one, S turns a split, = and -
   change the size, 0 makes all the same. Alt + 1 to 9 are workspaces with their own tabs and tiles; with Shift the tile goes along.
@@ -91,7 +91,7 @@ What is still to come is in [future-features.md](future-features.md).
 - Quick switcher (Alt+O) and command palette (Alt+P). Shortcuts use Alt, so that Ctrl keys such as Ctrl+P and Ctrl+L stay with the browser.
 - **Own keyboard shortcuts:** Settings → Keyboard shortcuts (Alt+Shift+,) lists every command, also those of plugins, with its keys. Add, remove or reset
   keys, search by name or by pressing keys. Keys that another command has are only taken after asking; keys for typing, copying and those that browsers
-  keep are refused. Works in every keyboard language. Saved per device. Whiteboards and text editing also have fixed keys of their own.
+  keep are refused. Works in every keyboard language. The same on all your devices. Whiteboards and text editing also have fixed keys of their own.
 - **Cheat sheet:** hold Alt for half a second to see all shortcuts with their current keys, until you let go. Pale ones do nothing at that moment. Can be
   turned off in Settings → Keyboard shortcuts.
 - Commands for writing: bold (Ctrl+B), italic (Ctrl+I), strikethrough (Alt+Shift+X), highlight (Alt+Y), code (Alt+C), link (Alt+U),
@@ -105,7 +105,7 @@ What is still to come is in [future-features.md](future-features.md).
 - Dark and light theme in the colours of the logo. The accent colour can still be chosen in the settings.
 - **Your own icons:** *Settings → Icons* shows every icon of the app, with a search. Choose one to change it everywhere: to any of a large set, or to an own
   picture (SVG, PNG, JPEG or WebP). A picture of one colour follows the theme. The tools at the sides and the settings pages have their own entries, so the
-  same picture can be changed in one place only. "Usual icon" and "Reset all" give the old ones back. Each device keeps its own icons. The logo stays, icons of
+  same picture can be changed in one place only. "Usual icon" and "Reset all" give the old ones back. They are the same on all your devices. The logo stays, icons of
   plugins are theirs, and those of folders and lists are chosen where they are. The switch "Own icons" shows the usual ones to everyone; the chosen ones are kept.
 - "Add to home screen" in a browser gives the app its icon and opens it without the address bar.
 - Colours and rules are in [docs/brand.md](docs/brand.md).
@@ -121,6 +121,7 @@ What is still to come is in [future-features.md](future-features.md).
   hand. It is worked out on the device, without AI.
 - Code has the colours of its language in reading view too, on shared pages, in old versions and in chat answers.
 - `[[` link autocomplete. Paste or drop images to upload them.
+- **Links follow:** when a note, file or folder is renamed or moved in Quanta, the links to it in all notes change with it. A link that still leads there stays as it is.
 - An editable inline title that renames the file. Shift+Tab goes from the text to the title, with the name selected, and Tab goes back to the same place in the text.
   In an indented line, Shift+Tab takes the indent back first.
 - The reading view renders:
@@ -267,6 +268,7 @@ What is still to come is in [future-features.md](future-features.md).
   - `26,000`, `24.081,70`, `$5`, `15%` and Arabic digits are understood, and results are written the same way as the numbers they come from.
   - Typing `=` shows the columns and functions. Where a value is missing, a press on another cell puts it in. *Use this formula in the whole column* in the menu of a cell fills the empty cells of its column.
   - Sorting goes by the results, and rows with totals, or called "Total", stay below. Cells go along when rows and columns are added, moved, sorted or deleted, and names when the head of a column is changed. A mistake says what is wrong in the cell.
+  - A new row gets the formulas of its columns, when the rows next to it have them. Below a total it stays empty.
   - **From one table into another** of the same note: `=Cards!C5` or `=sum(Cards!Limit)`. Press a cell of the other table while writing, or choose the table from the list. A table gets its name by a press on the one above it, or in the menu of a cell (*Name this table*); without one it is `Table1`, `Table2` and so on. Formulas go along when a table gets another name, or when tables are added above. The name is a comment above the table (`<!-- table: Cards -->`), which other apps do not show.
   - Other apps, such as Obsidian, show the formula itself.
 - Bold, links, tags and pictures in cells look as in the rest of the note, and show their Markdown while the cell is written in.
@@ -379,7 +381,7 @@ While looking at a full page you can switch between the saved copy and the live 
 - Arabic and Hebrew are put back in reading order when a PDF stores them the way they are drawn.
 - Quoting from a locked folder into a note outside it asks first.
 - Not possible: quoting from the live view of a page (switch to the saved copy), or from scanned PDFs without text.
-  Renaming a source does not change the links to it, as with all links.
+  The links follow when a source gets another name.
 
 ## Whiteboard and handwriting
 

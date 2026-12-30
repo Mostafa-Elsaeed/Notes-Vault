@@ -125,7 +125,7 @@ AspNetUsers 1─0..1 ai_connections (plus one row shared by all users)
 server_settings (key/value, set from the admin panel)
 peer_links 1─* peer_entry_bases · sync_tombstones · peer_user_aliases (server sync)
 AspNetUsers 1─* kept_files (removed by one-way sync, for 30 days) · vaults 1─* voice_jobs
-AspNetUsers 1─* push_devices · vaults 1─* reminders (sent when due; the list comes from the app)
+AspNetUsers 1─* user_preferences · AspNetUsers 1─* push_devices · vaults 1─* reminders (sent when due; the list comes from the app)
 ```
 
 `vault_entries` holds both files and folders, addressed by vault-relative path ("Projects/Idea.md"), which is
@@ -142,6 +142,7 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | GET | `/api/auth/me` · POST `/api/auth/logout` | Current user, sign out |
 | GET/POST | `/api/vaults` | List / create vaults |
 | PUT | `/api/vaults/order` | Put the vaults in an order (`ids`) |
+| GET/PUT | `/api/preferences` · `/api/preferences/{name}` | Settings that a user has on all devices |
 | PATCH/DELETE | `/api/vaults/{id}` | Rename / delete a vault |
 | GET | `/api/vaults/{id}/entries` | All files and folders (stat only) |
 | GET | `/api/vaults/{id}/changes?since=` | Stays open and reports every change (one JSON object per line) |

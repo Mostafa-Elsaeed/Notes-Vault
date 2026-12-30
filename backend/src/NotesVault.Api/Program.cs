@@ -12,6 +12,7 @@ using NotesVault.Api.Live;
 using NotesVault.Api.Mcp;
 using NotesVault.Api.Peers;
 using NotesVault.Api.Plugins;
+using NotesVault.Api.Preferences;
 using NotesVault.Api.Reminders;
 using NotesVault.Api.Sharing;
 using NotesVault.Api.Vaults;
@@ -89,6 +90,7 @@ app.MapVoiceNotes();
 app.MapLiveUpdates();
 app.MapHandwriting();
 app.MapReminders();
+app.MapPreferences();
 app.MapDemo();
 
 await app.MigrateNotesDatabaseAsync();

@@ -90,7 +90,8 @@ export function tilingCommands(at: {
     ...SIDES.map(({ side, arrow, letter, to }) => ({
       id: `tiles:move-${side}`,
       name: `Tiles: Swap with the tile ${to}`,
-      keys: [`Alt+Shift+${arrow}`, `Alt+Shift+${letter}`],
+      // Alt + Shift + H opens the habits.
+      keys: [`Alt+Shift+${arrow}`, ...(letter === "H" ? [] : [`Alt+Shift+${letter}`])],
       ...several,
       run: change((l) => {
         const other = next(l, side);

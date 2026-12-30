@@ -1,4 +1,4 @@
-// Other icons for the app, on this device: a name, or an own picture. Without one, an icon is as it always was.
+// Other icons for the app, for one user: a name, or an own picture. Without one, an icon is as it always was.
 
 import { useSyncExternalStore } from "react";
 import { isOn, subscribeFeatures } from "./features";

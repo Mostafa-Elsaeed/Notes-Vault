@@ -49,7 +49,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Focus timer (`focus`) | | `lib/focus/` (`timer` counts, `store` keeps it in the browser, `work` writes the time into the note), `lib/tasks/spent`, `ws/FocusTimer` | Tasks or Habits; Reminders send its notifications |
 | Reminders (`reminders`) | `Reminders/` | `lib/tasks/reminders`, `lib/push`, `lib/opened`, `ws/Reminders`, `public/sw.js` | Tasks or Habits; `android/` sets its own alarms |
 | Icons of folders (`folderIcons`) | | `lib/folderIcons`, `components/ui/icons`, `components/ui/IconPicker`, `ws/FolderIcon` | `VaultStore.rename` takes them along; lists of tasks show them |
-| Own icons (`ownIcons`) | | `lib/ownIcons`, `components/ui/appIcons` (every icon of the app itself, so nothing else imports from `lucide-react`; ESLint checks it), `ws/IconSettings` | Chosen per device, in `lib/settings` |
+| Own icons (`ownIcons`) | | `lib/ownIcons`, `components/ui/appIcons` (every icon of the app itself, so nothing else imports from `lucide-react`; ESLint checks it), `ws/IconSettings` | The same on all devices of a user (`lib/preferences`, `Preferences/`), and also in `lib/settings` |
 | Locked folders (`lockedFolders`) | `Vaults/LockedFolder` (recognises, refuses) | `lib/vault/crypto`, `ws/FolderLock` | Every feature that reads content |
 | Whiteboards (`whiteboards`) | `Vaults/Whiteboard` (text for search) | `lib/board/`, `ws/Board`, `ws/BoardView`, `ws/InkTools` | Excalidraw |
 | PDFs, ink (`pdfInk`), export (`pdfExport`) | | `lib/pdf/`, `ws/PdfView`, `ws/PdfInk` | PDF.js, board pen code |
@@ -106,7 +106,7 @@ The direction is enforced by the sending server, not only by the receiving one.
 - `VaultStore`: files, note texts, links and tags of the open vault. React follows it with `useSyncExternalStore`; plugins with Obsidian's events.
 - `Workspace.tsx` owns tabs, panels and dialogs, and offers them as `useWorkspace()`.
 - Small stores as modules (`lib/features`, `lib/settings`, `lib/ai`, `lib/peerLinks` …): a value, listeners, and a `use…` hook. Follow this form for new shared state.
-- `localStorage` has settings per device and the layout per vault. Nothing that matters is stored only there.
+- `localStorage` has settings per device and the layout per vault. Own icons, shortcuts and the order of the tools are also on the server (`user_preferences`), one row for each: `lib/preferences` keeps both the same, and what was changed without a network is sent later. Nothing that matters is stored only there.
 
 ## Boundaries
 
