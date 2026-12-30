@@ -5,7 +5,7 @@
 import { ArrowDown, ArrowUp, CornerDownLeft, Star, Type, X } from "@/components/ui/appIcons";
 import { useEffect, useState } from "react";
 import { useFeature } from "@/lib/features";
-import { calledShort, lastUsed, learned, movedFavourite, NOTHING, ownAfterRename, type PromptOwn, readUsed, shortName, shortNameProblem, usedAfterRename, weightOf, withFavourite, withShortName, withUse, writeUsed } from "@/lib/promptOwn";
+import { calledShort, lastUsed, learned, movedFavourite, NOTHING, ownAfterRename, type PromptOwn, shortName, shortNameProblem, typedStore, usedAfterRename, usedStore, weightOf, withFavourite, withShortName, withTyped, withUse } from "@/lib/promptOwn";
 import { getSettings, updateSettings, useSettings } from "@/lib/settings";
 import type { EntryStat } from "@/lib/api";
 import type { VaultStore } from "@/lib/vault/VaultStore";
@@ -24,9 +24,9 @@ export function usePromptFollow(vault: VaultStore, user: string) {
       const own = getSettings().prompt ?? NOTHING;
       const next = ownAfterRename(own, vault.id, from, entry.path);
       if (next !== own) save(next);
-      const used = readUsed(user);
+      const used = usedStore.read(user);
       const nextUsed = usedAfterRename(used, vault.id, from, entry.path);
-      if (nextUsed !== used) writeUsed(user, nextUsed);
+      if (nextUsed !== used) usedStore.write(user, nextUsed);
     });
     return () => vault.offref(ref);
   }, [vault, user]);
@@ -39,7 +39,8 @@ export function usePromptOwn(resolve: (key: string) => Suggestion | null) {
   const isOn = useFeature("promptOwn");
   const own = (isOn && settings.prompt) || NOTHING;
   const [opened] = useState(() => Date.now());
-  const [kept, setKept] = useState(() => readUsed(email));
+  const [kept, setKept] = useState(() => usedStore.read(email));
+  const [typed, setTyped] = useState(() => typedStore.read(email));
   const used = isOn ? kept : {};
 
   const shown = own.favourites.filter((key) => resolve(key));
@@ -79,6 +80,7 @@ export function usePromptOwn(resolve: (key: string) => Suggestion | null) {
     return {
       ...s,
       short: own.names[key],
+      ...(s.into && { into: { ...s.into, own: key } }),
       step: {
         ...step,
         own: key,
@@ -104,9 +106,17 @@ export function usePromptOwn(resolve: (key: string) => Suggestion | null) {
     weight: (key: string) => weightOf(used, key, opened),
     use: (key: string | undefined, text: string) => {
       if (!isOn || !key) return;
-      const next = withUse(readUsed(email), key, text, Date.now());
-      writeUsed(email, next);
+      const next = withUse(usedStore.read(email), key, text, Date.now());
+      usedStore.write(email, next);
       setKept(next);
+    },
+    /** What was typed before, the last one first. */
+    typed: isOn ? typed : [],
+    remember: (text: string) => {
+      if (!isOn) return;
+      const next = withTyped(typedStore.read(email), text);
+      typedStore.write(email, next);
+      setTyped(next);
     },
   };
 }

@@ -4,6 +4,7 @@ import { calculate } from "@/lib/formulas";
 import { tagsOf, type Task, withDue } from "@/lib/tasks/format";
 import type { Mark, Quick } from "@/lib/tasks/quick";
 import { SYMBOLS, type Typed } from "@/lib/tasks/suggest";
+import type { Direction, Side } from "@/lib/tiles";
 
 /** Something to make or to look for, or what to do with something that is there. */
 export type Doing = "task" | "habit" | "note" | "today" | "search" | "done" | "delete" | "move" | "rename";
@@ -124,6 +125,26 @@ export function shaped<T>(all: T[], shape: Shape): T[][] {
   const columns = Math.ceil(Math.sqrt(all.length));
   return Array.from({ length: columns }, (_, c) => all.filter((_, i) => i % columns === c));
 }
+
+const PARTS: Record<string, number> = { half: 1 / 2, third: 1 / 3, "two thirds": 2 / 3, quarter: 1 / 4, "three quarters": 3 / 4 };
+const SIDES: Record<string, Side> = { left: "left", right: "right", top: "up", bottom: "down" };
+
+/** "Left half" and "bottom 40%" put the active tile there, "60%" and "height 30%" only give it that size. */
+export function roomIn(text: string): { side: Side; share: number } | { dir: Direction; share: number } | null {
+  const said = text.trim().toLowerCase().replace(/-/g, " ");
+  const percent = (n: string) => (Number(n) >= 15 && Number(n) <= 85 ? Number(n) / 100 : null);
+  const side = /^(left|right|top|bottom) (?:(half|third|two thirds|quarter|three quarters)|(\d{2}) ?%)$/.exec(said);
+  if (side) {
+    const share = side[2] ? PARTS[side[2]] : percent(side[3]);
+    return share ? { side: SIDES[side[1]], share } : null;
+  }
+  const size = /^(?:(width|wide|height|high|tall) )?(\d{2}) ?%(?: (wide|high|tall))?$/.exec(said);
+  const share = size && percent(size[2]);
+  return share ? { dir: /^(?:h|t)/.test(size[1] ?? size[3] ?? "") ? "column" : "row", share } : null;
+}
+
+/** "Save this layout as Work" and "save layout Work". Null for anything else. */
+export const layoutToSave = (text: string) => /^save (?:this |the )?(?:layout|tiles) (?:as )?(?!as$)(.+)$/i.exec(text.trim())?.[1].trim() ?? null;
 
 /** More words for commands, as they come to mind. */
 const WORDS: [RegExp, string][] = [

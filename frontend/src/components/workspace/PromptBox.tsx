@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, CornerDownLeft } from "@/components/ui/appIc
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { comboOf, keyLabel } from "@/lib/shortcuts";
 import type { Quick } from "@/lib/tasks/quick";
+import { PromptPreview } from "./PromptPreview";
 import { Coloured } from "./TaskAdd";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -28,6 +29,10 @@ export interface Suggestion {
   run?: (withCtrl: boolean) => void | Promise<unknown>;
   /** What can be done with it. */
   step?: Step;
+  /** Enter goes there: it asks for something before it can be done. */
+  into?: Step;
+  /** A note to show beside the list. */
+  preview?: string;
   /** Only completes what is typed. */
   complete?: string;
   isAdding?: boolean;
@@ -78,9 +83,11 @@ interface PromptBoxProps extends PromptProps {
   /** What can be done with one of the list, for its keys. */
   actionsOf?: (s: Suggestion) => Suggestion[];
   ctrl?: string;
+  /** The arrow up at the first one: what was typed before that. False when there is nothing. */
+  onOlder?: () => boolean;
 }
 
-export function PromptBox({ query, onQuery, onCursor, placeholder, items, start = 0, marks, onComplete, verb, within, onStep, onBack, onDone, onChosen, actionsOf, ctrl, onClose }: PromptBoxProps) {
+export function PromptBox({ query, onQuery, onCursor, placeholder, items, start = 0, marks, onComplete, verb, within, onStep, onBack, onDone, onChosen, actionsOf, ctrl, onOlder, onClose }: PromptBoxProps) {
   const ws = useWorkspace();
   /** Chosen with the arrows or the mouse; what is typed next begins at the start again. */
   const [moved, setMoved] = useState<{ id: string; index: number } | null>(null);
@@ -116,7 +123,8 @@ export function PromptBox({ query, onQuery, onCursor, placeholder, items, start 
   const choose = async (s: Suggestion | undefined, withCtrl: boolean) => {
     if (!s || busy.current) return;
     if (s.isBack) return goBack();
-    if (!s.run && s.step) return goTo(s.step, s);
+    const next = s.into ?? (s.run ? undefined : s.step);
+    if (next) return goTo(next, s);
     if (s.complete !== undefined) {
       const to = onComplete!(s.complete);
       setMoved(null);
@@ -203,7 +211,8 @@ export function PromptBox({ query, onQuery, onCursor, placeholder, items, start 
                   select(Math.min(selected + 1, items.length - 1));
                 } else if (e.key === "ArrowUp" || (e.key === "p" && e.ctrlKey)) {
                   e.preventDefault();
-                  select(Math.max(selected - 1, 0));
+                  if (selected <= 0 && !e.repeat && onOlder?.()) setMoved(null);
+                  else select(Math.max(selected - 1, 0));
                 } else if (e.key === "Tab") {
                   e.preventDefault();
                   if (e.shiftKey) goBack();
@@ -269,14 +278,14 @@ export function PromptBox({ query, onQuery, onCursor, placeholder, items, start 
             <kbd>
               <CornerDownLeft size={10} />
             </kbd>{" "}
-            to {items[selected]?.complete !== undefined ? "complete" : items[selected]?.step && !items[selected].run ? "choose" : verb}
+            to {items[selected]?.complete !== undefined ? "complete" : at?.into || (step && !at?.run) ? "choose" : verb}
           </span>
           {completion && (
             <span>
               <kbd>tab</kbd> to complete
             </span>
           )}
-          {!completion && step && items[selected].run && (
+          {!completion && step && (at?.run || at?.into) && (
             <span>
               <kbd>{keyLabel("Mod+K")}</kbd> for more
             </span>
@@ -291,6 +300,7 @@ export function PromptBox({ query, onQuery, onCursor, placeholder, items, start 
           </span>
         </div>
       </div>
+      {at?.preview && <PromptPreview path={at.preview} />}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { askForFocus } from "@/lib/focus/store";
 import { changedBy, hasSymbol, matchesWords } from "@/lib/prompt";
 import { keyOf } from "@/lib/promptOwn";
 import { PRIORITIES, priorityOf, statusesFor } from "@/lib/tasks/board";
+import { backAgain } from "@/lib/tasks/finish";
 import { type Task, tagsOf, withDue } from "@/lib/tasks/format";
 import { ALL_HABITS, ANY_TIME, areasOf, TIMES } from "@/lib/tasks/habitPlaces";
 import { habitDays, habitLabel, habitOf, isDoneToday, isHabit } from "@/lib/tasks/habits";
@@ -16,7 +17,7 @@ import { habitList, INBOX, listCalled, listName } from "@/lib/tasks/lists";
 import { setHabitsPlace, setTasksLook } from "@/lib/tasks/look";
 import { placesOf } from "@/lib/tasks/places";
 import type { Quick } from "@/lib/tasks/quick";
-import { changeTask, idOf, placeOf, removeTask, saveTask, setHabitDay, type TaskItem } from "@/lib/tasks/vault";
+import { changeTask, idOf, placeOf, removeTask, saveTask, setHabitDay, setStatus, type TaskItem } from "@/lib/tasks/vault";
 import { Dot } from "./Dot";
 import { openHabits } from "./HabitsPage";
 import type { Step, Suggestion } from "./PromptBox";
@@ -26,9 +27,12 @@ import { useLists } from "./useQuickAdd";
 import { useStatuses } from "./useStatuses";
 import { useTaskActions } from "./useTaskActions";
 import { useTaskItems } from "./useTaskItems";
+import { useUndo } from "./useUndo";
 import { useWorkspace } from "./WorkspaceContext";
 
 const MOST = 6;
+/** Under the question whether to delete something. */
+export const UNDO_AFTER = "Undo is offered right after it.";
 
 /** Asks before something goes. "No" comes first, so that Enter twice does no harm. */
 export const askToDelete = (title: string, what: string, run: () => Promise<unknown>): Step => ({
@@ -51,19 +55,22 @@ export function usePromptTasks() {
   const routines = useLists(true);
   const statuses = useStatuses();
   const actions = useTaskActions();
+  const undo = useUndo();
   const now = new Date();
 
   const habitsNow = habits.filter(isHabit);
   const doneToday = (item: TaskItem) => isDoneToday(item, habitDays(vault.cachedRead(item.path) ?? "", item.task.repeat!));
-  const change = (item: TaskItem, to: (task: Task) => Task) => actions.run(item, () => changeTask(ws, item, to));
+  const act = (item: TaskItem, label: string, work: () => Promise<unknown>) => actions.run(item, () => undo.change(item.path, label, work));
+  const change = (item: TaskItem, to: (task: Task) => Task) => act(item, `"${item.title}" was changed.`, () => changeTask(ws, item, to));
 
   const tick = (item: TaskItem): Suggestion => {
     const press = "Mod+Enter";
     if (isHabit(item)) {
       const isDone = doneToday(item);
-      return { id: "tick", title: isDone ? "Not done today" : "Done for today", icon: <CircleCheck size={16} />, press, stays: true, run: () => actions.run(item, () => setHabitDay(ws, item, isoDay(now), !isDone)) };
+      return { id: "tick", title: isDone ? "Not done today" : "Done for today", icon: <CircleCheck size={16} />, press, stays: true, run: () => act(item, `"${item.title}" is ${isDone ? "not done" : "done for"} today.`, () => setHabitDay(ws, item, isoDay(now), !isDone)) };
     }
-    return { id: "tick", title: item.done ? "Not done yet" : "Mark as done", icon: item.done ? <CircleDashed size={16} /> : <CircleCheck size={16} />, press, stays: true, run: () => actions.tick(item) };
+    const to = item.done ? "todo" : "done";
+    return { id: "tick", title: item.done ? "Not done yet" : "Mark as done", icon: item.done ? <CircleDashed size={16} /> : <CircleCheck size={16} />, press, stays: true, run: () => act(item, backAgain(item, to) ?? `"${item.title}" is ${item.done ? "not done yet" : "done"}.`, () => setStatus(ws, item, to)) };
   };
 
   /** What was written about it, with a preview. */
@@ -86,14 +93,14 @@ export function usePromptTasks() {
         icon: <CornerDownLeft size={16} />,
         group: isSaid ? "Change it to" : "Change its text to",
         stays: true,
-        run: () => actions.run(item, () => saveTask(ws, item, { task, status: quick.status ?? undefined, list })),
+        run: () => act(item, `"${task.body}" was changed.`, () => saveTask(ws, item, { task, status: quick.status ?? undefined, list })),
       },
     ];
   };
 
   const stepOf = (item: TaskItem): Step => {
     const ofHabits = isHabit(item);
-    const day = (id: string, title: string, due: string | null): Suggestion => ({ id, title, icon: <CalendarDays size={16} />, group: "Day", stays: true, run: () => actions.run(item, () => changeTask(ws, item, (t) => withDue(t, due))) });
+    const day = (id: string, title: string, due: string | null): Suggestion => ({ id, title, icon: <CalendarDays size={16} />, group: "Day", stays: true, run: () => change(item, (t) => withDue(t, due)) });
     const moves = (ofHabits ? routines : own).filter((l) => l !== item.list);
     const named: Suggestion[] = [
       tick(item),
@@ -104,7 +111,7 @@ export function usePromptTasks() {
         : [
             ...statusesFor(item, statuses)
               .filter((s) => s.value !== item.status && s.value !== "done")
-              .map(({ value, label, colour }): Suggestion => ({ id: `status ${value}`, title: `Set to ${label}`, icon: <Dot colour={colour} />, group: "Status", stays: true, run: () => actions.run(item, () => saveTask(ws, item, { task: item.task, status: value })) })),
+              .map(({ value, label, colour }): Suggestion => ({ id: `status ${value}`, title: `Set to ${label}`, icon: <Dot colour={colour} />, group: "Status", stays: true, run: () => act(item, `"${item.title}" is set to ${label}.`, () => saveTask(ws, item, { task: item.task, status: value })) })),
             day("today", "Do it today", isoDay(now)),
             day("tomorrow", "Do it tomorrow", isoDay(addDays(now, 1))),
             day("week", "Do it next week", isoDay(addDays(now, 7))),
@@ -113,7 +120,7 @@ export function usePromptTasks() {
       ...PRIORITIES.filter((p) => p.value !== (item.task.priority ?? "none")).map(
         ({ value, label }): Suggestion => ({ id: `priority ${value}`, title: value === "none" ? "No priority" : `${label} priority`, icon: <Flag size={16} className={`task-flag is-${value}`} />, group: "Priority", stays: true, run: () => change(item, (t) => ({ ...t, priority: priorityOf(value) })) }),
       ),
-      ...moves.map((l): Suggestion => ({ id: `move ${l}`, title: l === habitList(INBOX) ? "Move out of its routine" : `Move to ${listName(l)}`, icon: <FolderInput size={16} />, group: ofHabits ? "Routine" : "List", stays: true, run: () => actions.run(item, () => saveTask(ws, item, { task: item.task, list: l })) })),
+      ...moves.map((l): Suggestion => ({ id: `move ${l}`, title: l === habitList(INBOX) ? "Move out of its routine" : `Move to ${listName(l)}`, icon: <FolderInput size={16} />, group: ofHabits ? "Routine" : "List", stays: true, run: () => act(item, `"${item.title}" is in ${listName(l)} now.`, () => saveTask(ws, item, { task: item.task, list: l })) })),
       { id: "delete", title: "Delete", icon: <Trash2 size={16} />, group: "Delete", press: "Mod+D", step: deleteStep(item) },
     ];
     return {
@@ -126,7 +133,7 @@ export function usePromptTasks() {
       },
     };
   };
-  const deleteStep = (item: TaskItem) => askToDelete(item.title, "This cannot be undone.", () => actions.run(item, () => removeTask(ws, item)));
+  const deleteStep = (item: TaskItem) => askToDelete(item.title, UNDO_AFTER, () => act(item, `"${item.title}" was deleted.`, () => removeTask(ws, item)));
 
   const row = (item: TaskItem): Suggestion => {
     const ofHabits = isHabit(item);
@@ -136,6 +143,7 @@ export function usePromptTasks() {
       note: ofHabits ? `${habitLabel(item.task.repeat!)}${doneToday(item) ? ", done today" : ""}` : `${placeOf(item)}${item.done ? ", done" : ""}`,
       icon: ofHabits ? <Flame size={16} /> : item.done ? <CircleCheck size={16} /> : <CircleDashed size={16} />,
       group: ofHabits ? "Habits" : "Tasks",
+      preview: item.path,
       step: stepOf(item),
     };
   };

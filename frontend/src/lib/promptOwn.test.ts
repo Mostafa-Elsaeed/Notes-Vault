@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { calledShort, keyOf, knownOf, lastUsed, learned, movedFavourite, NOTHING, ownAfterRename, shortNameProblem, type Used, usedAfterRename, weightOf, withFavourite, withShortName, withUse } from "./promptOwn";
+import { calledShort, keyOf, knownOf, lastUsed, layoutsIn, learned, movedFavourite, NOTHING, ownAfterRename, shortNameProblem, type Used, usedAfterRename, weightOf, withFavourite, withLayout, withoutLayout, withShortName, withTyped, withUse } from "./promptOwn";
 
 const DAY = 24 * 60 * 60 * 1000;
 const file = (id: string, vault = "v1") => keyOf({ kind: "file", vault, id });
@@ -65,4 +65,19 @@ it("follows files and folders to their new names, in their own vault", () => {
   expect(ownAfterRename(own, "v1", "Trip", "Travel")).toBe(own);
   const used = withUse({}, file("Trips/Rome.md"), "ro", 1);
   expect(learned(usedAfterRename(used, "v1", "Trips/Rome.md", "Trips/Naples.md"), "ro", 1)).toEqual([file("Trips/Naples.md")]);
+});
+
+it("keeps layouts with a name, which follow their files", () => {
+  const layout = { vault: "v1", name: "Work", tiles: "0", paths: ["Trips/Rome.md", null] };
+  let own = withLayout(withLayout(NOTHING, layout), { ...layout, vault: "v2" });
+  own = withLayout(own, { ...layout, name: "work", tiles: { dir: "row", share: 0.5, a: "0", b: "1" } });
+  expect([own.layouts!.length, layoutsIn(own, "v1").map((l) => l.name)]).toEqual([2, ["work"]]);
+  own = ownAfterRename(own, "v1", "Trips", "Travel");
+  expect(own.layouts!.map((l) => l.paths[0])).toEqual(["Travel/Rome.md", "Trips/Rome.md"]);
+  const key = keyOf({ kind: "layout", vault: "v1", id: "work" });
+  expect(withoutLayout(withShortName(withFavourite(own, key, true), key, "w"), layoutsIn(own, "v1")[0])).toEqual({ favourites: [], names: {}, layouts: [own.layouts![1]] });
+});
+
+it("remembers what was typed, once each", () => {
+  expect(["a", "b ", "a", " "].reduce(withTyped, [] as string[])).toEqual(["a", "b"]);
 });

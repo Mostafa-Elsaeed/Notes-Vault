@@ -2,6 +2,7 @@
 
 // Making notes from templates, making templates, and choosing those for daily and monthly notes.
 
+import type { EditorView } from "@codemirror/view";
 import { useMemo, useState } from "react";
 import { putTemplate } from "@/components/editor/templateCompletion";
 import { Select } from "@/components/ui/Select";
@@ -19,11 +20,13 @@ import {
   setPeriodFolder,
   setPeriodTemplate,
   type Template,
+  type TemplateSettings,
   TEMPLATE_SETTINGS,
   templatePath,
   templateSettings,
   templatesIn,
 } from "@/lib/templates";
+import { foldersFor, keepLast, readLast } from "@/lib/templateLast";
 import { TEMPLATES_TAB } from "@/lib/viewTab";
 import { key, stem, validateName } from "@/lib/vault/paths";
 import { readSettings } from "@/lib/vault/edit";
@@ -144,20 +147,6 @@ function None() {
 
 // ---------- a note from a template ----------
 
-/** What was chosen last, on this device: the template, and the folder for the notes of each. */
-interface Last {
-  template?: string;
-  folders?: Record<string, string>;
-}
-const lastKey = (vault: VaultStore) => `notesvault.templates.${vault.id}`;
-function readLast(vault: VaultStore): Last {
-  try {
-    return (JSON.parse(localStorage.getItem(lastKey(vault)) ?? "{}") as Last | null) ?? {};
-  } catch {
-    return {};
-  }
-}
-
 function NewNote({ day, template: wantedTemplate }: { day: string; template?: string }) {
   const ws = useWorkspace();
   const { vault } = ws;
@@ -170,7 +159,7 @@ function NewNote({ day, template: wantedTemplate }: { day: string; template?: st
 
   const template = templates.find((t) => t.path === chosen) ?? templates[0];
   const name = typed ?? (template ? `${stem(template.path)} ${day}` : "");
-  const folders = vault.getVisibleEntries().filter((e) => e.kind === "folder" && !vault.isClosed(e.path)).map((e) => e.path).sort((a, b) => a.localeCompare(b));
+  const folders = foldersFor(vault);
   const wanted = where ?? (template && last.folders?.[template.path]) ?? "";
   const folder = folders.includes(wanted) ? wanted : "";
 
@@ -180,7 +169,7 @@ function NewNote({ day, template: wantedTemplate }: { day: string; template?: st
     void work(async () => {
       await ws.saves.flush(template.path);
       const path = await noteFromTemplate(vault, template.path, folder, name.trim(), dateOf(day));
-      localStorage.setItem(lastKey(vault), JSON.stringify({ template: template.path, folders: { ...last.folders, [template.path]: folder } }));
+      keepLast(vault, template.path, folder);
       ws.openFile(path);
     });
   };
@@ -221,6 +210,13 @@ function NewNote({ day, template: wantedTemplate }: { day: string; template?: st
   );
 }
 
+/** Puts a template where the cursor is. */
+export async function insertInto(view: EditorView, vault: VaultStore, template: string, title: string, settings: TemplateSettings) {
+  const text = fillTemplate(await vault.refresh(template), title, new Date(), settings);
+  const { from, to } = view.state.selection.main;
+  putTemplate(view, text, from, to);
+}
+
 function Insert() {
   const ws = useWorkspace();
   const { templates, settings } = useTemplates();
@@ -233,9 +229,7 @@ function Insert() {
       const view = editorViews.get(ws.activeLeaf.id);
       if (!view) throw new Error("Open a note for writing first.");
       await ws.saves.flush(chosen);
-      const text = fillTemplate(await ws.vault.refresh(chosen), stem(path), new Date(), settings);
-      const { from, to } = view.state.selection.main;
-      putTemplate(view, text, from, to);
+      await insertInto(view, ws.vault, chosen, stem(path), settings);
     });
 
   return (

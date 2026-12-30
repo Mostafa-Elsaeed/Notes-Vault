@@ -33,6 +33,12 @@ export function Menu({ menu, onClose }: { menu: MenuState; onClose: () => void }
 export interface NoticeItem {
   id: number;
   message: string;
+  action?: NoticeAction;
+}
+/** A button in the message. */
+export interface NoticeAction {
+  label: string;
+  run: () => void;
 }
 
 export function Notices({ notices, dismiss }: { notices: NoticeItem[]; dismiss: (id: number) => void }) {
@@ -41,6 +47,11 @@ export function Notices({ notices, dismiss }: { notices: NoticeItem[]; dismiss: 
       {notices.map((n) => (
         <div key={n.id} className="notice" onClick={() => dismiss(n.id)}>
           {n.message}
+          {n.action && (
+            <button className="mod-link" onClick={n.action.run}>
+              {n.action.label}
+            </button>
+          )}
         </div>
       ))}
     </div>
