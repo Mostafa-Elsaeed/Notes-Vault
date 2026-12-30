@@ -218,9 +218,11 @@ What is still to come is in [future-features.md](future-features.md).
 ## Reminders
 
 - **Again and again:** `^every:15m` reminds every 15 minutes from the time of a task until it is done: `Drink water ^every:15m`, "remind me every 15 minutes", or a choice in *Reminder*.
-  Without a day it begins now. It pauses from 22:00 until 9:00, unless the task begins later than that. A habit is reminded of like this on each of its days, from its time (or 9:00) on, until it is ticked for that day.
+  Without a day it begins now. It pauses from 22:00 until 9:00, unless the task begins later than that (for habits, from when you sleep). A habit is reminded of like this on each of its days, from its time (or 9:00) on, until it is ticked for that day.
   That is not the same as `@Repeat:15m`, where each tick counts once and the habit is there again 15 minutes later. The next 100 of a task are planned; opening Quanta plans more.
 - A **notification at the time of a task**, on every device where it is turned on (*Settings → Reminders*, or the hint on the tasks page), also while Quanta is closed. Pressing it opens the note.
+- **What reminds you** is chosen in *Settings → Reminders*, for a vault and on all devices: *Tasks* and *Habits* have their own switch, which changes nothing for other people on the server.
+- **Quiet while you sleep:** habits do not remind you from 22:00 to 7:00, or at other times that you choose. What would have come in the night comes once in the morning. A habit with its own time, such as a prayer at 5:00, still comes then.
 - **Earlier than that:** `^10m` in a new task, "remind me 10 minutes before" in the first line of its note, or *Reminder* in the window of the task. Any mix of years, months, weeks,
   days, hours and minutes works: `^1h10m`, `^1d2h30m`, `^1y3mo2d` (`mo` is a month, `m` a minute). Months and years are counted on the calendar.
   A task with only a day reminds you when you ask for it (`^0m`, `^1d`), at 9 in the morning.
@@ -241,7 +243,7 @@ What is still to come is in [future-features.md](future-features.md).
 - **Rearranging:** drag a letter to move its column, or a number to move its row; with a finger or pen, hold it first. A press on one has the menu of that column or row: add, move, sort, align, delete.
 - **Wide tables** use the empty space on the right of the text before they scroll. Words and numbers in cells are never cut in two.
 - **Formulas:** a cell that begins with `=` shows its result, in the editor, while reading, in templates and on shared pages. A press shows the formula again; the note always keeps the formula.
-  - Columns of the same row by their name, `=Limit-Remaining` (`[Total cost (EUR)]` when it has other signs than letters), one cell with `=B2-C2`, and numbers with `+ - * / ^ %`.
+  - Columns of the same row by their name, `=Limit-Remaining` (`[Total cost (EUR)]` when it has other signs than letters), by their letter, `=B-C`, one cell with `=B2-C2`, and numbers with `+ - * / ^ %`.
   - `sum`, `avg`, `min`, `max` and `count` of a whole column (`=sum(Limit)`) or of cells (`=sum(B2:B5)`). A total does not count itself or other totals of its column. Also `round`, `floor`, `ceil`, `abs`,
     `sqrt`, `if(Used > 100, "High", "OK")`, `and`, `or` and `not`.
   - `26,000`, `24.081,70`, `$5`, `15%` and Arabic digits are understood, and results are written the same way as the numbers they come from.

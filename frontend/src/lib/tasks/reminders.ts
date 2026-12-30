@@ -5,7 +5,8 @@ import { addDays, isoDay } from "@/lib/days";
 import { againOf, AT_ITS_TIME, before } from "./early";
 import { addLength, isInDays } from "./length";
 import type { Task } from "./format";
-import { isHabit } from "./habits";
+import { apart, isHabit } from "./habits";
+import { afterSleep, type ReminderChoices, USUAL_CHOICES } from "./reminderChoices";
 import { dateOfMoment, isByClock, type Moment, MORNING, nextMoment } from "./repeat";
 import type { TaskItem } from "./vault";
 
@@ -22,7 +23,7 @@ const MINUTE_MS = 60 * 1000;
 
 /** Again and again: from its time on, and on the days after that from the morning on, but not at night. */
 const NIGHT = "22:00";
-function againFrom(first: Moment, length: string, isEachDay: boolean, now: Date): Date[] {
+function againFrom(first: Moment, length: string, isEachDay: boolean, now: Date, until = NIGHT): Date[] {
   const start = dateOfMoment(first.due!, first.time ?? MORNING);
   if (Number.isNaN(start.getTime())) return [];
   // Every day or longer is always at the same time.
@@ -37,7 +38,7 @@ function againFrom(first: Moment, length: string, isEachDay: boolean, now: Date)
     const day = isoDay(addDays(first.due! < today ? now : start, i));
     let at = dateOfMoment(day, day === first.due || isEachDay ? (first.time ?? MORNING) : MORNING);
     // What begins late goes on until midnight.
-    const night = dateOfMoment(day, NIGHT);
+    const night = dateOfMoment(day, until);
     const end = at < night ? night : dateOfMoment(day, "23:59:59");
     for (; at <= end && all.length < MOST_OF_ONE; at = addLength(at, length)) if (at > now) all.push(at);
   }
@@ -72,29 +73,31 @@ export function reminderTime({ due, time, remind }: Pick<Task, "due" | "time" | 
   return Number.isNaN(at.getTime()) ? null : before(at, remind ?? AT_ITS_TIME);
 }
 
-function timesOf(item: TaskItem, now: Date): (Date | null)[] {
+function timesOf(item: TaskItem, now: Date, { sleep }: ReminderChoices): (Date | null)[] {
   const { due, time, remind, repeat } = item.task;
   const again = againOf(remind);
   if (!again) return momentsOf(item, now).map((moment) => reminderTime({ ...item.task, ...moment }));
   if (!due) return [];
   if (isHabit(item) && repeat && !isByClock(repeat)) {
+    // Who goes to bed later is reminded until then.
+    const until = sleep.on && sleep.from > NIGHT ? sleep.from : NIGHT;
     // On the days that the habit is for, each from its time on.
     const days = [...new Set(momentsOf(item, now).map((m) => m.due!))];
-    return days.flatMap((day) => againFrom({ due: day, time }, again, true, now).filter((at) => isoDay(at) === day)).sort((a, b) => a.getTime() - b.getTime()).slice(0, MOST_OF_ONE);
+    return days.flatMap((day) => againFrom({ due: day, time }, again, true, now, until).filter((at) => isoDay(at) === day)).sort((a, b) => a.getTime() - b.getTime()).slice(0, MOST_OF_ONE);
   }
   return againFrom({ due, time }, again, false, now);
 }
 
 /** @param more Others than those of tasks. */
-export function remindersOf(items: TaskItem[], now = new Date(), more: ReminderItem[] = []): ReminderItem[] {
-  return items
+export function remindersOf(items: TaskItem[], now = new Date(), choices = USUAL_CHOICES, more: ReminderItem[] = []): ReminderItem[] {
+  const { tasks, habits } = apart(items);
+  return [...(choices.tasks ? tasks : []), ...(choices.habits ? habits : [])]
     .filter((item) => !item.done)
-    .flatMap((item) =>
-      timesOf(item, now).flatMap((time) => {
-        const at = time?.getTime();
-        return at && at > now.getTime() - LATE_MS ? [{ at, title: item.title, path: item.path }] : [];
-      }),
-    )
+    .flatMap((item) => {
+      const times = timesOf(item, now, choices).flatMap((time) => (time && isHabit(item) ? afterSleep(item, time, choices.sleep) : time)?.getTime() ?? []);
+      // All of a night are one in the morning.
+      return [...new Set(times)].filter((at) => at > now.getTime() - LATE_MS).map((at) => ({ at, title: item.title, path: item.path }));
+    })
     .concat(more)
     .sort((a, b) => a.at - b.at)
     .slice(0, MOST);

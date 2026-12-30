@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseTask } from "./format";
+import { readChoices, USUAL_CHOICES } from "./reminderChoices";
 import { reminderTime, remindersOf } from "./reminders";
 import type { TaskItem } from "./vault";
 
@@ -25,4 +26,36 @@ describe("the time of a reminder", () => {
 it("lists what is open and still to come", () => {
   const items = [item("c ⏰ 17:00 📅 2026-12-30"), item("b ⏰ 09:59 📅 2026-12-29"), item("old ⏰ 09:00 📅 2026-12-28"), item("done ⏰ 17:00 📅 2026-12-30", true), item("no 📅 2026-12-30")];
   expect(remindersOf(items, new Date(2026, 11, 29, 10)).map((r) => r.title)).toEqual(["b", "c"]);
+});
+
+describe("what was chosen", () => {
+  const now = new Date(2026, 11, 29, 21);
+  const habit = (text: string) => ({ ...item(text), path: "h.md", index: -1, list: ":Inbox" }) as TaskItem;
+  const { sleep } = USUAL_CHOICES;
+  const timesOf = (one: TaskItem, choices = USUAL_CHOICES) =>
+    remindersOf([one], now, choices).map((r) => new Date(r.at)).filter((d) => d < new Date(2026, 11, 30, 11)).map((d) => `${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
+  it("leaves out tasks or habits", () => {
+    const both = [item("t ⏰ 23:00 📅 2026-12-29"), habit("h 🔁 every day ⏰ 21:30 📅 2026-12-29")];
+    const titles = (choices: object) => [...new Set(remindersOf(both, now, { ...USUAL_CHOICES, ...choices }).map((r) => r.title))];
+    expect(titles({})).toEqual(["h", "t"]);
+    expect(titles({ habits: false })).toEqual(["t"]);
+    expect(titles({ tasks: false })).toEqual(["h"]);
+  });
+  it("lets the habits of a night wait until the morning", () => {
+    const water = habit("w 🔁 every 2 hours ⏰ 21:30 📅 2026-12-29");
+    expect(timesOf(water)).toEqual(["29 21:30", "30 07:00", "30 07:30", "30 09:30"]);
+    expect(timesOf(water, { ...USUAL_CHOICES, sleep: { ...sleep, on: false } })).toContain("30 03:30");
+    expect(timesOf(water, { ...USUAL_CHOICES, sleep: { on: true, from: "01:00", to: "09:00" } })).toEqual(["29 21:30", "29 23:30", "30 09:00", "30 09:30"]);
+  });
+  it("leaves out what comes again anyway", () => {
+    expect(timesOf(habit("s 🔁 every day ⏰ 21:30 🔔 every 1h 📅 2026-12-29"), { ...USUAL_CHOICES, sleep: { ...sleep, from: "23:00" } })).toEqual(["29 21:30", "29 22:30"]);
+  });
+  it("keeps a time that was chosen for a habit, and tasks", () => {
+    expect(timesOf(habit("p 🔁 every day ⏰ 05:00 📅 2026-12-30"))).toEqual(["30 05:00"]);
+    expect(timesOf(item("t ⏰ 05:00 📅 2026-12-30"))).toEqual(["30 05:00"]);
+  });
+  it("is read from the settings of the vault", () => {
+    expect(readChoices("{}")).toEqual(USUAL_CHOICES);
+    expect(readChoices('{"reminders":{"habits":false,"sleep":{"from":"23:15","to":"x"}}}')).toEqual({ tasks: true, habits: false, sleep: { on: true, from: "23:15", to: "07:00" } });
+  });
 });
