@@ -4,7 +4,8 @@ import { addDays, addMonths, dateOf, isoDay, pad } from "@/lib/days";
 import { againOf, EARLY, EARLY_WORDS, readEarly } from "./early";
 import { endWithComma, type FieldKind, fieldsIn } from "./fields";
 import { type Priority, TAG } from "./format";
-import type { Status } from "./lines";
+import { key } from "@/lib/vault/paths";
+import { type Status, statusIn } from "./lines";
 import { EVERY, firstMoment, isByClock, MORNING, readRepeat } from "./repeat";
 
 export interface Quick {
@@ -111,11 +112,13 @@ interface Reading {
   skipDate?: boolean;
   /** Those that can be named without a "~". */
   lists?: string[];
+  /** The names of the vault's own ones, which can be written without "Status:". */
+  statuses?: string[];
   /** In the text of a note, words are only words. A time beside a day with "@" counts, and the other way round. */
   symbolsOnly?: boolean;
 }
 
-export function parseQuick(input: string, now = new Date(), { skipDate = false, lists = [], symbolsOnly = false }: Reading = {}): Quick {
+export function parseQuick(input: string, now = new Date(), { skipDate = false, lists = [], statuses = [], symbolsOnly = false }: Reading = {}): Quick {
   // Addresses, also those of mail, are left alone. Everything stays as long as it was, so that the places are right.
   const addresses: string[] = [];
   const marks: Mark[] = [];
@@ -140,6 +143,9 @@ export function parseQuick(input: string, now = new Date(), { skipDate = false, 
 
   const status = named.status ? null : /(?:^|\s)%(to ?do|doing|done)(?=[\s,]|$)/i.exec(text);
   if (status) cut("status", status);
+  const own = named.status || status ? null : /(?:^|\s)%(?:"([^"]+)"|([\p{L}\p{N}_-]+))(?=[\s,]|$)/u.exec(text);
+  const ownStatus = own && statuses.find((s) => key(s) === key(own[1] ?? own[2]));
+  if (ownStatus) cut("status", own);
   const priority = named.priority ? null : symbolsOnly ? /(?:^|\s)!(high|medium|low|[123])(?=\s|$)/i.exec(text) : (/(?:^|\s)!(high|medium|low|[123]|!{1,2})(?=\s|$)/i.exec(text) ?? PRIORITY_WORDS.exec(text));
   if (priority) cut("priority", priority);
   const list = named.list ? null : /(?:^|\s)~(?:"([^"]+)"|([\p{L}\p{N}_-]+))(?=\s|$)/u.exec(text);
@@ -208,7 +214,7 @@ export function parseQuick(input: string, now = new Date(), { skipDate = false, 
     priority: (named.priority as Priority | undefined) ?? (priority ? PRIORITIES[priority[1].toLowerCase()] : null),
     repeat,
     remind,
-    status: (named.status ?? status?.[1].toLowerCase().replace(" ", "") ?? null) as Status | null,
+    status: named.status ?? (status ? statusIn(status[1]) : (ownStatus ?? null)),
     list: named.list ?? (list ? (list[1] ?? list[2]) : (said?.list ?? null)),
     marks: marks.sort((a, b) => a.from - b.from),
   };

@@ -8,6 +8,7 @@ import { insertTable } from "@/components/editor/tables";
 import { Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { api } from "@/lib/api";
+import { statusesOf } from "@/lib/tasks/statuses";
 import { isWhole, listNames, makeNote, moveToList, tasksIn, writtenAt } from "@/lib/tasks/vault";
 import { isHabitList, isList, listCalled, listName, listOfNote } from "@/lib/tasks/lists";
 import type { TaskNote } from "@/components/editor/taskHead";
@@ -489,7 +490,7 @@ function MarkdownLeaf({
                   }))
                 }
                 detectCode={detectCode}
-                symbols={tasksOn && !sample ? { lists: () => listNames(vault, ofHabits()).map(listName), tags: () => vault.getTags().map(([tag]) => tag.replace(/^#/, "")), toList } : undefined}
+                symbols={tasksOn && !sample ? { lists: () => listNames(vault, ofHabits()).map(listName), statuses: () => statusesOf(vault), tags: () => vault.getTags().map(([tag]) => tag.replace(/^#/, "")), toList } : undefined}
                 task={canBeTask ? taskNote : undefined}
                 tables={tablesOn ? { render: (text) => renderInline(text, path, vault), showMenu: ws.showMenu } : undefined}
                 toTitle={() => focusTitle(leaf.id)}

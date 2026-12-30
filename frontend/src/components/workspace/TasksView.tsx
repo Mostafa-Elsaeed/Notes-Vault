@@ -15,12 +15,13 @@ import { idOf, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { ReminderHint } from "./Reminders";
 import { TaskAdd, useLists } from "./TaskAdd";
-import { TaskBoard } from "./TaskBoard";
+import { StatusBoard, TaskBoard } from "./TaskBoard";
 import { TaskCalendar } from "./TaskCalendar";
 import { TaskRow, type TaskShown } from "./TaskParts";
 import { TaskFilter, TaskPage, useTaskPane } from "./TaskPage";
 import { ListButtons, useListEditor, useListLooks } from "./TaskList";
 import { placeName, placeOptions, TaskSide } from "./TaskSide";
+import { useStatuses } from "./useStatuses";
 import { useTaskItems } from "./useTaskItems";
 
 const KINDS: { id: TasksKind; name: string; icon: React.ReactNode }[] = [
@@ -70,6 +71,7 @@ export function TasksView() {
   const { whole, parts } = useMemo(() => wholeTasks(wanted), [wanted]);
 
   const lookOf = useListLooks();
+  const statuses = useStatuses();
   const { actions, pane, chosen } = useTaskPane(all, lookOf, hasDetail);
   const editing = useListEditor(lookOf, setPlace);
 
@@ -113,7 +115,9 @@ export function TasksView() {
     >
       <TaskAdd key={`add ${place}`} preset={preset} />
       {remindersOn && <ReminderHint items={items} />}
-      {kind === "board" ? (
+      {kind === "board" && by === "status" ? (
+        <StatusBoard items={whole} columns={columnsOf(whole, by, [], statuses)} preset={preset} {...shown} />
+      ) : kind === "board" ? (
         <TaskBoard items={whole} columns={columnsOf(whole, by, list ? [list] : lists)} preset={preset} {...shown} />
       ) : kind === "matrix" ? (
         <TaskBoard items={whole} columns={matrixOf(whole)} isMatrix preset={preset} {...shown} />

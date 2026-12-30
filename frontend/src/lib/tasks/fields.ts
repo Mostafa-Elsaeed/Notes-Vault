@@ -3,6 +3,7 @@
 
 import { dateOf, isoDay, pad } from "@/lib/days";
 import { againOf, AT_ITS_TIME, EARLY, readEarly } from "./early";
+import { isOwnStatus, statusIn } from "./lines";
 import { readRepeat, REPEAT_VALUE } from "./repeat";
 import { readSpent, SPENT } from "./spent";
 
@@ -50,12 +51,14 @@ const readAgain = (text: string) => {
   const again = readEarly(`every ${text}`);
   return again === AT_ITS_TIME ? null : again;
 };
+const NAME = String.raw`"[^"\n]+"|[\p{L}\p{N}_-]+`;
+const writeName = (name: string) => (/^[\p{L}\p{N}_-]+$/u.test(name) ? name : `"${name}"`);
 const oneOf = (words: Record<string, string>) => (text: string) => words[text.toLowerCase().replace(/\s/g, "")] ?? null;
 
 /** In the order in which they are written. */
 const SPECS: Spec[] = [
   { kind: "priority", sign: "!", names: ["Priority"], value: String.raw`\p{L}+`, read: oneOf({ high: "high", medium: "medium", low: "low" }), write: capital },
-  { kind: "status", sign: "%", names: ["Status"], value: String.raw`to do|\p{L}+`, read: oneOf({ todo: "todo", doing: "doing", done: "done" }), write: capital },
+  { kind: "status", sign: "%", names: ["Status"], value: `to do|${NAME}`, read: statusIn, write: (v) => (isOwnStatus(v) ? writeName(v) : capital(v)) },
   { kind: "day", sign: "@", names: ["Date", "Day"], value: DAY, read: readDay, write: writeDay },
   { kind: "time", sign: "@", names: ["Time"], value: String.raw`\d{1,2}(?::\d{2}){0,2}(?: ?[ap]m)?`, read: readTime, write: writeTime },
   { kind: "remind", sign: "^", names: ["Reminder", "Remind"], value: EARLY, read: readEarly, write: (v) => v, fits: (v) => !againOf(v) },
@@ -63,7 +66,7 @@ const SPECS: Spec[] = [
   { kind: "repeat", sign: "@", names: ["Repeat"], value: REPEAT_VALUE, read: readRepeat, write: (v) => v },
   { kind: "done", sign: "@", names: ["Done"], value: DAY, read: readDay, write: writeDay },
   { kind: "spent", sign: "@", names: ["Spent"], value: SPENT, read: readSpent, write: (v) => v },
-  { kind: "list", sign: "~", names: ["List"], value: String.raw`"[^"\n]+"|[\p{L}\p{N}_-]+`, read: (v) => v.replace(/^"|"$/g, ""), write: (v) => (/^[\p{L}\p{N}_-]+$/u.test(v) ? v : `"${v}"`) },
+  { kind: "list", sign: "~", names: ["List"], value: NAME, read: (v) => v.replace(/^"|"$/g, ""), write: writeName },
 ];
 const PATTERNS = SPECS.map((spec) => ({ ...spec, pattern: new RegExp(String.raw`(?<![^\s,(])${spec.sign === "^" ? "\\^" : spec.sign}(?:${spec.names.join("|")})${spec.between ?? String.raw`:\s?`}(${spec.value})(?![\p{L}\p{N}:/])`, "giu") }));
 const specOf = (kind: FieldKind, value: string) => SPECS.find((s) => s.kind === kind && (s.fits?.(value) ?? true))!;
@@ -112,10 +115,10 @@ export const writeField = (kind: FieldKind, value: string) => {
 export const writeFields = (values: Partial<Record<FieldKind, string | null | undefined>>) => [...new Set(SPECS.map((s) => s.kind))].flatMap((kind) => (values[kind] ? [writeField(kind, values[kind]!)] : [])).join(", ");
 
 /** For its colour: "is-priority is-high". */
-export const fieldClass = ({ kind, value }: Pick<Field, "kind" | "value">, base = "task-field") => `${base} is-${kind}${kind === "priority" || kind === "status" ? ` is-${value}` : ""}`;
+export const fieldClass = ({ kind, value }: Pick<Field, "kind" | "value">, base = "task-field") => `${base} is-${kind}${kind === "priority" || (kind === "status" && !isOwnStatus(value)) ? ` is-${value}` : ""}`;
 
 /** The value as it is shown: a list without its quotes. */
-export const shownValue = ({ kind, value }: Pick<Field, "kind" | "value">) => (kind === "list" ? value : kind === "status" && value === "todo" ? "To do" : capital(specOf(kind, value).write(value)));
+export const shownValue = ({ kind, value }: Pick<Field, "kind" | "value">) => (kind === "list" || (kind === "status" && isOwnStatus(value)) ? value : kind === "status" && value === "todo" ? "To do" : capital(specOf(kind, value).write(value)));
 /** What the app writes itself. */
 const OURS: FieldKind[] = ["done", "spent"];
 /** What can still be said about a task, and how that begins. */

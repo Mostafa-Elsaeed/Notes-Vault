@@ -14,7 +14,8 @@ import { detailsOf } from "@/lib/tasks/note";
 import { isByClock, isDayOf } from "@/lib/tasks/repeat";
 import { idOf, setHabitDay, type TaskItem } from "@/lib/tasks/vault";
 import { longDay } from "./HabitForm";
-import { Dot, type LookOf } from "./TaskList";
+import { Dot } from "./Dot";
+import { type LookOf } from "./TaskList";
 import type { TaskActions } from "./useTaskActions";
 import { useWorkspace } from "./WorkspaceContext";
 

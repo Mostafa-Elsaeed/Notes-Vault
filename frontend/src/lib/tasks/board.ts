@@ -2,9 +2,10 @@
 
 import { addDays, isoDay } from "@/lib/days";
 import { type Priority, type Task, withDue } from "./format";
-import type { Status } from "./lines";
+import { isOwnStatus, type Status } from "./lines";
 import { listName } from "./lists";
-import { byDay, byFinish, changeTask, moveToList, setStatus, type TaskItem, type Where } from "./vault";
+import { type StatusLook, STATUSES, withUsed } from "./statuses";
+import { byDay, byFinish, canHaveOwnStatus, changeTask, moveToList, setStatus, type TaskItem, type Where } from "./vault";
 import { key } from "@/lib/vault/paths";
 
 export type BoardBy = "status" | "priority" | "list";
@@ -25,15 +26,11 @@ export interface Column {
   /** Null when a task cannot be put there. */
   preset: Preset | null;
   hint?: string;
+  colour?: StatusLook["colour"];
   /** What moving a task there does, when it is more than the preset. */
   change?: (task: Task) => Task;
 }
 
-export const STATUSES: { value: Status; label: string }[] = [
-  { value: "todo", label: "To do" },
-  { value: "doing", label: "Doing" },
-  { value: "done", label: "Done" },
-];
 export const PRIORITIES: { value: NonNullable<Priority> | "none"; label: string }[] = [
   { value: "high", label: "High" },
   { value: "medium", label: "Medium" },
@@ -42,13 +39,17 @@ export const PRIORITIES: { value: NonNullable<Priority> | "none"; label: string 
 ];
 export const priorityOf = (value: string) => (value === "none" ? null : (value as Priority));
 
+/** Those that a task can have. */
+export const statusesFor = (item: TaskItem, all: StatusLook[]) => withUsed(canHaveOwnStatus(item) ? all : all.filter((s) => !isOwnStatus(s.value)), [item.status]);
+
 /** @param items Without the parts of other tasks. Done ones are only on the board that has a column for them. */
-export function columnsOf(items: TaskItem[], by: BoardBy, lists: string[]): Column[] {
+export function columnsOf(items: TaskItem[], by: BoardBy, lists: string[], statuses: StatusLook[] = STATUSES): Column[] {
   if (by === "status") {
-    return STATUSES.map(({ value, label }) => ({
+    return withUsed(statuses, new Set(items.map((i) => i.status))).map(({ value, label, colour }) => ({
       id: value,
       name: label,
-      items: items.filter((i) => i.status === value).sort(value === "done" ? byFinish : byDay),
+      colour,
+      items: items.filter((i) => key(i.status) === key(value)).sort(value === "done" ? byFinish : byDay),
       preset: { status: value },
     }));
   }

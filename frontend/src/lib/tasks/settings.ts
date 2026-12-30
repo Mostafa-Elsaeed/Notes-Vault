@@ -1,4 +1,4 @@
-// What a vault has chosen for its tasks and habits: their folders and the colours of the lists. It is a file in the vault, so all devices follow.
+// What a vault has chosen for its tasks and habits: their folders the colours of the lists, and the statuses. It is a file in the vault, so all devices follow.
 
 import { changeSettings, parseSettings } from "@/lib/vault/edit";
 import type { VaultStore } from "@/lib/vault/VaultStore";
@@ -10,6 +10,8 @@ interface Written {
   folder?: unknown;
   habits?: unknown;
   colours?: Record<string, unknown>;
+  /** In their order. */
+  statuses?: unknown;
 }
 export interface TaskFolders {
   tasks: string;

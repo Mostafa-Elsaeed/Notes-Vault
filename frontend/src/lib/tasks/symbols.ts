@@ -1,9 +1,9 @@
 // The symbols of the entry field in the line of any note: "- [ ] Call Omar @tomorrow 5pm ^10m !high ~Home". When the line is
 // finished, they get the form that they have in all notes: "!Priority:High, @Date:30/12/2027". Words without a symbol are left alone there: it is a text.
 
-import type { Status } from "./lines";
 import { parseTask, type Task, writeTask } from "./format";
-import { tasksOf } from "./lines";
+import { writeField } from "./fields";
+import { isOwnStatus, type Status, tasksOf } from "./lines";
 import { parseQuick } from "./quick";
 
 /** The task in a line of a note, and where its text starts in that line. Null outside of tasks, also in code. */
@@ -20,10 +20,13 @@ export function convertSymbols(text: string, now: Date): { text: string; list: s
   const quick = parseQuick(text, now, { symbolsOnly: true });
   const has = (kind: string) => quick.marks.some((m) => m.kind === kind);
   if (!quick.title || !["day", "time", "remind", "repeat", "priority", "status", "list"].some(has)) return null;
-  const was = parseTask(quick.title);
+  // The box of a line has no place for a status of the vault itself, so it stays in the text.
+  const own = quick.status && isOwnStatus(quick.status) ? writeField("status", quick.status) : null;
+  const was = parseTask(own ? `${quick.title} ${own}` : quick.title);
   // With only a time, the day that is there already stays.
   const due = has("day") || !was.due ? quick.due : null;
-  const { status, list } = quick;
+  const { list } = quick;
+  const status = own ? null : quick.status;
   const task: Task = {
     ...was,
     ...(due && { due, inText: false }),

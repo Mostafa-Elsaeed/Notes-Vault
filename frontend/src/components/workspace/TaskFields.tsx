@@ -6,7 +6,7 @@ import { CircleCheck, RotateCcw } from "@/components/ui/appIcons";
 import { type Option, Select } from "@/components/ui/Select";
 import { isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
-import { PRIORITIES, priorityOf, STATUSES } from "@/lib/tasks/board";
+import { PRIORITIES, priorityOf, statusesFor } from "@/lib/tasks/board";
 import { againOf, AT_ITS_TIME, isWholeDays, understandEarly } from "@/lib/tasks/early";
 import { type Task, withDue } from "@/lib/tasks/format";
 import type { Status } from "@/lib/tasks/lines";
@@ -17,6 +17,8 @@ import { isWhole, type TaskItem } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { RepeatSelect } from "./RepeatSelect";
 import { useLists } from "./TaskAdd";
+import { Dot } from "./Dot";
+import { useStatuses } from "./useStatuses";
 import { useWorkspace } from "./WorkspaceContext";
 
 /** The place of a task that is in no list. No list can have this name. */
@@ -46,6 +48,7 @@ interface TaskFieldsProps {
 
 export function TaskFields({ item, task, status, list, onTask, onStatus, onList }: TaskFieldsProps) {
   const lists = useLists(isHabitList(list));
+  const statuses = useStatuses();
   const habitsOn = useFeature("habits");
   const canBeHabit = habitsOn && isWhole(item) && !!task.repeat && !isHabitList(list);
   const { askText, notice } = useWorkspace();
@@ -74,7 +77,7 @@ export function TaskFields({ item, task, status, list, onTask, onStatus, onList 
     <div className="task-edit-fields">
       <div>
         Status
-        <Select aria-label="Status" value={status} options={STATUSES} onChange={onStatus} />
+        <Select aria-label="Status" value={status} options={statusesFor(item, statuses).map(({ value, label, colour }) => ({ value, label, icon: <Dot colour={colour} /> }))} onChange={onStatus} />
       </div>
       <label>
         Day

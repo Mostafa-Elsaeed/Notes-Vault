@@ -6,15 +6,18 @@ import { Bell, CalendarDays, Check, CirclePlus, Clock, CircleDot, Flag, List, Re
 import { type ClipboardEvent, type FocusEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popup } from "@/components/ui/Popup";
 import { dayLabel } from "@/lib/days";
-import { type Preset, PRIORITIES, STATUSES } from "@/lib/tasks/board";
+import { type Preset, PRIORITIES } from "@/lib/tasks/board";
 import { tagsOf } from "@/lib/tasks/format";
 import { type Mark, parseQuick, type Quick, taskLines } from "@/lib/tasks/quick";
 import { repeatLabel } from "@/lib/tasks/repeat";
 import { remindLabel, suggest, type Suggestion, type Symbol, symbolAt } from "@/lib/tasks/suggest";
 import { INBOX, listCalled, listName } from "@/lib/tasks/lists";
+import { isOwnStatus } from "@/lib/tasks/lines";
+import { lookOfStatus } from "@/lib/tasks/statuses";
 import { addAsNote, listNames, type NewTask } from "@/lib/tasks/vault";
 import { key, validateName } from "@/lib/vault/paths";
 import { useTaskFolders, useVaultSnapshot } from "./hooks";
+import { useStatuses } from "./useStatuses";
 import { useWorkspace } from "./WorkspaceContext";
 
 /** The lists of the tasks, or those of the habits. */
@@ -96,9 +99,11 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
   /** Where the cursor has to be once the field has its new text. */
   const next = useRef<number | null>(null);
 
-  const quick = useMemo(() => parseQuick(input, new Date(), { skipDate, lists: names }), [input, skipDate, names]);
+  const statuses = useStatuses();
+  const own = useMemo(() => statuses.map((s) => s.value).filter(isOwnStatus), [statuses]);
+  const quick = useMemo(() => parseQuick(input, new Date(), { skipDate, lists: names, statuses: own }), [input, skipDate, names, own]);
   const typed = useMemo(() => (typing ? symbolAt(input, cursor) : null), [typing, input, cursor]);
-  const found = useMemo(() => (typed ? suggest(typed, { quick, lists: names, tags, only: asked?.from === typed.from ? asked.only : undefined }) : []), [typed, quick, names, tags, asked]);
+  const found = useMemo(() => (typed ? suggest(typed, { quick, lists: names, tags, statuses, only: asked?.from === typed.from ? asked.only : undefined }) : []), [typed, quick, names, tags, statuses, asked]);
   const items = useMemo(() => found.map(({ kind, title, note }) => ({ title, hint: note, icon: ICONS[kind] })), [found]);
   const close = useCallback(() => setTyping(false), []);
 
@@ -108,7 +113,7 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
     task: { body: withTag(q.title, preset.tag), due: q.due ?? preset.day ?? null, time: q.time, remind: q.remind, repeat: q.repeat, priority: q.priority ?? preset.priority ?? null, finished: null, status: q.status ?? preset.status },
   });
   const { list, task } = resolve(quick);
-  const status = STATUSES.find((s) => s.value === task.status && s.value !== "todo");
+  const status = task.status && task.status !== "todo" ? lookOfStatus(task.status, statuses) : null;
 
   useLayoutEffect(() => {
     if (next.current === null) return;
@@ -180,7 +185,7 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
     if (lines.length < 2) return;
     e.preventDefault();
     const some = lines.slice(0, 5).map((l) => `"${l}"`).join(", ");
-    if (await ws.askConfirm(`Add ${lines.length} ${name}s`, `Make a ${name} of each line: ${some}${lines.length > 5 ? ", …" : ""}?`, "Add")) add(lines.map((l) => parseQuick(l, new Date(), { lists: names })));
+    if (await ws.askConfirm(`Add ${lines.length} ${name}s`, `Make a ${name} of each line: ${some}${lines.length > 5 ? ", …" : ""}?`, "Add")) add(lines.map((l) => parseQuick(l, new Date(), { lists: names, statuses: own })));
   };
 
   const written = (kind: Mark["kind"]) => quick.marks.some((m) => m.kind === kind);

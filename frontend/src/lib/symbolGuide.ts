@@ -65,7 +65,7 @@ export const TASK_GUIDE: (GuideEntry & { kind: Mark["kind"] })[] = [
   { kind: "remind", write: "^Reminder:20m", what: "A reminder that long before the time. Or short: ^20m. m, h, d, w, mo and y, also together: ^1h10m, ^1d2h30m, ^1mo2d." },
   { kind: "remind", write: "^Every:15m", what: "A reminder again and again, from the time of the task until it is done: ^every:10m, ^every:1h30m. Not between 22:00 and the next morning, unless the task begins later." },
   { kind: "priority", write: "!Priority:High", what: "The priority. Or short: !high, !medium or !low. Also !1, !2 and !3." },
-  { kind: "status", write: "%Status:Doing", what: "The status: Todo, Doing or Done. Or short: %doing. A line shows it in its box." },
+  { kind: "status", write: "%Status:Doing", what: "The status: Todo, Doing, Done or one of your own, which you add on the board. Or short: %doing. A line shows it in its box." },
   { kind: "list", write: "~List:Home", what: "The list. Or short: ~Home. A new name makes a new list. With spaces: ~\"New house\"." },
   { kind: "tag", write: "#family", what: "A tag" },
 ];

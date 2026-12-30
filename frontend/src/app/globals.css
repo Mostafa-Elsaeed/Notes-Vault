@@ -6161,6 +6161,34 @@ button.habit-text {
   white-space: nowrap;
 }
 /* Four fields: important ones above, urgent ones first. */
+.task-column > .task-list-edit {
+  margin: 6px;
+}
+/* A header with more than one button. */
+.task-column header button + button {
+  margin-inline-start: 0;
+}
+.task-column header[data-kind] {
+  cursor: grab;
+}
+.task-column.is-new {
+  flex: 0 0 200px;
+  align-self: flex-start;
+  background: none;
+}
+.task-column.is-new > button {
+  justify-content: flex-start;
+  height: 40px;
+  color: var(--text-muted);
+  background: none;
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  box-shadow: none;
+}
+.task-column.is-new > button:hover {
+  color: var(--text-normal);
+  border-color: var(--interactive-accent);
+}
 .task-board.is-matrix {
   display: grid;
   grid-template-rows: repeat(2, minmax(160px, 1fr));

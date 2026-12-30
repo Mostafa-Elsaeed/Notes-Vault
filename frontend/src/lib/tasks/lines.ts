@@ -1,6 +1,18 @@
 // The tasks in the text of a note, in the order in which the reading view has their boxes.
 
-export type Status = "todo" | "doing" | "done";
+/** "todo", "doing", "done", or the name of one that the vault has itself: see statuses.ts. */
+export type Status = string;
+type BoxStatus = "todo" | "doing" | "done";
+const BOXES: Record<string, BoxStatus> = { todo: "todo", doing: "doing", done: "done" };
+export const isOwnStatus = (status: Status) => !Object.hasOwn(BOXES, status);
+/** A box only knows three. A status of the vault itself is one that was begun. */
+export const inBox = (status: Status): BoxStatus => (isOwnStatus(status) ? "doing" : BOXES[status]);
+/** The status with this name, which can be in quotes. Null when it can be none. */
+export function statusIn(name: string): Status | null {
+  const text = name.replace(/^"|"$/g, "").trim();
+  const usual = text.toLowerCase().replace(/\s/g, "");
+  return isOwnStatus(usual) ? (/["\n]/.test(text) ? null : text || null) : usual;
+}
 
 export interface TaskLine {
   /** Counted from 0. */
@@ -13,10 +25,10 @@ export interface TaskLine {
 
 /** "[/]" is one that was begun, as in many themes and plugins of Obsidian. */
 const TASK = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX]|\/(?=\](?:\s|$)))(\])/;
-const SIGNS: Record<Status, string> = { todo: " ", doing: "/", done: "x" };
+const SIGNS: Record<BoxStatus, string> = { todo: " ", doing: "/", done: "x" };
 const statusOf = (sign: string): Status => (sign === " " ? "todo" : sign === "/" ? "doing" : "done");
 /** The box of a new task. */
-export const boxOf = (status: Status) => `[${SIGNS[status]}]`;
+export const boxOf = (status: Status) => `[${SIGNS[inBox(status)]}]`;
 const indentOf = (line: string) => /^\s*/.exec(line)![0].replaceAll("\t", "    ").length;
 
 export function tasksOf(source: string): TaskLine[] {
@@ -46,7 +58,7 @@ export function changeLine(source: string, index: number, change: (task: TaskLin
   const next = change(task);
   const end = lines[task.line].endsWith("\r") ? "\r" : "";
   const rest = next.text === task.text ? lines[task.line].slice(box.length) : ` ${next.text}${end}`;
-  lines[task.line] = before + (next.status === task.status ? mark : SIGNS[next.status]) + after + rest;
+  lines[task.line] = before + (inBox(next.status) === task.status ? mark : SIGNS[inBox(next.status)]) + after + rest;
   return lines.join("\n");
 }
 

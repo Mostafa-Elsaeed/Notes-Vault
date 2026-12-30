@@ -1,5 +1,8 @@
 // What can follow a symbol in the field for a new task: "@" a day or time, "^" a reminder, "!" a priority, "%" a status, "~" a list, "#" a tag.
 
+import { writeField } from "./fields";
+import { isOwnStatus } from "./lines";
+import { type StatusLook, STATUSES } from "./statuses";
 import { dayLabel, isoDay } from "@/lib/days";
 import { againOf, AT_ITS_TIME, beforeLabel, endings, readEarly } from "./early";
 import { endings as lengthEndings, lengthParts, sayLength } from "./length";
@@ -101,16 +104,11 @@ interface Around {
   quick: Quick;
   lists: string[];
   tags: string[];
+  statuses?: StatusLook[];
   /** Only days or only times after an "@". */
   only?: "day" | "time";
   now?: Date;
 }
-
-const STATUSES = [
-  { word: "todo", title: "To do" },
-  { word: "doing", title: "Doing" },
-  { word: "done", title: "Done" },
-];
 
 /** "@Date:tom" is "@tom", but only for days. */
 function unnamed(typed: string, only: Around["only"]) {
@@ -120,9 +118,12 @@ function unnamed(typed: string, only: Around["only"]) {
   return { query, only: /^(?:date|day)$/i.test(name) ? ("day" as const) : /^time$/i.test(name) ? ("time" as const) : only };
 }
 
-export function suggest({ symbol, from, query: typed }: Typed, { quick, lists, tags, only: asked, now = new Date() }: Around): Suggestion[] {
+export function suggest({ symbol, from, query: typed }: Typed, { quick, lists, tags, statuses = STATUSES, only: asked, now = new Date() }: Around): Suggestion[] {
   const { query, only, isRepeat } = unnamed(typed, asked);
-  if (symbol === "%") return matching(STATUSES, query).map(({ word, title }) => ({ kind: "status", title, insert: `%${word}` }));
+  if (symbol === "%") {
+    const words = statuses.map(({ value, label }) => ({ word: value, title: label }));
+    return matching(words, query.replace(/^"/, "")).map(({ word, title }) => ({ kind: "status", title, insert: isOwnStatus(word) ? writeField("status", word) : `%${word}` }));
+  }
   if (symbol === "!") return matching(PRIORITIES, query).map(({ word, kind }) => ({ kind, title: capital(word), insert: `!${word}` }));
   if (symbol === "^") {
     const again = /^every(?:[:\s]\s?(.*))?$/i.exec(typed);

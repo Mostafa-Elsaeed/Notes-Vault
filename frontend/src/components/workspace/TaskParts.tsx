@@ -6,13 +6,17 @@ import { Bell, ChevronRight, FileText, Flag, MoreVertical, Repeat, Timer } from 
 import { useState } from "react";
 import { dayLabel, isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
+import { inBox, isOwnStatus, type Status } from "@/lib/tasks/lines";
 import { repeatLabel } from "@/lib/tasks/repeat";
+import { lookOfStatus } from "@/lib/tasks/statuses";
 import { remindLabel } from "@/lib/tasks/suggest";
 import { idOf, isWhole, type TaskItem, placeOf } from "@/lib/tasks/vault";
+import { Dot } from "./Dot";
 import { Chip } from "./TaskAdd";
 import { openTask } from "./TaskDialogs";
 import { ListMark, type LookOf } from "./TaskList";
 import type { TaskActions } from "./useTaskActions";
+import { useStatuses } from "./useStatuses";
 import { useWorkspace } from "./WorkspaceContext";
 
 export interface TaskShown {
@@ -30,7 +34,7 @@ function TaskBox({ item, actions }: { item: TaskItem; actions: TaskActions }) {
   return (
     <input
       type="checkbox"
-      className={`task-list-item-checkbox${item.status === "doing" ? " is-doing" : ""}`}
+      className={`task-list-item-checkbox${!item.done && inBox(item.status) === "doing" ? " is-doing" : ""}`}
       aria-label={`Done: ${item.title}`}
       checked={item.done}
       disabled={actions.isBusy(item)}
@@ -38,6 +42,11 @@ function TaskBox({ item, actions }: { item: TaskItem; actions: TaskActions }) {
       onChange={() => actions.tick(item)}
     />
   );
+}
+
+function StatusChip({ status }: { status: Status }) {
+  const { label, colour } = lookOfStatus(status, useStatuses());
+  return <Chip icon={<Dot colour={colour} />}>{label}</Chip>;
 }
 
 function MoreButton({ item, actions }: { item: TaskItem; actions: TaskActions }) {
@@ -54,6 +63,7 @@ function TaskMarks({ item, onTag, inOneNote, lookOf }: Pick<TaskShown, "onTag" |
   const { due, time, priority, remind, repeat, spent } = item.task;
   return (
     <span className="task-marks">
+      {isOwnStatus(item.status) && <StatusChip status={item.status} />}
       {priority && !item.done && <Flag size={14} className={`task-flag is-${priority}`} role="img" aria-label={`${priority} priority`} />}
       {due && (
         <Chip className={!item.done && due < isoDay(new Date()) ? "is-late" : ""}>
