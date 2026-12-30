@@ -5601,6 +5601,7 @@ button.task-chip,
   font-size: var(--font-ui-small);
 }
 .habit-add-to {
+  margin-top: 16px;
   padding: 14px 16px;
   border: 1px dashed var(--background-modifier-border);
   border-radius: var(--radius-l);
@@ -5610,6 +5611,11 @@ button.task-chip,
   color: var(--text-muted);
   font-size: var(--font-ui-small);
   font-weight: 600;
+}
+.habit-add-to .habit-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .habit-add-to .habit-ideas {
   justify-content: flex-start;
