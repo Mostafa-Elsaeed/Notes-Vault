@@ -39,7 +39,8 @@ export function sumOf(text: string): string | null {
 
 /** Fuzzy match like Obsidian's prompts: every query character must appear in order. Lower score is better. */
 export function fuzzyScore(query: string, text: string): number | null {
-  const q = query.toLowerCase().replace(/\s+/g, "");
+  const typed = query.trim().toLowerCase();
+  const q = typed.replace(/\s+/g, "");
   const t = text.toLowerCase();
   if (!q) return 0;
   let score = 0;
@@ -50,7 +51,8 @@ export function fuzzyScore(query: string, text: string): number | null {
     score += i - last - 1;
     last = i;
   }
-  return score + (t.startsWith(q) ? -100 : t.includes(q) ? -50 : 0);
+  // Names have spaces, too: "hut list" is all of "Hut list".
+  return score + (t.startsWith(q) || t.startsWith(typed) ? -100 : t.includes(q) || t.includes(typed) ? -50 : 0);
 }
 
 /** Every word that was typed is the start of one in the name: "tile big" does not find "Tiles: Make this tile larger", "tile larg" does. */

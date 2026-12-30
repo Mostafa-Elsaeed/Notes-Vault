@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { changedBy, hasSymbol, isFinished, matchesWords, readPrompt, shaped, shapeIn, sumOf, tilesIn } from "./prompt";
+import { changedBy, fuzzyScore, hasSymbol, isFinished, matchesWords, readPrompt, shaped, shapeIn, sumOf, tilesIn } from "./prompt";
 import { parseTask } from "./tasks/format";
 import { parseQuick } from "./tasks/quick";
 import { symbolAt } from "./tasks/suggest";
@@ -63,4 +63,11 @@ it("reads the shape of the tiles", () => {
   ]);
   expect(["1 column", "grid paper", "columns of Rome"].map(shapeIn)).toEqual([null, null, null]);
   expect([shaped([1, 2, 3], "columns"), shaped([1, 2, 3], "rows"), shaped([1, 2, 3], "main"), shaped([1, 2, 3, 4], "grid")]).toEqual([[[1], [2], [3]], [[1, 2, 3]], [[1], [2, 3]], [[1, 3], [2, 4]]]);
+});
+
+it("a name with spaces fits as well as one without", () => {
+  expect(fuzzyScore("reading list", "Reading list.md")).toBeLessThan(0);
+  expect(fuzzyScore("hut list", "Trips/Hut list.md")).toBeLessThan(0);
+  expect(fuzzyScore("hut list", "Trips/Hutlist.md")).toBeLessThan(0);
+  expect(fuzzyScore("hut list", "Shut the light first.md")).toBeGreaterThanOrEqual(0);
 });
