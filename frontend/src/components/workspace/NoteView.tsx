@@ -40,8 +40,9 @@ import { TemplateBar, useTemplateSample } from "./TemplateBar";
 import { saveAsTemplate, useTemplates } from "./TemplateDialogs";
 import { fillTemplate } from "@/lib/templates";
 import { TemplatesView } from "./TemplatesView";
-import { HABITS_TAB, TASKS_TAB, TEMPLATES_TAB } from "@/lib/viewTab";
-import { TileActions } from "./tiling";
+import { HABITS_TAB, TASKS_TAB, TEMPLATES_TAB, viewsNow, viewTitle } from "@/lib/viewTab";
+import { openItems } from "./openMenu";
+import { TileActions, tileItems } from "./tiling";
 import { useKeyHint } from "./useShortcuts";
 import { TimeTravel } from "./TimeTravel";
 import { SoundView } from "./Voice";
@@ -100,6 +101,11 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
                 Go to file{hint("switcher:open")}
               </div>
               <TileActions />
+              {viewsNow(features).map((v) => (
+                <div key={v.path} className="empty-state-action" onClick={() => ws.openFile(v.path)}>
+                  {v.title}
+                </div>
+              ))}
               <div className="empty-state-action" onClick={() => ws.closeLeaf(leaf.id)}>
                 Close
               </div>
@@ -621,7 +627,10 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
   const shared = isOn("sharing", features) && !!(own || around);
   const aiOff = useAiStatus()?.mode === "off" || locked;
 
+  const view = viewTitle(leaf.path) !== null;
+  const close = { title: "Close", icon: <X size={16} />, onClick: () => ws.closeLeaf(leaf.id) };
   const more = (e: React.MouseEvent) => {
+    if (view) return ws.showMenu(e, [...openItems(ws, leaf.path!).slice(0, 1), ...tileItems(ws), { separator: true }, close]);
     if (!path) return;
     ws.showMenu(e, [
       { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(path) },
@@ -643,7 +652,7 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
       { title: "New note in this folder", icon: <FilePlus size={16} />, onClick: () => ws.newNote(parentOf(path)) },
       ...withSeparator(ws.plugins && !locked ? pluginMenuItems(ws.plugins.fileMenu(path, "more-options")) : []),
       { separator: true },
-      { title: "Close", icon: <X size={16} />, onClick: () => ws.closeLeaf(leaf.id) },
+      close,
       { title: "Delete file", icon: <Trash2 size={16} />, danger: true, onClick: () => void ws.deleteEntries([path]) },
     ]);
   };
@@ -682,7 +691,7 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
             {leaf.mode === "source" ? <BookOpen size={18} /> : <PencilLine size={18} />}
           </button>
         )}
-        {path && (
+        {(path || view) && (
           <button className="clickable-icon view-action" aria-label="More options" onClick={more}>
             <MoreHorizontal size={18} />
           </button>

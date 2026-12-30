@@ -4,6 +4,7 @@ import { CornerDownLeft } from "@/components/ui/appIcons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isBoard } from "@/lib/board/file";
 import { basename, isMarkdown, parentOf, stem } from "@/lib/vault/paths";
+import { viewsNow } from "@/lib/viewTab";
 import { useKeyHint } from "./useShortcuts";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -22,6 +23,9 @@ export function fuzzyScore(query: string, text: string): number | null {
   }
   return score + (t.startsWith(q) ? -100 : t.includes(q) ? -50 : 0);
 }
+
+/** How many notes are above the pages in the quick switcher, before something is typed. */
+const RECENT = 5;
 
 interface Suggestion {
   id: string;
@@ -60,6 +64,14 @@ export function Prompt({ kind, onClose }: { kind: "switcher" | "commands"; onClo
         note: parentOf(f.path),
         run: (newLeaf: boolean) => ws.openFile(f.path, { newLeaf }),
       }));
+
+    const views = viewsNow().flatMap(({ path, title }) => {
+      const score = fuzzyScore(query, title);
+      return score === null ? [] : [{ id: path, title, note: "Page", score, run: (newLeaf: boolean) => ws.openFile(path, { newLeaf }) }];
+    });
+    // The last notes come first; what was typed decides otherwise.
+    if (!query.trim()) files.splice(RECENT, 0, ...views);
+    else files.unshift(...views.filter((v) => v.score < 0));
 
     const exact = ws.vault.getFiles().some((f) => stem(f.path).toLowerCase() === query.trim().toLowerCase());
     if (query.trim() && !exact) {

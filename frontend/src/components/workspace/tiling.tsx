@@ -7,9 +7,9 @@ import { Columns2, Maximize2 } from "@/components/ui/appIcons";
 import { isOn, useFeature } from "@/lib/features";
 import { editorViews } from "@/lib/plugins/editors";
 import { addTile, arrange, closeTab, DESKS, type Direction, evenOut, goToDesk, grow, type Leaf, neighbour, sendToDesk, type Side, swapTiles, tiled, turn, usedDesks } from "@/lib/tiles";
-import { Modal } from "./ui";
+import { type MenuItem, Modal } from "./ui";
 import { useKeyHint } from "./useShortcuts";
-import { type Command, type Layout, useWorkspace } from "./WorkspaceContext";
+import { type Command, type Layout, useWorkspace, type Workspace } from "./WorkspaceContext";
 
 /** Where two tiles no longer fit next to each other, they go above each other. */
 export const NARROW = 640;
@@ -149,6 +149,16 @@ export function SplitButton() {
       {count > 2 && !layout.zoomed ? <Maximize2 size={18} /> : <Columns2 size={18} />}
     </button>
   );
+}
+
+/** For the menu of a page that is not a file: something else beside it, or only this one. */
+export function tileItems({ commands, layout }: Pick<Workspace, "commands" | "layout">): MenuItem[] {
+  if (!isOn("tiling")) return [];
+  const run = (id: string) => () => commands.find((c) => c.id === id)?.run();
+  return [
+    { title: "Open a note beside this…", icon: <Columns2 size={16} />, onClick: run("tiles:new") },
+    ...(layout.tiles ? [{ title: layout.zoomed ? "Show all tiles" : "Show only this tile", icon: <Maximize2 size={16} />, onClick: run("tiles:zoom") }] : []),
+  ];
 }
 
 /** What an empty tab says about tiles. */

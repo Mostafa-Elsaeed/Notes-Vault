@@ -6379,6 +6379,18 @@ button.habit-text {
   .tasks-filter {
     max-width: none;
   }
+  /* In a narrow tile, the ways to look at the tasks share the line with the button for the whole screen. */
+  .tasks-head .tasks-kinds {
+    flex: 1 0 230px;
+  }
+  .tasks-head .tasks-kinds button {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding: 0 6px;
+  }
+  .tasks-head .tasks-kinds svg {
+    display: none;
+  }
 }
 /* A new task in its column or on its day. */
 .task-add-here {

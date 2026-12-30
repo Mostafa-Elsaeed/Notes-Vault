@@ -2,7 +2,7 @@
 
 // The page with the habits: routines and areas at the side, the last seven days with one tap each, and how it goes.
 
-import { Flame, Moon, Plus, Repeat, Sun, Sunrise, TOOL_ICONS } from "@/components/ui/appIcons";
+import { Flame, Moon, Plus, Repeat, Sun, Sunrise } from "@/components/ui/appIcons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Select } from "@/components/ui/Select";
 import { useSome } from "@/components/ui/useSome";
@@ -23,7 +23,6 @@ import { Dot } from "./Dot";
 import { ListButtons, useListEditor, useListLooks } from "./TaskList";
 import { TaskFilter, TaskPage, useTaskPane } from "./TaskPage";
 import { iconOf, ListPlaces, PlaceButton } from "./TaskSide";
-import { useKeyHint } from "./useShortcuts";
 import { useTaskItems } from "./useTaskItems";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
 
@@ -40,16 +39,6 @@ const SIDE_FROM = 700;
 const DETAIL_FROM = 1000;
 
 export const openHabits = (ws: Pick<Workspace, "openFile">) => ws.openFile(HABITS_TAB);
-
-export function HabitsRibbonButton() {
-  const ws = useWorkspace();
-  const { hint } = useKeyHint();
-  return (
-    <button className="clickable-icon side-dock-ribbon-action" aria-label="Habits" title={`Habits${hint("tasks:habits")}`} onClick={() => openHabits(ws)}>
-      <TOOL_ICONS.habits size={18} />
-    </button>
-  );
-}
 
 /** What comes back every few minutes is there again while the page is open. */
 function useMinute() {

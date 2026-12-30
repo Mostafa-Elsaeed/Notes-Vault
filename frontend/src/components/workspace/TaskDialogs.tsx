@@ -2,7 +2,6 @@
 
 // Writing a new task, on the page with all tasks or in a window from anywhere, and changing one.
 
-import { TOOL_ICONS } from "@/components/ui/appIcons";
 import { useEffect, useState } from "react";
 import { useFeature, useHasTasks } from "@/lib/features";
 import { createStore } from "@/lib/store";
@@ -18,7 +17,6 @@ import { TaskAdd } from "./TaskAdd";
 import { TaskKeeper } from "./TaskSettings";
 import { HERE, TaskFields } from "./TaskFields";
 import { Modal } from "./ui";
-import { useKeyHint } from "./useShortcuts";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
 
 type Request = { kind: "add"; preset?: Preset } | { kind: "edit"; item: TaskItem };
@@ -29,16 +27,6 @@ export const editTask = (item: TaskItem) => dialog.set({ kind: "edit", item });
 export function openTasks(ws: Pick<Workspace, "openFile">, kind?: TasksKind) {
   if (kind) setTasksLook({ kind });
   ws.openFile(TASKS_TAB);
-}
-
-export function TasksRibbonButton() {
-  const ws = useWorkspace();
-  const { hint } = useKeyHint();
-  return (
-    <button className="clickable-icon side-dock-ribbon-action" aria-label="Tasks" title={`Tasks${hint("tasks:open")}`} onClick={() => openTasks(ws)}>
-      <TOOL_ICONS.tasks size={18} />
-    </button>
-  );
 }
 
 export function TaskDialogs() {
