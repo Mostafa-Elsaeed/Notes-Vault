@@ -12,17 +12,19 @@ import { type Mark, parseQuick, type Quick, taskLines } from "@/lib/tasks/quick"
 import { repeatLabel } from "@/lib/tasks/repeat";
 import { remindLabel, suggest, type Suggestion, type Symbol, symbolAt } from "@/lib/tasks/suggest";
 import { setTasksLook, useTasksLook } from "@/lib/tasks/look";
-import { addAsNote, addToList, INBOX, listNames, type NewTask, taskBlock } from "@/lib/tasks/vault";
+import { INBOX, listCalled, listName } from "@/lib/tasks/lists";
+import { addAsNote, addToList, listNames, type NewTask, taskBlock } from "@/lib/tasks/vault";
 import { key, validateName } from "@/lib/vault/paths";
-import { useTasksFolder, useVaultSnapshot } from "./hooks";
+import { useTaskFolders, useVaultSnapshot } from "./hooks";
 import { useWorkspace } from "./WorkspaceContext";
 
-export function useLists() {
+/** The lists of the tasks, or those of the habits. */
+export function useLists(ofHabits = false) {
   const { vault } = useWorkspace();
   const snapshot = useVaultSnapshot(vault);
-  const folder = useTasksFolder(vault);
+  const folders = useTaskFolders(vault);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the files of the vault
-  return useMemo(() => listNames(vault), [vault, snapshot, folder]);
+  return useMemo(() => listNames(vault, ofHabits), [vault, snapshot, folders, ofHabits]);
 }
 
 const ICONS: Record<Suggestion["kind"], ReactNode> = {
@@ -55,7 +57,9 @@ export interface AddKind {
   example: string;
   /** The buttons that make sense for it, by their names, with what they are called there. */
   buttons: Record<string, string>;
-  read: (quick: Quick) => { list: string; task: NewTask };
+  /** Written in a list of the habits, and not of the tasks. */
+  ofHabits: boolean;
+  read: (quick: Quick, lists: string[]) => { list: string; task: NewTask };
 }
 
 interface TaskAddProps {
@@ -72,7 +76,8 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
   const ws = useWorkspace();
   const { vault } = ws;
   const snapshot = useVaultSnapshot(vault);
-  const lists = useLists();
+  const lists = useLists(as?.ofHabits);
+  const names = useMemo(() => lists.map(listName), [lists]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
   const tags = useMemo(() => vault.getTags().map(([tag]) => tag.replace(/^#/, "")), [vault, snapshot]);
   const name = as?.name ?? "task";
@@ -93,17 +98,17 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
   /** Where the cursor has to be once the field has its new text. */
   const next = useRef<number | null>(null);
 
-  const quick = useMemo(() => parseQuick(input, new Date(), { skipDate, lists }), [input, skipDate, lists]);
+  const quick = useMemo(() => parseQuick(input, new Date(), { skipDate, lists: names }), [input, skipDate, names]);
   const typed = useMemo(() => (typing ? symbolAt(input, cursor) : null), [typing, input, cursor]);
-  const found = useMemo(() => (typed ? suggest(typed, { quick, lists, tags, only: asked?.from === typed.from ? asked.only : undefined }) : []), [typed, quick, lists, tags, asked]);
+  const found = useMemo(() => (typed ? suggest(typed, { quick, lists: names, tags, only: asked?.from === typed.from ? asked.only : undefined }) : []), [typed, quick, names, tags, asked]);
   const items = useMemo(() => found.map(({ kind, title, note }) => ({ title, hint: note, icon: ICONS[kind] })), [found]);
   const close = useCallback(() => setTyping(false), []);
 
   /** What a task will be: written, or else from the place it is added at. */
-  const resolve = as?.read ?? ((q: Quick) => ({
-    list: (q.list && (lists.find((l) => key(l) === key(q.list!)) ?? q.list)) || (preset.list ?? INBOX),
+  const resolve = (q: Quick) => as?.read(q, lists) ?? ({
+    list: q.list ? listCalled(q.list, lists) : (preset.list ?? INBOX),
     task: { body: withTag(q.title, preset.tag), due: q.due ?? preset.day ?? null, time: q.time, remind: q.remind, repeat: q.repeat, priority: q.priority ?? preset.priority ?? null, finished: null, status: q.status ?? preset.status },
-  }));
+  });
   const { list, task } = resolve(quick);
   const status = STATUSES.find((s) => s.value === task.status && s.value !== "todo");
 
@@ -143,7 +148,7 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
   const add = (all: Quick[]) => {
     const tasks = all.filter((q) => q.title).map(resolve);
     if (!tasks.length) return;
-    const problem = tasks.flatMap((t) => t.list.split("/")).map(validateName).find(Boolean);
+    const problem = tasks.flatMap((t) => listName(t.list).split("/")).map(validateName).find(Boolean);
     if (problem) return ws.notice(problem);
     const text = input;
     setInput("");
@@ -157,7 +162,7 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
         else for (const name of new Set(tasks.map((t) => t.list))) {
           await addToList(ws, name, tasks.filter((t) => t.list === name).map((t) => taskBlock(t.task)).join("\n"));
         }
-        ws.notice(tasks.length > 1 ? `Added ${tasks.length} ${name}s.` : `Added to ${first.list}${first.task.due && !as ? ` (${dayLabel(first.task.due)})` : ""}.`);
+        ws.notice(tasks.length > 1 ? `Added ${tasks.length} ${name}s.` : `Added to ${listName(first.list)}${first.task.due && !as ? ` (${dayLabel(first.task.due)})` : ""}.`);
         onAdded?.();
       } catch (error) {
         // To try again, unless the next one is being written already.
@@ -181,8 +186,8 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
     const lines = taskLines(e.clipboardData.getData("text/plain"));
     if (lines.length < 2) return;
     e.preventDefault();
-    const names = lines.slice(0, 5).map((l) => `"${l}"`).join(", ");
-    if (await ws.askConfirm(`Add ${lines.length} ${name}s`, `Make a ${name} of each line: ${names}${lines.length > 5 ? ", …" : ""}?`, "Add")) add(lines.map((l) => parseQuick(l, new Date(), { lists })));
+    const some = lines.slice(0, 5).map((l) => `"${l}"`).join(", ");
+    if (await ws.askConfirm(`Add ${lines.length} ${name}s`, `Make a ${name} of each line: ${some}${lines.length > 5 ? ", …" : ""}?`, "Add")) add(lines.map((l) => parseQuick(l, new Date(), { lists: names })));
   };
 
   const written = (kind: Mark["kind"]) => quick.marks.some((m) => m.kind === kind);
@@ -240,7 +245,7 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
           {...task}
           // The first day of a habit goes without saying.
           due={as && task.remind === null ? null : task.due}
-          list={written("list") || preset.list ? list : null}
+          list={written("list") || preset.list || (as && listName(list) !== INBOX) ? list : null}
           isNewList={!lists.includes(list)}
           tags={tagsOf(quick.title || !preset.tag ? task.body : `#${preset.tag}`)}
           written={written}
@@ -312,7 +317,7 @@ export function TaskChips({ due, time, remind, repeat, priority, list, isNewList
       )}
       {list && (
         <Chip icon={<List size={14} />} className="is-set">
-          {list}
+          {listName(list)}
           {isNewList && " (new list)"}
           {cross("Remove the list", "Remove the list", "list")}
         </Chip>

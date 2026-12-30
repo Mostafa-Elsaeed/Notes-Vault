@@ -275,7 +275,7 @@ export const SECTION_ICONS = {
   shortcuts: section("settings:shortcuts", Lucide.Keyboard, "Keyboard shortcuts"),
   symbols: section("settings:symbols", Lucide.Asterisk, "Symbols"),
   tools: section("settings:tools", Lucide.SlidersHorizontal, "Tools and panels"),
-  tasks: section("settings:tasks", Lucide.ListTodo, "Tasks"),
+  tasks: section("settings:tasks", Lucide.ListTodo, "Tasks and habits"),
   reminders: section("settings:reminders", Lucide.Bell, "Reminders"),
   vaults: section("settings:vaults", Lucide.FolderOpen, "Vaults"),
   github: section("settings:github", Lucide.GitBranch, "GitHub sync"),

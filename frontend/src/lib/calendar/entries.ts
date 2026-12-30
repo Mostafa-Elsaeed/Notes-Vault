@@ -1,5 +1,6 @@
 // What the notes of a vault have on which day: dates in their properties, and tasks with a date.
 
+import { listName } from "@/lib/tasks/lists";
 import { dayOf } from "@/lib/properties";
 import { isWhole, type TaskItem, tasksIn } from "@/lib/tasks/vault";
 import type { CachedMetadata } from "@/lib/vault/metadata";
@@ -35,7 +36,7 @@ export function datesOf(meta: CachedMetadata): Map<string, string> {
 function entriesIn(path: string, meta: CachedMetadata, items: TaskItem[]): Dated[] {
   const title = stem(path);
   const found = [...datesOf(meta)].map(([day, from]): Dated => [day, { kind: "note", path, title, from }]);
-  const tasks = items.flatMap((item): Dated[] => (item.task.due ? [[item.task.due, { kind: "task", path, title: item.title, from: isWhole(item) ? item.list! : title, done: item.done, task: isWhole(item) ? undefined : item.index }]] : []));
+  const tasks = items.flatMap((item): Dated[] => (item.task.due ? [[item.task.due, { kind: "task", path, title: item.title, from: isWhole(item) ? listName(item.list!) : title, done: item.done, task: isWhole(item) ? undefined : item.index }]] : []));
   return [...found, ...tasks];
 }
 

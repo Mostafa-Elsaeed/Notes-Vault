@@ -149,7 +149,7 @@ What is still to come is in [future-features.md](future-features.md).
   open and its reminder on the new day; days that were missed are left out. It works wherever it is ticked: on the page, in a list, in the editor or in the reading view.
   - The note of a task stays the same note, and its properties keep the days on which it was done (`done: [2026-12-28, 2026-12-29]`).
   - A line gets the next one above it, and stays below as done, as Obsidian's Tasks plugin does it. Rules of the plugin that Quanta does not know are kept as text.
-- **Lists are files, and tasks are notes.** The folder for tasks (*Settings → Tasks*, `Tasks` at first) has a file for each list, such as `Home.md`, with a line for each task: a box and its
+- **Lists are files, and tasks are notes.** The folder for tasks (*Settings → Tasks and habits*, `Tasks` at first) has a file for each list, such as `Home.md`, with a line for each task: a box and its
   title, which is a link. The folder `Home` beside it has a note for each of these tasks, with all its details. Ticking the line ticks the task, and the other way round,
   also when it is done on another device or in another editor. Other text in the file of a list stays, and a line that is deleted there comes back: the task is still there.
 - Boxes in the note of a task are its subtasks. With *Own note* below the entry field turned off, new tasks are lines of the list without a note. *Make it a note* in the menu of
@@ -185,8 +185,11 @@ What is still to come is in [future-features.md](future-features.md).
   sets the next time; the minus takes one back. The note keeps the count (`done: [2026-12-29x3]`), and the streak still counts days.
 - A click on a habit shows how it went: its streak, the best one, how often it was done in all, the time of the focus timer, and a square for each day of the past months. With enough room it opens at the side, where all its fields and its notes can be changed.
 - *Consistency* shows the last 30 days of the habits on the page: the more of a day was done, the stronger its colour. A habit counts there from the first day it was done.
-- A habit is a task that repeats, with its own note in the list *Habits* (`Tasks/Habits/Read.md`); the days are in the properties of the note (`done: [2026-12-28, 2026-12-29]`). So it can also be ticked
-  in the note or on another device. Habits are not on the page with the tasks. A task that repeats becomes a habit when it is moved to that list.
+- **Habits have their own folder**, `Habits` at first; *Settings → Tasks and habits* changes it. **Lists of habits** work like those of tasks and are kept in it: "My lists" at the side has a + for a new one,
+  `~Health` in a habit or a choice in the form puts it there, and each list has a file (`Habits/Health.md`) and a folder with its habits. Lists of tasks are not shown there, and can have the same names.
+  Habits from before, in `Tasks/Habits`, move to `Habits/Inbox` by themselves when the vault is opened; other notes there stay.
+- A habit is a task that repeats, with its own note in one of these lists (`Habits/Inbox/Read.md`); the days are in the properties of the note (`done: [2026-12-28, 2026-12-29]`). So it can also be ticked
+  in the note or on another device. Habits are not on the page with the tasks. A task that repeats becomes a habit when *Habits* is chosen as its list.
 - A habit that was missed is there again on its next day. Its reminders come on the next days, too, for two weeks after Quanta was last open.
 - Habits and tasks have a switch each, and work without the other. When *Habits* is off, they are tasks that repeat, on the page with the tasks.
 

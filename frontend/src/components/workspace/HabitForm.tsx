@@ -6,7 +6,8 @@ import { Check } from "@/components/ui/appIcons";
 import { type FormEvent, useState } from "react";
 import { firstWeekday } from "@/lib/days";
 import { ROUTINES, routineOf } from "@/lib/tasks/habitPlaces";
-import { HABIT_LIST, habitLabel, lastWeeks, newHabit, repeatOn } from "@/lib/tasks/habits";
+import { habitLabel, lastWeeks, newHabit, repeatOn } from "@/lib/tasks/habits";
+import { habitList, INBOX, listCalled, listName } from "@/lib/tasks/lists";
 import { parseQuick } from "@/lib/tasks/quick";
 import { isByClock } from "@/lib/tasks/repeat";
 import { addAsNote } from "@/lib/tasks/vault";
@@ -23,15 +24,17 @@ export interface HabitStart {
   text?: string;
   time?: string;
   area?: string;
+  list?: string;
 }
 interface HabitFormProps {
   /** From the place where it is made. */
   start: HabitStart;
   areas: string[];
+  lists: string[];
   onClose: () => void;
 }
 
-export function HabitForm({ start, areas, onClose }: HabitFormProps) {
+export function HabitForm({ start, areas, lists, onClose }: HabitFormProps) {
   const ws = useWorkspace();
   const [text, setText] = useState(start.text ?? "");
   const [weekdays, setWeekdays] = useState(EVERY_DAY);
@@ -41,12 +44,14 @@ export function HabitForm({ start, areas, onClose }: HabitFormProps) {
   const [picked, setPicked] = useState(start.area ?? "");
   const [otherArea, setOtherArea] = useState("");
   const area = otherArea.trim() || picked;
+  const [pickedList, setPickedList] = useState(start.list ?? habitList(INBOX));
   const [busy, setBusy] = useState(false);
   // Any week, from the first day of one.
   const week = lastWeeks(1, firstWeekday(navigator.language));
   /** What is written counts more than what is chosen. */
   const said = parseQuick(text);
   const repeat = said.repeat ?? chosen ?? repeatOn(weekdays);
+  const list = said.list ? listCalled(said.list, lists, true) : pickedList;
   const byClock = !!repeat && isByClock(repeat);
   const habit = newHabit(text, repeat, time || null);
   const save = async (e: FormEvent) => {
@@ -54,7 +59,7 @@ export function HabitForm({ start, areas, onClose }: HabitFormProps) {
     if (!habit || busy) return;
     setBusy(true);
     try {
-      await addAsNote(ws, HABIT_LIST, { ...habit, body: withTag(habit.body, asTag(area)) });
+      await addAsNote(ws, list, { ...habit, body: withTag(habit.body, asTag(area)) });
       onClose();
     } catch (error) {
       ws.notice((error as Error).message);
@@ -104,6 +109,12 @@ export function HabitForm({ start, areas, onClose }: HabitFormProps) {
         {areas.map((a) => choice(a, a === area, () => (setPicked(a === area ? "" : a), setOtherArea(""))))}
         <input type="text" dir="auto" aria-label="Another area" placeholder={areas.length ? "Another one" : "Such as Health"} value={otherArea} onChange={(e) => setOtherArea(e.target.value)} />
       </div>
+      {lists.length > 1 && !said.list && (
+        <div className="habit-field" role="group" aria-label="List">
+          <span>List</span>
+          {lists.map((l) => choice(listName(l), l === list, () => setPickedList(l)))}
+        </div>
+      )}
       <footer>
         <span aria-live="polite">{habit ? `${habitLabel(habit.repeat)}${habit.time ? `, ${habit.time}` : ""}` : repeat ? "" : "Choose a day."}</span>
         <button type="button" onClick={onClose}>

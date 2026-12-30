@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { TASK_SETTINGS, tasksFolder } from "@/lib/tasks/settings";
+import { TASK_SETTINGS, taskFolders } from "@/lib/tasks/settings";
 import { readSettings } from "@/lib/vault/edit";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 
@@ -10,10 +10,10 @@ export function useVaultSnapshot(vault: VaultStore) {
   return useSyncExternalStore(vault.subscribe, vault.getSnapshot, vault.getSnapshot);
 }
 
-/** The folder with the lists of tasks. Whoever works out something from the tasks of the vault has to do it again when it changes. */
-export function useTasksFolder(vault: VaultStore) {
+/** The folders with the lists of tasks and of habits. Whoever works out something from the tasks of the vault has to do it again when they change. */
+export function useTaskFolders(vault: VaultStore) {
   useVaultSettings(vault, TASK_SETTINGS);
-  return tasksFolder(vault);
+  return taskFolders(vault);
 }
 
 /** A settings file in the vault, as text; "{}" when there is none. Follows changes from other devices. */

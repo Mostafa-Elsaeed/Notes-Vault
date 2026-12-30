@@ -2,7 +2,7 @@
 
 // All tasks of the vault on one page: as a list by day, as a board, as a matrix, or on the days of a month.
 
-import { CalendarDays, ChevronRight, Columns3, Grid2x2, PartyPopper, Pencil, Plus, Rows3, SquareKanban } from "@/components/ui/appIcons";
+import { CalendarDays, ChevronRight, Columns3, Grid2x2, PartyPopper, Rows3, SquareKanban } from "@/components/ui/appIcons";
 import { useMemo, useState } from "react";
 import { type Option, Select } from "@/components/ui/Select";
 import { useSome } from "@/components/ui/useSome";
@@ -10,9 +10,8 @@ import { useWidth } from "@/components/ui/useWidth";
 import { useFeature } from "@/lib/features";
 import { type BoardBy, columnsOf, matrixOf } from "@/lib/tasks/board";
 import { setTasksLook, type TasksKind, useTasksLook } from "@/lib/tasks/look";
-import { listsWithout } from "@/lib/tasks/habits";
 import { DONE, type Group as TaskGroup, groupsAt, placeIn, placesOf, presetOf, tasksAt } from "@/lib/tasks/places";
-import { idOf, INBOX, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
+import { idOf, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { ReminderHint } from "./Reminders";
 import { TaskAdd, useLists } from "./TaskAdd";
@@ -20,10 +19,9 @@ import { TaskBoard } from "./TaskBoard";
 import { TaskCalendar } from "./TaskCalendar";
 import { TaskRow, type TaskShown } from "./TaskParts";
 import { TaskFilter, TaskPage, useTaskPane } from "./TaskPage";
-import { ListEditor, useListLooks } from "./TaskList";
+import { ListButtons, useListEditor, useListLooks } from "./TaskList";
 import { placeName, placeOptions, TaskSide } from "./TaskSide";
 import { useTaskItems } from "./useTaskItems";
-import { useWorkspace } from "./WorkspaceContext";
 
 const KINDS: { id: TasksKind; name: string; icon: React.ReactNode }[] = [
   { id: "list", name: "List", icon: <Rows3 size={16} /> },
@@ -45,7 +43,6 @@ const DETAIL_FROM = 1000;
 const WIDE_DETAIL_FROM = 1250;
 
 export function TasksView() {
-  const ws = useWorkspace();
   const [filter, setFilter] = useState("");
   const { kind, by, place: wantedPlace } = useTasksLook();
   const remindersOn = useFeature("reminders");
@@ -54,8 +51,11 @@ export function TasksView() {
   const hasDetail = width >= (kind === "list" ? DETAIL_FROM : WIDE_DETAIL_FROM);
 
   const { tasks: items, all } = useTaskItems();
-  const allLists = useLists();
-  const lists = useMemo(() => listsWithout(allLists, items), [allLists, items]);
+  const own = useLists();
+  const ofHabits = useLists(true);
+  const habitsOn = useFeature("habits");
+  // Without their page, habits are tasks, too, and so are their lists.
+  const lists = useMemo(() => (habitsOn ? own : [...own, ...ofHabits.filter((l) => items.some((i) => i.list === l))]), [own, ofHabits, habitsOn, items]);
   const places = useMemo(() => placesOf(items, lists), [items, lists]);
   const place = placeIn(places, wantedPlace);
   const setPlace = (id: string) => setTasksLook({ place: id });
@@ -69,26 +69,20 @@ export function TasksView() {
   }, [items, place, filter]);
   const { whole, parts } = useMemo(() => wholeTasks(wanted), [wanted]);
 
-  const [editing, setEditing] = useState<{ list: string | null }>();
   const lookOf = useListLooks();
   const { actions, pane, chosen } = useTaskPane(all, lookOf, hasDetail);
-  const editList = (list: string | null) => setEditing({ list });
-  const listMenu = (name: string, at: React.MouseEvent) => {
-    at.preventDefault();
-    ws.showMenu(at, [{ title: "Name and icon", icon: <Pencil size={16} />, onClick: () => editList(name) }], name);
-  };
+  const editing = useListEditor(lookOf, setPlace);
 
   const shown: TaskShown = { actions, parts, onTag: (tag) => setPlace(`#${tag}`), inOneNote: !!list, lookOf, chosen };
   const preset = presetOf(place);
   const here = [...places.days, ...places.lists, ...places.tags, places.done].find((p) => p.id === place)!;
   const title = here.id.startsWith("#") ? here.name : `${here.emoji ? `${here.emoji} ` : ""}${placeName(here)}`;
   const open = here.id === DONE ? whole.length : here.open;
-  const editor = editing && <ListEditor key={editing.list} list={editing.list} lookOf={lookOf} onSaved={setPlace} onClose={() => setEditing((e) => (e === editing ? undefined : e))} />;
   return (
     <TaskPage
       measure={measure}
       kind={kind}
-      side={hasSide && <TaskSide places={places} place={place} lookOf={lookOf} onPlace={setPlace} editing={editing} onEdit={editList} editor={editor} onListMenu={listMenu} />}
+      side={hasSide && <TaskSide places={places} place={place} lookOf={lookOf} onPlace={setPlace} editing={editing} />}
       title={
         hasSide ? (
           <h1 dir="auto">
@@ -97,15 +91,7 @@ export function TasksView() {
         ) : (
           <div className="tasks-where">
             <Select className="tasks-show" aria-label="Show" value={place} options={placeOptions(places, lookOf)} onChange={setPlace} />
-            {list && list !== INBOX && (
-              <button className="clickable-icon" aria-label={`Change ${list}`} title="Name and icon" onClick={() => editList(list)}>
-                <Pencil size={18} />
-              </button>
-            )}
-            <button className="clickable-icon" aria-label="Add a list" title="Add a list" onClick={() => editList(null)}>
-              <Plus size={18} />
-            </button>
-            {editor}
+            <ListButtons list={list} editing={editing} />
           </div>
         )
       }

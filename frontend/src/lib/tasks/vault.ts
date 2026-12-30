@@ -5,7 +5,7 @@ import { moveIcons } from "@/lib/folderIcons";
 import { editNote } from "@/lib/vault/edit";
 import type { CachedMetadata } from "@/lib/vault/metadata";
 import { mergeTexts } from "@/lib/merge";
-import { isSameOrInside, join, key, parentOf, stem } from "@/lib/vault/paths";
+import { isSameOrInside, key, parentOf, stem } from "@/lib/vault/paths";
 import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import { changeNoteText, changeTaskLine, finishedOn } from "./finish";
@@ -13,20 +13,9 @@ import { parseTask, plain, type Task, tagsOf, withoutTags, writeTask } from "./f
 import { changeHead, detailsOf, headOf, noteFor, taskOf, withDetails } from "./note";
 import { linkedNote, linkTo, type Listed, syncList } from "./listFile";
 import { changeHabitDay } from "./habits";
-import { tasksFolder } from "./settings";
+import { folderOf, habitList, INBOX, isHabitList, isList, listFile, listName, listOfFile, listOfNote, listPath, type ReadingOne } from "./lists";
+import { type TaskFolders, taskFolders } from "./settings";
 import { addPart as addPartLine, appendTask, boxOf, cutTask, type Status, tasksOf } from "./lines";
-
-export const INBOX = "Inbox";
-export const listPath = (vault: ReadingOne, name: string) => join(tasksFolder(vault), `${name}.md`);
-export const isList = (vault: ReadingOne, path: string) => isSameOrInside(path, tasksFolder(vault));
-/** A list has a file, and a folder with the tasks that are notes. */
-export const folderOf = (vault: ReadingOne, list: string) => join(tasksFolder(vault), list);
-/** Where the file of a list is, or will be. */
-export function listFile(vault: Pick<VaultStore, "cachedRead" | "getEntry" | "getMarkdownFiles">, list: string) {
-  const wanted = listPath(vault, list);
-  const found = vault.getMarkdownFiles().find((f) => key(f.path) === key(wanted));
-  return { path: found?.path ?? wanted, isThere: !!found };
-}
 
 export interface TaskItem {
   path: string;
@@ -46,34 +35,32 @@ export interface TaskItem {
 
 /** The index of a task that is a note of its own. */
 export const WHOLE = -1;
+/** What says where it is: its list, or its note. */
+export const placeOf = ({ list, path }: Pick<TaskItem, "list" | "path">) => (list === null ? stem(path) : listName(list));
 export const isWhole = (item: Pick<TaskItem, "index">) => item.index === WHOLE;
 
-export type ReadingOne = Pick<VaultStore, "cachedRead" | "getEntry">;
 type Reading = ReadingOne & Pick<VaultStore, "getMarkdownFiles" | "lockOf" | "getFileCache">;
 
 // The metadata of a note is a new object whenever its text changes, so only changed notes are read again.
-const known = new WeakMap<CachedMetadata, { path: string; folder: string; items: TaskItem[] }>();
+const known = new WeakMap<CachedMetadata, { path: string; folders: TaskFolders; items: TaskItem[] }>();
 
 /** "Tomorrow" in a note is the day after it was written. */
 export const writtenAt = (vault: Pick<VaultStore, "getEntry">, path: string) => new Date(vault.getEntry(path)?.mtime ?? Date.now());
 
-/** A task in a folder is in the list with its name, and one beside the lists is in the inbox. */
-export const listOfNote = (folder: string, path: string) => parentOf(path).slice(folder.length + 1) || INBOX;
-
 export function tasksIn(vault: ReadingOne, path: string, meta: CachedMetadata): TaskItem[] {
   const before = known.get(meta);
-  const folder = tasksFolder(vault);
-  if (before?.path === path && before.folder === folder) return before.items;
+  const folders = taskFolders(vault);
+  if (before?.path === path && before.folders === folders) return before.items;
   const source = vault.cachedRead(path) ?? "";
   const head = isList(vault, path) ? headOf(source, writtenAt(vault, path)) : null;
-  const list = head ? listOfNote(folder, path) : isList(vault, path) ? path.slice(folder.length + 1, -3) : null;
+  const list = head ? listOfNote(vault, path) : listOfFile(vault, path);
   const items = tasksOf(source).map(({ status, text, parent }, index): TaskItem => {
     const task = parseTask(text);
     const title = plain(withoutTags(task.body)) || plain(task.body) || stem(path);
     return { path, index, parent: parent ?? (head ? WHOLE : null), status, done: status === "done", text, task, title, tags: tagsOf(task.body), list };
   });
   if (head) items.unshift({ path, index: WHOLE, parent: null, status: head.status, done: head.status === "done", text: head.line, task: taskOf(stem(path), head), title: stem(path), tags: head.tags, list });
-  known.set(meta, { path, folder, items });
+  known.set(meta, { path, folders, items });
   return items;
 }
 
@@ -108,18 +95,18 @@ export const wholeNotes = (vault: Reading): TaskItem[] =>
     return meta ? tasksIn(vault, path, meta).filter(isWhole) : [];
   });
 
-/** The names of the lists: of the notes that are one, and of the folders with notes that are tasks. There is always an inbox, which is made with its first task. */
-export function listNames(vault: Reading): string[] {
+/** The lists of the tasks, or those of the habits: the notes that are one, and the folders with notes that are tasks. There is always an inbox, which is made with its first task. */
+export function listNames(vault: Reading, ofHabits = false): string[] {
   const names = new Map<string, string>();
-  const folder = tasksFolder(vault);
+  const inbox = ofHabits ? habitList(INBOX) : INBOX;
   for (const { path } of vault.getMarkdownFiles()) {
     if (!isList(vault, path) || vault.lockOf(path) !== null) continue;
     const meta = vault.getFileCache(path);
-    const name = (meta && tasksIn(vault, path, meta)[0]?.list) ?? path.slice(folder.length + 1, -3);
-    if (!names.has(key(name))) names.set(key(name), name);
+    const name = (meta && tasksIn(vault, path, meta)[0]?.list) ?? listOfFile(vault, path)!;
+    if (isHabitList(name) === ofHabits && !names.has(key(name))) names.set(key(name), name);
   }
-  names.delete(key(INBOX));
-  return [INBOX, ...[...names.values()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))];
+  names.delete(key(inbox));
+  return [inbox, ...[...names.values()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))];
 }
 
 /** Parts of a task that have no day of their own, by the task they belong to: see {@link idOf}. */
@@ -218,7 +205,7 @@ async function showInList({ vault, saves }: Where, now: string | null, before?: 
     });
   };
   try {
-    const last = before && listOfNote(tasksFolder(vault), before);
+    const last = before && listOfNote(vault, before);
     if (item) await write(item.list!, [{ path: item.path, status: item.status, before }]);
     const isIt = (path: string) => key(path) === key(before ?? now!);
     for (const { path, shows } of otherNotes(vault)) {
@@ -236,7 +223,7 @@ async function showInList({ vault, saves }: Where, now: string | null, before?: 
 
 /** The note says in which list it is. A line of words does not. */
 export async function writeListIn({ vault, saves }: Where, path: string) {
-  const list = listOfNote(tasksFolder(vault), path);
+  const list = listName(listOfNote(vault, path)!);
   const write = (source: string) => {
     const next = changeHead(source, stem(path), writtenAt(vault, path), (task, status) => ({ task, status }), list);
     return next === source ? null : next;
@@ -264,7 +251,7 @@ async function changeNote(where: Where, item: TaskItem, change: (task: Task) => 
   let next = name;
   const { vault, saves } = where;
   const found = await editNote(vault, saves, item.path, (source) => {
-    const changed = changeNoteText(source, { name, now: writtenAt(vault, item.path), list: item.list! }, change, status, now);
+    const changed = changeNoteText(source, { name, now: writtenAt(vault, item.path), list: listName(item.list!) }, change, status, now);
     next = changed?.name ?? name;
     return changed && changed.text;
   });
@@ -276,7 +263,7 @@ async function changeNote(where: Where, item: TaskItem, change: (task: Task) => 
 
 /** Marks a habit as done on a day, or not. */
 export async function setHabitDay({ vault, saves }: Where, item: TaskItem, day: string, isDone: boolean, now = new Date()) {
-  const found = await editNote(vault, saves, item.path, (source) => changeHabitDay(source, { name: stem(item.path), now: writtenAt(vault, item.path), list: item.list! }, day, isDone, now));
+  const found = await editNote(vault, saves, item.path, (source) => changeHabitDay(source, { name: stem(item.path), now: writtenAt(vault, item.path), list: listName(item.list!) }, day, isDone, now));
   if (!found) throw gone(item);
 }
 /** @param status Leaves it as it is when it is not given. @returns The path of the note the task is in afterwards. */
@@ -308,7 +295,7 @@ export async function addToList({ vault, saves }: Where, list: string, block: st
 /** Adds a task as a note of its own. @returns Its path. */
 export async function addAsNote(where: Where, list: string, { status = "todo", ...task }: NewTask, details = "") {
   const { vault } = where;
-  const { name, text } = noteFor(task, status, details, list);
+  const { name, text } = noteFor(task, status, details, listName(list));
   const path = vault.getAvailablePath(folderOf(vault, list), name, "md");
   if (vault.lockOf(path) !== null) throw lockedList(path);
   await vault.create(path, text);
@@ -340,7 +327,7 @@ export async function renameList({ vault, saves, renameTo }: Where, list: string
     [folderOf(vault, list), folderOf(vault, name)],
   ].filter(([from]) => vault.exists(from));
   const taken = moves.find(([, to]) => vault.exists(to) && key(list) !== key(name));
-  if (taken) throw new Error(`There is a list "${name}" already.`);
+  if (taken) throw new Error(`There is a list "${listName(name)}" already.`);
   await saves.flush();
   for (const [from, to] of moves) if (renameTo) await renameTo(from, to);
     else await vault.rename(from, to);

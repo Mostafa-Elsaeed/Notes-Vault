@@ -22,6 +22,7 @@ export function vaultOf(notes: Record<string, string>, locked = "", times: Recor
         delete notes[path];
       }
     },
+    getAllEntries: () => Object.keys(notes).map((path) => ({ path })),
     exists: (path: string) => path in notes || Object.keys(notes).some((p) => p.startsWith(`${path}/`)),
     refresh: async (path: string) => notes[path],
     modify: async (path: string, text: string) => void (notes[path] = text),

@@ -6,8 +6,8 @@ import { CalendarDays, CalendarRange, CircleCheck, Files, Hash, Inbox, Layers, P
 import { Fragment, type ReactNode } from "react";
 import type { Option } from "@/components/ui/Select";
 import { ALL, DONE, LISTS, type Place, type Places, TODAY, WEEK } from "@/lib/tasks/places";
-import { INBOX } from "@/lib/tasks/vault";
-import { ListMark, type LookOf } from "./TaskList";
+import { INBOX, listName } from "@/lib/tasks/lists";
+import { type ListEditing, ListMark, type LookOf } from "./TaskList";
 
 const ICONS: Record<string, ReactNode> = {
   [TODAY]: <CalendarDays size={16} />,
@@ -17,8 +17,8 @@ const ICONS: Record<string, ReactNode> = {
   [INBOX]: <Inbox size={16} />,
   [DONE]: <CircleCheck size={16} />,
 };
-function iconOf({ id, emoji }: Place, lookOf: LookOf) {
-  if (ICONS[id]) return ICONS[id];
+export function iconOf({ id, emoji }: Place, lookOf: LookOf) {
+  if (ICONS[listName(id)]) return ICONS[listName(id)];
   if (id.startsWith("#")) return <Hash size={16} />;
   const look = lookOf(id);
   return emoji && !look.icon ? <span className="task-place-emoji">{emoji}</span> : <ListMark look={look} />;
@@ -49,55 +49,66 @@ export const PlaceButton = ({ place: { id, open }, name, icon, isHere, onClick, 
   </button>
 );
 
+interface ListPlacesProps {
+  lists: Place[];
+  /** The one that is shown. */
+  place: string;
+  lookOf: LookOf;
+  onPlace: (id: string) => void;
+  editing: ListEditing;
+  /** Below them. */
+  children?: ReactNode;
+}
+/** The lists, which can be added and changed right there. */
+export function ListPlaces({ lists, place, lookOf, onPlace, editing, children }: ListPlacesProps) {
+  return (
+    <>
+      <h2>
+        My lists
+        <button aria-label="Add a list" title="Add a list" onClick={() => editing.edit(null)}>
+          <Plus size={16} />
+        </button>
+      </h2>
+      {lists.map((p) => {
+        const canChange = listName(p.id) !== INBOX;
+        const button = <PlaceButton key={p.id} place={p} name={p.name} icon={iconOf(p, lookOf)} isHere={p.id === place} onClick={() => onPlace(p.id)} onMenu={canChange ? (at) => editing.menu(p.id, at) : undefined} />;
+        if (!canChange) return button;
+        if (editing.list === p.id) return <Fragment key={p.id}>{editing.editor}</Fragment>;
+        return (
+          <div key={p.id} className="task-place-line" onDoubleClick={() => editing.edit(p.id)}>
+            {button}
+            <button className="clickable-icon" aria-label={`Change ${p.name}`} title="Name and icon" onClick={() => editing.edit(p.id)}>
+              <Pencil size={14} />
+            </button>
+          </div>
+        );
+      })}
+      {editing.list === null && editing.editor}
+      {children}
+    </>
+  );
+}
+
 interface TaskSideProps {
   places: Places;
   place: string;
   lookOf: LookOf;
   onPlace: (id: string) => void;
-  /** The list that is changed, null for a new one. */
-  editing?: { list: string | null };
-  onEdit: (list: string | null) => void;
-  /** The line in place of the list that is changed. */
-  editor: ReactNode;
-  onListMenu: (list: string, at: React.MouseEvent) => void;
+  editing: ListEditing;
 }
 
-export function TaskSide({ places, place, lookOf, onPlace, editing, onEdit, editor, onListMenu }: TaskSideProps) {
-  const button = (p: Place, onMenu?: (at: React.MouseEvent) => void) => (
-    <PlaceButton key={p.id} place={p} name={placeName(p)} icon={iconOf(p, lookOf)} isHere={p.id === place} onClick={() => onPlace(p.id)} onMenu={onMenu} />
-  );
+export function TaskSide({ places, place, lookOf, onPlace, editing }: TaskSideProps) {
+  const button = (p: Place) => <PlaceButton key={p.id} place={p} name={placeName(p)} icon={iconOf(p, lookOf)} isHere={p.id === place} onClick={() => onPlace(p.id)} />;
   return (
     <nav className="tasks-side" aria-label="Places">
       <h2>Views</h2>
-      {places.days.map((p) => button(p))}
+      {places.days.map(button)}
       {button(places.done)}
-      <h2>
-        My lists
-        <button aria-label="Add a list" title="Add a list" onClick={() => onEdit(null)}>
-          <Plus size={16} />
-        </button>
-      </h2>
-      {places.lists.map((p) =>
-        p.id === LISTS ? (
-          <Fragment key={p.id}>
-            {editing?.list === null && editor}
-            {button(p)}
-          </Fragment>
-        ) : p.id === INBOX ? (
-          button(p)
-        ) : editing?.list === p.id ? (
-          <Fragment key={p.id}>{editor}</Fragment>
-        ) : (
-          <div key={p.id} className="task-place-line" onDoubleClick={() => onEdit(p.id)}>
-            {button(p, (at) => onListMenu(p.id, at))}
-            <button className="clickable-icon" aria-label={`Change ${p.name}`} title="Name and icon" onClick={() => onEdit(p.id)}>
-              <Pencil size={14} />
-            </button>
-          </div>
-        ),
-      )}
+      <ListPlaces lists={places.lists.filter((p) => p.id !== LISTS)} place={place} lookOf={lookOf} onPlace={onPlace} editing={editing}>
+        {places.lists.filter((p) => p.id === LISTS).map(button)}
+      </ListPlaces>
       <h2>Tags</h2>
-      {places.tags.length ? places.tags.map((p) => button(p)) : <p>Write #work in a task to give it a tag.</p>}
+      {places.tags.length ? places.tags.map(button) : <p>Write #work in a task to give it a tag.</p>}
     </nav>
   );
 }

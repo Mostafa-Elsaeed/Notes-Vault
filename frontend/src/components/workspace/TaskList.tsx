@@ -2,15 +2,16 @@
 
 // The colours of the lists, and the line that makes a list or gives it another name and icon.
 
-import { Check } from "@/components/ui/appIcons";
-import { useMemo, useRef, useState } from "react";
+import { Check, Pencil, Plus } from "@/components/ui/appIcons";
+import { type MouseEvent, useMemo, useRef, useState } from "react";
 import { IconPicker } from "@/components/ui/IconPicker";
 import { isIcon, NamedIcon } from "@/components/ui/icons";
 import { saveIcon } from "@/lib/folderIcons";
 import { type Colour, COLOURS, chosenColours, colourOf, saveColour } from "@/lib/tasks/colours";
 import { emojiOf } from "@/lib/tasks/places";
 import { TASK_SETTINGS } from "@/lib/tasks/settings";
-import { folderOf, listPath, renameList } from "@/lib/tasks/vault";
+import { folderOf, habitList, INBOX, isHabitList, listName, listPath } from "@/lib/tasks/lists";
+import { renameList } from "@/lib/tasks/vault";
 import { key, validateName } from "@/lib/vault/paths";
 import { useFolderIcons } from "./FolderIcon";
 import { useVaultSettings } from "./hooks";
@@ -50,23 +51,24 @@ const NEW_LIST = "New list";
 function freeName(lists: string[]) {
   for (let nr = 1; ; nr++) {
     const name = nr === 1 ? NEW_LIST : `${NEW_LIST} ${nr}`;
-    if (!lists.some((l) => key(l) === key(name))) return name;
+    if (!lists.some((l) => key(listName(l)) === key(name))) return name;
   }
 }
 
 interface ListEditorProps {
   /** Null for a new one. */
   list: string | null;
+  ofHabits: boolean;
   lookOf: LookOf;
   onSaved: (name: string) => void;
   onClose: () => void;
 }
 
 /** A list whose name and icon are changed in its own line. It is saved with Enter, or when something else is clicked. */
-export function ListEditor({ list, lookOf, onSaved, onClose }: ListEditorProps) {
+function ListEditor({ list, ofHabits, lookOf, onSaved, onClose }: ListEditorProps) {
   const ws = useWorkspace();
-  const lists = useLists();
-  const [was] = useState(() => emojiOf(list ?? freeName(lists)));
+  const lists = useLists(ofHabits);
+  const [was] = useState(() => emojiOf(list === null ? freeName(lists) : listName(list)));
   const [name, setName] = useState(was.name);
   const [emoji, setEmoji] = useState(was.emoji);
   const [picked, setPicked] = useState<Colour | null>(null);
@@ -79,8 +81,9 @@ export function ListEditor({ list, lookOf, onSaved, onClose }: ListEditorProps) 
   const typed = name.trim();
   // Another emoji that is written takes the place of the one before.
   const text = emoji && typed && !emojiOf(typed).emoji ? `${emoji} ${typed}` : typed;
+  const next = ofHabits ? habitList(text) : text;
   // A new list has the colour of its name until one is chosen.
-  const colour = picked ?? lookOf(list ?? text).colour;
+  const colour = picked ?? lookOf(list ?? next).colour;
 
   const close = () => {
     isOver.current = true;
@@ -88,17 +91,17 @@ export function ListEditor({ list, lookOf, onSaved, onClose }: ListEditorProps) 
   };
   const save = async () => {
     if (isOver.current) return;
-    if (!text || (text === list && !picked && icon === wasIcon.current)) return close();
+    if (!text || (next === list && !picked && icon === wasIcon.current)) return close();
     const wrong = text.split("/").map(validateName).find(Boolean);
     if (wrong) return setProblem(wrong);
-    if (key(text) !== key(list ?? "") && lists.some((l) => key(l) === key(text))) return setProblem(`There is a list "${text}" already.`);
+    if (key(next) !== key(list ?? "") && lists.some((l) => key(l) === key(next))) return setProblem(`There is a list "${text}" already.`);
     isOver.current = true;
     try {
-      if (list === null) await ws.vault.create(listPath(ws.vault, text), "");
-      else if (list !== text) await renameList(ws, list, text);
-      if (picked || (list !== null && list !== text)) await saveColour(ws.vault, text, colour, list ?? text);
-      if (icon !== wasIcon.current) await saveIcon(ws.vault, folderOf(ws.vault, text), icon ?? null);
-      onSaved(text);
+      if (list === null) await ws.vault.create(listPath(ws.vault, next), "");
+      else if (list !== next) await renameList(ws, list, next);
+      if (picked || (list !== null && list !== next)) await saveColour(ws.vault, next, colour, list ?? next);
+      if (icon !== wasIcon.current) await saveIcon(ws.vault, folderOf(ws.vault, next), icon ?? null);
+      onSaved(next);
       onClose();
     } catch (error) {
       isOver.current = false;
@@ -108,7 +111,7 @@ export function ListEditor({ list, lookOf, onSaved, onClose }: ListEditorProps) 
   return (
     <form
       className="task-list-edit"
-      aria-label={list === null ? "New list" : `Change ${list}`}
+      aria-label={list === null ? "New list" : `Change ${listName(list)}`}
       onSubmit={(e) => {
         e.preventDefault();
         void save();
@@ -151,3 +154,46 @@ export function ListEditor({ list, lookOf, onSaved, onClose }: ListEditorProps) 
     </form>
   );
 }
+
+/** The list that is changed at the moment, or the new one, for a page that shows the lists. */
+export function useListEditor(lookOf: LookOf, onSaved: (list: string) => void, ofHabits = false) {
+  const { showMenu } = useWorkspace();
+  const [editing, setEditing] = useState<{ list: string | null }>();
+  const edit = (list: string | null) => setEditing({ list });
+  return {
+    /** Null for a new one, undefined for none. */
+    list: editing?.list,
+    edit,
+    /** The line in its place. */
+    editor: editing && (
+      <ListEditor
+        key={editing.list}
+        list={editing.list}
+        ofHabits={ofHabits || isHabitList(editing.list)}
+        lookOf={lookOf}
+        onSaved={onSaved}
+        onClose={() => setEditing((e) => (e === editing ? undefined : e))}
+      />
+    ),
+    menu: (list: string, at: MouseEvent) => {
+      at.preventDefault();
+      showMenu(at, [{ title: "Name and icon", icon: <Pencil size={16} />, onClick: () => edit(list) }], listName(list));
+    },
+  };
+}
+export type ListEditing = ReturnType<typeof useListEditor>;
+
+/** For a narrow page, beside the choice of the place. @param list The one that is shown, if it can be changed. */
+export const ListButtons = ({ list, editing }: { list: string | null; editing: ListEditing }) => (
+  <>
+    {list && listName(list) !== INBOX && (
+      <button className="clickable-icon" aria-label={`Change ${listName(list)}`} title="Name and icon" onClick={() => editing.edit(list)}>
+        <Pencil size={18} />
+      </button>
+    )}
+    <button className="clickable-icon" aria-label="Add a list" title="Add a list" onClick={() => editing.edit(null)}>
+      <Plus size={18} />
+    </button>
+    {editing.editor}
+  </>
+);

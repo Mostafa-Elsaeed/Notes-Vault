@@ -8,8 +8,7 @@ import { dayLabel, isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
 import { repeatLabel } from "@/lib/tasks/repeat";
 import { remindLabel } from "@/lib/tasks/suggest";
-import { idOf, isWhole, type TaskItem } from "@/lib/tasks/vault";
-import { stem } from "@/lib/vault/paths";
+import { idOf, isWhole, type TaskItem, placeOf } from "@/lib/tasks/vault";
 import { Chip } from "./TaskAdd";
 import { openTask } from "./TaskDialogs";
 import { ListMark, type LookOf } from "./TaskList";
@@ -75,7 +74,7 @@ function TaskMarks({ item, onTag, inOneNote, lookOf }: Pick<TaskShown, "onTag" |
       {!inOneNote && (isWhole(item) || item.parent === null) && (
         <button className="task-from" aria-label={`Open ${item.path}`} title={`Open ${item.path}`} onClick={(e) => (e.stopPropagation(), openTask(ws, item, e.ctrlKey || e.metaKey))}>
           {item.list === null ? <FileText size={14} /> : <ListMark look={lookOf(item.list)} size={13} />}
-          {item.list ?? stem(item.path)}
+          {placeOf(item)}
         </button>
       )}
     </span>

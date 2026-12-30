@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useFeature } from "@/lib/features";
 import { apart } from "@/lib/tasks/habits";
 import { allTasks, type TaskItem } from "@/lib/tasks/vault";
-import { useTasksFolder, useVaultSnapshot } from "./hooks";
+import { useTaskFolders, useVaultSnapshot } from "./hooks";
 import { useTemplateFolder } from "./TemplateDialogs";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -19,7 +19,7 @@ export function useTaskItems(): TaskItems {
   const { vault } = useWorkspace();
   const snapshot = useVaultSnapshot(vault);
   const templates = useTemplateFolder(vault);
-  const folder = useTasksFolder(vault);
+  const folders = useTaskFolders(vault);
   const tasksOn = useFeature("tasks");
   const habitsOn = useFeature("habits");
   return useMemo(() => {
@@ -29,5 +29,5 @@ export function useTaskItems(): TaskItems {
     const { tasks, habits } = apart(all);
     return { tasks, habits, all: tasksOn ? all : habits };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
-  }, [vault, templates, folder, snapshot, tasksOn, habitsOn]);
+  }, [vault, templates, folders, snapshot, tasksOn, habitsOn]);
 }

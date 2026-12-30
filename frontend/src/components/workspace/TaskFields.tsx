@@ -5,13 +5,15 @@
 import { CircleCheck, RotateCcw } from "@/components/ui/appIcons";
 import { type Option, Select } from "@/components/ui/Select";
 import { isoDay } from "@/lib/days";
+import { useFeature } from "@/lib/features";
 import { PRIORITIES, priorityOf, STATUSES } from "@/lib/tasks/board";
 import { AT_ITS_TIME, isWholeDays, understandEarly } from "@/lib/tasks/early";
 import { type Task, withDue } from "@/lib/tasks/format";
 import type { Status } from "@/lib/tasks/lines";
 import { firstMoment, isByClock, MORNING } from "@/lib/tasks/repeat";
 import { REMINDERS, remindLabel } from "@/lib/tasks/suggest";
-import type { TaskItem } from "@/lib/tasks/vault";
+import { habitList, INBOX, isHabitList, listName } from "@/lib/tasks/lists";
+import { isWhole, type TaskItem } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { RepeatSelect } from "./RepeatSelect";
 import { useLists } from "./TaskAdd";
@@ -42,7 +44,9 @@ interface TaskFieldsProps {
 }
 
 export function TaskFields({ item, task, status, list, onTask, onStatus, onList }: TaskFieldsProps) {
-  const lists = useLists();
+  const lists = useLists(isHabitList(list));
+  const habitsOn = useFeature("habits");
+  const canBeHabit = habitsOn && isWhole(item) && !!task.repeat && !isHabitList(list);
   const { askText, notice } = useWorkspace();
   const chooseReminder = async (value: string) => {
     if (value !== ANOTHER) return onTask({ remind: value === "none" || (value === AT_ITS_TIME && task.time) ? null : value });
@@ -93,7 +97,7 @@ export function TaskFields({ item, task, status, list, onTask, onStatus, onList 
         <Select
           aria-label="List"
           value={list}
-          options={[...(item.list === null ? [{ value: HERE, label: stem(item.path), note: "The note it is in" }] : []), ...lists.map((l) => ({ value: l, label: l }))]}
+          options={[...(item.list === null ? [{ value: HERE, label: stem(item.path), note: "The note it is in" }] : []), ...lists.map((l) => ({ value: l, label: listName(l) })), ...(canBeHabit ? [{ value: habitList(INBOX), label: "Habits", note: "Makes it a habit" }] : [])]}
           onChange={onList}
         />
       </div>

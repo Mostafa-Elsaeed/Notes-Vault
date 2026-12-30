@@ -9,16 +9,18 @@ import { useWidth } from "@/components/ui/useWidth";
 import { isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
 import { ALL_HABITS, ANY_TIME, areasOf, byTime, isAt, ROUTINES } from "@/lib/tasks/habitPlaces";
-import { HABIT_LIST, habitDays, habitOf, isHabit, isWaiting } from "@/lib/tasks/habits";
+import { habitDays, habitOf, isHabit, isWaiting } from "@/lib/tasks/habits";
+import { habitList, INBOX, isHabitList, listCalled, listName } from "@/lib/tasks/lists";
+import { emojiOf } from "@/lib/tasks/places";
 import type { TaskItem } from "@/lib/tasks/vault";
 import { HABITS_TAB } from "@/lib/viewTab";
 import { HabitForm, type HabitStart } from "./HabitForm";
 import { HabitMonth, type HabitRow, HabitSummary, HabitTable } from "./HabitTable";
 import { ReminderHint } from "./Reminders";
-import { type AddKind, TaskAdd, withTag } from "./TaskAdd";
-import { Dot, useListLooks } from "./TaskList";
+import { type AddKind, TaskAdd, useLists, withTag } from "./TaskAdd";
+import { Dot, ListButtons, useListEditor, useListLooks } from "./TaskList";
 import { TaskFilter, TaskPage, useTaskPane } from "./TaskPage";
-import { PlaceButton } from "./TaskSide";
+import { iconOf, ListPlaces, PlaceButton } from "./TaskSide";
 import { useKeyHint } from "./useShortcuts";
 import { useTaskItems } from "./useTaskItems";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
@@ -78,7 +80,12 @@ export function HabitsPage() {
   const place = (id: string, name: string, icon: ReactNode = ICONS[id]) => ({ id, name, icon, open: habits.filter((h) => isAt(h, id)).length });
   const routines = [place(ALL_HABITS, "All habits"), ...ROUTINES.map((r) => place(r.id, r.name)), place(ANY_TIME, "Any time")];
   const tags = areas.map((area) => place(`#${area}`, area, <Dot colour={lookOf(area).colour} />));
-  const places = [...routines, ...tags];
+  const lists = useLists(true).map((list) => {
+    const at = { ...place(list, listName(list)), ...emojiOf(listName(list)) };
+    return { ...at, icon: iconOf(at, lookOf) };
+  });
+  const editing = useListEditor(lookOf, setPlace, true);
+  const places = [...routines, ...lists, ...tags];
   // An area goes with its last habit.
   const here = places.find((p) => p.id === wanted) ?? routines[0];
 
@@ -102,14 +109,17 @@ export function HabitsPage() {
   );
 
   /** What a new one gets so that it is seen here. */
-  const start: HabitStart = { time: ROUTINES.find((r) => r.id === here.id)?.time, area: here.id.startsWith("#") ? here.id.slice(1) : undefined };
+  const start: HabitStart = {
+    list: isHabitList(here.id) ? here.id : undefined,
+    time: ROUTINES.find((r) => r.id === here.id)?.time, area: here.id.startsWith("#") ? here.id.slice(1) : undefined };
   const kind: AddKind = {
     name: "habit",
     example: "Read every day 9pm #learning",
-    buttons: { Repeat: "Repeat", Time: "Time", Reminder: "Reminder", Tag: "Area" },
-    read: (quick) => {
+    buttons: { Repeat: "Repeat", Time: "Time", Reminder: "Reminder", List: "List", Tag: "Area" },
+    ofHabits: true,
+    read: (quick, lists) => {
       const task = habitOf(quick, "every day", start.time ?? null);
-      return { list: HABIT_LIST, task: { ...task, body: withTag(task.body, start.area) } };
+      return { list: quick.list ? listCalled(quick.list, lists, true) : (start.list ?? habitList(INBOX)), task: { ...task, body: withTag(task.body, start.area) } };
     },
   };
   const ask = (from: HabitStart) => setForm((f) => ({ start: from, nr: (f?.nr ?? 0) + 1 }));
@@ -120,11 +130,12 @@ export function HabitsPage() {
       kind="habits"
       side={
         hasSide && (
-          <nav className="tasks-side" aria-label="Routines and areas">
+          <nav className="tasks-side" aria-label="Routines, lists and areas">
             <h2>Routines</h2>
             {routines.map((p) => (
               <PlaceButton key={p.id} place={p} name={p.name} icon={p.icon} isHere={p === here} onClick={() => setPlace(p.id)} />
             ))}
+            <ListPlaces lists={lists} place={here.id} lookOf={lookOf} onPlace={setPlace} editing={editing} />
             <h2>Areas</h2>
             {tags.length ? tags.map((p) => <PlaceButton key={p.id} place={p} name={p.name} icon={p.icon} isHere={p === here} onClick={() => setPlace(p.id)} />) : <p>Write #health in a habit to give it an area.</p>}
             {progress}
@@ -139,6 +150,7 @@ export function HabitsPage() {
         ) : (
           <div className="tasks-where">
             <Select className="tasks-show" aria-label="Show" value={here.id} options={places.map((p) => ({ value: p.id, label: p.name, icon: p.icon, hint: p.open || undefined }))} onChange={setPlace} />
+            <ListButtons list={isHabitList(here.id) ? here.id : null} editing={editing} />
           </div>
         )
       }
@@ -152,7 +164,7 @@ export function HabitsPage() {
       }
       pane={pane}
     >
-      {form ? <HabitForm key={form.nr} start={form.start} areas={areas} onClose={() => setForm(null)} /> : <TaskAdd key={here.id} as={kind} />}
+      {form ? <HabitForm key={form.nr} start={form.start} areas={areas} lists={lists.map((l) => l.id)} onClose={() => setForm(null)} /> : <TaskAdd key={here.id} as={kind} />}
       {remindersOn && <ReminderHint items={habits} what="habits" />}
       {!hasSide && progress}
       {shown.length > 0 ? (
