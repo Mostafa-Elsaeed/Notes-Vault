@@ -6044,11 +6044,13 @@ button.habit-text {
 .workspace.is-phone .task-marks:empty {
   display: none;
 }
-@container (max-width: 480px) {
+@container (max-width: 620px) {
   .tasks-head .tasks-bar {
     flex-wrap: wrap;
     width: 100%;
   }
+}
+@container (max-width: 480px) {
   .tasks-filter {
     max-width: none;
   }
@@ -6176,8 +6178,17 @@ button.habit-text {
   align-self: flex-start;
   background: none;
 }
+.task-column.is-new:has(form) {
+  flex-basis: min(300px, 80vw);
+}
+.task-column .task-colours {
+  flex-wrap: wrap;
+}
 .task-column.is-new > button {
-  justify-content: flex-start;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   height: 40px;
   color: var(--text-muted);
   background: none;

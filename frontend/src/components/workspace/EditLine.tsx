@@ -3,7 +3,7 @@
 // Something whose name is changed right in its place, such as a list or a status. It is saved with Enter, or when something else is clicked.
 
 import { Check } from "@/components/ui/appIcons";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Colour, COLOURS } from "@/lib/tasks/colours";
 import { Dot } from "./Dot";
 
@@ -29,6 +29,9 @@ export function EditLine({ label, of, name, fixed, onName, look, startsOpen, chi
   const [problem, setProblem] = useState("");
   /** Leaving the field and Enter can come together. */
   const isOver = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
+  // It can be wider than what was there before.
+  useEffect(() => form.current?.scrollIntoView({ block: "nearest", inline: "nearest" }), []);
   const close = () => {
     isOver.current = true;
     onClose();
@@ -43,6 +46,7 @@ export function EditLine({ label, of, name, fixed, onName, look, startsOpen, chi
   };
   return (
     <form
+      ref={form}
       className="task-list-edit"
       aria-label={label}
       onSubmit={(e) => {
