@@ -44,7 +44,7 @@ describe("suggestions", () => {
   });
 
   it("have reminders after a ^", () => {
-    expect(titles("a 5pm ^")).toEqual(["At its time", "5 minutes before", "10 minutes before", "15 minutes before", "20 minutes before", "30 minutes before", "1 hour before", "2 hours before", "1 day before", "2 days before", "1 week before", "1 month before"]);
+    expect(titles("a 5pm ^")).toEqual(["At its time", "5 minutes before", "10 minutes before", "15 minutes before", "20 minutes before", "30 minutes before", "1 hour before", "2 hours before", "1 day before", "2 days before", "1 week before", "1 month before", "Every 15 minutes until done", "Every 30 minutes until done", "Every hour until done"]);
     expect(titles("a today ^")?.[0]).toBe("On the day");
     expect(titles("a ^15")).toEqual(["15 minutes before", "15 hours before", "15 days before", "15 weeks before", "1 year 3 months before", "15 years before"]);
     expect(titles("a ^10m")).toEqual([]);

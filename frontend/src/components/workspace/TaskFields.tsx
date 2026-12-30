@@ -7,11 +7,11 @@ import { type Option, Select } from "@/components/ui/Select";
 import { isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
 import { PRIORITIES, priorityOf, STATUSES } from "@/lib/tasks/board";
-import { AT_ITS_TIME, isWholeDays, understandEarly } from "@/lib/tasks/early";
+import { againOf, AT_ITS_TIME, isWholeDays, understandEarly } from "@/lib/tasks/early";
 import { type Task, withDue } from "@/lib/tasks/format";
 import type { Status } from "@/lib/tasks/lines";
 import { firstMoment, isByClock, MORNING } from "@/lib/tasks/repeat";
-import { REMINDERS, remindLabel } from "@/lib/tasks/suggest";
+import { AGAIN, REMINDERS, remindLabel } from "@/lib/tasks/suggest";
 import { habitList, INBOX, isHabitList, listName } from "@/lib/tasks/lists";
 import { isWhole, type TaskItem } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
@@ -26,10 +26,11 @@ const ANOTHER = "another";
 
 function reminderOptions({ due, time, remind }: Task): Option<string>[] {
   const none = { value: "none", label: "None" };
-  if (!due) return [none];
-  const all = [...new Set([...REMINDERS, ...(remind === null ? [] : [remind])])];
+  const again = AGAIN.map((length) => `every ${length}`);
+  if (!due) return [none, ...again.map((r) => ({ value: r, label: remindLabel(r, false) }))];
+  const all = [...new Set([...REMINDERS, ...again, ...(remind === null ? [] : [remind])])];
   // A task with a time always has one. Hours before a morning make no sense.
-  const choices = all.filter((r) => time || isWholeDays(r) || r === remind).map((r) => ({ value: r, label: remindLabel(r, !!time) }));
+  const choices = all.filter((r) => time || isWholeDays(r) || againOf(r) || r === remind).map((r) => ({ value: r, label: remindLabel(r, !!time) }));
   return [...(time ? [] : [none]), ...choices, { value: ANOTHER, label: "Another…" }];
 }
 
@@ -48,12 +49,20 @@ export function TaskFields({ item, task, status, list, onTask, onStatus, onList 
   const habitsOn = useFeature("habits");
   const canBeHabit = habitsOn && isWhole(item) && !!task.repeat && !isHabitList(list);
   const { askText, notice } = useWorkspace();
+  /** Without a day, it begins now. */
+  const setAgain = (remind: string) => {
+    if (task.due) return onTask({ remind });
+    const { due, time } = firstMoment(againOf(remind)!, null, new Date());
+    onTask({ ...withDue(task, due), time, remind });
+  };
   const chooseReminder = async (value: string) => {
+    if (value !== ANOTHER && againOf(value)) return setAgain(value);
     if (value !== ANOTHER) return onTask({ remind: value === "none" || (value === AT_ITS_TIME && task.time) ? null : value });
-    const text = await askText("Reminder", task.remind ?? "", "How long before? Such as 45m, 1h10m, 1d2h30m or 1y3mo2d.");
+    const text = await askText("Reminder", task.remind ?? "", "How long before? Such as 45m, 1h10m or 1d2h30m. Or how often, until it is done: every 20m.");
     if (!text?.trim()) return;
     const remind = understandEarly(text);
-    if (remind) onTask({ remind });
+    if (againOf(remind)) setAgain(remind!);
+    else if (remind) onTask({ remind });
     else notice(`"${text}" is not a length of time. Write it like 1h10m or 2d.`);
   };
   const setRepeat = (repeat: string | null) => {

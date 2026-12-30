@@ -205,6 +205,9 @@ What is still to come is in [future-features.md](future-features.md).
 
 ## Reminders
 
+- **Again and again:** `^every:15m` reminds every 15 minutes from the time of a task until it is done: `Drink water ^every:15m`, "remind me every 15 minutes", or a choice in *Reminder*.
+  Without a day it begins now. It pauses from 22:00 until 9:00, unless the task begins later than that. A habit is reminded of like this on each of its days, from its time (or 9:00) on, until it is ticked for that day.
+  That is not the same as `@Repeat:15m`, where each tick counts once and the habit is there again 15 minutes later. The next 100 of a task are planned; opening Quanta plans more.
 - A **notification at the time of a task**, on every device where it is turned on (*Settings → Reminders*, or the hint on the tasks page), also while Quanta is closed. Pressing it opens the note.
 - **Earlier than that:** `^10m` in a new task, "remind me 10 minutes before" in the first line of its note, or *Reminder* in the window of the task. Any mix of years, months, weeks,
   days, hours and minutes works: `^1h10m`, `^1d2h30m`, `^1y3mo2d` (`mo` is a month, `m` a minute). Months and years are counted on the calendar.

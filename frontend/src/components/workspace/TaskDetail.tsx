@@ -91,28 +91,29 @@ export function TaskDetail({ item, isGone, parts, lookOf, actions, extra, onMove
       />
       {extra}
       {isWhole(item) ? (
-        <textarea
-          className="task-detail-notes"
-          dir="auto"
-          aria-label="Details"
-          placeholder="Write anything about this task"
-          value={typed ?? draft.details()}
-          onFocus={() => {
-            draft.startDetails();
-            setTyped(draft.details());
-          }}
-          onChange={(e) => {
-            setTyped(e.target.value);
-            draft.setDetails(e.target.value);
-          }}
-          onBlur={() => {
-            draft.endDetails();
-            setTyped(null);
-          }}
-        />
+        <label className="task-detail-notes">
+          Description
+          <textarea
+            dir="auto"
+            placeholder="Write a description, notes or links…"
+            value={typed ?? draft.details()}
+            onFocus={() => {
+              draft.startDetails();
+              setTyped(draft.details());
+            }}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              draft.setDetails(e.target.value);
+            }}
+            onBlur={() => {
+              draft.endDetails();
+              setTyped(null);
+            }}
+          />
+        </label>
       ) : (
         <button className="task-detail-note" title="Gives it a note of its own" onClick={() => void draft.makeNote()}>
-          <FilePlus size={16} /> Add details
+          <FilePlus size={16} /> Add a description
         </button>
       )}
       <TaskFields

@@ -4,17 +4,20 @@
 
 import { Check } from "@/components/ui/appIcons";
 import { type FormEvent, useState } from "react";
+import { Select } from "@/components/ui/Select";
 import { firstWeekday } from "@/lib/days";
 import { ROUTINES, routineOf } from "@/lib/tasks/habitPlaces";
 import { habitLabel, lastWeeks, newHabit, repeatOn } from "@/lib/tasks/habits";
 import { habitList, INBOX, listCalled, listName } from "@/lib/tasks/lists";
 import { parseQuick } from "@/lib/tasks/quick";
 import { isByClock } from "@/lib/tasks/repeat";
+import { AGAIN, remindLabel } from "@/lib/tasks/suggest";
 import { addAsNote } from "@/lib/tasks/vault";
 import { RepeatSelect } from "./RepeatSelect";
 import { withTag } from "./TaskAdd";
 import { useWorkspace } from "./WorkspaceContext";
 
+const ONCE = "once";
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 export const longDay = (day: Date) => day.toLocaleDateString(undefined, { weekday: "long" });
 /** As a tag: "Health and fitness" is #Health-and-fitness. */
@@ -45,6 +48,7 @@ export function HabitForm({ start, areas, lists, onClose }: HabitFormProps) {
   const [otherArea, setOtherArea] = useState("");
   const area = otherArea.trim() || picked;
   const [pickedList, setPickedList] = useState(start.list ?? habitList(INBOX));
+  const [reminder, setReminder] = useState(ONCE);
   const [busy, setBusy] = useState(false);
   // Any week, from the first day of one.
   const week = lastWeeks(1, firstWeekday(navigator.language));
@@ -53,7 +57,8 @@ export function HabitForm({ start, areas, lists, onClose }: HabitFormProps) {
   const repeat = said.repeat ?? chosen ?? repeatOn(weekdays);
   const list = said.list ? listCalled(said.list, lists, true) : pickedList;
   const byClock = !!repeat && isByClock(repeat);
-  const habit = newHabit(text, repeat, time || null);
+  const planned = newHabit(text, repeat, time || null);
+  const habit = planned && { ...planned, remind: planned.remind ?? (reminder === ONCE ? null : reminder) };
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!habit || busy) return;
@@ -102,6 +107,17 @@ export function HabitForm({ start, areas, lists, onClose }: HabitFormProps) {
             </>
           )}
           <input type="time" aria-label="Time" title="It reminds you at this time" value={time} onChange={(e) => setTime(e.target.value)} />
+        </div>
+      )}
+      {said.remind === null && (
+        <div className="habit-field" role="group" aria-label="Reminder">
+          <span>Reminder</span>
+          <Select
+            aria-label="Reminder"
+            value={reminder}
+            options={[{ value: ONCE, label: time || said.time ? "At its time" : "None" }, ...AGAIN.map((length) => ({ value: `every ${length}`, label: remindLabel(`every ${length}`, true) }))]}
+            onChange={setReminder}
+          />
         </div>
       )}
       <div className="habit-field" role="group" aria-label="Area">

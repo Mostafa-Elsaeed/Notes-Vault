@@ -2,7 +2,7 @@
 // ^Reminder:1h30m, ~List:Home". It is the same in every note, and each has its own colour there.
 
 import { dateOf, isoDay, pad } from "@/lib/days";
-import { EARLY, readEarly } from "./early";
+import { againOf, AT_ITS_TIME, EARLY, readEarly } from "./early";
 import { readRepeat, REPEAT_VALUE } from "./repeat";
 import { readSpent, SPENT } from "./spent";
 
@@ -17,6 +17,10 @@ interface Spec {
   /** The value as the app keeps it, or null when it is none. */
   read: (text: string) => string | null;
   write: (value: string) => string;
+  /** Two can be of the same kind, each for some of its values. */
+  fits?: (value: string) => boolean;
+  /** Between the name and the value. */
+  between?: string;
 }
 
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
@@ -42,6 +46,10 @@ function writeTime(time: string) {
   const [hour, ...others] = time.split(":");
   return `${Number(hour) % 12 || 12}:${others.join(":")}${Number(hour) < 12 ? "am" : "pm"}`;
 }
+const readAgain = (text: string) => {
+  const again = readEarly(`every ${text}`);
+  return again === AT_ITS_TIME ? null : again;
+};
 const oneOf = (words: Record<string, string>) => (text: string) => words[text.toLowerCase().replace(/\s/g, "")] ?? null;
 
 /** In the order in which they are written. */
@@ -50,14 +58,15 @@ const SPECS: Spec[] = [
   { kind: "status", sign: "%", names: ["Status"], value: String.raw`to do|\p{L}+`, read: oneOf({ todo: "todo", doing: "doing", done: "done" }), write: capital },
   { kind: "day", sign: "@", names: ["Date", "Day"], value: DAY, read: readDay, write: writeDay },
   { kind: "time", sign: "@", names: ["Time"], value: String.raw`\d{1,2}(?::\d{2}){0,2}(?: ?[ap]m)?`, read: readTime, write: writeTime },
-  { kind: "remind", sign: "^", names: ["Reminder", "Remind"], value: EARLY, read: readEarly, write: (v) => v },
+  { kind: "remind", sign: "^", names: ["Reminder", "Remind"], value: EARLY, read: readEarly, write: (v) => v, fits: (v) => !againOf(v) },
+  { kind: "remind", sign: "^", names: ["Every"], value: EARLY, read: readAgain, write: (v) => againOf(v) ?? v, fits: (v) => !!againOf(v), between: String.raw`(?::\s?|\s)` },
   { kind: "repeat", sign: "@", names: ["Repeat"], value: REPEAT_VALUE, read: readRepeat, write: (v) => v },
   { kind: "done", sign: "@", names: ["Done"], value: DAY, read: readDay, write: writeDay },
   { kind: "spent", sign: "@", names: ["Spent"], value: SPENT, read: readSpent, write: (v) => v },
   { kind: "list", sign: "~", names: ["List"], value: String.raw`"[^"\n]+"|[\p{L}\p{N}_-]+`, read: (v) => v.replace(/^"|"$/g, ""), write: (v) => (/^[\p{L}\p{N}_-]+$/u.test(v) ? v : `"${v}"`) },
 ];
-const PATTERNS = SPECS.map((spec) => ({ ...spec, pattern: new RegExp(String.raw`(?<![^\s,(])${spec.sign === "^" ? "\\^" : spec.sign}(?:${spec.names.join("|")}):\s?(${spec.value})(?![\p{L}\p{N}:/])`, "giu") }));
-const specOf = (kind: FieldKind) => SPECS.find((s) => s.kind === kind)!;
+const PATTERNS = SPECS.map((spec) => ({ ...spec, pattern: new RegExp(String.raw`(?<![^\s,(])${spec.sign === "^" ? "\\^" : spec.sign}(?:${spec.names.join("|")})${spec.between ?? String.raw`:\s?`}(${spec.value})(?![\p{L}\p{N}:/])`, "giu") }));
+const specOf = (kind: FieldKind, value: string) => SPECS.find((s) => s.kind === kind && (s.fits?.(value) ?? true))!;
 
 export interface Field {
   kind: FieldKind;
@@ -72,7 +81,7 @@ export interface Field {
 
 /** All fields in a text, in its order. One with a value that is none, such as "!Priority:Blue", is only text. */
 export function fieldsIn(text: string): Field[] {
-  if (!/[!%@^~]\p{L}+:/u.test(text)) return [];
+  if (!/[!%@^~]\p{L}+[:\s]/u.test(text)) return [];
   return PATTERNS.flatMap(({ kind, names, pattern, read }) =>
     [...text.matchAll(pattern)].flatMap((m) => {
       const value = read(m[1].trim());
@@ -97,16 +106,16 @@ export function takeFields(text: string, kinds: FieldKind[]): { values: Partial<
 }
 
 export const writeField = (kind: FieldKind, value: string) => {
-  const { sign, names, write } = specOf(kind);
+  const { sign, names, write } = specOf(kind, value);
   return `${sign}${names[0]}:${write(value)}`;
 };
-export const writeFields = (values: Partial<Record<FieldKind, string | null | undefined>>) => SPECS.flatMap(({ kind }) => (values[kind] ? [writeField(kind, values[kind]!)] : [])).join(", ");
+export const writeFields = (values: Partial<Record<FieldKind, string | null | undefined>>) => [...new Set(SPECS.map((s) => s.kind))].flatMap((kind) => (values[kind] ? [writeField(kind, values[kind]!)] : [])).join(", ");
 
 /** For its colour: "is-priority is-high". */
 export const fieldClass = ({ kind, value }: Pick<Field, "kind" | "value">, base = "task-field") => `${base} is-${kind}${kind === "priority" || kind === "status" ? ` is-${value}` : ""}`;
 
 /** The value as it is shown: a list without its quotes. */
-export const shownValue = ({ kind, value }: Pick<Field, "kind" | "value">) => (kind === "list" ? value : kind === "status" && value === "todo" ? "To do" : capital(specOf(kind).write(value)));
+export const shownValue = ({ kind, value }: Pick<Field, "kind" | "value">) => (kind === "list" ? value : kind === "status" && value === "todo" ? "To do" : capital(specOf(kind, value).write(value)));
 /** What the app writes itself. */
 const OURS: FieldKind[] = ["done", "spent"];
 /** What can still be said about a task, and how that begins. */

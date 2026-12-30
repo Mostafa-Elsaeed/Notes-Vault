@@ -2,7 +2,8 @@
 
 import type { ReminderItem } from "@/lib/api";
 import { addDays, isoDay } from "@/lib/days";
-import { AT_ITS_TIME, before } from "./early";
+import { againOf, AT_ITS_TIME, before } from "./early";
+import { addLength, isInDays } from "./length";
 import type { Task } from "./format";
 import { isHabit } from "./habits";
 import { dateOfMoment, isByClock, type Moment, MORNING, nextMoment } from "./repeat";
@@ -18,6 +19,30 @@ const HABIT_DAYS = 14;
 const MOST_OF_ONE = 100;
 /** Nobody wants a notification every second. */
 const MINUTE_MS = 60 * 1000;
+
+/** Again and again: from its time on, and on the days after that from the morning on, but not at night. */
+const NIGHT = "22:00";
+function againFrom(first: Moment, length: string, isEachDay: boolean, now: Date): Date[] {
+  const start = dateOfMoment(first.due!, first.time ?? MORNING);
+  if (Number.isNaN(start.getTime())) return [];
+  // Every day or longer is always at the same time.
+  if (isInDays(length)) {
+    const all = [start];
+    while (all.length < HABIT_DAYS) all.push(addLength(all.at(-1)!, length));
+    return all;
+  }
+  const all: Date[] = [];
+  const today = isoDay(now);
+  for (let i = 0; i < HABIT_DAYS && all.length < MOST_OF_ONE; i++) {
+    const day = isoDay(addDays(first.due! < today ? now : start, i));
+    let at = dateOfMoment(day, day === first.due || isEachDay ? (first.time ?? MORNING) : MORNING);
+    // What begins late goes on until midnight.
+    const night = dateOfMoment(day, NIGHT);
+    const end = at < night ? night : dateOfMoment(day, "23:59:59");
+    for (; at <= end && all.length < MOST_OF_ONE; at = addLength(at, length)) if (at > now) all.push(at);
+  }
+  return all;
+}
 
 /** What is only there again after it is done reminds once, unless it is for more than once a day. */
 function momentsOf(item: TaskItem, now: Date): Moment[] {
@@ -47,13 +72,26 @@ export function reminderTime({ due, time, remind }: Pick<Task, "due" | "time" | 
   return Number.isNaN(at.getTime()) ? null : before(at, remind ?? AT_ITS_TIME);
 }
 
+function timesOf(item: TaskItem, now: Date): (Date | null)[] {
+  const { due, time, remind, repeat } = item.task;
+  const again = againOf(remind);
+  if (!again) return momentsOf(item, now).map((moment) => reminderTime({ ...item.task, ...moment }));
+  if (!due) return [];
+  if (isHabit(item) && repeat && !isByClock(repeat)) {
+    // On the days that the habit is for, each from its time on.
+    const days = [...new Set(momentsOf(item, now).map((m) => m.due!))];
+    return days.flatMap((day) => againFrom({ due: day, time }, again, true, now).filter((at) => isoDay(at) === day)).sort((a, b) => a.getTime() - b.getTime()).slice(0, MOST_OF_ONE);
+  }
+  return againFrom({ due, time }, again, false, now);
+}
+
 /** @param more Others than those of tasks. */
 export function remindersOf(items: TaskItem[], now = new Date(), more: ReminderItem[] = []): ReminderItem[] {
   return items
     .filter((item) => !item.done)
     .flatMap((item) =>
-      momentsOf(item, now).flatMap((moment) => {
-        const at = reminderTime({ ...item.task, ...moment })?.getTime();
+      timesOf(item, now).flatMap((time) => {
+        const at = time?.getTime();
         return at && at > now.getTime() - LATE_MS ? [{ at, title: item.title, path: item.path }] : [];
       }),
     )
