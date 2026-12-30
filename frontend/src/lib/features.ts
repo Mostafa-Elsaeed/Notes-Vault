@@ -11,6 +11,7 @@ export const FEATURE_GROUPS = [
       { id: "calendar", name: "Calendar", description: "A small calendar with the daily notes, the dates in notes and the tasks of each day, opened with a button at the side." },
       { id: "tasks", name: "Tasks", description: "A page with the tasks in the folder for tasks, as a list, a board or a calendar, and a quick way to add one. When off, they are still notes." },
       { id: "habits", name: "Habits", description: "A page for what is done every day or on some days, with one tap and streaks. It works without the page for tasks, too. When off, habits are tasks that repeat." },
+      { id: "prayers", name: "Prayer times", description: "Under Tasks and habits in the settings, everyone can add the five daily prayers as habits, with the times of their city. Needs habits. When off, prayers that were added stay as habits, and their times stay as they are." },
       { id: "focus", name: "Focus timer", description: "Work on a task or a habit for a chosen time, with a break after it. The time is added to the task in its note. Needs tasks or habits. When off, the times stay in the notes." },
       { id: "reminders", name: "Reminders", description: "Notifications at the time of a task or a habit, on the devices that want them. Browsers get them through the service of their maker (Google, Mozilla, Apple), encrypted; the Android app fetches them itself." },
       { id: "folderIcons", name: "Icons of folders", description: "Every folder in the list of files can have an icon. When off, they are hidden there; the chosen ones are kept." },
@@ -89,11 +90,11 @@ export function setFeatures(next: FeatureStates = {}) {
   for (const fn of listeners) fn();
 }
 
-const NEEDS_AI: FeatureId[] = ["chat", "agent", "handwritingSearch", "boardAi"];
+const NEEDS: Partial<Record<FeatureId, FeatureId>> = { chat: "ai", agent: "ai", handwritingSearch: "ai", boardAi: "ai", prayers: "habits" };
 
-/** On unless the server says otherwise. What needs AI is off without it. */
+/** On unless the server says otherwise. What needs another one is off without it. */
 export const isOn = (id: FeatureId, all: FeatureStates = states) =>
-  all[id] !== false && (!NEEDS_AI.includes(id) || all.ai !== false);
+  all[id] !== false && (!NEEDS[id] || all[NEEDS[id]] !== false);
 
 /** Habits are written like tasks, so what both need is there for either. */
 export const hasTasks = (all?: FeatureStates) => isOn("tasks", all) || isOn("habits", all);

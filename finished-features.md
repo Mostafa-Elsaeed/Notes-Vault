@@ -45,7 +45,7 @@ What is still to come is in [future-features.md](future-features.md).
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
-- **Server settings**: allow sign-ups, and a switch for each of its features, for everyone on the server: calendar, tasks, reminders, templates, tables while writing, formulas in tables, version
+- **Server settings**: allow sign-ups, and a switch for each of its features, for everyone on the server: calendar, tasks, habits, prayer times, reminders, templates, tables while writing, formulas in tables, version
   history, split view, tiles and workspaces, arranging tools, own keyboard shortcuts, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
   save as PDF, search in handwriting, AI, AI chat, AI agent, AI on whiteboards, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
   public sharing, community plugins, and demo accounts.
@@ -252,6 +252,13 @@ What is still to come is in [future-features.md](future-features.md).
   in the note or on another device. Habits are not on the page with the tasks. A task that repeats becomes a habit when *Habits* is chosen as its list.
 - A habit that was missed is there again on its next day. Its reminders come on the next days, too, for two weeks after Quanta was last open.
 - Habits and tasks have a switch each, and work without the other. When *Habits* is off, they are tasks that repeat, on the page with the tasks.
+- **Prayer times** (*Settings → Tasks and habits*, off at first): adds Fajr, Dhuhr, Asr, Maghrib and Isha as daily habits in the routine "Prayers". The country and city are guessed
+  from the clock of the device; 243 countries and territories are there, or the location of the device is taken, rounded to about a kilometre.
+  - The times are worked out in the browser for each day, without a service, so they follow the seasons and summer time. Reminders of the next 14 days have the time of their own day.
+  - The usual method of the country is chosen (Egypt, Umm al-Qura, Karachi, Turkey, Muslim World League and 12 others), and can be changed, as can the school for Asr. Minutes can be added
+    or taken away for each prayer, to have those of the mosque.
+  - Far north, Fajr and Isha stay within a seventh of the night from the day. Where the sun does not set or rise, the times of latitude 48 are taken. An Isha after midnight is shown as 23:59.
+  - A prayer keeps its times when it gets another name or routine (`prayer: fajr` in its properties). Turning it off keeps the habits, with the last times.
 
 ## Focus timer
 

@@ -22,5 +22,5 @@ export function writeDoneDays(source: string, counts: ReadonlyMap<string, number
   const next = DONE.test(top) ? top.replace(DONE, line) : top.replace(/^---[ \t]*\r?\n/, (start) => `${start}${line}\n`);
   return next + source.slice(top.length);
 }
-/** Whether the properties are only these days, which nobody needs to see as text. */
-export const hasOnlyDoneDays = (top: string) => /^---[ \t]*\r?\ndone:[ \t]*\[[^\]\n]*\][ \t]*\r?\n---\s*$/.test(top);
+/** Whether the properties are only these days, and which prayer it is: nobody needs to see that as text. */
+export const hasOnlyDoneDays = (top: string) => /^---[ \t]*\r?\n(?:(?:done:[ \t]*\[[^\]\n]*\]|prayer:[ \t]*\w+)[ \t]*\r?\n)+---\s*$/.test(top);
