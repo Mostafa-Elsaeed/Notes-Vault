@@ -21,7 +21,7 @@ Browser / Android WebView ──> ASP.NET Core :3000 (web app as plain files, AP
 
 - The browser talks to one origin only, so the login cookie can be `SameSite=Strict` and no CORS is needed.
 - **Everything is a file in a vault**: notes, whiteboards (`.excalidraw`), ink on PDFs (`Paper.pdf.ink`), plugins, settings (`.obsidian/`),
-  supertag fields (`.obsidian/supertags.json`), folder locks (`.locked.json`). So sync, history and live updates work for new kinds of content by themselves.
+  folder locks (`.locked.json`). So sync, history and live updates work for new kinds of content by themselves.
 - The image has no Node.js. Next.js only builds the web app (`output: "export"`), and `WebApp.cs` sends the files. So pages cannot run code on
   a server: no route handlers, no server functions, no `cookies()`. A page with a variable part in its address, like `/s/<token>`, needs a line in
   `WebApp.cs` and in the rewrites of `next.config.ts`, which stand in for it during development.
@@ -35,14 +35,23 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Accounts, setup, admin | `Auth/`, `Admin/` | `components/auth/`, `components/Home`, `ws/AdminSettings` | ASP.NET Core Identity |
 | Demo accounts (`demo`) | `Demo/` (its vault in `Demo/Sample/`) | `auth/DemoButton`, `components/DemoBanner`, `lib/visitor` | `NotInDemo()` on every feature that costs money or reaches others |
 | Files, folders, search | `Vaults/VaultService` | `lib/vault/VaultStore`, `ws/FileExplorer`, `ws/Sidebars` | |
+| Export and import of vaults (`export`) | `Vaults/VaultExport` (the import uses the usual routes for files) | `lib/import/` (`zip` reads the file, `plan` compares, `run` writes), `ws/useImport`, `ws/VaultBackup` | |
 | Version history (`history`) | `Vaults/VaultService` | `ws/TimeTravel`, `lib/diff` | |
 | Editor, reading view | | `components/editor/`, `ws/NoteView`, `lib/markdown` | CodeMirror, marked |
 | Code recognition (`codeDetection`) | | `editor/codeFormat`, `editor/codeFence`, `lib/code/` | |
-| Tabs, split (`split`), tiles and workspaces (`tiling`), commands (`pullDown`) | | `ws/Workspace`, `ws/Panes`, `lib/tiles`, `ws/tiling`, `ws/Prompt`, `ws/usePullDown` | |
+| Tabs, split (`split`), tiles and workspaces (`tiling`), commands (`pullDown`) | | `ws/Workspace`, `ws/Panes`, `lib/tiles`, `ws/tiling`, `ws/Prompt` (`lib/prompt` says what the text means; `ws/PromptBox` is the window, `ws/promptTasks` and `ws/promptFiles` what can be done with tasks, habits, files and tiles; `lib/promptOwn` and `ws/promptOwn` are its favourites, short names and what it learned, `promptOwn`; `ws/promptLayouts` its kept layouts, `ws/promptCommands` commands that ask for something, `lib/answers` days and units, `lib/vault/undo` with `ws/useUndo` takes back what it did), `ws/usePullDown` | |
 | Order of icons and panels (`arrangeTools`) | | `lib/tools`, `ws/tools`, `ws/ToolSettings`, `ws/Sidebars`, `ws/useCardDrag` | Settings of the device |
 | Commands and their keys (`shortcuts`) | | `lib/shortcuts`, `ws/useShortcuts`, `ws/commands`, `ws/ShortcutSettings`, `ws/CheatSheet`, `lib/holdKey`, `editor/markdownFormat` | Settings of the device |
-| Supertags (`supertags`) | | `lib/supertags/`, `ws/TagView`, `ws/Fields`, `ws/SupertagDialog` | Properties in notes |
-| Calendar (`calendar`), daily notes | | `lib/calendar/`, `lib/dailyNote`, `lib/days`, `lib/tasks`, `ws/Calendar`, `ui/Month` | Properties, supertag calendar, voice notes |
+| Google, Outlook and other calendars (`calendars`) | `Calendars/` (`CalendarReader` works out the events with Ical.Net, `CalendarService` keeps the addresses) | `lib/calendar/events`, `lib/calendar/feeds`, `ws/OtherEvents`, `ws/CalendarSettings` | Calendar, tasks' calendar; `PublicWeb` of the clipper |
+| Calendar (`calendar`), notes of days and months | | `lib/calendar/`, `lib/periodNotes`, `lib/days`, `ws/Calendar`, `ui/Month` | Properties, tasks, voice notes |
+| Templates (`templates`) | | `lib/templates`, `lib/templateExamples`, `ws/TemplateDialogs`, `ws/TemplatesView`, `ws/TemplateBar`, `editor/templateCompletion` | Daily notes, calendar |
+| Tables while writing (`tables`), formulas (`formulas`) | | `lib/tables`, `lib/tableChanges`, `lib/formulas`, `lib/tableNames`, `lib/otherNotes` (tables of other notes; what is locked stays in its folder), `editor/tables`, `editor/formulaHelp`, `lib/cardDrag` (moves cards, tabs, tools, rows and columns), `renderInline` in `lib/markdown` | Live preview, NoteView |
+| Tasks (`tasks`) | | `lib/tasks/`, `ws/TasksView`, `ws/TaskBoard`, `ws/TaskCalendar`, `ws/TaskAdd` (`ws/useQuickAdd` reads and saves what is written, for the command prompt, too; `ws/useAddHere` opens it in a column or on a day), `ws/TaskSide`, `ws/TaskDetail`, `ws/TaskList`, `ws/TaskPage` (the frame of the page, for the habits, too), `ws/useTaskItems` (the tasks and the habits, apart), `ws/TaskSettings` (keeps the files of the lists right), `lib/tasks/length` (lengths of time, for reminders and repeats), `lib/tasks/repeat` with `ws/RepeatSelect` (for tasks and habits), `lib/tasks/fields` (`!Priority:High` in text) with `editor/taskFields` (its labels), `editor/taskHead` (first line of a task's note), `editor/taskSymbols` with `lib/tasks/symbols` (symbols in any note), `editor/tick` with `lib/tasks/repeat` (rules), `finish` (what a tick does) and `doneDays`, `lib/symbolGuide` with `ws/SymbolGuide` (Settings → Symbols), `ws/TaskDialogs`, `lib/viewTab` | Boxes in notes, `lib/vault/edit` |
+| Habits (`habits`) | | `ws/HabitsPage`, `ws/HabitTable`, `ws/HabitForm`, `lib/tasks/habits`, `lib/tasks/habitPlaces` (routines, areas and the last days), `lib/tasks/lists` (the folders of both kinds of lists; the id of a list of habits starts with `:`), `lib/tasks/oldHabits` (takes them out of `Tasks/Habits`, once), `lib/tasks/doneDays` | The files of Tasks, but not its switch |
+| Focus timer (`focus`) | | `lib/focus/` (`timer` counts, `store` keeps it in the browser, `work` writes the time into the note), `lib/tasks/spent`, `ws/FocusTimer` | Tasks or Habits; Reminders send its notifications |
+| Reminders (`reminders`) | `Reminders/` | `lib/tasks/reminders`, `lib/push`, `lib/opened`, `ws/Reminders`, `public/sw.js` | Tasks or Habits; `android/` sets its own alarms |
+| Icons of folders (`folderIcons`) | | `lib/folderIcons`, `components/ui/icons`, `components/ui/IconPicker`, `ws/FolderIcon` | `VaultStore.rename` takes them along; lists of tasks show them |
+| Own icons (`ownIcons`) | | `lib/ownIcons`, `components/ui/appIcons` (every icon of the app itself, so nothing else imports from `lucide-react`; ESLint checks it), `ws/IconSettings` | The same on all devices of a user (`lib/preferences`, `Preferences/`), and also in `lib/settings` |
 | Locked folders (`lockedFolders`) | `Vaults/LockedFolder` (recognises, refuses) | `lib/vault/crypto`, `ws/FolderLock` | Every feature that reads content |
 | Whiteboards (`whiteboards`) | `Vaults/Whiteboard` (text for search) | `lib/board/`, `ws/Board`, `ws/BoardView`, `ws/InkTools` | Excalidraw |
 | PDFs, ink (`pdfInk`), export (`pdfExport`) | | `lib/pdf/`, `ws/PdfView`, `ws/PdfInk` | PDF.js, board pen code |
@@ -50,6 +59,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Web clipper (`clipper`) | `Clipper/` | `lib/clip/`, `ws/ClipDialog`, `ws/PageView` | |
 | AI actions (`ai`), chat (`chat`) | `Ai/` | `lib/ai`, `lib/chat`, `lib/noteSearch`, `ws/Ai`, `ws/ChatView` | Diff review |
 | Handwriting search (`handwritingSearch`) | `Handwriting/` | `lib/handwriting/` | AI with pictures, boards, ink |
+| AI on whiteboards (`boardAi`) | `Ai/AiPrompts.BuildBoard`, `Ai/AiPicture` | `lib/board/material` (what is sent), `readFiles`, `picture`, `links` and `cards` (files on a board, also without AI), `ws/BoardAi`, `ws/BoardFiles`, `ws/useBoardCards` | AI, boards, `lib/pdf/text`; `lib/vault/followLinks` keeps the cards right |
 | Connected AI apps (`mcp`) | `Mcp/` | `ws/ConnectedApps`, `lib/suggestions` | Vault search, diff review |
 | Voice notes (`voice`) | `Voice/` | `lib/voice/`, `ws/Voice` | AI for summaries |
 | Public sharing (`sharing`) | `Sharing/` | `app/s`, `ws/Sharing`, `lib/publicVault` | `lib/markdown` |
@@ -57,7 +67,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Community plugins (`plugins`) | `Plugins/` (download only) | `lib/plugins/`, `ws/plugins` | |
 | GitHub sync (`github`) | `GitHub/` | `lib/githubSync`, `ws/GitHubSettings` | |
 | Linked servers (`peers`) | `Peers/` | `lib/peerSync`, `lib/peerLinks`, `ws/PeerSettings`, `ws/PeerButton`, `ws/KeptFiles`, `auth/LinkSetup` | Sync stamps, tombstones |
-| Android app | | `lib/androidApp` | `android/`: sign-in, fingerprint, downloads |
+| Android app | | `lib/androidApp` | `android/`: sign-in, fingerprint, downloads, reminders |
 
 **Parts to use again:** `components/ui/` has the building blocks without knowledge of the app (buttons, fields, lists to choose from), each with its
 styles beside it (`Button.tsx`, `Button.module.css`). `components/site/` is the frame of the pages before signing in, `components/auth/` their forms.
@@ -99,7 +109,7 @@ The direction is enforced by the sending server, not only by the receiving one.
 - `VaultStore`: files, note texts, links and tags of the open vault. React follows it with `useSyncExternalStore`; plugins with Obsidian's events.
 - `Workspace.tsx` owns tabs, panels and dialogs, and offers them as `useWorkspace()`.
 - Small stores as modules (`lib/features`, `lib/settings`, `lib/ai`, `lib/peerLinks` …): a value, listeners, and a `use…` hook. Follow this form for new shared state.
-- `localStorage` has settings per device and the layout per vault. Nothing that matters is stored only there.
+- `localStorage` has settings per device and the layout per vault. Own icons, shortcuts, the order of the tools and the favourites of the command prompt are also on the server (`user_preferences`), one row for each: `lib/preferences` keeps both the same, and what was changed without a network is sent later. Nothing that matters is stored only there.
 
 ## Boundaries
 

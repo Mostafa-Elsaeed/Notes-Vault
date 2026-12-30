@@ -94,10 +94,12 @@ Needs the .NET 11 SDK and Node.js 26. `dotnet ef`: run `dotnet tool restore` in 
 
 ## Workflow
 
-1. `git fetch`, then branch from `origin/main`: `feature/…`, `fix/…`, `docs/…`. Never commit to `main`.
+1. `git fetch`, then branch from `origin/dev`: `feature/…`, `fix/…`, `docs/…`.
 2. Write the test that shows the bug or the behaviour, then the code.
 3. Run all backend and frontend checks above. For UI, look at it in a browser too.
-4. Push the branch. The owner opens and merges the pull request.
-5. CI (`.github/workflows/docker.yml`) runs on pull requests and `main`, and publishes the image from `main` only when everything passes.
+4. Push the branch and open a pull request into `dev`. When its checks pass, merge it with a merge commit, without asking.
+   Never push to `dev` directly. Never touch `main`: no commit, merge, push or pull request. That is for the owner alone.
+5. CI (`.github/workflows/docker.yml`) runs on pull requests, `dev` and `main`. When everything passes, it publishes the image: `:dev` from `dev`, `:latest` from `main`.
+   Look at the run after a merge into `dev`, and repair what fails.
 
 A test that fails only sometimes is a bug until shown otherwise: rows saved together share one time stamp, so their order is undefined unless sorted.

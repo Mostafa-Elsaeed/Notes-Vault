@@ -3,13 +3,13 @@
 // Notes as tiles, with the keyboard, in the manner of the window manager Hyprland. The layout itself is in lib/tiles.ts.
 // Alt is the key for it: systems keep the Windows and Command keys for themselves.
 
-import { Columns2, Maximize2 } from "lucide-react";
+import { Columns2, Maximize2 } from "@/components/ui/appIcons";
 import { isOn, useFeature } from "@/lib/features";
 import { editorViews } from "@/lib/plugins/editors";
 import { addTile, arrange, closeTab, DESKS, type Direction, evenOut, goToDesk, grow, type Leaf, neighbour, sendToDesk, type Side, swapTiles, tiled, turn, usedDesks } from "@/lib/tiles";
-import { Modal } from "./ui";
+import { type MenuItem, Modal } from "./ui";
 import { useKeyHint } from "./useShortcuts";
-import { type Command, type Layout, useWorkspace } from "./WorkspaceContext";
+import { type Command, type Layout, useWorkspace, type Workspace } from "./WorkspaceContext";
 
 /** Where two tiles no longer fit next to each other, they go above each other. */
 export const NARROW = 640;
@@ -90,7 +90,8 @@ export function tilingCommands(at: {
     ...SIDES.map(({ side, arrow, letter, to }) => ({
       id: `tiles:move-${side}`,
       name: `Tiles: Swap with the tile ${to}`,
-      keys: [`Alt+Shift+${arrow}`, `Alt+Shift+${letter}`],
+      // Alt + Shift + H opens the habits.
+      keys: [`Alt+Shift+${arrow}`, ...(letter === "H" ? [] : [`Alt+Shift+${letter}`])],
       ...several,
       run: change((l) => {
         const other = next(l, side);
@@ -102,12 +103,6 @@ export function tilingCommands(at: {
     { id: "tiles:grow-outer", repeats: true, name: "Tiles: Make this group of tiles larger", keys: ["Alt+Shift+="], run: change((l) => grow(l, l.activeId, STEP, true)) },
     { id: "tiles:shrink-outer", repeats: true, name: "Tiles: Make this group of tiles smaller", keys: ["Alt+Shift+-"], run: change((l) => grow(l, l.activeId, -STEP, true)) },
     { id: "tiles:even", name: "Tiles: Give all tiles the same room", keys: ["Alt+0"], run: change(evenOut) },
-    {
-      id: "tiles:bars",
-      name: "Tiles: Hide or show both sidebars",
-      keys: ["Alt+B"],
-      run: change((l) => ({ ...l, leftOpen: !(l.leftOpen || l.rightOpen), rightOpen: !(l.leftOpen || l.rightOpen) })),
-    },
     { id: "tiles:help", name: "Tiles: Show the keyboard shortcuts", keys: ["Alt+/"], run: at.showHelp },
   ];
   for (let n = 1; n <= DESKS; n++) commands.push({ id: `tiles:desk-${n}`, name: `Workspace ${n}: Go to it`, keys: [`Alt+${n}`], run: change((l) => goToDesk(l, n, at.blank)) });
@@ -157,6 +152,16 @@ export function SplitButton() {
   );
 }
 
+/** For the menu of a page that is not a file: something else beside it, or only this one. */
+export function tileItems({ commands, layout }: Pick<Workspace, "commands" | "layout">): MenuItem[] {
+  if (!isOn("tiling")) return [];
+  const run = (id: string) => () => commands.find((c) => c.id === id)?.run();
+  return [
+    { title: "Open a note beside this…", icon: <Columns2 size={16} />, onClick: run("tiles:new") },
+    ...(layout.tiles ? [{ title: layout.zoomed ? "Show all tiles" : "Show only this tile", icon: <Maximize2 size={16} />, onClick: run("tiles:zoom") }] : []),
+  ];
+}
+
 /** What an empty tab says about tiles. */
 export function TileActions() {
   const { commands } = useWorkspace();
@@ -188,7 +193,9 @@ const HELP: [string, [string[], string][]][] = [
       [sides("go"), "Go to another tile"],
       [sides("move"), "Swap with another tile"],
       [["tiles:zoom"], "Show only this tile, or all"],
-      [["tiles:bars"], "Hide or show both sidebars"],
+      [["app:toggle-left-sidebar"], "Open or close the left sidebar"],
+      [["app:toggle-right-sidebar"], "Open or close the right sidebar"],
+      [["tiles:bars"], "Open or close both sidebars"],
     ],
   ],
   [

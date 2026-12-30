@@ -27,6 +27,9 @@ export const unavailableText = (mode: string) =>
       ? "The admin of this server has not set up AI yet."
       : "Add your own AI key to use this.";
 
+/** Characters of notes that go with a question. Models on the user's own computer often take far less text. */
+export const notesRoom = () => (status?.provider === "custom" ? 16_000 : 60_000);
+
 // ---------- running an action ----------
 
 /** Streams the answer, calling onText with everything received so far. Rejects unless the answer is complete. */

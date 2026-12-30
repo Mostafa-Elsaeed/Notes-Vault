@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcw, X } from "lucide-react";
+import { RotateCcw, X } from "@/components/ui/appIcons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type RevisionInfo } from "@/lib/api";
 import { useCodeColors } from "@/lib/code/useCodeColors";

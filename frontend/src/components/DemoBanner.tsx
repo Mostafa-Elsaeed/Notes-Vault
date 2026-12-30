@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { X } from "@/components/ui/appIcons";
 import { useEffect, useState } from "react";
 import { IconButton } from "@/components/ui/IconButton";
 import { timeLeft } from "@/lib/visitor";

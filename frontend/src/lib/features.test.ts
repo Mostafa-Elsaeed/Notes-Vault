@@ -12,8 +12,8 @@ describe("features", () => {
   });
 
   it("that need AI are off without it", () => {
-    setFeatures({ ai: false, chat: true, handwritingSearch: true, voice: true });
-    expect([isOn("chat"), isOn("handwritingSearch"), isOn("voice")]).toEqual([false, false, true]);
+    setFeatures({ ai: false, chat: true, handwritingSearch: true, boardAi: true, voice: true });
+    expect([isOn("chat"), isOn("handwritingSearch"), isOn("boardAi"), isOn("voice")]).toEqual([false, false, false, true]);
   });
 
   it("are the same as on the server", () => {

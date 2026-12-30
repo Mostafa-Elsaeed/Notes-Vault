@@ -2,7 +2,7 @@
 
 // Voice notes: recording, choosing where the text goes, and following the recordings that become text.
 
-import { AudioLines, Check, CircleAlert, LoaderCircle, Mic, Pause, Play, RotateCcw, Square, Trash2, X } from "lucide-react";
+import { AudioLines, Check, CircleAlert, LoaderCircle, Pause, Play, RotateCcw, Square, Trash2, X, TOOL_ICONS } from "@/components/ui/appIcons";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Select } from "@/components/ui/Select";
 import { api, type VoiceJob } from "@/lib/api";
@@ -10,9 +10,11 @@ import { useAiStatus } from "@/lib/ai";
 import { updateSettings, useSettings, type VoiceSettings, type VoiceTarget } from "@/lib/settings";
 import { type Backup, findBackups, holdBackup, readBackup, removeBackup } from "@/lib/voice/backup";
 import { convertToWav, serverCanRead } from "@/lib/voice/convert";
-import { addJob, cancelJob, editNote, followJobs, refreshVoiceStatus, retryJob, useVoiceJobs, useVoiceStatus } from "@/lib/voice/jobs";
+import { addJob, cancelJob, followJobs, refreshVoiceStatus, retryJob, useVoiceJobs, useVoiceStatus } from "@/lib/voice/jobs";
 import { refreshFeatures } from "@/lib/features";
-import { dailyNotes, readDailySettings } from "@/lib/dailyNote";
+import { periodNotes, PERIODS } from "@/lib/periodNotes";
+import { ensurePeriodNote } from "@/lib/templates";
+import { editNote, readSettings } from "@/lib/vault/edit";
 import { append, besideRecording, canHoldText, clock, recordingName, RECORDINGS, removePlaceholder, soundExtension, waitingLine } from "@/lib/voice/notes";
 import {
   describeMicrophoneError,
@@ -112,7 +114,7 @@ async function chooseNote(ws: Workspace, target: VoiceTarget, audio: string, ope
   const { vault } = ws;
   if (target === "open" && canHoldText(vault, open)) return open;
   if (target === "new") return besideRecording(audio);
-  return dailyNotes(vault, await readDailySettings(vault))(new Date());
+  return periodNotes(vault, await readSettings(vault, PERIODS.day.settings), "day")(new Date());
 }
 
 /** Saves the recording, marks its place in the note, and asks the server for the text. */
@@ -130,7 +132,7 @@ async function save(ws: Workspace, item: Pending, options: VoiceSettings, open: 
     setPending({ kind: "file", path: audio });
   }
 
-  const note = await chooseNote(ws, options.target, audio, open);
+  let note = await chooseNote(ws, options.target, audio, open);
   if (vault.lockOf(audio) !== null || vault.lockOf(note) !== null) {
     throw new Error("Files in locked folders are never sent to be transcribed. Choose another note, or move the recording.");
   }
@@ -147,7 +149,13 @@ async function save(ws: Workspace, item: Pending, options: VoiceSettings, open: 
 
   onStep("Writing the note…");
   const time = item.kind === "recording" ? ` ${clock(new Date(item.recording.startedAt))}` : `: ${stem(audio)}`;
-  if (!vault.exists(note)) await vault.create(note, "");
+  if (!vault.exists(note)) {
+    if (options.target === "new") await vault.create(note, "");
+    else {
+      await saves.flush();
+      note = await ensurePeriodNote(vault, "day", new Date());
+    }
+  }
   await editNote(vault, saves, note, (text) => append(text, `## Recording${time}\n\n![[${vault.linkText(audio, note)}]]\n\n${waitingLine(id)}`));
   try {
     await addJob(vault.id, { id, audioPath: audio, notePath: note, language: options.language, speakers: options.speakers, summarize: options.summarize, converted });
@@ -167,7 +175,7 @@ export function VoiceRibbonButton() {
   const label = on ? "Stop recording" : "Record a voice note";
   return (
     <button className={`clickable-icon side-dock-ribbon-action${on ? " is-recording" : ""}`} aria-label={label} title={label} onClick={() => void toggleRecording(ws)}>
-      {on ? <Square size={18} /> : <Mic size={18} />}
+      {on ? <Square size={18} /> : <TOOL_ICONS.voice size={18} />}
     </button>
   );
 }

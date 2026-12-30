@@ -23,6 +23,14 @@ public static class VaultEndpoints
 			return Results.Created($"/api/vaults/{vault.Id}", vault);
 		});
 
+		vaults.MapGet("/export", async (Guid[]? vaultId, ClaimsPrincipal user, VaultExport export, TimeProvider time, CancellationToken ct) =>
+		{
+			// Before the first byte is sent, so that a wrong id still gets an answer of its own.
+			var chosen = await export.ChooseAsync(UserId(user), vaultId ?? [], ct);
+			var name = chosen.Count != 1 || vaultId is not { Length: > 0 } ? "Quanta" : VaultExport.FolderName(chosen[0].Name, []);
+			return Results.Stream(output => export.WriteAsync(chosen, output, ct), "application/zip", $"{name} {time.GetUtcNow():yyyy-MM-dd}.zip");
+		}).RequireFeature(Features.Export);
+
 		vaults.MapPut("/order", (VaultOrderRequest body, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
 			svc.ArrangeVaultsAsync(UserId(user), body.Ids ?? [], ct));
 
@@ -46,7 +54,7 @@ public static class VaultEndpoints
 
 		vault.MapPut("/files", (Guid vaultId, WriteFileRequest body, ClaimsPrincipal user, VaultService svc,
 			CancellationToken ct) => svc.WriteTextAsync(UserId(user), vaultId, body.Path, body.Content, body.ExpectedVersion, ct,
-				body.KeepRevision));
+				body.KeepRevision, body.Modified));
 
 		vault.MapGet("/raw", async (Guid vaultId, string? path, HttpContext http, VaultService svc, CancellationToken ct) =>
 		{
@@ -54,7 +62,7 @@ public static class VaultEndpoints
 			return SandboxedFile(http, bytes, filePath);
 		});
 
-		vault.MapPut("/raw", async (Guid vaultId, string? path, HttpRequest request, VaultService svc, CancellationToken ct) =>
+		vault.MapPut("/raw", async (Guid vaultId, string? path, int? expectedVersion, long? modified, HttpRequest request, VaultService svc, CancellationToken ct) =>
 		{
 			if (request.ContentLength > MaxUploadBytes)
 			{
@@ -70,7 +78,7 @@ public static class VaultEndpoints
 					statusCode: StatusCodes.Status413PayloadTooLarge);
 			}
 
-			return Results.Ok(await svc.WriteBinaryAsync(UserId(request.HttpContext.User), vaultId, path, buffer.ToArray(), ct));
+			return Results.Ok(await svc.WriteBinaryAsync(UserId(request.HttpContext.User), vaultId, path, buffer.ToArray(), ct, expectedVersion, modified));
 		});
 
 		vault.MapPost("/folders", (Guid vaultId, FolderRequest body, ClaimsPrincipal user, VaultService svc,

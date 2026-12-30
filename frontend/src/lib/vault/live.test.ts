@@ -167,3 +167,36 @@ describe("changes from other devices", () => {
     stop();
   });
 });
+
+describe("hidden folders", () => {
+  const inUse = { files: [".obsidian/x.json"], read: (textOf: (file: string) => string) => [(JSON.parse(textOf(".obsidian/x.json")) as { folder?: string }).folder ?? "Tasks"] };
+  const names = (of: { path: string }[]) => of.map((e) => e.path).sort();
+
+  it("are read when they are in use, and only shown on request", async () => {
+    server.put(".tasks/Milk.md", "#shop");
+    server.put(".trash/Old.md", "#old");
+    server.put(".tasks/.inner/No.md", "#no");
+    server.put(".obsidian/x.json", '{"folder":".tasks"}');
+    const other = new VaultStore("v1", "Test", inUse);
+    await other.load();
+    expect(names(other.getMarkdownFiles())).toEqual([".tasks/Milk.md", "A.md", "Trips/Rome.md"]);
+    expect(other.getTags().map(([tag]) => tag)).toContain("#shop");
+    expect(other.getTags().map(([tag]) => tag)).not.toContain("#old");
+    expect(names(other.getFiles())).toEqual(["A.md", "Trips/Rome.md"]);
+    expect(names(other.getFiles(true))).toEqual([".tasks/.inner/No.md", ".tasks/Milk.md", ".trash/Old.md", "A.md", "Trips/Rome.md"]);
+    expect(other.getFirstLinkpathDest("Milk", "A.md")?.path).toBe(".tasks/Milk.md");
+  });
+
+  it("are read once the settings name them, here or on another device", async () => {
+    server.put(".tasks/Milk.md", "#shop");
+    server.put(".jobs/Bins.md", "#bins");
+    const other = new VaultStore("v1", "Test", inUse);
+    await other.load();
+    expect(other.cachedRead(".tasks/Milk.md")).toBeUndefined();
+    await other.create(".obsidian/x.json", '{"folder":".tasks"}');
+    expect(other.cachedRead(".tasks/Milk.md")).toBe("#shop");
+    await other.receiveChanges({ at: "x", changed: [server.put(".obsidian/x.json", '{"folder":".jobs"}')], renamed: [], relist: false }, saves);
+    expect(other.cachedRead(".jobs/Bins.md")).toBe("#bins");
+    expect(names(other.getMarkdownFiles())).toEqual([".jobs/Bins.md", "A.md", "Trips/Rome.md"]);
+  });
+});

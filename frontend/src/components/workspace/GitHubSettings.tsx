@@ -3,7 +3,7 @@
 // "GitHub sync" section of the settings modal. Every vault links to its own repository: the list on top shows
 // all of the user's vaults and where each one syncs; the panel below sets up or manages the selected vault.
 
-import { CircleAlert, CircleCheck, CircleDashed, ExternalLink, FolderGit2, GitBranch, RefreshCw } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleDashed, ExternalLink, FolderGit2, RefreshCw, TOOL_ICONS } from "@/components/ui/appIcons";
 import { useEffect, useState } from "react";
 import { Select } from "@/components/ui/Select";
 import { api, type GitHubLink } from "@/lib/api";
@@ -292,7 +292,7 @@ export function GitHubRibbonButton({ onSetup }: { onSetup: () => void }) {
       onMouseEnter={() => setNow(Date.now())}
       onClick={() => (linked ? void runGitHubSync(ws) : onSetup())}
     >
-      {syncing ? <RefreshCw size={18} className="gh-spin" /> : <GitBranch size={18} />}
+      {syncing ? <RefreshCw size={18} className="gh-spin" /> : <TOOL_ICONS.github size={18} />}
       {linked && !syncing && <span className={`gh-ribbon-dot${failed ? " is-error" : ""}`} />}
     </button>
   );

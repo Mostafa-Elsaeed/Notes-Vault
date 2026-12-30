@@ -1,5 +1,6 @@
 import { EditorSelection, type Line } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
+import { tickRepeating } from "./tick";
 
 /** Writing Markdown with commands: marks around text, and what is at the start of lines. Doing it again takes it back. */
 
@@ -115,9 +116,11 @@ export function toggleList(view: EditorView, kind: ListKind) {
 
 /** Text becomes a task, a task is done, and a done one is open again. */
 export function toggleTask(view: EditorView) {
+  const { main } = view.state.selection;
+  if (main.empty && tickRepeating(view, main.head)) return;
   changeLines(view, (text) => {
     const task = /^(\s*(?:[-*+]|\d+[.)])\s+\[)(.)(\]\s.*)$/.exec(text) ?? /^(\s*(?:[-*+]|\d+[.)])\s+\[)(.)(\])$/.exec(text);
-    if (task) return task[1] + (task[2] === " " ? "x" : " ") + task[3];
+    if (task) return task[1] + (/[xX]/.test(task[2]) ? " " : "x") + task[3];
     const item = /^(\s*(?:[-*+]|\d+[.)])\s+)(.*)$/.exec(text);
     if (item) return `${item[1]}[ ] ${item[2]}`;
     const indent = /^\s*/.exec(text)![0];

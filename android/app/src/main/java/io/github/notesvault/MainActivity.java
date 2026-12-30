@@ -43,6 +43,7 @@ import android.widget.Toast;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.json.JSONObject;
 
 /**
  * The sign-in screen, and behind it the web app of the chosen server. Kept on the device: the server, the email, and the
@@ -51,6 +52,7 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     private static final int FILES = 1;
     private static final int MICROPHONE = 2;
+    private static final int NOTIFICATIONS = 3;
     /** The oldest browser engine that the web app is made for */
     private static final int WEBVIEW_WANTED = 111;
     /** With a fingerprint turned on, the app asks for it again after this time out of sight. */
@@ -80,6 +82,9 @@ public class MainActivity extends Activity {
     private boolean askWhenShown;
     private boolean asking;
     private long leftAt = -1;
+    private Reminders reminders;
+    /** The note of the reminder that was tapped, as "vault=…&note=…", until the page shows it */
+    private String wanted;
 
     WebView web;
     AlertDialog question;
@@ -96,6 +101,9 @@ public class MainActivity extends Activity {
         settings = getSharedPreferences("app", MODE_PRIVATE);
         downloads = new Downloads(this, background, state);
         fingerprint = newFingerprint();
+        reminders = new Reminders(this);
+        // Not when the app comes back from the list of recent apps.
+        if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) want(getIntent());
         setContentView(R.layout.main);
         login = findViewById(R.id.login);
         problem = findViewById(R.id.problem);
@@ -171,6 +179,7 @@ public class MainActivity extends Activity {
 
     private void showLogin(String message) {
         origin = null;
+        reminders.forget();
         settings.edit().putBoolean("signedIn", false).apply();
         closeWeb();
         problem.setVisibility(View.GONE);
@@ -430,7 +439,55 @@ public class MainActivity extends Activity {
         if (web == null || !isOurs(web.getUrl())) return;
         Fingerprint.Status status = fingerprint.status();
         String state = fingerprint.isOn() ? "on" : status == Fingerprint.Status.READY ? "off" : status == Fingerprint.Status.NOT_SET_UP ? "notSetUp" : "none";
-        web.evaluateJavascript("window.quantaApp={fingerprint:'" + state + "'};window.dispatchEvent(new Event('quanta:app'))", null);
+        web.evaluateJavascript("window.quantaApp={fingerprint:'" + state + "',reminders:'" + (reminders.isOn() ? "on" : "off") + "'};window.dispatchEvent(new Event('quanta:app'))", null);
+    }
+
+    // ---------- reminders ----------
+
+    private void turnRemindersOn() {
+        if (reminders.isAllowed()) {
+            reminders.turnOn();
+            tellPage();
+            fetchReminders();
+        } else if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATIONS);
+        } else {
+            noNotifications();
+        }
+    }
+
+    private void noNotifications() {
+        tellPage();
+        Toast.makeText(this, R.string.no_notifications, Toast.LENGTH_LONG).show();
+    }
+
+    private void fetchReminders() {
+        if (reminders.isOn()) background.execute(reminders::fetch);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        want(intent);
+        showWanted();
+    }
+
+    private void want(Intent intent) {
+        String vault = intent.getStringExtra(Reminders.VAULT);
+        String note = intent.getStringExtra(Reminders.NOTE);
+        if (vault == null || vault.isEmpty() || note == null || note.isEmpty()) return;
+        wanted = Reminders.VAULT + "=" + Uri.encode(vault) + "&" + Reminders.NOTE + "=" + Uri.encode(note);
+    }
+
+    /** In a page that is open already. It is asked first, so that nothing that is being written gets lost. */
+    private void showWanted() {
+        if (wanted == null || web == null || origin == null || isLocked()) return;
+        String address = wanted;
+        wanted = null;
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('quanta:open',{cancelable:true,detail:" + JSONObject.quote(address) + "}))", unhandled -> {
+            if (web != null && origin != null && !"false".equals(unhandled)) web.loadUrl(origin + "/?" + address);
+        });
     }
 
     private void signInWithFingerprint() {
@@ -490,6 +547,7 @@ public class MainActivity extends Activity {
             } else {
                 webArea.setVisibility(View.VISIBLE);
                 matchBars();
+                showWanted();
             }
         }, message -> {
             asking = false;
@@ -562,7 +620,9 @@ public class MainActivity extends Activity {
         problem.setVisibility(View.GONE);
         webArea.setVisibility(View.VISIBLE);
         if (web == null) web = newWeb();
-        web.loadUrl(at + path);
+        web.loadUrl(at + (path.equals("/") && wanted != null ? "/?" + wanted : path));
+        if (path.equals("/")) wanted = null;
+        fetchReminders();
     }
 
     private void showProblem(String message) {
@@ -701,6 +761,13 @@ public class MainActivity extends Activity {
             if (view != web || !isOurs(url)) return true;
             if (message.equals("quanta-app:fingerprint-on")) fingerprintSwitched(true, value);
             if (message.equals("quanta-app:fingerprint-off")) fingerprintSwitched(false, value);
+            if (message.equals("quanta-app:reminders-on")) turnRemindersOn();
+            if (message.equals("quanta-app:reminders-off")) {
+                reminders.turnOff();
+                tellPage();
+            }
+            if (message.equals("quanta-app:reminders-changed")) fetchReminders();
+            if (message.equals("quanta-app:reminders-test")) reminders.test();
             return true;
         }
 
@@ -835,6 +902,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        if (request == NOTIFICATIONS) {
+            if (reminders.isAllowed()) turnRemindersOn();
+            else noNotifications();
+        }
         if (request != MICROPHONE || microphone == null) return;
         if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
             microphone.grant(microphone.getResources());

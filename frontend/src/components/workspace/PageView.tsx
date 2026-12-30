@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, NotebookPen, RefreshCw } from "lucide-react";
+import { ExternalLink, NotebookPen, RefreshCw } from "@/components/ui/appIcons";
 import { useEffect, useRef, useState } from "react";
 import { api, type EntryStat, type PageMode } from "@/lib/api";
 import { type PageInfo, parsePageInfo, readPageInfo } from "@/lib/clip/save";

@@ -58,6 +58,11 @@ public record AiNote(string Path, string Text, string? Modified = null);
 /// <param name="Today">The user's date, which may differ from the server's.</param>
 public record AiChatRequest(List<AiMessage>? Messages, List<AiNote>? Notes = null, string? OpenNote = null, string? Today = null);
 
+/// <param name="Text">What is typed on the chosen part of a whiteboard.</param>
+/// <param name="Notes">The text of the notes and PDFs that its cards lead to.</param>
+/// <param name="Picture">A PNG of that part; null when the text says it all.</param>
+public record AiBoardRequest(string? Task, string? Text = null, List<AiNote>? Notes = null, byte[]? Picture = null, string? Instruction = null);
+
 /// <param name="Thorough">Whether the model should think more; actions on a note need little.</param>
 /// <param name="Picture">A PNG that goes with the last message.</param>
 public record AiPrompt(string System, IReadOnlyList<AiMessage> Messages, bool Thorough = false, byte[]? Picture = null);

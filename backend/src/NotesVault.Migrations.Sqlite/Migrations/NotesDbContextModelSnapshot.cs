@@ -15,7 +15,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228144259_DemoAccounts";
+    public override string LastMigrationId => "20261230192305_CalendarFeeds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -272,6 +272,47 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SyncStamp");
 
                 b.ToTable("AspNetUsers");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.CalendarFeed", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Color")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("EncryptedUrl")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Host")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("IsOn")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("calendar_feeds");
             });
 
         modelBuilder.Entity("NotesVault.Data.EditSuggestion", b =>
@@ -665,6 +706,76 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("public_shares");
             });
 
+        modelBuilder.Entity("NotesVault.Data.PushDevice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("EncryptedKeys")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Endpoint")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("EndpointHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EndpointHash")
+                    .IsUnique();
+
+                b.HasIndex("UserId");
+
+                b.ToTable("push_devices");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.Reminder", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("At")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Path")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("SentAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("VaultId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("VaultId");
+
+                b.HasIndex("SentAt", "At");
+
+                b.ToTable("reminders");
+            });
+
         modelBuilder.Entity("NotesVault.Data.ServerSetting", b =>
             {
                 b.Property<string>("Key")
@@ -712,6 +823,24 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Kind", "EntityId");
 
                 b.ToTable("sync_tombstones");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.UserPreference", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(40)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("UserId", "Name");
+
+                b.ToTable("user_preferences");
             });
 
         modelBuilder.Entity("NotesVault.Data.Vault", b =>
@@ -932,6 +1061,15 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade);
             });
 
+        modelBuilder.Entity("NotesVault.Data.CalendarFeed", b =>
+            {
+                b.HasOne("NotesVault.Data.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("NotesVault.Data.EditSuggestion", b =>
             {
                 b.HasOne("NotesVault.Data.VaultEntry", "Entry")
@@ -1039,6 +1177,35 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Entry");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.PushDevice", b =>
+            {
+                b.HasOne("NotesVault.Data.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("NotesVault.Data.Reminder", b =>
+            {
+                b.HasOne("NotesVault.Data.Vault", "Vault")
+                    .WithMany()
+                    .HasForeignKey("VaultId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Vault");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.UserPreference", b =>
+            {
+                b.HasOne("NotesVault.Data.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("NotesVault.Data.Vault", b =>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Copy, RotateCcw, Square, SquarePen } from "lucide-react";
+import { ArrowUp, Copy, RotateCcw, Square, SquarePen } from "@/components/ui/appIcons";
 import { useEffect, useMemo, useRef } from "react";
 import { Select } from "@/components/ui/Select";
 import { unavailableText, useAiStatus } from "@/lib/ai";

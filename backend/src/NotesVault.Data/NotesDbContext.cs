@@ -29,6 +29,10 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<PeerEntryBase> PeerEntryBases => Set<PeerEntryBase>();
 	public DbSet<KeptFile> KeptFiles => Set<KeptFile>();
 	public DbSet<PeerUserAlias> PeerUserAliases => Set<PeerUserAlias>();
+	public DbSet<PushDevice> PushDevices => Set<PushDevice>();
+	public DbSet<Reminder> Reminders => Set<Reminder>();
+	public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
+	public DbSet<CalendarFeed> CalendarFeeds => Set<CalendarFeed>();
 
 	/// <summary>
 	/// Set while applying changes received from a linked server: rows written are marked as coming from that link,
@@ -268,6 +272,42 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 		{
 			e.ToTable("peer_user_aliases");
 			e.HasKey(x => x.AliasId);
+		});
+
+		builder.Entity<PushDevice>(e =>
+		{
+			e.ToTable("push_devices");
+			e.Property(x => x.Endpoint).HasMaxLength(2000);
+			e.Property(x => x.EndpointHash).HasMaxLength(64);
+			e.HasIndex(x => x.EndpointHash).IsUnique();
+			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<UserPreference>(e =>
+		{
+			e.ToTable("user_preferences");
+			e.HasKey(x => new { x.UserId, x.Name });
+			e.Property(x => x.Name).HasMaxLength(40);
+			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<CalendarFeed>(e =>
+		{
+			e.ToTable("calendar_feeds");
+			e.Property(x => x.Name).HasMaxLength(100);
+			e.Property(x => x.Color).HasMaxLength(20);
+			e.Property(x => x.Host).HasMaxLength(255);
+			e.HasIndex(x => x.UserId);
+			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<Reminder>(e =>
+		{
+			e.ToTable("reminders");
+			e.Property(x => x.Title).HasMaxLength(300);
+			e.Property(x => x.Path).HasMaxLength(1024);
+			e.HasIndex(x => new { x.SentAt, x.At });
+			e.HasOne(x => x.Vault).WithMany().HasForeignKey(x => x.VaultId).OnDelete(DeleteBehavior.Cascade);
 		});
 	}
 }

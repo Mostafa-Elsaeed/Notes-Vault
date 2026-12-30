@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderAnswer, renderMarkdown } from "./markdown";
+import { tasksOf } from "./tasks/lines";
 import { publicVault } from "./publicVault";
 
 const render = (source: string, images: Record<string, string> = {}) => {
@@ -24,8 +25,28 @@ describe("a note on its public page", () => {
     expect([...el.querySelectorAll("img")].map((i) => i.getAttribute("src"))).toEqual(["/i/1", "/i/2"]);
   });
 
+  it("shows the fields of a task as labels, but not in code", () => {
+    const el = render('Meet !Priority:High, @Date:30/12/2027 in ~List:"<b>x</b>" and `!Priority:Low` or !Wow');
+    expect([...el.querySelectorAll(".task-field")].map((f) => [f.className, f.textContent])).toEqual([
+      ["task-field is-priority is-high", "PriorityHigh"],
+      ["task-field is-day", "Date30/12/2027"],
+      ["task-field is-list", "List<b>x</b>"],
+    ]);
+    expect(el.querySelector("code")?.textContent).toBe("!Priority:Low");
+    expect(el.textContent).toMatch(/or !Wow\s*$/);
+  });
+
   it("does not let visitors tick tasks", () => {
     expect(render("- [ ] todo").querySelector("input")?.disabled).toBe(true);
+  });
+
+  it("counts a task without a text like the list of tasks does", () => {
+    for (const source of ["- [ ] \n- [ ] b\n- [x]\n", "- [ ]\n  - [x] part\n- [ ] c", "1. [ ] \n2. [x] b", "- [/] a **b**\n- [x] c", "- [ ] \n\n- [x] b", "- [ ] \n\n## Next\n\n- [x] b"]) {
+      const el = render(source);
+      expect([...el.querySelectorAll("input")].map((box) => box.checked), source).toEqual(tasksOf(source).map((t) => t.status === "done"));
+      expect(el.textContent).not.toContain("[");
+    }
+    expect(render("- `[ ]`\n- [ ](https://x.test)").querySelector("input")).toBeNull();
   });
 
   it("removes scripts", () => {
@@ -68,4 +89,14 @@ describe("an AI's answer", () => {
     expect(link?.getAttribute("data-href")).toBe("Trip");
     expect(link?.classList.contains("is-unresolved")).toBe(false);
   });
+});
+
+it("shows the results of formulas in tables", () => {
+  const vault = { getFirstLinkpathDest: () => undefined, cachedRead: () => undefined };
+  const html = renderMarkdown('| a | b | c |\n| - | - | - |\n| 26,000 | 24,081.70 | =a-b |\n| 1 | 2 | =a/0 |\n| x | 1 | ="<img src=y>" |', "", vault);
+  expect(html).toContain('<span class="cell-result" title="=a-b">1,918.30</span>');
+  expect(html).toContain("Dividing by 0 is not possible");
+  const el = document.createElement("div");
+  el.innerHTML = html;
+  expect(el.querySelector("img")).toBeNull();
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Download, Eraser, Hand, Highlighter, Lasso, MoreVertical, PenLine, Redo2, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Check, Download, Eraser, Hand, Highlighter, Lasso, MoreVertical, PenLine, Redo2, Trash2, Undo2, ZoomIn, ZoomOut } from "@/components/ui/appIcons";
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import type { EntryStat } from "@/lib/api";

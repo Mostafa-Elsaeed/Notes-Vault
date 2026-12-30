@@ -2,17 +2,34 @@
 
 // What every calendar in the app has: the bar to go through the months, and the days of one.
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/ui/appIcons";
 import { Fragment, type ReactNode } from "react";
 import { addMonths, firstWeekday, isoDay, monthDays } from "@/lib/days";
 
-export function MonthBar({ shown, onShow, onToday }: { shown: Date; onShow: (month: Date) => void; onToday: () => void }) {
+interface MonthBarProps {
+  shown: Date;
+  onShow: (month: Date) => void;
+  onToday: () => void;
+  /** Makes the name of the month a button. */
+  onMonth?: { label: string; press: (e: React.MouseEvent) => void };
+}
+
+export function MonthBar({ shown, onShow, onToday, onMonth }: MonthBarProps) {
+  const name = shown.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   return (
     <div className="month-bar">
       <button className="clickable-icon" aria-label="Month before" onClick={() => onShow(addMonths(shown, -1))}>
         <ChevronLeft size={18} />
       </button>
-      <h2 aria-live="polite">{shown.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>
+      <h2 aria-live="polite">
+        {onMonth ? (
+          <button className="month-name" title={onMonth.label} onClick={onMonth.press}>
+            {name}
+          </button>
+        ) : (
+          name
+        )}
+      </h2>
       <button className="clickable-icon" aria-label="Next month" onClick={() => onShow(addMonths(shown, 1))}>
         <ChevronRight size={18} />
       </button>

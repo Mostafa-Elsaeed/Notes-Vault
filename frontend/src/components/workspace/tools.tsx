@@ -2,37 +2,13 @@
 
 // The bars at the edges, and moving their tools and the panels of the sidebars around. ToolSettings.tsx has the settings page.
 
-import {
-  ArrowLeftRight,
-  Bot,
-  CalendarDays,
-  ChevronsUpDown,
-  EyeOff,
-  FilePlus,
-  Files,
-  GitBranch,
-  Globe,
-  HelpCircle,
-  Link2,
-  ListTree,
-  MessageSquare,
-  Mic,
-  PanelLeft,
-  PanelRight,
-  PenTool,
-  Puzzle,
-  RefreshCw,
-  Search,
-  Settings,
-  SlidersHorizontal,
-  Tags,
-  Terminal,
-  Waypoints,
-} from "lucide-react";
+import { ArrowLeftRight, EyeOff, HelpCircle, PanelLeft, PanelRight, Puzzle, Settings, SlidersHorizontal, TOOL_ICONS } from "@/components/ui/appIcons";
 import { useAiStatus } from "@/lib/ai";
+import { closeCalendar } from "@/lib/calendar/open";
 import { isOn, useFeatures } from "@/lib/features";
 import { useSettings } from "@/lib/settings";
 import { type Bar, barOf, currentOrder, opposite, placeTool, saveOrder, showTool, type Side, sideOf, swapSides, withPlugins } from "@/lib/tools";
+import { HABITS_TAB, TASKS_TAB, TEMPLATES_TAB, viewOfTool } from "@/lib/viewTab";
 import { useVoiceStatus } from "@/lib/voice/jobs";
 import { CalendarRibbonButton } from "./Calendar";
 import { SuggestionsRibbonButton } from "./ConnectedApps";
@@ -40,6 +16,7 @@ import { GitHubRibbonButton } from "./GitHubSettings";
 import { PeerRibbonButton } from "./PeerButton";
 import { DomSlot, PluginIcon, usePluginHost } from "./plugins";
 import { swapLayout } from "./commands";
+import { openItems, ViewRibbonButton } from "./openMenu";
 import { useKeyHint } from "./useShortcuts";
 import { useCardDrag } from "./useCardDrag";
 import { VoiceRibbonButton } from "./Voice";
@@ -53,24 +30,27 @@ interface Tool {
 }
 
 /** What it does, its icon, and a short name for the settings page. */
-const TOOLS: Record<string, [string, typeof Files, string?]> = {
-  switcher: ["Open quick switcher", ChevronsUpDown, "Quick switcher"],
-  note: ["Create new note", FilePlus, "New note"],
-  board: ["Create new whiteboard", PenTool, "Whiteboard"],
-  calendar: ["Calendar", CalendarDays],
-  voice: ["Record a voice note", Mic, "Voice note"],
-  commands: ["Open command palette", Terminal, "Commands"],
-  clip: ["Clip web page", Globe, "Web clipper"],
-  github: ["GitHub sync", GitBranch, "GitHub sync"],
-  peers: ["Sync with linked servers", RefreshCw, "Server sync"],
-  suggestions: ["Review suggested changes", Bot, "AI suggestions"],
-  files: ["Files", Files],
-  search: ["Search", Search],
-  tags: ["Tags", Tags],
-  backlinks: ["Backlinks", Link2],
-  outgoing: ["Outgoing links", Waypoints],
-  outline: ["Outline", ListTree],
-  chat: ["AI chat", MessageSquare],
+const TOOLS: Record<string, [string, typeof TOOL_ICONS.files, string?]> = {
+  switcher: ["Open quick switcher", TOOL_ICONS.switcher, "Quick switcher"],
+  note: ["Create new note", TOOL_ICONS.note, "New note"],
+  board: ["Create new whiteboard", TOOL_ICONS.board, "Whiteboard"],
+  calendar: ["Calendar", TOOL_ICONS.calendar],
+  tasks: ["Tasks", TOOL_ICONS.tasks],
+  habits: ["Habits", TOOL_ICONS.habits],
+  templates: ["Templates", TOOL_ICONS.templates],
+  voice: ["Record a voice note", TOOL_ICONS.voice, "Voice note"],
+  commands: ["Open command palette", TOOL_ICONS.commands, "Commands"],
+  clip: ["Clip web page", TOOL_ICONS.clip, "Web clipper"],
+  github: ["GitHub sync", TOOL_ICONS.github, "GitHub sync"],
+  peers: ["Sync with linked servers", TOOL_ICONS.peers, "Server sync"],
+  suggestions: ["Review suggested changes", TOOL_ICONS.suggestions, "AI suggestions"],
+  files: ["Files", TOOL_ICONS.files],
+  search: ["Search", TOOL_ICONS.search],
+  tags: ["Tags", TOOL_ICONS.tags],
+  backlinks: ["Backlinks", TOOL_ICONS.backlinks],
+  outgoing: ["Outgoing links", TOOL_ICONS.outgoing],
+  outline: ["Outline", TOOL_ICONS.outline],
+  chat: ["AI chat", TOOL_ICONS.chat],
 };
 
 /** Only there sometimes, which the settings page has to say. */
@@ -98,6 +78,9 @@ export function useTools() {
   const off: Record<string, boolean> = {
     board: !isOn("whiteboards", features),
     calendar: !isOn("calendar", features),
+    tasks: !isOn("tasks", features),
+    habits: !isOn("habits", features),
+    templates: !isOn("templates", features),
     voice: !voice,
     clip: !isOn("clipper", features),
     github: !isOn("github", features),
@@ -170,7 +153,9 @@ export function useToolHandle({ order, canArrange, move, show, swap }: Tools) {
     const other = opposite(bar);
     const side = sideOf(other);
     const panel = other === side;
+    const view = viewOfTool(id);
     ws.showMenu(at as React.MouseEvent, [
+      ...(view ? [...openItems(ws, view), { separator: true }] : []),
       {
         title: `Move to the ${side} ${panel ? "sidebar" : "bar"}`,
         icon: side === "left" ? <PanelLeft size={16} /> : <PanelRight size={16} />,
@@ -236,6 +221,15 @@ export function Ribbon({ side, onClip, onReview }: { side: Side; onClip: () => v
         return button(id, () => void ws.newBoard());
       case "calendar":
         return <CalendarRibbonButton />;
+      case "tasks":
+        return <ViewRibbonButton path={TASKS_TAB} icon="tasks" command="tasks:open" />;
+      case "habits":
+        return <ViewRibbonButton path={HABITS_TAB} icon="habits" command="tasks:habits" />;
+      case "templates":
+        return (
+          // The calendar would cover the first cards.
+          <ViewRibbonButton path={TEMPLATES_TAB} icon="templates" command="templates:open" onOpen={closeCalendar} />
+        );
       case "voice":
         return <VoiceRibbonButton />;
       case "commands":

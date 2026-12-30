@@ -24,8 +24,15 @@ public static class Features
 
 	public static readonly Feature Chat = Named("chat") with { InDemo = false };
 	public static readonly Feature HandwritingSearch = Named("handwritingSearch") with { InDemo = false };
+	public static readonly Feature BoardAi = Named("boardAi") with { InDemo = false };
 	public static readonly Feature Live = Named("live");
 	public static readonly Feature History = Named("history");
+
+	public static readonly Feature Export = Named("export");
+	public static readonly Feature Reminders = Named("reminders") with { InDemo = false };
+
+	/// <summary>Calendars of Google, Outlook and others. The small calendar of the app itself is "calendar".</summary>
+	public static readonly Feature Calendars = Named("calendars") with { InDemo = false };
 
 	/// <summary>Lets everyone in who can reach the server, so the admin has to want it.</summary>
 	public static readonly Feature Demo = Named("demo") with { Default = false };
@@ -33,9 +40,9 @@ public static class Features
 	/// <summary>The rest is work of the app alone: the server only keeps the switch.</summary>
 	public static readonly IReadOnlyList<Feature> All =
 	[
-		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, HandwritingSearch, Live, History, Demo,
-		Named("whiteboards"), Named("pdfInk"), Named("pdfExport"), Named("lockedFolders"), Named("supertags"), Named("calendar"), Named("citing"),
-		Named("split"), Named("pullDown"), Named("codeDetection"), Named("arrangeTools"), Named("tiling"), Named("shortcuts"),
+		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, HandwritingSearch, BoardAi, Live, History, Export, Reminders, Calendars, Demo,
+		Named("whiteboards"), Named("pdfInk"), Named("pdfExport"), Named("lockedFolders"), Named("calendar"), Named("tasks"), Named("habits"), Named("focus"), Named("templates"), Named("folderIcons"), Named("tables"), Named("formulas"), Named("citing"),
+		Named("split"), Named("pullDown"), Named("codeDetection"), Named("arrangeTools"), Named("ownIcons"), Named("tiling"), Named("shortcuts"), Named("promptOwn"),
 	];
 
 	private static Feature Named(string id) => new(id, $"features.{id}", $"Features:{id}");

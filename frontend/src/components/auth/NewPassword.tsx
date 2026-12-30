@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check } from "@/components/ui/appIcons";
 import { useEffect, useRef, useState } from "react";
 import { PasswordField } from "@/components/ui/PasswordField";
 import { isMistyped, PASSWORD_RULES, passwordProblem, PASSWORDS_DIFFER } from "@/lib/password";

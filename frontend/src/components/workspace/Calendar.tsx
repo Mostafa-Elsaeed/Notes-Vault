@@ -2,39 +2,32 @@
 
 // The small calendar that a button or a command opens. It stays open next to the notes; on a phone it comes from the bottom.
 
-import { CalendarDays, CalendarPlus, FileText, Square, SquareCheck, X } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { CalendarDays, CalendarPlus, FilePlus, FileText, LayoutTemplate, Plus, SECTION_ICONS, Square, SquareCheck, X, TOOL_ICONS } from "@/components/ui/appIcons";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MonthBar, MonthDays } from "@/components/ui/Month";
 import { type Entry, entriesByDay, marksOf } from "@/lib/calendar/entries";
-import { DAILY_SETTINGS, dailyNotes, readDailySettings } from "@/lib/dailyNote";
+import { calendarOpen, closeCalendar, toggleCalendar } from "@/lib/calendar/open";
 import { dayAfterKey, firstWeekday, isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
+import { useOtherEvents } from "@/lib/calendar/feeds";
+import { type Period, periodNotes, PERIODS } from "@/lib/periodNotes";
 import { type Place, placeBeside } from "@/lib/popup";
 import { useScreen } from "@/lib/screen";
+import { useSettings } from "@/lib/settings";
+import { ensurePeriodNote } from "@/lib/templates";
 import type { VaultStore } from "@/lib/vault/VaultStore";
-import { useVaultSnapshot } from "./hooks";
+import { useVaultSettings, useVaultSnapshot } from "./hooks";
+import { EventLines } from "./OtherEvents";
+import { askForTask } from "./TaskDialogs";
+import { choosePeriodTemplate, newFromTemplate, useTemplateFolder } from "./TemplateDialogs";
 import { useKeyHint } from "./useShortcuts";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
-
-let isOpen = false;
-const listeners = new Set<() => void>();
-const subscribe = (fn: () => void) => {
-  listeners.add(fn);
-  return () => void listeners.delete(fn);
-};
-const setOpen = (open: boolean) => {
-  isOpen = open;
-  for (const fn of listeners) fn();
-};
-export const toggleCalendar = () => setOpen(!isOpen);
-const close = () => setOpen(false);
-const useOpen = () => useSyncExternalStore(subscribe, () => isOpen, () => false);
 
 const BUTTON = "calendar-button";
 
 export function CalendarRibbonButton() {
-  const open = useOpen();
+  const open = calendarOpen.use();
   const { hint } = useKeyHint();
   return (
     <button
@@ -44,60 +37,78 @@ export function CalendarRibbonButton() {
       title={`Calendar${hint("calendar:toggle")}`}
       onClick={toggleCalendar}
     >
-      <CalendarDays size={18} />
+      <TOOL_ICONS.calendar size={18} />
     </button>
   );
 }
 
-/** Opens the daily note of a day, which is made when there is none. */
-export async function openDailyNote({ vault, openFile, notice }: Pick<Workspace, "vault" | "openFile" | "notice">, date: Date, newLeaf = false) {
+/** Opens the note of a day or of its month, which is made when there is none. */
+export async function openPeriodNote({ vault, saves, openFile, notice }: Pick<Workspace, "vault" | "saves" | "openFile" | "notice">, period: Period, date: Date, newLeaf = false) {
   try {
-    const path = dailyNotes(vault, await readDailySettings(vault))(date);
-    if (!vault.exists(path)) await vault.create(path, "");
-    openFile(path, { newLeaf });
+    await saves.flush();
+    openFile(await ensurePeriodNote(vault, period, date), { newLeaf });
   } catch (error) {
     notice((error as Error).message);
   }
 }
 
-function useDailyNotes(vault: VaultStore, snapshot: number) {
-  const [settings, setSettings] = useState("{}");
-  const version = vault.getEntry(DAILY_SETTINGS)?.version;
-  useEffect(() => {
-    let cancelled = false;
-    void readDailySettings(vault).then((text) => !cancelled && setSettings(text));
-    return () => {
-      cancelled = true;
-    };
-  }, [vault, version]);
+function usePeriodNotes(vault: VaultStore, period: Period, snapshot: number) {
+  const settings = useVaultSettings(vault, PERIODS[period].settings);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the files of the vault
-  return useMemo(() => dailyNotes(vault, settings), [vault, settings, snapshot]);
+  return useMemo(() => periodNotes(vault, settings, period), [vault, settings, period, snapshot]);
 }
 
 export function CalendarPanel() {
   const { vault } = useWorkspace();
   const on = useFeature("calendar");
-  return useOpen() && on && vault.loaded ? <Panel key={vault.id} /> : null;
+  return calendarOpen.use() && on && vault.loaded ? <Panel key={vault.id} /> : null;
 }
 
-/** Next to its button. When that is hidden, at the top right. */
+/** Next to its button, also while that is moved to another place. When it is hidden, at the top right. */
 function usePlace(sheet: boolean) {
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<Place | null>(null);
+  // Another place for the button is a change of the settings.
+  const settings = useSettings();
   useLayoutEffect(() => {
     if (sheet) return;
     const update = () => {
       const el = box.current;
       if (!el) return;
       const view = { width: window.innerWidth, height: window.innerHeight };
-      const button = document.querySelector(`.${BUTTON}`)?.getBoundingClientRect();
+      const button = (document.querySelector(`.is-ghost .${BUTTON}`) ?? document.querySelector(`.${BUTTON}`))?.getBoundingClientRect();
       const anchor = button?.width ? button : { left: view.width, top: 0, bottom: 0, width: 0 };
-      setPlace(placeBeside(anchor, { width: el.offsetWidth, height: el.scrollHeight + el.offsetHeight - el.clientHeight }, view));
+      const next = placeBeside(anchor, { width: el.offsetWidth, height: el.scrollHeight + el.offsetHeight - el.clientHeight }, view);
+      setPlace((was) => (was && was.left === next.left && was.top === next.top && was.maxHeight === next.maxHeight ? was : next));
+    };
+    // While the button is held, what is dragged is a copy of it.
+    let frame = 0;
+    const follow = () => {
+      update();
+      frame = requestAnimationFrame(follow);
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element).closest?.(`.${BUTTON}`)) return;
+      cancelAnimationFrame(frame);
+      follow();
+    };
+    const onUp = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
     };
     update();
     window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, [sheet]);
+    window.addEventListener("pointerdown", onDown, { capture: true });
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", update);
+      window.removeEventListener("pointerdown", onDown, { capture: true });
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [sheet, settings]);
   return { box, place };
 }
 
@@ -109,17 +120,22 @@ function Panel() {
   const { box, place } = usePlace(sheet);
   const [chosen, setChosen] = useState(() => new Date());
   const [shown, setShown] = useState(chosen);
-  const dailyNote = useDailyNotes(vault, snapshot);
+  const canAdd = useFeature("tasks");
+  const templates = useTemplateFolder(vault);
+  const dailyNote = usePeriodNotes(vault, "day", snapshot);
+  const monthlyNote = usePeriodNotes(vault, "month", snapshot);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
-  const entries = useMemo(() => entriesByDay(vault), [vault, snapshot]);
+  const entries = useMemo(() => entriesByDay(vault, templates), [vault, templates, snapshot]);
+  const other = useOtherEvents(shown);
   const today = isoDay(new Date());
   const chosenDay = isoDay(chosen);
 
   /** What is on a day, without its daily note, which has its own button. */
+  const isThere = (path: string) => vault.exists(path) && vault.lockOf(path) === null;
   const on = (date: Date) => {
     const daily = dailyNote(date);
     const list = (entries.get(isoDay(date)) ?? []).filter((e) => e.kind === "task" || e.path !== daily);
-    return { list, hasDaily: vault.exists(daily) && vault.lockOf(daily) === null };
+    return { list, hasDaily: isThere(daily) };
   };
   const choose = (date: Date) => {
     setChosen(date);
@@ -149,7 +165,7 @@ function Panel() {
       if (e.key !== "Escape") return;
       e.preventDefault();
       e.stopPropagation();
-      close();
+      closeCalendar();
     };
     window.addEventListener("keydown", onKey, { capture: true });
     return () => window.removeEventListener("keydown", onKey, { capture: true });
@@ -157,17 +173,23 @@ function Panel() {
 
   const open = (e: Entry, newLeaf: boolean) => {
     ws.openFile(e.path, { newLeaf, to: e.task === undefined ? undefined : { task: e.task } });
-    if (sheet) close();
+    if (sheet) closeCalendar();
   };
-  const openDaily = (date: Date, newLeaf: boolean) => {
-    void openDailyNote(ws, date, newLeaf);
-    if (sheet) close();
+  const openNote = (period: Period, date: Date, newLeaf: boolean) => {
+    void openPeriodNote(ws, period, date, newLeaf);
+    if (sheet) closeCalendar();
+  };
+
+  /** Opens a window, which the sheet would cover. */
+  const ask = (open: () => void) => {
+    if (sheet) closeCalendar();
+    open();
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") return e.preventDefault(), close();
+    if (e.key === "Escape") return e.preventDefault(), closeCalendar();
     if (e.altKey || !(e.target as Element).classList.contains("calendar-day")) return;
-    if (e.key === "Enter") return e.preventDefault(), openDaily(chosen, e.ctrlKey || e.metaKey);
+    if (e.key === "Enter") return e.preventDefault(), openNote("day", chosen, e.ctrlKey || e.metaKey);
     const next = e.ctrlKey || e.metaKey ? null : dayAfterKey(e.key, chosen, firstWeekday(navigator.language));
     if (!next) return;
     e.preventDefault();
@@ -176,6 +198,10 @@ function Panel() {
   };
 
   const { list, hasDaily } = on(chosen);
+  const hasMonthly = isThere(monthlyNote(shown));
+  const month = shown.toLocaleDateString(undefined, { month: "long", ...(shown.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
+  const monthLabel = hasMonthly ? `Open the note of ${month}` : `Create a note for ${month}`;
+  const openMonth = (e: React.MouseEvent) => openNote("month", shown, e.ctrlKey || e.metaKey);
   const panel = (
     <div
       ref={box}
@@ -187,8 +213,8 @@ function Panel() {
       onKeyDown={onKeyDown}
     >
       <div className="calendar-head">
-        <MonthBar shown={shown} onShow={setShown} onToday={() => choose(new Date())} />
-        <button className="clickable-icon" aria-label="Close calendar" onClick={close}>
+        <MonthBar shown={shown} onShow={setShown} onToday={() => choose(new Date())} onMonth={{ label: monthLabel, press: openMonth }} />
+        <button className="clickable-icon" aria-label="Close calendar" onClick={closeCalendar}>
           <X size={18} />
         </button>
       </div>
@@ -196,7 +222,8 @@ function Panel() {
         <MonthDays shown={shown} weeks={6}>
           {({ date, day, state }) => {
             const { list, hasDaily } = on(date);
-            const count = list.length + Number(hasDaily);
+            const events = other.days.get(day)?.length ?? 0;
+            const count = list.length + events + Number(hasDaily);
             return (
               <button
                 className={`calendar-day${state}${day === chosenDay ? " is-chosen" : ""}`}
@@ -204,11 +231,11 @@ function Panel() {
                 aria-label={`${date.toLocaleDateString(undefined, { dateStyle: "full" })}${count ? `, ${count} ${count === 1 ? "entry" : "entries"}` : ""}`}
                 tabIndex={day === chosenDay ? 0 : -1}
                 onClick={() => choose(date)}
-                onDoubleClick={(e) => openDaily(date, e.ctrlKey || e.metaKey)}
+                onDoubleClick={(e) => openNote("day", date, e.ctrlKey || e.metaKey)}
               >
                 {date.getDate()}
                 <span className="calendar-marks">
-                  {marksOf(list, hasDaily, day < today).map((mark) => (
+                  {marksOf(list, hasDaily, day < today, events > 0).map((mark) => (
                     <i key={mark} className={`is-${mark}`} />
                   ))}
                 </span>
@@ -217,12 +244,32 @@ function Panel() {
           }}
         </MonthDays>
       </div>
+      <div className="calendar-month">
+        <PeriodRow period="month" has={hasMonthly} label={monthLabel} canChoose={templates !== null} onOpen={openMonth} onChoose={() => ask(() => choosePeriodTemplate("month"))} />
+      </div>
       <section className="calendar-agenda" aria-label="On this day">
         <h3>{chosen.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</h3>
-        <button className="calendar-entry" onClick={(e) => openDaily(chosen, e.ctrlKey || e.metaKey)}>
-          {hasDaily ? <CalendarDays size={16} /> : <CalendarPlus size={16} />}
-          <span>{hasDaily ? "Open daily note" : "Create daily note"}</span>
-        </button>
+        <PeriodRow
+          period="day"
+          has={hasDaily}
+          label={hasDaily ? "Open daily note" : "Create daily note"}
+          canChoose={templates !== null}
+          onOpen={(e) => openNote("day", chosen, e.ctrlKey || e.metaKey)}
+          onChoose={() => ask(() => choosePeriodTemplate("day"))}
+        />
+        {templates && (
+          <button className="calendar-entry" onClick={() => ask(() => newFromTemplate(chosenDay))}>
+            <FilePlus size={16} />
+            <span>New note from template</span>
+          </button>
+        )}
+        {canAdd && (
+          <button className="calendar-entry" onClick={() => ask(() => askForTask({ day: chosenDay }))}>
+            <Plus size={16} />
+            <span>Add task</span>
+          </button>
+        )}
+        <EventLines list={other.days.get(chosenDay) ?? []} calendars={other.calendars} />
         {list.map((e) => (
           <button
             key={`${e.path}:${e.task ?? ""}`}
@@ -237,18 +284,51 @@ function Panel() {
             </span>
           </button>
         ))}
+        {(other.calendars?.length === 0 || Object.keys(other.problems).length > 0) && (
+          <button className="calendar-entry is-hint" onClick={() => ask(() => ws.openSettings("calendars"))}>
+            <SECTION_ICONS.calendars size={16} />
+            <span>{other.calendars?.length ? "A calendar could not be read" : "Show Google or Outlook here"}</span>
+          </button>
+        )}
       </section>
     </div>
   );
   return createPortal(
     sheet ? (
       <>
-        <div className="popup-backdrop" onClick={close} />
+        <div className="popup-backdrop" onClick={closeCalendar} />
         {panel}
       </>
     ) : (
       panel
     ),
     document.body,
+  );
+}
+
+interface PeriodRowProps {
+  period: Period;
+  has: boolean;
+  label: string;
+  canChoose: boolean;
+  onOpen: (e: React.MouseEvent) => void;
+  onChoose: () => void;
+}
+
+/** Opens or makes the note of the day or the month; beside it is what such notes start with. */
+function PeriodRow({ period, has, label, canChoose, onOpen, onChoose }: PeriodRowProps) {
+  const choose = `Template for ${PERIODS[period].word} notes`;
+  return (
+    <div className="calendar-period">
+      <button className="calendar-entry" onClick={onOpen}>
+        {has ? <CalendarDays size={16} /> : <CalendarPlus size={16} />}
+        <span>{label}</span>
+      </button>
+      {canChoose && (
+        <button className="clickable-icon" aria-label={choose} title={choose} onClick={onChoose}>
+          <LayoutTemplate size={16} />
+        </button>
+      )}
+    </div>
   );
 }

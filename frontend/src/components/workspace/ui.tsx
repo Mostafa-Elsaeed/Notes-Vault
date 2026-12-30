@@ -33,6 +33,12 @@ export function Menu({ menu, onClose }: { menu: MenuState; onClose: () => void }
 export interface NoticeItem {
   id: number;
   message: string;
+  action?: NoticeAction;
+}
+/** A button in the message. */
+export interface NoticeAction {
+  label: string;
+  run: () => void;
 }
 
 export function Notices({ notices, dismiss }: { notices: NoticeItem[]; dismiss: (id: number) => void }) {
@@ -41,6 +47,11 @@ export function Notices({ notices, dismiss }: { notices: NoticeItem[]; dismiss: 
       {notices.map((n) => (
         <div key={n.id} className="notice" onClick={() => dismiss(n.id)}>
           {n.message}
+          {n.action && (
+            <button className="mod-link" onClick={n.action.run}>
+              {n.action.label}
+            </button>
+          )}
         </div>
       ))}
     </div>
@@ -61,8 +72,8 @@ export function Modal({
   className?: string;
 }) {
   useEffect(() => {
-    // With a menu open, a card in the hand or keys being chosen, Escape is for that. It is asked first (capture), while they are still there.
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector(".menu, .is-recording, body.is-dragging-card") && onClose();
+    // With a menu open, a card in the hand, or keys or an icon being chosen, Escape is for that. It is asked first (capture), while they are still there.
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector(".menu, .is-recording, .icon-tiles .folder-icon-picker, body.is-dragging-card") && onClose();
     window.addEventListener("keydown", onKey, { capture: true });
     return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, [onClose]);

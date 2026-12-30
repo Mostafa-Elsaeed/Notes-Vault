@@ -8,7 +8,7 @@ Welcome to your demo. This vault is **yours alone**. Change anything, break anyt
 
 ## Look around
 
-- [[Books]]: a tag with fields, shown as a board, a table, a calendar or a gallery
+- [[Books]]: notes about books, and a template to try
 - [[Plan of the week.excalidraw]]: a whiteboard. Draw with a pen, a mouse or a finger
 - [[Kitchen renovation]]: a project with tasks, links and a decision to make
 - [[How memory works]]: study notes with quotes and code

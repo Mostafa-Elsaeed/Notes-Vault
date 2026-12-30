@@ -1,3 +1,4 @@
+import type { CalendarEvent } from "./calendar/events";
 // Thin typed client for the ASP.NET Core API (proxied under /api by next.config.ts).
 
 export interface VaultInfo {
@@ -41,6 +42,14 @@ export interface VaultChange {
   relist: boolean;
 }
 
+export interface ReminderItem {
+  /** Milliseconds since 1970. */
+  at: number;
+  title: string;
+  /** The note that the task is in. */
+  path: string;
+}
+
 export interface VoiceStatus {
   enabled: boolean;
   model: string;
@@ -66,6 +75,18 @@ export interface VoiceAdmin {
   enabled: boolean;
   model: string;
   models: { id: string; name: string; description: string; bytes: number; downloaded: boolean }[];
+}
+
+export const CALENDAR_COLORS = ["blue", "green", "purple", "orange", "pink", "cyan", "red", "yellow"] as const;
+
+/** A calendar that the user has elsewhere. Its address stays on the server. */
+export interface OtherCalendar {
+  id: string;
+  name: string;
+  color: string;
+  host: string;
+  /** Whether its events are shown. */
+  isOn: boolean;
 }
 
 /** A public link to a note, or to a folder with everything in it. */
@@ -99,6 +120,16 @@ export interface PublicFile {
 
 export type AiProvider = "anthropic" | "openai" | "gemini" | "custom";
 export type AiMode = "off" | "shared" | "personal";
+export type BoardTask = "connections" | "gaps" | "document" | "ask";
+export interface AiBoardRequest {
+  task: BoardTask;
+  text: string;
+  notes: { path: string; text: string }[];
+  /** A PNG in base64. */
+  picture?: string;
+  instruction?: string;
+}
+
 export type AiAction = "summarize" | "rewrite" | "actions" | "tags";
 
 /** An AI connection as the server shows it: never with the key. */
@@ -498,8 +529,31 @@ export const api = {
     models: (body: AiConnectionInput) => request<string[]>("/api/ai/models", { method: "POST", body: json(body) }),
     /** The answer is a stream; see runAi. */
     run: (body: AiRun, signal: AbortSignal) => send("/api/ai/run", { method: "POST", body: json(body), signal }),
+    /** The answer is a stream; see readAnswer in lib/ai.ts. */
+    board: (body: AiBoardRequest, signal: AbortSignal) => send("/api/ai/board", { method: "POST", body: json(body), signal }),
     /** The answer is a stream; see ask in lib/chat.ts. */
     chat: (body: AiChatRequest, signal: AbortSignal) => send("/api/ai/chat", { method: "POST", body: json(body), signal }),
+  },
+  /** Settings that are the same on all devices of the user: see lib/preferences.ts. */
+  preferences: {
+    get: () => request<Record<string, unknown>>("/api/preferences"),
+    set: (name: string, value: unknown) => request<void>(`/api/preferences/${name}`, { method: "PUT", body: json({ value }) }),
+  },
+  calendars: {
+    list: () => request<OtherCalendar[]>("/api/calendars"),
+    add: (calendar: { url: string; name: string; color: string }) => request<OtherCalendar>("/api/calendars", { method: "POST", body: json(calendar) }),
+    change: (id: string, patch: Partial<Pick<OtherCalendar, "name" | "color" | "isOn">>) => request<OtherCalendar>(`/api/calendars/${id}`, { method: "PUT", body: json(patch) }),
+    remove: (id: string) => request<void>(`/api/calendars/${id}`, { method: "DELETE" }),
+    /** The last day is not included. */
+    events: (from: string, to: string) => request<{ events: CalendarEvent[]; problems: Record<string, string> }>(`/api/calendars/events?from=${from}&to=${to}`),
+  },
+  reminders: {
+    /** Replaces those of a vault. */
+    set: (vaultId: string, items: ReminderItem[]) => request<void>(`/api/vaults/${vaultId}/reminders`, { method: "PUT", body: json({ items }) }),
+    push: () => request<{ publicKey: string; devices: number }>("/api/push"),
+    addDevice: (device: PushSubscriptionJSON) => request<void>("/api/push/devices", { method: "POST", body: json(device) }),
+    removeDevice: (endpoint: string) => request<void>("/api/push/devices/remove", { method: "POST", body: json({ endpoint }) }),
+    test: (endpoint: string) => request<void>("/api/push/test", { method: "POST", body: json({ endpoint }) }),
   },
   handwriting: {
     /** The files that were read, with the version that was read. */
@@ -577,14 +631,17 @@ export const api = {
   files: {
     list: (vaultId: string) => request<EntryStat[]>(`/api/vaults/${vaultId}/entries`),
     read: (vaultId: string, path: string) => request<FileContent>(`/api/vaults/${vaultId}/files?path=${q(path)}`),
-    write: (vaultId: string, path: string, content: string, expectedVersion?: number, keepRevision = false) =>
+    write: (vaultId: string, path: string, content: string, expectedVersion?: number, keepRevision = false, modified?: number) =>
       request<FileContent>(`/api/vaults/${vaultId}/files`, {
         method: "PUT",
-        body: json({ path, content, expectedVersion, keepRevision }),
+        body: json({ path, content, expectedVersion, keepRevision, modified }),
       }),
+    /** @param vaultIds Without one, all vaults. */
+    zipUrl: (...vaultIds: string[]) => `/api/vaults/export?${vaultIds.map((id) => `vaultId=${id}`).join("&")}`,
     rawUrl: (vaultId: string, path: string) => `/api/vaults/${vaultId}/raw?path=${q(path)}`,
-    writeRaw: (vaultId: string, path: string, data: Blob | ArrayBuffer) =>
-      request<EntryStat>(`/api/vaults/${vaultId}/raw?path=${q(path)}`, { method: "PUT", body: data }),
+    /** @param options `modified`: when a new file was last changed, for one that is imported. */
+    writeRaw: (vaultId: string, path: string, data: Blob | BufferSource, { expectedVersion, modified }: { expectedVersion?: number; modified?: number } = {}) =>
+      request<EntryStat>(`/api/vaults/${vaultId}/raw?path=${q(path)}${expectedVersion === undefined ? "" : `&expectedVersion=${expectedVersion}`}${modified === undefined ? "" : `&modified=${modified}`}`, { method: "PUT", body: data }),
     createFolder: (vaultId: string, path: string) =>
       request<EntryStat>(`/api/vaults/${vaultId}/folders`, { method: "POST", body: json({ path }) }),
     rename: (vaultId: string, from: string, to: string) =>

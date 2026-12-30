@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addTile, allLeaves, arrange, closeTab, type Desks, evenOut, fromTwoPanes, goToDesk, grow, joinDesks, type Leaf, mapLeaves, neighbour, others, sendToDesk, setShare, settle, showBeside, shown, swapTiles, tiled, turn, usedDesks } from "./tiles";
+import { addTile, allLeaves, arrange, closeTab, type Desks, evenOut, fromTwoPanes, goToDesk, grow, joinDesks, layOut, type Leaf, mapLeaves, neighbour, others, sendToDesk, setShare, settle, showBeside, shown, swapTiles, tiled, turn, usedDesks } from "./tiles";
 
 const leaf = (id: string, path: string | null = `${id}.md`): Leaf => ({ id, path, mode: "source", history: [path], index: 0 });
 let count = 0;
@@ -21,6 +21,18 @@ describe("tiles", () => {
     const l = addTile(start, "a", leaf("d"));
     expect(l.leaves.map((x) => x.id)).toEqual(["a", "d", "b", "c"]);
     expect(l.activeId).toBe("a");
+  });
+
+  it("can be laid out in columns", () => {
+    const l = layOut(start, [[leaf("c")], [leaf("a"), leaf("d")], [leaf("e")]]);
+    expect(l.leaves.map((x) => x.id)).toEqual(["a", "b", "c", "d", "e"]);
+    const { tiles } = arrange(l.tiles!);
+    expect([...tiles.keys()]).toEqual(["c", "a", "d", "e"]);
+    for (const [id, x, y, w, h] of [["c", 0, 0, 1 / 3, 1], ["d", 1 / 3, 0.5, 1 / 3, 0.5], ["e", 2 / 3, 0, 1 / 3, 1]] as const) {
+      const r = tiles.get(id)!;
+      [x, y, w, h].forEach((n, i) => expect([r.x, r.y, r.w, r.h][i]).toBeCloseTo(n));
+    }
+    expect([l.activeId, layOut(start, [[leaf("b")]]).activeId, layOut(start, [])]).toEqual(["a", "b", start]);
   });
 
   it("have a tab once, also when it had a tile already", () => {

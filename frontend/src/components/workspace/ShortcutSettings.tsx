@@ -2,7 +2,7 @@
 
 // Settings → Keyboard shortcuts: every command with its keys.
 
-import { Keyboard, Plus, RotateCcw, Search, X } from "lucide-react";
+import { Keyboard, Plus, RotateCcw, Search, X } from "@/components/ui/appIcons";
 import { useMemo, useRef, useState } from "react";
 import { getSettings, updateSettings, useSettings } from "@/lib/settings";
 import { assign, comboOf, isBrowserKey, keyLabel, keysOf, ownerOf, refusal, type Shortcuts } from "@/lib/shortcuts";
@@ -136,7 +136,7 @@ export function ShortcutSettings() {
   return (
     <div className="shortcut-settings" ref={list}>
       <h2>Keyboard shortcuts</h2>
-      <p className="setting-item-description">Press + and then the keys. A command can have several. Browsers keep the crossed-out ones for themselves. Saved on this device.</p>
+      <p className="setting-item-description">Press + and then the keys. A command can have several. Browsers keep the crossed-out ones for themselves. The same on all your devices.</p>
       <Setting name="Hold Alt to see all shortcuts" description="They show for as long as you hold it.">
         <Toggle value={cheatSheet} label="Hold Alt to see all shortcuts" onChange={(v) => updateSettings({ cheatSheet: v })} />
       </Setting>

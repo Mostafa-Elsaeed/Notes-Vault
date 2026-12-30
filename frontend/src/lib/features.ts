@@ -8,17 +8,27 @@ export const FEATURE_GROUPS = [
   {
     title: "Notes",
     features: [
-      { id: "supertags", name: "Supertags and views", description: "Fields for the notes of a tag, and its table, board and calendar. When off, tags are plain tags; the fields stay in the notes." },
       { id: "calendar", name: "Calendar", description: "A small calendar with the daily notes, the dates in notes and the tasks of each day, opened with a button at the side." },
+      { id: "tasks", name: "Tasks", description: "A page with the tasks in the folder for tasks, as a list, a board or a calendar, and a quick way to add one. When off, they are still notes." },
+      { id: "habits", name: "Habits", description: "A page for what is done every day or on some days, with one tap and streaks. It works without the page for tasks, too. When off, habits are tasks that repeat." },
+      { id: "focus", name: "Focus timer", description: "Work on a task or a habit for a chosen time, with a break after it. The time is added to the task in its note. Needs tasks or habits. When off, the times stay in the notes." },
+      { id: "reminders", name: "Reminders", description: "Notifications at the time of a task or a habit, on the devices that want them. Browsers get them through the service of their maker (Google, Mozilla, Apple), encrypted; the Android app fetches them itself." },
+      { id: "folderIcons", name: "Icons of folders", description: "Every folder in the list of files can have an icon. When off, they are hidden there; the chosen ones are kept." },
+      { id: "templates", name: "Templates", description: "Notes that new notes start with, also for daily notes and from the calendar. When off, they are notes like all others." },
+      { id: "tables", name: "Tables while writing", description: "Tables in the editor are real tables: write in the cells, and add or move rows and columns. When off, they are text there; the reading view shows them always." },
+      { id: "formulas", name: "Formulas in tables", description: "Cells such as =Limit-Remaining, =B2*2 or =sum(Limit) show their result, also about another table: =Cards!C5, or one in another note: =[Note1].Cards!C5. When off, the formulas themselves are shown; they are always kept in the note." },
+      { id: "export", name: "Export and import vaults", description: "Everyone can save their vaults, with all notes, folders and attachments, as one zip file, and add vaults from one." },
       { id: "history", name: "Version history", description: "Look at old versions of a note and restore them. Versions are kept even when this is off." },
       { id: "split", name: "Split view", description: "Two tabs next to each other. Tiles can do that too: when both are off, \"beside\" opens a normal tab." },
       { id: "tiling", name: "Tiles and workspaces", description: "Many notes on the screen at once, arranged with the keyboard (Alt). When off, all tabs are in one row again." },
       { id: "shortcuts", name: "Own keyboard shortcuts", description: "Everyone can choose the keys for every command. Holding Alt shows them all. When off, the usual keys work; the chosen ones are kept." },
+      { id: "promptOwn", name: "Command prompt that learns", description: "The command prompt puts first what is used often, and everyone can have favourites and short names in it. When off, it lists all commands; the favourites are kept." },
       { id: "citing", name: "Research and cite", description: "Quote from saved pages and PDFs into a note, with a link back to the passage." },
       { id: "clipper", name: "Web clipper", description: "Save web pages as notes or as they look. This server downloads the pages, from the public internet only." },
       { id: "lockedFolders", name: "Encrypted locked folders", description: "Lock folders with a passphrase. When off, no new ones can be locked; folders that are locked can still be opened." },
       { id: "codeDetection", name: "Recognise code", description: "Pasted code becomes a code block in the colours of its language, such as Python, C# or SQL. Worked out on the device, without AI." },
       { id: "arrangeTools", name: "Arrange tools", description: "Everyone can move and hide the icons and panels at the sides, and put their vaults in an order. When off, the tools are in their usual places and nothing can be moved; the order is kept." },
+      { id: "ownIcons", name: "Own icons", description: "Everyone can choose other icons for the app, or their own pictures. When off, the usual icons are shown; the chosen ones are kept." },
       { id: "pullDown", name: "Pull down for commands", description: "Pulling a note down with a finger opens the command palette." },
     ],
   },
@@ -34,8 +44,9 @@ export const FEATURE_GROUPS = [
   {
     title: "AI and voice",
     features: [
-      { id: "ai", name: "AI", description: "Everything that uses an AI provider: summarize, rewrite, tags, chat and reading handwriting. Keys are kept when it is off." },
+      { id: "ai", name: "AI", description: "Everything that uses an AI provider: summarize, rewrite, tags, chat, whiteboards and reading handwriting. Keys are kept when it is off." },
       { id: "chat", name: "AI chat", description: "The chat about notes in the sidebar. Needs AI." },
+      { id: "boardAi", name: "AI on whiteboards", description: "Ask the AI about what is on a whiteboard, with the notes and PDFs its cards lead to: connections, gaps, or a document from it. Needs AI and whiteboards. When off, cards still open their notes." },
       { id: "mcp", name: "Connected AI apps", description: "Claude, Claude Code and other MCP apps can use a vault with a key. Turning it off blocks every key at once; the keys are kept." },
       { id: "voice", name: "Voice notes", description: "Record, and turn speech into text on this server. The speech model is chosen under Voice notes." },
     ],
@@ -46,6 +57,7 @@ export const FEATURE_GROUPS = [
       { id: "live", name: "Live updates between devices", description: "Changes show on other open devices within a second. When off, they show after reloading; notes changed on two devices are still merged." },
       { id: "github", name: "GitHub sync", description: "Link vaults to GitHub repositories. Turning it off stops all syncing; links are kept." },
       { id: "peers", name: "Linked servers", description: "Sync with other Quanta servers. Turning it off stops all syncing; links are kept." },
+      { id: "calendars", name: "Google, Outlook and other calendars", description: "Everyone can add their other calendars by their address, and sees the events in the calendars of Quanta. This server reads them, from the public internet only. Turning it off hides the events; the addresses are kept, encrypted." },
       { id: "sharing", name: "Public sharing", description: "Share notes and folders as web pages. Turning it off stops every public link at once; they work again when it is turned back on." },
       { id: "plugins", name: "Community plugins", description: "Obsidian plugins. When off, none can be installed, and installed ones do not run from the next time the app is opened." },
     ],
@@ -63,7 +75,7 @@ export type FeatureStates = Partial<Record<string, boolean>>;
 
 let states: FeatureStates = {};
 const listeners = new Set<() => void>();
-const subscribe = (fn: () => void) => {
+export const subscribeFeatures = (fn: () => void) => {
   listeners.add(fn);
   return () => void listeners.delete(fn);
 };
@@ -76,12 +88,18 @@ export function setFeatures(next: FeatureStates = {}) {
   for (const fn of listeners) fn();
 }
 
+const NEEDS_AI: FeatureId[] = ["chat", "handwritingSearch", "boardAi"];
+
 /** On unless the server says otherwise. What needs AI is off without it. */
 export const isOn = (id: FeatureId, all: FeatureStates = states) =>
-  all[id] !== false && ((id !== "chat" && id !== "handwritingSearch") || all.ai !== false);
+  all[id] !== false && (!NEEDS_AI.includes(id) || all.ai !== false);
 
-export const useFeature = (id: FeatureId) => useSyncExternalStore(subscribe, () => isOn(id), () => true);
-export const useFeatures = () => useSyncExternalStore(subscribe, () => states, () => states);
+/** Habits are written like tasks, so what both need is there for either. */
+export const hasTasks = (all?: FeatureStates) => isOn("tasks", all) || isOn("habits", all);
+
+export const useFeature = (id: FeatureId) => useSyncExternalStore(subscribeFeatures, () => isOn(id), () => true);
+export const useHasTasks = () => useSyncExternalStore(subscribeFeatures, () => hasTasks(), () => true);
+export const useFeatures = () => useSyncExternalStore(subscribeFeatures, () => states, () => states);
 
 export const refreshFeatures = async () => setFeatures((await api.auth.me()).features);
 

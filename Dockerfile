@@ -12,7 +12,9 @@ COPY backend/ ./
 # Shown in the admin panel; CI passes the date and commit.
 ARG VERSION=dev
 # Only this platform's speech libraries: with those of all platforms the image would be much larger.
-RUN dotnet publish src/NotesVault.Api -c Release -o /out /p:UseAppHost=false \
+# Without VERSION in the environment: .NET would take it for the version of a package, and that must not be a number with a
+# zero in front, as the short name of a commit can be ("0640153").
+RUN env -u VERSION dotnet publish src/NotesVault.Api -c Release -o /out /p:UseAppHost=false \
     --use-current-runtime --self-contained false \
     /p:InformationalVersion=$VERSION /p:IncludeSourceRevisionInInformationalVersion=false
 

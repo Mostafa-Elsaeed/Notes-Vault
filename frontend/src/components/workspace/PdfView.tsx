@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, NotebookPen, PenLine, ZoomIn, ZoomOut } from "lucide-react";
+import { Download, NotebookPen, PenLine, ZoomIn, ZoomOut } from "@/components/ui/appIcons";
 import type { PDFDocumentProxy, RenderTask, TextLayer } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { EntryStat } from "@/lib/api";
@@ -8,16 +8,10 @@ import { useFeature } from "@/lib/features";
 import { mark, reveal } from "@/lib/cite/passages";
 import type { Place } from "@/lib/cite/place";
 import type { InkDocument } from "@/lib/pdf/ink";
+import { loadPdfLibrary, PDF_PARTS } from "@/lib/pdf/library";
 import { InkLayer, type InkSelection, InkToolbar, type InkTool, useInkSurface, usePdfInk } from "./PdfInk";
 import { QuoteBar, useCited, usePassage } from "./Passages";
 import { type Jump, type Leaf, takeJump, useWorkspace, wasTaken } from "./WorkspaceContext";
-
-// The build for older browsers, like the ones of some tablets.
-const loadLibrary = async () => {
-  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
-  return pdfjs;
-};
 
 type Size = { width: number; height: number };
 interface Shown {
@@ -51,14 +45,11 @@ export function PdfView({ leaf, entry, visible }: { leaf: Leaf; entry: EntryStat
     let cancelled = false;
     let destroy = () => {};
     (async () => {
-      const [library, data] = await Promise.all([loadLibrary(), vault.readBytes(path)]);
+      const [library, data] = await Promise.all([loadPdfLibrary(), vault.readBytes(path)]);
       if (cancelled) return;
       const task = library.getDocument({
         data,
-        cMapUrl: "/pdfjs/cmaps/",
-        iccUrl: "/pdfjs/iccs/",
-        standardFontDataUrl: "/pdfjs/standard_fonts/",
-        wasmUrl: "/pdfjs/wasm/",
+        ...PDF_PARTS,
       });
       destroy = () => void task.destroy();
       let asked = false;

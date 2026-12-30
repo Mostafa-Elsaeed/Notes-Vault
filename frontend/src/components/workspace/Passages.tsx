@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Quote } from "lucide-react";
+import { Copy, Quote } from "@/components/ui/appIcons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { describe, mark, reveal } from "@/lib/cite/passages";
 import { type Citation, citations, type Place } from "@/lib/cite/place";

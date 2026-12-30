@@ -249,7 +249,7 @@ public class FingerprintTest {
 
     private void assertTold(String state) {
         String script = shadowOf(app.get().web).getLastEvaluatedJavascript();
-        assertTrue(script, script.contains("{fingerprint:'" + state + "'}"));
+        assertTrue(script, script.contains("{fingerprint:'" + state + "',reminders:'off'}"));
     }
 
     private void signOut() {

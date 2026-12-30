@@ -7,10 +7,10 @@ import type { Place } from "@/lib/cite/place";
 import type { PluginHost } from "@/lib/plugins/PluginHost";
 import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
-import type { Section } from "./SettingsModal";
+import type { Section } from "./settingsSections";
 import type { Desks, Leaf } from "@/lib/tiles";
 import type { BoardFile } from "@/lib/board/file";
-import type { MenuItem } from "./ui";
+import type { MenuItem, NoticeAction } from "./ui";
 
 export type { Leaf };
 export type ViewMode = Leaf["mode"];
@@ -104,9 +104,11 @@ export interface Workspace {
   newFolder: (folder?: string) => Promise<void>;
   renameEntry: (path: string) => Promise<void>;
   renameTo: (path: string, newPath: string) => Promise<boolean>;
-  deleteEntry: (path: string) => Promise<void>;
-  /** Asks for a folder to move an item to. */
-  moveEntry: (path: string) => Promise<void>;
+  /** Asks first, unless the user has said yes already. True when all of them are gone. */
+  deleteEntries: (paths: string[], isSure?: boolean) => Promise<boolean>;
+  /** Asks for a folder to move them to. True when all of them are there. */
+  moveEntries: (paths: string[]) => Promise<boolean>;
+  moveInto: (paths: string[], folder: string) => Promise<boolean>;
   copyEntry: (path: string) => Promise<void>;
   download: (path: string) => Promise<void>;
   setFolderLock: (request: FolderLockRequest) => void;
@@ -120,12 +122,8 @@ export interface Workspace {
   setMode: (id: string, mode: ViewMode) => void;
   navigate: (id: string, delta: -1 | 1) => void;
   showSearch: (query: string) => void;
-  /** Opens the view of all notes with a tag (without "#"). */
-  openTag: (tag: string, options?: { newLeaf?: boolean }) => void;
-  /** Opens the dialog for the fields of a tag; null for a new supertag. */
-  editSupertag: (tag: string | null) => void;
 
-  notice: (message: string) => void;
+  notice: (message: string, action?: NoticeAction) => void;
   /** To save a whiteboard, or a PDF with what is written on it, as a PDF. `getBoard` gives what is on the screen. */
   pdfItems: (path: string, getBoard?: () => BoardFile) => MenuItem[];
   showMenu: (event: { clientX: number; clientY: number }, items: MenuItem[], title?: string) => void;

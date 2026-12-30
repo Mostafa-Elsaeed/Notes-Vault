@@ -3,13 +3,10 @@
 import {
   PanelLeft,
   PanelRight,
-  Plus,
   Terminal,
-  X,
-  Columns2,
   Download,
   FileDown,
-} from "lucide-react";
+} from "@/components/ui/appIcons";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, type EntryStat, type VaultInfo } from "@/lib/api";
 import { codeToText, formatAsCode, runInEditor } from "@/components/editor/codeFormat";
@@ -17,13 +14,13 @@ import { editorViews } from "@/lib/plugins/editors";
 import { PluginHost } from "@/lib/plugins/PluginHost";
 import { getSettings, useSettings } from "@/lib/settings";
 import { applyTheme } from "@/lib/theme";
-import { isMarkdown, isSameOrInside, join, key, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
+import { isMarkdown, join, key, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
 import { parseLinktext } from "@/lib/vault/metadata";
 import { isPdf, isSource, parsePlace } from "@/lib/cite/place";
 import { placeBlock, quoteBlock } from "@/lib/cite/quote";
 import { currentOrder, reveal } from "@/lib/tools";
 import { layoutKey, newLeaf, addTile, allLeaves, closeTab, fromTwoPanes, joinDesks, mapLeaves, others, settle, showBeside, shown, tiled } from "@/lib/tiles";
-import { editNote } from "@/lib/voice/jobs";
+import { editNote } from "@/lib/vault/edit";
 import { BOARD_EXTENSION, isBoard, mergeBoards, parseBoard, writeBoard } from "@/lib/board/file";
 import { followVault, saveNote } from "@/lib/vault/live";
 import { mergeTexts } from "@/lib/merge";
@@ -37,6 +34,7 @@ import { FolderLockDialog, useAutoLock } from "./FolderLock";
 import { useVaultSnapshot } from "./hooks";
 import { NoteView } from "./NoteView";
 import { Panes } from "./Panes";
+import { TabRow } from "./TabRow";
 import { DeskSwitcher, focusOpened, longSide, SplitButton, tilingCommands, TilingHelp } from "./tiling";
 import { Prompt } from "./Prompt";
 import { comboOfPlugin } from "@/lib/shortcuts";
@@ -48,25 +46,33 @@ import { ClipDialog } from "./ClipDialog";
 import { SuggestionsDialog } from "./ConnectedApps";
 import { runGitHubSync } from "./GitHubSettings";
 import { runPeerSync } from "./PeerButton";
-import { SettingsModal, type Section } from "./SettingsModal";
+import { SettingsModal } from "./SettingsModal";
+import type { Section } from "./settingsSections";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { ShareDialog } from "./Sharing";
+import { entryActions } from "./entryActions";
+import { ReminderKeeper } from "./Reminders";
+import { TaskDialogs } from "./TaskDialogs";
+import { TemplateDialogs } from "./TemplateDialogs";
 import { usePullDown } from "./usePullDown";
-import { SupertagDialog } from "./SupertagDialog";
-import { useSupertagLoader, useSupertags } from "@/lib/supertags/store";
-import { tabTag, tagTab } from "@/lib/supertags/tab";
+import { viewTitle } from "@/lib/viewTab";
+import { followRename, foldersInUse } from "@/lib/ownFolders";
+import { usePreferences } from "@/lib/preferences";
+import { usePromptFollow } from "./promptOwn";
+import { listOfNote } from "@/lib/tasks/lists";
+import { renameWithLinks } from "@/lib/vault/followLinks";
 import { getAiStatus, refreshAiStatus } from "@/lib/ai";
 import { followHandwriting } from "@/lib/handwriting/reader";
 import { useSuggestionLoader } from "@/lib/suggestions";
 import { useShareLoader } from "@/lib/shares";
 import { useScreen } from "@/lib/screen";
-import { isOn, useFeatureLoader, useFeatures } from "@/lib/features";
+import { hasTasks, isOn, useFeatureLoader, useFeatures } from "@/lib/features";
 import { PluginStatusBar } from "./plugins";
 import { toggleRecording, VoicePanel } from "./Voice";
 import { refreshVoiceStatus, useVoiceStatus } from "@/lib/voice/jobs";
 import { Sidebar } from "./Sidebars";
 import { Ribbon } from "./tools";
-import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeItem, Notices } from "./ui";
+import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeAction, type NoticeItem, Notices } from "./ui";
 import {
   type Command,
   type FolderLockRequest,
@@ -120,10 +126,12 @@ export function Workspace({
   email: string;
   isAdmin: boolean;
 }) {
-  const vault = useMemo(() => new VaultStore(vaultInfo.id, vaultInfo.name), [vaultInfo.id, vaultInfo.name]);
+  const vault = useMemo(() => new VaultStore(vaultInfo.id, vaultInfo.name, foldersInUse), [vaultInfo.id, vaultInfo.name]);
   useVaultSnapshot(vault);
   useShareLoader(vault);
   useFeatureLoader();
+  usePreferences(email);
+  usePromptFollow(vault, email);
   const features = useFeatures();
   const splitOn = isOn("split", features);
   const tilingOn = isOn("tiling", features);
@@ -158,16 +166,11 @@ export function Workspace({
     localStorage.setItem(layoutKey(vaultInfo.id), JSON.stringify(layout));
   }, [layout, vaultInfo.id]);
 
-  const notice = useCallback((message: string) => {
+  const notice = useCallback((message: string, action?: NoticeAction) => {
     const id = Date.now() + Math.random();
-    setNotices((n) => [...n, { id, message }]);
-    setTimeout(() => setNotices((n) => n.filter((x) => x.id !== id)), 5000);
+    setNotices((n) => [...n, { id, message, action }]);
+    setTimeout(() => setNotices((n) => n.filter((x) => x.id !== id)), action ? 10_000 : 5000);
   }, []);
-
-  useSupertagLoader(vault, notice);
-  const supertags = useSupertags(vault);
-  /** The tag whose fields are being changed; null for a new one, false for none. */
-  const [supertagOpen, setSupertagOpen] = useState<string | null | false>(false);
 
   useSuggestionLoader(
     vault.id,
@@ -223,7 +226,7 @@ export function Workspace({
         if (cancelled) return;
         host = new PluginHost({
           vault,
-          activePath: () => (tabTag(current()?.path) === null ? (current()?.path ?? null) : null),
+          activePath: () => (viewTitle(current()?.path) === null ? (current()?.path ?? null) : null),
           activeLeafId: () => layoutRef.current.activeId,
           activeMode: () => current()?.mode ?? "source",
           activeEditorView: () => (current()?.mode === "source" ? (editorViews.get(layoutRef.current.activeId) ?? null) : null),
@@ -441,6 +444,11 @@ export function Workspace({
         setDialog({ kind: "confirm", title, message, confirmText, danger: true, resolve: (v) => resolve(v === true) }),
       );
 
+    const askChoice = (title: string, value: string, options: { value: string; label: string }[], confirmText: string) =>
+      new Promise<string | null>((resolve) =>
+        setDialog({ kind: "choose", title, value, options, confirmText, resolve: (v) => resolve(typeof v === "string" ? v : null) }),
+      );
+
     const report = (error: unknown) => notice((error as Error).message);
 
     const createNote = async (folder: string, name?: string, open: { newLeaf?: boolean } = {}) => {
@@ -468,12 +476,15 @@ export function Workspace({
       if (from === to) return true;
       try {
         await saves.flush();
-        await vault.rename(from, to);
+        const links = await renameWithLinks(vault, saves, from, to, (path) => listOfNote(vault, path) !== null);
+        await followRename(vault, from, to);
         const remap = (p: string | null) =>
           p && (p.toLowerCase() === from.toLowerCase() || p.toLowerCase().startsWith(from.toLowerCase() + "/"))
             ? to + p.slice(from.length)
             : p;
         setLayout((l) => mapLeaves(l, (leaf) => ({ ...leaf, path: remap(leaf.path), history: leaf.history.map(remap) })));
+        if (links.changed) notice(`Links in ${links.changed} ${links.changed === 1 ? "note" : "notes"} follow the new name.`);
+        if (links.failed.length) notice(`The links in these notes could not be changed: ${links.failed.map(stem).join(", ")}`);
         return true;
       } catch (error) {
         report(error);
@@ -502,19 +513,16 @@ export function Workspace({
       { id: "command-palette:open", name: "Command palette: Open command palette", keys: ["Alt+P"], opensPrompt: true, run: () => setPrompt("commands") },
       { id: "switcher:open", name: "Quick switcher: Open quick switcher", keys: ["Alt+O"], opensPrompt: true, run: () => setPrompt("switcher") },
       { id: "global-search:open", name: "Search: Search in all files", keys: ["Alt+Shift+F"], run: () => api.showSearch("") },
-      { id: "markdown:toggle-preview", name: "Toggle reading view", keys: ["Alt+E"], run: () => toggleMode() },
       { id: "editor:format-code", name: "Code: Format as code", run: () => runInEditor(layoutRef.current.activeId, formatAsCode, notice), available: () => activeLeaf.mode === "source" && hasNote() },
       { id: "editor:unformat-code", name: "Code: Turn a code block into normal text", run: () => runInEditor(layoutRef.current.activeId, codeToText, notice), available: () => activeLeaf.mode === "source" && hasNote() },
       { id: "workspace:close", name: "Close current tab", keys: ["Alt+W"], run: () => api.closeLeaf(layoutRef.current.activeId) },
-      { id: "app:toggle-left-sidebar", name: "Toggle left sidebar", run: () => setLayout((l) => ({ ...l, leftOpen: !l.leftOpen })) },
-      { id: "app:toggle-right-sidebar", name: "Toggle right sidebar", run: () => setLayout((l) => ({ ...l, rightOpen: !l.rightOpen })) },
       { id: "app:open-settings", name: "Open settings", keys: ["Alt+,"], run: () => setSettingsOpen("editor") },
       { id: "app:arrange-tools", name: "Arrange tools and panels", run: () => setSettingsOpen("tools"), available: () => isOn("arrangeTools", features) },
       { id: "github:sync", name: "GitHub: Sync now", run: () => void runGitHubSync(api), available: () => isOn("github", features) },
       { id: "peers:sync", name: "Linked servers: Sync now", run: () => void runPeerSync(api), available: () => isAdmin && isOn("peers", features) },
       { id: "github:settings", name: "GitHub: Open sync settings", run: () => setSettingsOpen("github"), available: () => isOn("github", features) },
       { id: "workspace:edit-file-title", name: "Rename file", keys: ["F2"], run: () => activePath() && void api.renameEntry(activePath()!) },
-      { id: "app:delete-file", name: "Delete current file", run: () => activePath() && void api.deleteEntry(activePath()!) },
+      { id: "app:delete-file", name: "Delete current file", run: () => activePath() && void api.deleteEntries([activePath()!]) },
       { id: "file-recovery:open", name: "Show version history", run: () => openTool("history"), available: () => isOn("history", features) && hasNote() },
       { id: "publish:share", name: "Share current note to web", run: () => openTool("share"), available: () => isOn("sharing", features) && hasNote() && !isPrivate() },
       { id: "ai:open", name: "AI: Summarize, rewrite, action items or tags", run: () => openTool("ai"), available: () => hasNote() && !aiOff() && !isPrivate() },
@@ -533,8 +541,6 @@ export function Workspace({
       { id: "theme:toggle", name: "Toggle light/dark mode", run: () => import("@/lib/settings").then((s) => s.updateSettings({ theme: s.getSettings().theme === "dark" ? "light" : "dark" })) },
       { id: "outline:open", name: "Outline: Show outline", run: () => showPanel("outline") },
       { id: "backlink:open", name: "Backlinks: Show backlinks", run: () => showPanel("backlinks") },
-      { id: "supertag:new", name: "Supertags: New supertag", run: () => setSupertagOpen(null), available: () => isOn("supertags", features) },
-      ...supertags.map((s) => ({ id: `supertag:open:${s.tag}`, name: `Supertags: Open #${s.tag}`, run: () => api.openTag(s.tag) })),
       { id: "tag-pane:open", name: "Tags view: Show tags", run: () => showPanel("tags") },
       { id: "file-explorer:open", name: "Files: Show file explorer", run: () => showPanel("files") },
       ...tilingCommands({ layout: () => layout, setLayout, blank: newLeaf, openSwitcher: () => setPrompt("switcher"), showHelp: () => setTilingHelp(true) }),
@@ -550,11 +556,6 @@ export function Workspace({
     const aiOff = () => getAiStatus()?.mode === "off";
     const openTool = (kind: NoteTool["kind"]) => {
       if (hasNote()) setNoteTool({ kind, path: activePath()! });
-    };
-
-    const toggleMode = () => {
-      const id = layoutRef.current.activeId;
-      updateLeaf(id, (leaf) => ({ ...leaf, mode: leaf.mode === "source" ? "preview" : "source" }));
     };
 
     const pluginCommands: Command[] = (plugins?.commands() ?? []).map((c) => ({
@@ -649,35 +650,7 @@ export function Workspace({
         await renameTo(path, join(parentOf(path), md ? `${name}.${extension(path)}` : name));
       },
       renameTo,
-      deleteEntry: async (path) => {
-        const entry = vault.getEntry(path);
-        if (!entry) return;
-        const what = entry.kind === "folder" ? `the folder "${basename(path)}" and everything in it` : `"${basename(path)}"`;
-        if (!(await askConfirm("Delete file", `Are you sure you want to delete ${what}? This cannot be undone.`))) return;
-        try {
-          await vault.delete(path);
-        } catch (error) {
-          report(error);
-        }
-      },
-      moveEntry: async (path) => {
-        const folders = vault
-          .getVisibleEntries()
-          .filter((e) => e.kind === "folder" && !isSameOrInside(e.path, path) && !vault.isClosed(e.path))
-          .map((e) => e.path)
-          .sort((a, b) => a.localeCompare(b));
-        const folder = await new Promise<string | null>((resolve) =>
-          setDialog({
-            kind: "choose",
-            title: `Move "${basename(path)}" to`,
-            value: parentOf(path),
-            options: [{ value: "", label: "Top of the vault" }, ...folders.map((f) => ({ value: f, label: f }))],
-            confirmText: "Move",
-            resolve: (v) => resolve(typeof v === "string" ? v : null),
-          }),
-        );
-        if (folder !== null && folder.toLowerCase() !== parentOf(path).toLowerCase()) await renameTo(path, join(folder, basename(path)));
-      },
+      ...entryActions({ vault, notice, askConfirm, renameTo, askChoice }),
       copyEntry: async (path) => {
         try {
           await Promise.all([saves.flush(path), saves.flush(inkPath(path))]);
@@ -764,8 +737,6 @@ export function Workspace({
           if (index < 0 || index >= leaf.history.length) return leaf;
           return { ...leaf, index, path: leaf.history[index] };
         }),
-      openTag: (tag, options) => openFile(tagTab(tag), options),
-      editSupertag: setSupertagOpen,
       showSearch: (query) => {
         setSearchQuery(query);
         showPanel("search");
@@ -787,7 +758,7 @@ export function Workspace({
     return api;
     // pluginVersion: plugins added or removed commands.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, jump, settings.tools, settings.chatPlace, voiceOn, supertags, features]);
+  }, [vault, vaults, email, isAdmin, layout, setLayout, activeLeaf, saves, notice, plugins, pluginVersion, noteTool, jump, settings.tools, settings.chatPlace, voiceOn, features]);
 
   const ws = useMoreCommands(base, withPanel);
   useEffect(() => {
@@ -888,44 +859,7 @@ export function Workspace({
                       <PanelLeft size={18} />
                     </button>
                   )}
-                  <div className="workspace-tab-header-container-inner">
-                    {layout.leaves.map((leaf) => (
-                      <div
-                        key={leaf.id}
-                        className={`workspace-tab-header tappable${leaf.id === activeLeaf.id ? " is-active mod-active" : ws.panes.includes(leaf.id) ? " is-beside" : ""}`}
-                        onContextMenu={(e) => {
-                          e.preventDefault();
-                          ws.showMenu(e, [
-                            ...(splitOn || tilingOn ? [{ title: "Show beside", icon: <Columns2 size={16} />, onClick: () => ws.showBeside(leaf.id) }] : []),
-                            { title: "Close", icon: <X size={16} />, onClick: () => ws.closeLeaf(leaf.id) },
-                          ]);
-                        }}
-                        onClick={() => ws.setActiveLeaf(leaf.id)}
-                        onAuxClick={(e) => e.button === 1 && ws.closeLeaf(leaf.id)}
-                        title={tabTag(leaf.path) !== null ? `#${tabTag(leaf.path)}` : (leaf.path ?? "New tab")}
-                      >
-                        <div className="workspace-tab-header-inner">
-                          <div className="workspace-tab-header-inner-title">
-                            {tabTag(leaf.path) !== null ? `#${tabTag(leaf.path)}` : leaf.path ? (isMarkdown(leaf.path) || isBoard(leaf.path) ? stem(leaf.path) : basename(leaf.path)) : "New tab"}
-                          </div>
-                          <div
-                            className="workspace-tab-header-inner-close-button"
-                            aria-label="Close"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              ws.closeLeaf(leaf.id);
-                            }}
-                          >
-                            <X size={14} />
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                    <button className="clickable-icon workspace-tab-header-new-tab" aria-label="New tab" onClick={() => ws.newTab()}>
-                      <Plus size={16} />
-                    </button>
-                  </div>
-                  <div className="workspace-tab-header-spacer" />
+                  <TabRow />
                   <DeskSwitcher />
                   <SplitButton />
                   {(!rightBar || rightDrawer) && (
@@ -960,6 +894,9 @@ export function Workspace({
 
       <VoicePanel />
       <CalendarPanel />
+      <TaskDialogs />
+      {isOn("reminders", features) && hasTasks(features) && <ReminderKeeper />}
+      <TemplateDialogs />
       <div className="pull-hint" ref={pullHint} aria-hidden="true">
         <Terminal size={16} /> Commands
       </div>
@@ -987,7 +924,6 @@ export function Workspace({
       {clipping && <ClipDialog onClose={() => setClipping(false)} />}
       {reviewing && <SuggestionsDialog onClose={() => setReviewing(false)} />}
       {noteTool?.kind === "share" && <ShareDialog key={noteTool.path} path={noteTool.path} onClose={() => setNoteTool(null)} />}
-      {supertagOpen !== false && <SupertagDialog key={supertagOpen} tag={supertagOpen} onClose={() => setSupertagOpen(false)} />}
       {folderLock && <FolderLockDialog key={`${folderLock.kind} ${folderLock.folder}`} request={folderLock} onClose={() => setFolderLock(null)} />}
       {dialog && <Dialog request={dialog} onDone={() => setDialog(null)} />}
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}

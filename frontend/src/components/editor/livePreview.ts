@@ -3,6 +3,9 @@ import type { Range } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import type { SyntaxNodeRef } from "@lezer/common";
 import { FRONTMATTER } from "@/lib/ai";
+import { endWithComma, fieldsIn } from "@/lib/tasks/fields";
+import { FieldWidget } from "./taskFields";
+import { tickRepeating } from "./tick";
 
 /**
  * "Live preview": markdown syntax is hidden and rendered in place, except around the cursor,
@@ -29,25 +32,41 @@ class CheckboxWidget extends WidgetType {
   constructor(
     readonly checked: boolean,
     readonly pos: number,
+    readonly begun = false,
   ) {
     super();
   }
   eq(other: CheckboxWidget) {
-    return other.checked === this.checked && other.pos === this.pos;
+    return other.checked === this.checked && other.pos === this.pos && other.begun === this.begun;
   }
   toDOM(view: EditorView) {
     const box = document.createElement("input");
     box.type = "checkbox";
-    box.className = "task-list-item-checkbox";
+    box.className = `task-list-item-checkbox${this.begun ? " is-doing" : ""}`;
     box.checked = this.checked;
     box.addEventListener("mousedown", (e) => {
       e.preventDefault();
+      if (!this.checked && tickRepeating(view, this.pos)) return;
       view.dispatch({ changes: { from: this.pos + 1, to: this.pos + 2, insert: this.checked ? " " : "x" } });
     });
     return box;
   }
   ignoreEvent() {
     return false;
+  }
+}
+
+class TextWidget extends WidgetType {
+  constructor(readonly text: string) {
+    super();
+  }
+  eq(other: TextWidget) {
+    return other.text === this.text;
+  }
+  toDOM() {
+    const span = document.createElement("span");
+    span.textContent = this.text;
+    return span;
   }
 }
 
@@ -146,9 +165,14 @@ function build(view: EditorView, options: LivePreviewOptions): DecorationSet {
           }
 
           case "ListMark": {
+            // A task that was begun, "- [/] text", is a part of Quanta and not of Markdown.
+            const box = node.to + 1;
+            if (/^ \[\/\](?:\s|$)/.test(state.sliceDoc(node.to, node.to + 5)) && !touches(box, box + 3)) {
+              add(box, box + 3, Decoration.replace({ widget: new CheckboxWidget(false, box, true) }));
+            }
             const parent = node.node.parent?.parent;
             if (parent?.name === "BulletList" && !touchesLine(node.from)) {
-              const isTask = state.sliceDoc(node.to, node.to + 4).match(/^ \[[ xX]\]/);
+              const isTask = state.sliceDoc(node.to, node.to + 4).match(/^ \[[ xX/]\]/);
               add(node.from, node.to, isTask ? hidden : Decoration.replace({ widget: new BulletWidget() }));
             }
             break;
@@ -171,10 +195,20 @@ function build(view: EditorView, options: LivePreviewOptions): DecorationSet {
             break;
 
           case "Blockquote": {
+            const head = state.doc.lineAt(node.from);
+            const callout = /^(>\s*)(\[!([\w-]+)\][+-]?[ \t]*)(.*)$/.exec(state.sliceDoc(node.from, head.to));
+            const attributes = callout ? { "data-callout": callout[3].toLowerCase() } : undefined;
             for (let pos = node.from; pos <= node.to; ) {
               const line = state.doc.lineAt(pos);
-              decorations.push(Decoration.line({ class: "cm-blockquote-line" }).range(line.from));
+              const edges = callout ? ` cm-callout${line.from === head.from ? " cm-callout-title" : ""}${line.to >= node.to ? " cm-callout-end" : ""}` : "";
+              decorations.push(Decoration.line({ class: `cm-blockquote-line${edges}`, attributes }).range(line.from));
               pos = line.to + 1;
+            }
+            // The kind is only words when there is no title.
+            if (callout && !touchesLine(node.from)) {
+              const at = node.from + callout[1].length;
+              const name = callout[3][0].toUpperCase() + callout[3].slice(1).toLowerCase();
+              add(at, at + callout[2].length, callout[4].trim() ? hidden : Decoration.replace({ widget: new TextWidget(name) }));
             }
             break;
           }
@@ -228,6 +262,19 @@ function build(view: EditorView, options: LivePreviewOptions): DecorationSet {
         Decoration.mark({ class: cls, attributes: { "data-href": linktext } }).range(visibleFrom, end - 2),
       );
       add(end - 2, end, hidden);
+    }
+
+    for (let pos = from; pos <= to; ) {
+      const line = state.doc.lineAt(pos);
+      for (const field of fieldsIn(line.text)) {
+        const start = line.from + field.from;
+        if (start < properties || inCode(start) || touches(start, line.from + field.to)) continue;
+        add(start, line.from + field.to, Decoration.replace({ widget: new FieldWidget(field) }));
+        // The labels are apart from each other without it.
+        const end = line.from + endWithComma(line.text, field);
+        if (!touchesLine(start)) add(line.from + field.to, end, hidden);
+      }
+      pos = line.to + 1;
     }
 
     for (const m of text.matchAll(TAG)) {

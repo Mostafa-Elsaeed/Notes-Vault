@@ -14,6 +14,12 @@ import { editorViews, type ExtensionSource } from "@/lib/plugins/editors";
 import { codeFence } from "./codeFence";
 import { codeDetection } from "./codeFormat";
 import { livePreview } from "./livePreview";
+import { placeholders } from "./placeholders";
+import { othersChanged, type TableOptions, tableEditing } from "./tables";
+import { symbolCompletion, type TaskSymbols, taskSymbols } from "./taskSymbols";
+import { startIn, taskHead, taskHeadLook, type TaskNote } from "./taskHead";
+import { templateCompletion } from "./templateCompletion";
+import type { Template } from "@/lib/templates";
 
 export interface EditorHandle {
   view: EditorView | null;
@@ -28,6 +34,19 @@ interface Props {
   openLink: (linktext: string, newLeaf: boolean) => void;
   isResolved: (linktext: string) => boolean;
   linkSuggestions: () => { label: string; detail?: string }[];
+  /** Goes to the title above the text; false when there is none. */
+  toTitle?: () => boolean;
+  /** Those that can be inserted with "#", and the text of one, filled in. */
+  templates: Template[];
+  readTemplate: (path: string) => Promise<string>;
+  /** The symbols of tasks, in the lines with a box. */
+  symbols?: TaskSymbols;
+  /** The note is in the folder with tasks, and can be one. */
+  task?: () => TaskNote;
+  /** Shows tables as tables; without it they are text. */
+  tables?: Omit<TableOptions, "openLink">;
+  /** Is another one after each change in the vault. */
+  vaultVersion?: unknown;
   uploadFiles: (files: File[]) => Promise<string[]>;
   /** Recognise pasted code and the language of code blocks. */
   detectCode?: boolean;
@@ -53,6 +72,8 @@ function pluginExtensionsSafe(source: ExtensionSource): Extension[] {
 
 export function MarkdownEditor(props: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const hasTables = !!props.tables;
+  const canBeTask = !!props.task;
   const view = useRef<EditorView | null>(null);
   const latest = useRef(props);
   const previewMode = useRef(new Compartment());
@@ -85,8 +106,12 @@ export function MarkdownEditor(props: Props) {
   useEffect(() => {
     const editor = view.current;
     if (!editor) return;
-    editor.setState(createState(latest.current.initialContent));
-    editor.scrollDOM.scrollTop = 0;
+    const { doc, selection } = editor.state;
+    const next = createState(latest.current.initialContent);
+    // Another name for the same note: whoever went on writing after changing the title stays where they are.
+    const sameText = next.doc.eq(doc);
+    editor.setState(sameText ? next.update({ selection }).state : next);
+    if (!sameText) editor.scrollDOM.scrollTop = 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.path]);
 
@@ -117,13 +142,16 @@ export function MarkdownEditor(props: Props) {
     view.current?.dispatch({
       effects: previewMode.current.reconfigure(props.livePreview ? livePreviewExtension() : []),
     });
-  }, [props.livePreview]);
+  }, [props.livePreview, hasTables, canBeTask]);
+
+  useEffect(() => view.current?.dispatch({ effects: othersChanged.of(null) }), [props.vaultVersion]);
 
   function livePreviewExtension() {
-    return livePreview({
-      openLink: (l, n) => latest.current.openLink(l, n),
-      isResolved: (l) => latest.current.isResolved(l),
-    });
+    const openLink = (l: string, n: boolean) => latest.current.openLink(l, n);
+    const preview = livePreview({ openLink, isResolved: (l) => latest.current.isResolved(l) });
+    const head = latest.current.task ? taskHeadLook : [];
+    if (!latest.current.tables) return [preview, head];
+    return [preview, head, tableEditing({ openLink, render: (text) => latest.current.tables?.render(text) ?? "", around: () => latest.current.tables?.around?.() ?? {}, showMenu: (...menu) => latest.current.tables?.showMenu(...menu), notice: (message) => latest.current.notice?.(message) })];
   }
 
   function wikilinkCompletion(context: CompletionContext) {
@@ -136,15 +164,34 @@ export function MarkdownEditor(props: Props) {
         label: s.label,
         detail: s.detail,
         type: "text",
-        apply: closed ? s.label : `${s.label}]]`,
+        // What is typed next belongs after the link, also when its end was there already.
+        apply: (view: EditorView, _: unknown, from: number, to: number) => {
+          const insert = `${s.label}]]`;
+          view.dispatch({ changes: { from, to: closed ? to + 2 : to, insert }, selection: { anchor: from + insert.length }, userEvent: "input.complete" });
+        },
       })),
       validFor: /^[^\]\n|#]*$/,
     };
   }
 
+  const templateSource = templateCompletion({
+    templates: () => latest.current.templates,
+    read: (path) => latest.current.readTemplate(path),
+    notice: (message) => latest.current.notice?.(message),
+  });
+
+  /** Only when there is no indent that Shift+Tab could take back. */
+  function leaveToTitle({ state }: EditorView) {
+    const { from, to, empty } = state.selection.main;
+    const indented = /^[ \t]/.test(state.doc.lineAt(from).text);
+    if (!empty && state.doc.lineAt(from).number !== state.doc.lineAt(to).number) return false;
+    return !indented && (latest.current.toTitle?.() ?? false);
+  }
+
   function createState(doc: string) {
     return EditorState.create({
       doc,
+      selection: { anchor: latest.current.task ? startIn(doc) : 0 },
       extensions: [
         history(),
         drawSelection(),
@@ -155,11 +202,14 @@ export function MarkdownEditor(props: Props) {
         EditorState.allowMultipleSelections.of(true),
         markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: true }),
         syntaxHighlighting(highlightStyle),
-        autocompletion({ override: [wikilinkCompletion], icons: false }),
+        autocompletion({ override: [wikilinkCompletion, symbolCompletion(() => latest.current.symbols, () => !!latest.current.task), templateSource], icons: false }),
         codeDetection({ on: () => latest.current.detectCode ?? false, notice: (text) => latest.current.notice?.(text) }),
         codeFence,
-        keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
+        taskSymbols(() => latest.current.symbols, () => !!latest.current.task),
+        taskHead(() => latest.current.task?.()),
+        keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, { key: "Shift-Tab", run: leaveToTitle }, indentWithTab]),
         placeholder("Start writing…"),
+        placeholders,
         previewMode.current.of(latest.current.livePreview ? livePreviewExtension() : []),
         pluginMode.current.of(latest.current.pluginExtensions ? pluginExtensionsSafe(latest.current.pluginExtensions) : []),
         EditorView.updateListener.of((update) => {

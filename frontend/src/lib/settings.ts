@@ -3,6 +3,8 @@
 import { useSyncExternalStore } from "react";
 import type { Paper } from "@/lib/board/file";
 import type { FingerMode } from "@/lib/board/fingers";
+import type { OwnIcons } from "@/lib/ownIcons";
+import type { PromptOwn } from "@/lib/promptOwn";
 import type { Shortcuts } from "@/lib/shortcuts";
 import type { Theme } from "@/lib/theme";
 import type { ToolOrder } from "@/lib/tools";
@@ -41,6 +43,8 @@ export interface AppSettings {
   readableLineLength: boolean;
   fontSize: number;
   showInlineTitle: boolean;
+  /** Folders with a dot in front of their name, in the list of files. */
+  showHidden: boolean;
   accentColor: string;
   chatPlace: ChatPlace;
   /** Commands with other keys than at first. */
@@ -49,6 +53,10 @@ export interface AppSettings {
   cheatSheet: boolean;
   /** Once the user has moved or hidden a tool. */
   tools?: ToolOrder;
+  /** Icons that the user has changed. */
+  ownIcons?: OwnIcons;
+  /** Favourites and short names in the command prompt. */
+  prompt?: PromptOwn;
   /** Where clipped web pages go. */
   clipFolder: string;
   clipImages: boolean;
@@ -59,12 +67,13 @@ export interface AppSettings {
   lockAfter: number;
 }
 
-const DEFAULTS: AppSettings = {
+export const DEFAULTS: AppSettings = {
   theme: "dark",
   livePreview: true,
   readableLineLength: true,
   fontSize: 16,
   showInlineTitle: true,
+  showHidden: false,
   accentColor: "#8a5cf5",
   chatPlace: "right",
   cheatSheet: true,
@@ -102,13 +111,8 @@ export function updateSettings(patch: Partial<AppSettings>) {
   for (const fn of listeners) fn();
 }
 
-export function useSettings() {
-  return useSyncExternalStore(
-    (fn) => {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
-    getSettings,
-    () => DEFAULTS,
-  );
-}
+export const subscribeSettings = (fn: () => void) => {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+};
+export const useSettings = () => useSyncExternalStore(subscribeSettings, getSettings, () => DEFAULTS);

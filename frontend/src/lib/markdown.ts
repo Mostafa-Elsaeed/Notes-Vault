@@ -1,6 +1,11 @@
 import DOMPurify from "dompurify";
-import { Marked, type Tokens } from "marked";
+import { Marked, type Token, type Tokens } from "marked";
 import { api } from "@/lib/api";
+import { isOn } from "@/lib/features";
+import { calculateAll, type Result } from "@/lib/formulas";
+import { notesOf } from "@/lib/otherNotes";
+import { type Around, readTableName } from "@/lib/tableNames";
+import { type Field, fieldClass, fieldsIn, shownValue } from "@/lib/tasks/fields";
 import { parseLinktext, slugifyHeading } from "@/lib/vault/metadata";
 import { isImage, isMarkdown, isSound, stem } from "@/lib/vault/paths";
 
@@ -9,6 +14,8 @@ export interface RenderVault {
   id?: string;
   getFirstLinkpathDest(linkpath: string, sourcePath: string): { path: string } | undefined;
   cachedRead(path: string): string | undefined;
+  /** The locked folder that a file is in. */
+  lockOf?(path: string): string | null;
   /** Where to load an image from. */
   fileUrl?(path: string): string;
   /** Where a link to a file leads on a page that is not the app. */
@@ -30,6 +37,26 @@ interface WikiToken extends Tokens.Generic {
   target: string;
 }
 
+/** The cells of tables with a formula show their result. */
+function showResults(tokens: Token[], around: Around) {
+  // Tables in quotes and lists are not counted: see findTables.
+  const found = tokens.flatMap((token, i) => (token.type === "table" ? [{ table: token as Tokens.Table, above: tokens[i - 1]?.type === "html" ? tokens[i - 1].raw : "" }] : []));
+  const cells = found.map(({ table }) => [table.header, ...table.rows]);
+  const results = calculateAll(found.map(({ table, above }, i) => ({ align: table.align, rows: cells[i].map((r) => r.map((cell) => cell.text)), name: readTableName(above.trimEnd().split("\n").at(-1)!) })), around);
+  results.forEach((ofTable, i) => {
+    for (const [at, result] of ofTable) {
+      const [row, column] = at.split(",").map(Number);
+      const cell = cells[i][row][column];
+      cell.tokens = [{ type: "result", raw: cell.text, result }];
+    }
+  });
+}
+
+/** No field is longer, and a long text is not looked through again for each. */
+const LONGEST_FIELD = 200;
+
+const OWN_TASK = /^\s*(?:[-*+]|\d+[.)])[ \t]+\[(?:([ xX])\][ \t]*(?:\n|$)|(\/)\](?=\s|$))/;
+
 /**
  * Renders a note for reading view, with Obsidian's markdown flavour:
  * [[wikilinks]], ![[embeds]], #tags, ==highlights== and > [!callouts].
@@ -39,7 +66,20 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
   const marked = new Marked({ gfm: true, breaks: false });
 
   marked.use({
+    hooks: {
+      processAllTokens(tokens) {
+        if (isOn("formulas")) showResults(tokens, { path: sourcePath, notes: notesOf(vault) });
+        return tokens;
+      },
+    },
     extensions: [
+      {
+        name: "result",
+        renderer(token) {
+          const { text, isError } = token.result as Result;
+          return `<span class="${isError ? "cell-mistake" : "cell-result"}" title="${escape(token.raw)}">${escape(text)}</span>`;
+        },
+      },
       {
         name: "wikilink",
         level: "inline",
@@ -85,6 +125,22 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
           vault.readOnly
             ? `<span class="tag">#${escape(token.text)}</span>`
             : `<a class="tag" data-tag="#${escape(token.text)}" href="#">#${escape(token.text)}</a>`,
+      },
+      {
+        name: "field",
+        level: "inline",
+        start: (src: string) => src.match(/(?<![^\s,(])[!%@^~]\p{L}+:/u)?.index,
+        tokenizer(src: string) {
+          const field = fieldsIn(src.slice(0, LONGEST_FIELD)).find((f) => f.from === 0);
+          if (!field) return undefined;
+          // The labels are apart from each other without a comma.
+          const comma = /^\s*,(?=\s*[!%@^~]\p{L}+:)/u.exec(src.slice(field.to))?.[0] ?? "";
+          return { type: "field", raw: src.slice(0, field.to) + comma, field };
+        },
+        renderer(token) {
+          const field = token.field as Field;
+          return `<span class="${fieldClass(field)}"><span class="task-field-name">${escape(field.name)}</span>${escape(shownValue(field))}</span>`;
+        },
       },
       {
         name: "highlight",
@@ -137,6 +193,16 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
         return dest ? `<img src="${escape(fileUrl(vault, dest.path))}" alt="${escape(text)}">` : "";
       },
       listitem(item) {
+        // A box without a text, and one that was begun, are tasks here and in the editor. Marked leaves them as text, and then the wrong box would be ticked.
+        const own = item.task ? null : OWN_TASK.exec(item.raw);
+        const [first, ...others] = item.tokens;
+        if (own && (first?.type === "text" || first?.type === "paragraph")) {
+          const sign = own[2] ?? (own[1] === " " ? " " : "x");
+          const checked = sign === "x";
+          const text = (first as Tokens.Text).text.replace(/^\[[ xX/]\]\s*/, "");
+          const rest = [{ ...first, text, raw: text, tokens: marked.Lexer.lexInline(text) }, ...others];
+          return `<li class="task-list-item${checked ? " is-checked" : ""}" data-task="${sign}">${this.parser.renderer.checkbox({ type: "checkbox", raw: "", checked })}${this.parser.parse(rest as Tokens.Generic[])}</li>\n`;
+        }
         const body = this.parser.parse(item.tokens);
         if (!item.task) return `<li>${body}</li>\n`;
         return `<li class="task-list-item${item.checked ? " is-checked" : ""}" data-task="${item.checked ? "x" : " "}">${body}</li>\n`;
@@ -153,6 +219,13 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
     ADD_ATTR: ["target", "data-href", "data-tag", "data-heading", "data-callout", "data-task"],
     ALLOWED_URI_REGEXP: ALLOWED_ADDRESSES,
   });
+}
+
+/** One line of a note, or some, without a paragraph around it: a cell of a table. */
+export function renderInline(source: string, sourcePath: string, vault: RenderVault): string {
+  // Only what is in a line: a cell that begins with "#" or "-" is not a heading or a list.
+  const text = source.split("\n").map((line) => line.replace(/^(\s*)([#>+-]|\d+(?=[.)]))/, (_, space: string, sign: string) => `${space}${/\d/.test(sign) ? `${sign}\\` : `\\${sign}`}`));
+  return renderMarkdown(text.join("<br>"), sourcePath, vault).trim().replace(/^<p>([\s\S]*)<\/p>$/, "$1");
 }
 
 /**

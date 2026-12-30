@@ -438,3 +438,67 @@ public class PeerUserAlias
 	public Guid AliasId { get; set; }
 	public Guid UserId { get; set; }
 }
+
+/// <summary>A setting that a user has on all devices, such as the shortcuts. Only the app knows what is in it.</summary>
+public class UserPreference
+{
+	public Guid UserId { get; set; }
+	public required string Name { get; set; }
+
+	/// <summary>JSON. "null" when the user has gone back to the usual one.</summary>
+	public required string Value { get; set; }
+}
+
+/// <summary>A browser that gets reminders, at the address that its maker gave it.</summary>
+public class PushDevice
+{
+	public Guid Id { get; set; }
+	public Guid UserId { get; set; }
+	public required string Endpoint { get; set; }
+
+	/// <summary>SHA-256 of the address: a browser has one user at a time, and addresses are too long for an index.</summary>
+	public required string EndpointHash { get; set; }
+
+	/// <summary>The keys of the browser, encrypted with the server's data-protection keys.</summary>
+	public required string EncryptedKeys { get; set; }
+
+	public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>A calendar that a user has elsewhere, such as at Google. Only its address is kept, not the events.</summary>
+public class CalendarFeed
+{
+	public Guid Id { get; set; }
+	public Guid UserId { get; set; }
+	public required string Name { get; set; }
+
+	/// <summary>One of the colours of the app.</summary>
+	public required string Color { get; set; }
+
+	/// <summary>Whoever has the address can read the calendar.</summary>
+	public required string EncryptedUrl { get; set; }
+
+	/// <summary>For people, to tell calendars apart: "calendar.google.com".</summary>
+	public required string Host { get; set; }
+
+	/// <summary>Whether its events are shown.</summary>
+	public bool IsOn { get; set; } = true;
+
+	public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>When to remind of a task. The app works it out from the notes, and sends the list again when they change.</summary>
+public class Reminder
+{
+	public Guid Id { get; set; }
+	public Guid VaultId { get; set; }
+	public Vault? Vault { get; set; }
+	public DateTime At { get; set; }
+	public required string Title { get; set; }
+
+	/// <summary>The note that the task is in.</summary>
+	public required string Path { get; set; }
+
+	/// <summary>Kept for a while, so that a device whose clock is behind does not bring it back.</summary>
+	public DateTime? SentAt { get; set; }
+}

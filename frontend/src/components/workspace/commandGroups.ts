@@ -3,9 +3,9 @@ import type { Command } from "./WorkspaceContext";
 const GROUPS: [string, (c: Command) => boolean][] = [
   ["Plugins", (c) => !!c.fromPlugin],
   ["Writing", (c) => c.id.startsWith("editor:")],
-  ["Tiles", (c) => /^tiles:(?!desk-|send-)/.test(c.id)],
-  ["Workspaces", (c) => c.id.startsWith("tiles:")],
-  ["Notes and files", (c) => /^(?:file|file-explorer|board|pdf|publish|file-recovery|folder|clipper|voice|workspace:edit)/.test(c.id)],
+  ["Tiles", (c) => /^tiles:(?!desk-|send-|bars)/.test(c.id)],
+  ["Workspaces", (c) => /^tiles:(?!bars)/.test(c.id)],
+  ["Notes and files", (c) => /^(?:file|file-explorer|board|pdf|publish|file-recovery|folder|clipper|voice|templates|workspace:edit)/.test(c.id)],
   ["App", () => true],
 ];
 const ORDER = ["App", "Notes and files", "Writing", "Tiles", "Workspaces", "Plugins"];

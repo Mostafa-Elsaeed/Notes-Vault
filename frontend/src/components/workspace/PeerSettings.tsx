@@ -2,7 +2,7 @@
 
 // Admin → "Linked servers": sync of all accounts, vaults and notes, both ways or one way, with other Quanta servers.
 
-import { ArrowDownLeft, ArrowUpRight, KeyRound, TriangleAlert, Undo2, Link2, MoreVertical, RefreshCw, Server, Unlink } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, KeyRound, TriangleAlert, Undo2, Link2, MoreVertical, RefreshCw, Server, Unlink } from "@/components/ui/appIcons";
 import { Fragment, useState } from "react";
 import { Select } from "@/components/ui/Select";
 import { api, type PeerFlow, type PeerLink } from "@/lib/api";

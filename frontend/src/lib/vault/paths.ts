@@ -30,6 +30,9 @@ export const join = (folder: string, name: string) => (folder ? `${folder}/${nam
 /** Hidden like in Obsidian: anything inside a folder (or named) starting with a dot. */
 export const isHidden = (path: string) => path.split("/").some((s) => s.startsWith("."));
 
+/** Never shown, not even with the hidden folders: settings, and what a locked folder needs. Taking one away would break something. */
+export const isInternal = (path: string) => isSameOrInside(path, CONFIG_DIR) || basename(path) === ".locked.json";
+
 export const isMarkdown = (path: string) => extension(path) === "md";
 
 const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "bmp", "svg", "webp", "avif"]);

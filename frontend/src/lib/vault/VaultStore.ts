@@ -15,8 +15,9 @@ import {
 import { Events } from "./events";
 import { parseLinktext, parseMetadata, type CachedMetadata } from "./metadata";
 import type { SaveQueue } from "./SaveQueue";
+import { moveIcons } from "@/lib/folderIcons";
 import { inkedPdf, inkPath, isInk } from "@/lib/pdf/files";
-import { basename, extension, isHidden, isMarkdown, isSameOrInside, join, key, parentOf, stem } from "./paths";
+import { basename, extension, isHidden, isInternal, isMarkdown, isSameOrInside, join, key, parentOf, stem } from "./paths";
 
 export type { EntryStat };
 
@@ -26,6 +27,13 @@ export class FolderLocked extends Error {
     super(`"${basename(folder)}" is locked. Unlock it first.`);
   }
 }
+
+/** Hidden folders that are still in use, as the files with settings say. */
+export interface FoldersInUse {
+  files: string[];
+  read: (textOf: (file: string) => string) => string[];
+}
+const NONE: FoldersInUse = { files: [], read: () => [] };
 
 type Progress = (done: number, total: number) => void;
 
@@ -46,6 +54,7 @@ export class VaultStore extends Events {
   resolvedLinks: Record<string, Record<string, number>> = {};
   unresolvedLinks: Record<string, Record<string, number>> = {};
   loaded = false;
+  private usedFolders: string[] = [];
   /** Keys of the locked folders that are open now, by folder. Only ever in memory: closing or reloading the page locks them. */
   private keys = new Map<string, Uint8Array>();
   /** Folders about to be locked: closed on screen, while the last changes are still being saved. */
@@ -68,6 +77,7 @@ export class VaultStore extends Events {
   constructor(
     public readonly id: string,
     public name: string,
+    private readonly inUse = NONE,
   ) {
     super();
   }
@@ -104,6 +114,7 @@ export class VaultStore extends Events {
     const entries = await api.files.list(this.id);
     this.stats = new Map(entries.map((e) => [key(e.path), e]));
 
+    await this.readFoldersInUse();
     await this.loadNotes(entries.filter((e) => !this.lockOf(e.path)));
 
     this.rebuildLinks();
@@ -113,7 +124,7 @@ export class VaultStore extends Events {
   }
 
   private async loadNotes(entries: EntryStat[]) {
-    const notes = entries.filter((e) => e.kind === "file" && isMarkdown(e.path) && !isHidden(e.path));
+    const notes = entries.filter((e) => e.kind === "file" && isMarkdown(e.path) && !this.isUnused(e.path));
     await runLimited(notes, 6, async (e) => {
       const { content } = await this.fetchText(e.path);
       // Saved, renamed or deleted here while it was loading: this text is old already.
@@ -121,6 +132,30 @@ export class VaultStore extends Events {
       this.contents.set(key(e.path), content);
       this.metadata.set(key(e.path), parseMetadata(content));
     });
+  }
+
+  // ---------- hidden folders ----------
+
+  /** Hidden, and not one of the folders that are in use all the same. Its notes are not read. */
+  private isUnused(path: string) {
+    return isHidden(path) && !this.usedFolders.some((folder) => isSameOrInside(path, folder) && !isHidden(path.slice(folder.length + 1)));
+  }
+
+  private async readFoldersInUse() {
+    const { files, read } = this.inUse;
+    await Promise.all(files.filter((f) => this.exists(f)).map(async (f) => void this.contents.set(key(f), (await this.fetchText(f)).content)));
+    this.usedFolders = read((f) => (this.exists(f) && this.contents.get(key(f))) || "{}");
+  }
+
+  private hasFoldersInUse(path: string) {
+    return this.inUse.files.some((f) => key(f) === key(path));
+  }
+
+  /** After one of the files was written here. Notes in a folder that is in use from now on are read. */
+  private async followFoldersInUse(path: string) {
+    if (!this.hasFoldersInUse(path)) return;
+    await this.readFoldersInUse();
+    await this.loadNotes(this.getMarkdownFiles().filter((e) => !this.contents.has(key(e.path)) && !this.isClosed(e.path)));
   }
 
   // ---------- locked folders ----------
@@ -420,20 +455,25 @@ export class VaultStore extends Events {
   }
 
   /** Visible files and folders (what the file explorer shows). Of a locked folder that is not open, only the folder. */
-  getVisibleEntries() {
+  getVisibleEntries(withHidden = false) {
+    return this.entriesBut(withHidden ? isInternal : isHidden);
+  }
+
+  private entriesBut(isLeftOut: (path: string) => boolean) {
     const all = this.getAllEntries();
     const closed = all.filter((e) => basename(e.path) === LOCK_FILE && this.isClosed(e.path)).map((e) => key(parentOf(e.path)) + "/");
     // The handwriting on a PDF belongs to it, and is not a file of its own for the user.
     const partOfPdf = (path: string) => isInk(path) && this.exists(inkedPdf(path) ?? "");
-    return all.filter((e) => !isHidden(e.path) && !partOfPdf(e.path) && !closed.some((c) => key(e.path).startsWith(c)));
+    return all.filter((e) => !isLeftOut(e.path) && !partOfPdf(e.path) && !closed.some((c) => key(e.path).startsWith(c)));
   }
 
-  getFiles() {
-    return this.getVisibleEntries().filter((e) => e.kind === "file");
+  getFiles(withHidden = false) {
+    return this.getVisibleEntries(withHidden).filter((e) => e.kind === "file");
   }
 
+  /** All notes that are in use, also those in the hidden folders for tasks, habits and templates. */
   getMarkdownFiles() {
-    return this.getFiles().filter((e) => isMarkdown(e.path));
+    return this.entriesBut((path) => this.isUnused(path)).filter((e) => e.kind === "file" && isMarkdown(e.path));
   }
 
   cachedRead(path: string) {
@@ -471,7 +511,7 @@ export class VaultStore extends Events {
     if (!target) return this.getEntry(sourcePath);
 
     // With locked folders that are not open: a link to a note in one must not look like a link to a new note.
-    const files = () => this.getAllEntries().filter((e) => e.kind === "file" && !isHidden(e.path));
+    const files = () => this.getAllEntries().filter((e) => e.kind === "file" && !this.isUnused(e.path));
     const withMd = extension(target) ? target : `${target}.md`;
     const candidates = [withMd, target];
     const relativeBase = parentOf(sourcePath);
@@ -543,6 +583,7 @@ export class VaultStore extends Events {
     const stat: EntryStat = { ...file, kind: "file", binary: false };
     this.stats.set(key(file.path), stat);
     this.indexContent(file.path, content);
+    await this.followFoldersInUse(file.path);
     this.trigger("create", stat);
     this.afterChange();
     return stat;
@@ -558,6 +599,7 @@ export class VaultStore extends Events {
     const updated: EntryStat = { ...file, kind: "file", binary: false };
     this.stats.set(key(file.path), updated);
     this.indexContent(file.path, content);
+    await this.followFoldersInUse(file.path);
     this.trigger("modify", updated);
     this.afterChange();
     return updated;
@@ -616,7 +658,9 @@ export class VaultStore extends Events {
     const follows = ink !== null && inkedPdf(target) !== null && !this.exists(target);
     if (follows) await this.renameOne(ink, target);
     try {
-      return await this.renameOne(from, to);
+      const stat = await this.renameOne(from, to);
+      if (stat.kind === "folder") await moveIcons(this, from, stat.path).catch(() => {});
+      return stat;
     } catch (error) {
       if (follows) await this.renameOne(target, ink).catch(() => {});
       throw error;
@@ -817,7 +861,7 @@ export class VaultStore extends Events {
 
     const texts: EntryStat[] = [];
     for (const e of news.filter((x) => basename(x.path) !== LOCK_FILE)) {
-      const isText = e.kind === "file" && !e.binary && !isHidden(e.path) && (isMarkdown(e.path) || this.contents.has(key(e.path)));
+      const isText = e.kind === "file" && !e.binary && !this.isUnused(e.path) && (isMarkdown(e.path) || this.contents.has(key(e.path)));
       if (isText && !this.isClosed(e.path)) {
         texts.push(e);
         continue;
@@ -828,7 +872,8 @@ export class VaultStore extends Events {
       touched = true;
       if (!isHidden(e.path)) this.trigger(isNew ? "create" : "modify", e, true);
     }
-    // The lock of a folder was taken off: its notes can be read now.
+    if (news.some((e) => this.hasFoldersInUse(e.path))) await this.readFoldersInUse();
+    // The lock of a folder was taken off, or a hidden folder is in use now: its notes can be read now.
     const listed = new Set(texts.map((e) => key(e.path)));
     if (this.loaded) texts.push(...this.getMarkdownFiles().filter((e) => !this.contents.has(key(e.path)) && !listed.has(key(e.path))));
 
@@ -888,7 +933,7 @@ export class VaultStore extends Events {
   }
 
   private indexContent(path: string, content: string) {
-    if (!isMarkdown(path) || isHidden(path)) {
+    if (!isMarkdown(path) || this.isUnused(path)) {
       if (this.contents.has(key(path))) this.contents.set(key(path), content);
       return;
     }
@@ -954,6 +999,14 @@ export function saveToDevice(name: string, data: Blob) {
   (window as { notesVaultFileName?: string }).notesVaultFileName = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** For what the server makes: the browser saves it while it comes, so it may be larger than the memory. */
+export function saveFromServer(address: string) {
+  const link = document.createElement("a");
+  link.href = address;
+  link.download = "";
+  link.click();
 }
 
 export const safeType = (path: string) => TYPES[extension(path)] ?? "application/octet-stream";

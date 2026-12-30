@@ -194,6 +194,8 @@ installation. Install a newer one over the old one to update.
 - **Fingerprint:** turn it on in *Settings → Account* in the app (Android 9 and newer, with a fingerprint set up on the device), and enter
   your password once. The app then asks for it when it opens, and after 5 minutes away. The same switch turns it off. It is
   shown only in the app, and needs a server of the same version or newer.
+- **Reminders:** turn them on in *Settings → Reminders* in the app, and allow notifications. The app sets the alarms itself, without Google services. On Huawei
+  devices, also allow Quanta to start by itself (*Settings → Battery → App launch*), or the system may stop it.
 - The password is stored only for the fingerprint, encrypted with a key that the device releases after recognising it. The session is the same as in a browser: it ends after 14 days without use.
 - Signing out in the app brings the first screen back, where another server can be chosen.
 - The device needs a connection to the server; notes are not kept offline.

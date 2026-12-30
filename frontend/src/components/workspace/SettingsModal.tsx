@@ -1,54 +1,42 @@
-﻿"use client";
+"use client";
 
 import { useRouter } from "next/navigation";
-import {
-  Bot,
-  ChevronLeft,
-  ChevronRight,
-  FolderOpen,
-  GitBranch,
-  Globe,
-  Keyboard,
-  LayoutDashboard,
-  Mic,
-  Moon,
-  Network,
-  Palette,
-  PenLine,
-  Puzzle,
-  ServerCog,
-  SlidersHorizontal,
-  Sparkles,
-  Sun,
-  UserRound,
-  Users,
-  X,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Moon, Puzzle, Sun, X, SECTION_ICONS } from "@/components/ui/appIcons";
 import { useState } from "react";
 import { Select } from "@/components/ui/Select";
 import { useScreen } from "@/lib/screen";
 import { setFingerprint, useFingerprint } from "@/lib/androidApp";
 import { api } from "@/lib/api";
-import { type FeatureId, isOn, useFeatures } from "@/lib/features";
+import { useFeature, useFeatures } from "@/lib/features";
 import { signOut } from "@/lib/signOut";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { KeptFiles } from "./KeptFiles";
 import { AdminAiSettings, AiSettings } from "./Ai";
 import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
 import { ConnectedAppsSettings } from "./ConnectedApps";
+import { IconSettings } from "./IconSettings";
 import { GitHubSettings, GitHubVaultPanel, VaultStatusRow } from "./GitHubSettings";
+import { CalendarSettings } from "./CalendarSettings";
+import { ReminderSettings } from "./Reminders";
+import { SymbolGuide } from "./SymbolGuide";
+import { FolderSettings } from "./FolderSettings";
+import { TaskSettings } from "./TaskSettings";
 import { SharedNotesSettings } from "./Sharing";
 import { PeerSettings } from "./PeerSettings";
 import { AdminVoiceSettings } from "./Voice";
+import { exportVaults, VaultBackup } from "./VaultBackup";
 import { Modal, Setting, Toggle } from "./ui";
 import { CommunityPluginSettings, PluginSettingTabView, usePluginHost } from "./plugins";
 import { ShortcutSettings } from "./ShortcutSettings";
 import { ToolSettings } from "./ToolSettings";
+import { ADMIN_SECTIONS, type Section, type SectionInfo, sectionsOf } from "./settingsSections";
 import { useWorkspace } from "./WorkspaceContext";
 
-export type Section = "editor" | "appearance" | "shortcuts" | "tools" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
-
-type SectionInfo = { id: Section; label: string; icon: React.ReactNode };
+function SectionIcon({ of }: { of: Section }) {
+  // A plugin has none of its own.
+  const Icon = Object.hasOwn(SECTION_ICONS, of) ? SECTION_ICONS[of as keyof typeof SECTION_ICONS] : Puzzle;
+  return <Icon size={18} />;
+}
 
 export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClose: () => void; initial?: Section; vaultId?: string }) {
   const ws = useWorkspace();
@@ -57,36 +45,13 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
   // On phones, plain "open settings" starts at the list of sections; a link to a section opens it directly.
   const [listOpen, setListOpen] = useState(initial === "editor");
   const features = useFeatures();
-  const needs: Partial<Record<Section, FeatureId>> = { tools: "arrangeTools", shortcuts: "shortcuts", github: "github", shares: "sharing", ai: "ai", apps: "mcp", plugins: "plugins" };
-  const allSections: SectionInfo[] = [
-    { id: "editor", label: "Editor", icon: <PenLine size={18} /> },
-    { id: "appearance", label: "Appearance", icon: <Palette size={18} /> },
-    { id: "shortcuts", label: "Keyboard shortcuts", icon: <Keyboard size={18} /> },
-    { id: "tools", label: "Tools and panels", icon: <SlidersHorizontal size={18} /> },
-    { id: "vaults", label: "Vaults", icon: <FolderOpen size={18} /> },
-    { id: "github", label: "GitHub sync", icon: <GitBranch size={18} /> },
-    { id: "shares", label: "Shared notes", icon: <Globe size={18} /> },
-    { id: "ai", label: "AI", icon: <Sparkles size={18} /> },
-    { id: "apps", label: "Connected AI apps", icon: <Bot size={18} /> },
-    { id: "plugins", label: "Community plugins", icon: <Puzzle size={18} /> },
-    { id: "account", label: "Account", icon: <UserRound size={18} /> },
-  ];
-  const sections = allSections.filter((s) => !needs[s.id] || isOn(needs[s.id]!, features));
-  const adminSections: SectionInfo[] = ws.isAdmin
-    ? [
-        { id: "admin-overview", label: "Overview", icon: <LayoutDashboard size={18} /> },
-        { id: "admin-users", label: "Users", icon: <Users size={18} /> },
-        { id: "admin-settings", label: "Server settings", icon: <ServerCog size={18} /> },
-        { id: "admin-ai", label: "AI", icon: <Sparkles size={18} /> },
-        { id: "admin-voice", label: "Voice notes", icon: <Mic size={18} /> },
-        { id: "admin-servers", label: "Linked servers", icon: <Network size={18} /> },
-      ]
-    : [];
+  const sections = sectionsOf(features);
+  const adminSections = ws.isAdmin ? ADMIN_SECTIONS : [];
   // Plugins with options get their own section, as in Obsidian.
   const pluginHost = usePluginHost();
   const pluginSections: SectionInfo[] = pluginHost
     ? [...pluginHost.app.plugins.settingTabs.values()]
-        .map((tab) => ({ id: `plugin:${tab.id}` as Section, label: tab.name, icon: <Puzzle size={18} /> }))
+        .map((tab) => ({ id: `plugin:${tab.id}` as Section, label: tab.name }))
         .sort((a, b) => a.label.localeCompare(b.label))
     : [];
 
@@ -94,8 +59,14 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
     <>
       {section === "editor" && <EditorSettings />}
       {section === "appearance" && <AppearanceSettings />}
+      {section === "icons" && <IconSettings />}
       {section === "shortcuts" && <ShortcutSettings />}
       {section === "tools" && <ToolSettings />}
+      {section === "files" && <FolderSettings />}
+      {section === "tasks" && <TaskSettings />}
+      {section === "symbols" && <SymbolGuide />}
+      {section === "reminders" && <ReminderSettings />}
+      {section === "calendars" && <CalendarSettings />}
       {section === "vaults" && <VaultSettings initialVaultId={vaultId} />}
       {section === "plugins" && (
         <CommunityPluginSettings
@@ -136,7 +107,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
                   setListOpen(false);
                 }}
               >
-                <span className="mobile-settings-icon">{x.icon}</span>
+                <span className="mobile-settings-icon"><SectionIcon of={x.id} /></span>
                 <span className="mobile-settings-label">{x.label}</span>
                 <ChevronRight size={18} className="mobile-settings-chevron" />
               </button>
@@ -289,6 +260,8 @@ function VaultSettings({ initialVaultId }: { initialVaultId?: string }) {
     }
   };
 
+  const exportOn = useFeature("export");
+
   const remove = async () => {
     const ok = await ws.askConfirm(
       `Delete vault "${vault.name}"?`,
@@ -330,6 +303,7 @@ function VaultSettings({ initialVaultId }: { initialVaultId?: string }) {
       <div className="setting-actions vault-list-actions">
         <button onClick={create}>New vault</button>
       </div>
+      {exportOn && <p className="setting-item-description">To export or import vaults, go to Account.</p>}
 
       <h3 className="vault-settings-title">{vault.name}</h3>
       <Setting name="Vault" description={current ? "This is the open vault." : "Open it to see and edit its notes."}>
@@ -342,6 +316,11 @@ function VaultSettings({ initialVaultId }: { initialVaultId?: string }) {
       <Setting name="Name">
         <button onClick={rename}>Rename</button>
       </Setting>
+      {exportOn && (
+        <Setting name="Export" description="Only this vault, as a zip file.">
+          <button onClick={() => void exportVaults(ws, [vault.id])}>Export vault</button>
+        </Setting>
+      )}
 
       <h3 className="vault-settings-title">GitHub sync</h3>
       <GitHubVaultPanel key={vault.id} vaultId={vault.id} vaultName={vault.name} />
@@ -384,6 +363,7 @@ function AccountSettings() {
           <Toggle label="Fingerprint" value={fingerprint === "on"} onChange={(on) => setFingerprint(on, ws.email)} />
         </Setting>
       )}
+      <VaultBackup />
     </>
   );
 }
