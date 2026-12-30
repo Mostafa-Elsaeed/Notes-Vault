@@ -410,11 +410,11 @@ function parse(formula: string, own: Spot, notes: Notes | undefined, columnCells
     const all = () => values.flatMap((v) => v());
     if (name === "count") return () => simple(all().filter((v) => v !== null && v !== "").length);
     // As in other spreadsheets, words in between do not count.
-    if (isTotal) return () => TOTALS[name as keyof typeof TOTALS](all().flatMap((v) => (typeof v === "string" ? (readNumber(v) ?? []) : v === null || typeof v === "boolean" ? [] : v)));
+    if (isTotal) return () => TOTALS[name as keyof typeof TOTALS](all().flatMap((v) => (typeof v === "string" ? (readNumber(v) ?? []) : v === null || typeof v === "boolean" ? [] : v))) ?? "";
     if (name === "if") {
       if (values.length < 2 || values.length > 3) throw new Mistake("if needs a question, and what to show for yes and for no");
       // Only the one that is needed: the other may divide by 0.
-      return () => (toYes(values[0]()[0]) ? values[1]()[0] : (values[2]?.()[0] ?? null));
+      return () => (toYes(values[0]()[0]) ? values[1]()[0] : values[2] ? values[2]()[0] : "");
     }
     if (name === "and") return () => values.every((v) => toYes(v()[0]));
     if (name === "or") return () => values.some((v) => toYes(v()[0]));
@@ -526,7 +526,8 @@ export function calculateAll(tables: Table[], { path = "", notes }: Around = {})
     });
 
   for (const spot of formulas) {
-    const shown = attempt(() => show(valueOf(spot)));
+    // An empty cell is 0, as in Excel: with nothing to see, the formula would seem to be gone.
+    const shown = attempt(() => show(valueOf(spot) ?? simple(0)));
     results[spot.table].set(keyOf(spot.row, spot.column), shown instanceof Mistake ? { text: shown.message, isError: true } : { text: shown, isError: false });
   }
   return results;

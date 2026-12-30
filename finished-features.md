@@ -295,6 +295,7 @@ What is still to come is in [future-features.md](future-features.md).
   - Columns of the same row by their name, `=Limit-Remaining` (`[Total cost (EUR)]` when it has other signs than letters), by their letter, `=B-C`, one cell with `=B2-C2`, and numbers with `+ - * / ^ %`.
   - `sum`, `avg`, `min`, `max` and `count` of a whole column (`=sum(Limit)`) or of cells (`=sum(B2:B5)`). A total does not count itself or other totals of its column. Also `round`, `floor`, `ceil`, `abs`,
     `sqrt`, `if(Used > 100, "High", "OK")`, `and`, `or` and `not`.
+  - A formula that points to an empty cell shows 0, as in Excel.
   - `26,000`, `24.081,70`, `$5`, `15%` and Arabic digits are understood, and results are written the same way as the numbers they come from.
   - Typing `=` shows the columns and functions. Where a value is missing, a press on another cell puts it in. *Use this formula in the whole column* in the menu of a cell fills the empty cells of its column.
   - Sorting goes by the results, and rows with totals, or called "Total", stay below. Cells go along when rows and columns are added, moved, sorted or deleted, and names when the head of a column is changed. A mistake says what is wrong in the cell.
