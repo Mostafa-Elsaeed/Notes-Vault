@@ -48,6 +48,7 @@ What is still to come is in [future-features.md](future-features.md).
 ## Workspace (Obsidian-style)
 
 - An icon bar at each edge, file explorer, tabs with back/forward history, resizable left and right sidebars, status bar.
+- **Read and edit with the keyboard:** Alt+R shows the note to read, Alt+E to edit, with the cursor in the text.
 - **Sidebars with the keyboard:** Alt+V opens or closes the left one, Alt+M the right one, and Alt+B both.
 - **Arrange the tabs:** drag a tab to another place; with a finger or pen, hold it first. With the keyboard, Alt+Shift+[ and ] move the open one. Its menu has *Move left* and *Move right*, too.
 - **Arrange the tools:** drag the icons of the two bars, and the panels of the two sidebars (files, search, tags, backlinks, outgoing links, outline,
@@ -238,6 +239,7 @@ What is still to come is in [future-features.md](future-features.md).
 - The buttons beside and below a table add a column and a row. Its menu (the dots, or a right click on a cell) adds, moves and deletes rows and columns, sorts, and aligns.
 - **Letters and numbers:** while writing, the columns have letters above them and the rows numbers beside them (the head is row 1), so that `B2` is easy to find. Those of the open cell stand out.
 - **Rearranging:** drag a letter to move its column, or a number to move its row; with a finger or pen, hold it first. A press on one has the menu of that column or row: add, move, sort, align, delete.
+- **Wide tables** use the empty space on the right of the text before they scroll. Words and numbers in cells are never cut in two.
 - **Formulas:** a cell that begins with `=` shows its result, in the editor, while reading, in templates and on shared pages. A press shows the formula again; the note always keeps the formula.
   - Columns of the same row by their name, `=Limit-Remaining` (`[Total cost (EUR)]` when it has other signs than letters), one cell with `=B2-C2`, and numbers with `+ - * / ^ %`.
   - `sum`, `avg`, `min`, `max` and `count` of a whole column (`=sum(Limit)`) or of cells (`=sum(B2:B5)`). A total does not count itself or other totals of its column. Also `round`, `floor`, `ceil`, `abs`,
