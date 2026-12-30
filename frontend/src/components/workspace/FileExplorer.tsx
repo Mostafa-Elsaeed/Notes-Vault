@@ -7,6 +7,8 @@ import {
   ChevronsDownUp,
   Copy,
   Download,
+  Eye,
+  EyeOff,
   FilePlus,
   FolderInput,
   Globe,
@@ -33,17 +35,20 @@ import { type FeatureId, isOn, useFeatures } from "@/lib/features";
 import { isPdf } from "@/lib/cite/place";
 import { inkPath } from "@/lib/pdf/files";
 import { useShares } from "@/lib/shares";
-import { basename, extension, isMarkdown, isSameOrInside, isSound, key, parentOf, stem } from "@/lib/vault/paths";
+import { updateSettings, useSettings } from "@/lib/settings";
+import { basename, extension, isHidden, isMarkdown, isSameOrInside, isSound, key, parentOf, stem } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/vault/VaultStore";
 import { useVoiceStatus } from "@/lib/voice/jobs";
 import { FolderIconPicker, useFolderIcons } from "./FolderIcon";
 import { pluginMenuItems } from "./plugins";
 import { transcribeFile } from "./Voice";
 import { saveAsTemplate } from "./TemplateDialogs";
+import { hideItems } from "./FolderSettings";
 import { openItems } from "./openMenu";
 import { useWorkspace } from "./WorkspaceContext";
 import { useVaultSnapshot } from "./hooks";
 import { useSelection } from "./useSelection";
+import { useKeyHint } from "./useShortcuts";
 
 interface TreeNode {
   entry: EntryStat;
@@ -95,6 +100,8 @@ export function FileExplorer() {
   const voiceOn = useVoiceStatus()?.enabled;
   const { vault } = ws;
   const snapshot = useVaultSnapshot(vault);
+  const { showHidden } = useSettings();
+  const { hint } = useKeyHint();
   const [sort, setSort] = useState<SortOrder>("name");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -102,7 +109,7 @@ export function FileExplorer() {
   const uploadFolder = useRef("");
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const tree = useMemo(() => buildTree(vault.getVisibleEntries(), sort), [vault, snapshot, sort]);
+  const tree = useMemo(() => buildTree(vault.getVisibleEntries(showHidden), sort), [vault, snapshot, sort, showHidden]);
   const activePath = ws.activeLeaf.path;
 
   const toggle = (path: string, open?: boolean) =>
@@ -242,7 +249,7 @@ export function FileExplorer() {
       ...(entry?.kind === "file"
         ? openItems(ws, entry.path)
         : []),
-      ...((note || entry?.kind === "folder") && !locked
+      ...((note || entry?.kind === "folder") && !locked && !isHidden(entry.path)
         ? on("sharing", { title: isShared(entry.path) ? "Sharing options…" : "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path: entry.path }) })
         : []),
       ...(note && isOn("history", features)
@@ -275,6 +282,7 @@ export function FileExplorer() {
         ? [
             { separator: true },
             { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(entry.path) },
+            ...hideItems(ws, entry.path),
             ...(entry.kind === "folder" && !closed ? on("folderIcons", { title: "Icon…", icon: <Shapes size={16} />, onClick: () => setIconFor(entry.path) }) : []),
             ...(entry.kind === "file" ? [{ title: "Make a copy", icon: <Copy size={16} />, onClick: () => void ws.copyEntry(entry.path) }] : []),
             ...(note && !locked ? on("templates", { title: "Save as template…", icon: <LayoutTemplate size={16} />, onClick: () => void saveAsTemplate(ws, entry.path) }) : []),
@@ -301,7 +309,7 @@ export function FileExplorer() {
     return (
       <div key={entry.path} className={isFolder ? `tree-item nav-folder${isOpen ? "" : " is-collapsed"}` : "tree-item nav-file"}>
         <div
-          className={`tree-item-self ${isFolder ? "nav-folder-title" : "nav-file-title"}${isActive ? " is-active" : ""}${selection.has(entry.path) ? " is-selected" : ""}${dropTarget === entry.path ? " is-being-dragged-over" : ""}`}
+          className={`tree-item-self ${isFolder ? "nav-folder-title" : "nav-file-title"}${isActive ? " is-active" : ""}${selection.has(entry.path) ? " is-selected" : ""}${dropTarget === entry.path ? " is-being-dragged-over" : ""}${isHidden(entry.path) ? " is-hidden-entry" : ""}`}
           style={{ paddingInlineStart: 8 + depth * 17 }}
           draggable
           {...longPress(entry)}
@@ -416,6 +424,15 @@ export function FileExplorer() {
             onClick={() => setSort(nextSort[sort])}
           >
             <SortAsc size={18} />
+          </button>
+          <button
+            className={`clickable-icon nav-action-button${showHidden ? " is-active" : ""}`}
+            aria-label="Show hidden folders"
+            aria-pressed={showHidden}
+            title={`${showHidden ? "Hide" : "Show"} hidden folders${hint("file-explorer:toggle-hidden")}`}
+            onClick={() => updateSettings({ showHidden: !showHidden })}
+          >
+            {showHidden ? <Eye size={18} /> : <EyeOff size={18} />}
           </button>
           <button className="clickable-icon nav-action-button" aria-label="Collapse all" onClick={() => setExpanded(new Set())}>
             <ChevronsDownUp size={18} />

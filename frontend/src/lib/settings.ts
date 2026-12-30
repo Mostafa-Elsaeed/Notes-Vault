@@ -42,6 +42,8 @@ export interface AppSettings {
   readableLineLength: boolean;
   fontSize: number;
   showInlineTitle: boolean;
+  /** Folders with a dot in front of their name, in the list of files. */
+  showHidden: boolean;
   accentColor: string;
   chatPlace: ChatPlace;
   /** Commands with other keys than at first. */
@@ -68,6 +70,7 @@ const DEFAULTS: AppSettings = {
   readableLineLength: true,
   fontSize: 16,
   showInlineTitle: true,
+  showHidden: false,
   accentColor: "#8a5cf5",
   chatPlace: "right",
   cheatSheet: true,

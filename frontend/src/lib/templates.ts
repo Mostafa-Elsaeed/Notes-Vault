@@ -7,7 +7,7 @@ import { isoDay } from "@/lib/days";
 import { isOn } from "@/lib/features";
 import { type Period, periodNotes, PERIODS } from "@/lib/periodNotes";
 import { setProperty } from "@/lib/properties";
-import { readSettings } from "@/lib/vault/edit";
+import { changeSettings, parseSettings, readSettings } from "@/lib/vault/edit";
 import { parseMetadata } from "@/lib/vault/metadata";
 import { isSameOrInside, join, key, stem } from "@/lib/vault/paths";
 import type { VaultStore } from "@/lib/vault/VaultStore";
@@ -18,16 +18,6 @@ export interface TemplateSettings {
   folder: string;
   dateFormat: string;
   timeFormat: string;
-}
-
-/** An object from a settings file; an empty one when it is damaged. */
-function parseSettings(text: string): Record<string, unknown> {
-  try {
-    const value: unknown = JSON.parse(text);
-    return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
 }
 
 export function templateSettings(text: string): TemplateSettings {
@@ -86,6 +76,9 @@ export function periodTemplate(settings: string): string | null {
   const path = template.trim().replace(/^\/+/, "");
   return /\.md$/i.test(path) ? path : `${path}.md`;
 }
+
+/** The other settings of the file stay. */
+export const setTemplateFolder = (vault: VaultStore, folder: string) => changeSettings(vault, TEMPLATE_SETTINGS, (text) => ({ ...parseSettings(text), folder }));
 
 /** Where new daily or monthly notes go; empty for the top of the vault. */
 export function periodFolder(settings: string): string {

@@ -19,6 +19,7 @@ import { IconSettings } from "./IconSettings";
 import { GitHubSettings, GitHubVaultPanel, VaultStatusRow } from "./GitHubSettings";
 import { ReminderSettings } from "./Reminders";
 import { SymbolGuide } from "./SymbolGuide";
+import { FolderSettings } from "./FolderSettings";
 import { TaskSettings } from "./TaskSettings";
 import { SharedNotesSettings } from "./Sharing";
 import { PeerSettings } from "./PeerSettings";
@@ -29,7 +30,7 @@ import { ShortcutSettings } from "./ShortcutSettings";
 import { ToolSettings } from "./ToolSettings";
 import { useWorkspace } from "./WorkspaceContext";
 
-export type Section = "editor" | "appearance" | "icons" | "shortcuts" | "symbols" | "tools" | "tasks" | "reminders" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
+export type Section = "editor" | "appearance" | "icons" | "shortcuts" | "symbols" | "tools" | "files" | "tasks" | "reminders" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
 
 type SectionInfo = { id: Section; label: string };
 function SectionIcon({ of }: { of: Section }) {
@@ -53,6 +54,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
     { id: "shortcuts", label: "Keyboard shortcuts" },
     { id: "symbols", label: "Symbols" },
     { id: "tools", label: "Tools and panels" },
+    { id: "files", label: "Hidden folders" },
     { id: "tasks", label: "Tasks and habits" },
     { id: "reminders", label: "Reminders" },
     { id: "vaults", label: "Vaults" },
@@ -89,6 +91,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
       {section === "icons" && <IconSettings />}
       {section === "shortcuts" && <ShortcutSettings />}
       {section === "tools" && <ToolSettings />}
+      {section === "files" && <FolderSettings />}
       {section === "tasks" && <TaskSettings />}
       {section === "symbols" && <SymbolGuide />}
       {section === "reminders" && <ReminderSettings />}
