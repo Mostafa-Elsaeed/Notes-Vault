@@ -2,13 +2,13 @@
 // With the cursor inside its text, such as after a search, the text itself is shown.
 
 import { redo, undo } from "@codemirror/commands";
-import { EditorState, type Extension, Prec, StateField, type Text, Transaction } from "@codemirror/state";
+import { EditorState, type Extension, Prec, StateEffect, StateField, type Text, Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, WidgetType } from "@codemirror/view";
 import { dragCard } from "@/lib/cardDrag";
 import { isOn } from "@/lib/features";
 import { calculateAll, cellName, columnLetter, columnWord, fillColumn, followName, followTables, isFormula, type Result, writingAt } from "@/lib/formulas";
 import * as changes from "@/lib/tableChanges";
-import { type Among, cleanName, isFreeName, tableNameLine, tableTitle, tableWord, withOwn } from "@/lib/tableNames";
+import { type Among, type Around, cleanName, isFreeName, tableNameLine, tableTitle, tableWord, withOwn } from "@/lib/tableNames";
 import * as tables from "@/lib/tables";
 import type { Table } from "@/lib/tables";
 import { type Axis, CellSelection, copiedLine } from "./cellSelection";
@@ -26,8 +26,13 @@ export interface TableOptions {
   render: (markdown: string) => string;
   openLink: (linktext: string, newLeaf: boolean) => void;
   notice?: (message: string) => void;
+  /** The note and the others, for formulas. */
+  around?: () => Around;
   showMenu: (at: { clientX: number; clientY: number }, items: TableMenuItem[], title: string) => void;
 }
+
+/** Something changed in other notes, which formulas may use. */
+export const othersChanged = StateEffect.define<null>();
 
 interface Place {
   /** Where the line with its name begins; the same as `from` when it has none. */
@@ -204,14 +209,14 @@ class TableWidget extends WidgetType {
   }
 }
 
-function find(state: EditorState, options: TableOptions, before?: Found): Found {
+function find(state: EditorState, options: TableOptions, before?: Found, isNew = false): Found {
   const { doc, selection } = state;
   const places = placesIn(doc);
   const sources = places.map(({ start, to }) => doc.sliceString(start, to));
   // Most changes are not in a table, and then everything in them is as it was.
   const isSame = !!before && sources.length === before.sources.length && sources.every((source, i) => source === before.sources[i]);
   const all = isSame ? before.tables : tablesAt(doc, places);
-  const results = isSame ? before.results : isOn("formulas") ? calculateAll(all) : all.map(() => new Map<string, Result>());
+  const results = isSame && !isNew ? before.results : isOn("formulas") ? calculateAll(all, options.around?.()) : all.map(() => new Map<string, Result>());
   const shown = places.flatMap(({ start, to }, i) => {
     const inside = (at: number) => at > start && at < to;
     if (selection.ranges.some((r) => inside(r.from) || inside(r.to))) return [];
@@ -351,7 +356,7 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     const place = found && placeOf(view, dom);
     if (!place) return undefined;
     const at = found.places.indexOf(place);
-    return { place, at, tables: found.tables, table: found.tables[at] };
+    return { ...options.around?.(), place, at, tables: found.tables, table: found.tables[at] };
   };
   const openMenu = (at: { clientX: number; clientY: number }, target: Target) => {
     const here = now();
@@ -500,7 +505,7 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     const writing = writingAt(before);
     if (!writing?.wantsValue || writing.word) return false;
     // "=Cards!" may be there already.
-    const started = /(?:\[[^\]]*\]|[\p{L}\p{N}_][\p{L}\p{M}\p{N}_ ]*)!$/u.exec(before)?.[0] ?? "";
+    const started = /(?:(?:\[[^\]]*\]|[\p{L}_][\p{L}\p{M}\p{N}_]*)\.)?(?:\[[^\]]*\]|[\p{L}\p{N}_][\p{L}\p{M}\p{N}_ ]*)!$/u.exec(before)?.[0] ?? "";
     const isColumn = isOwn ? row === 0 || (row === own.row && column !== own.column) : row === 0 && isInTotal(before.slice(0, before.length - started.length));
     const word = isColumn ? columnWord(here.tables[table], column, isOwn ? own.row : 0) : cellName(row, column);
     put(started, `${isOwn ? "" : tableWord(here.tables, table)}${word}`);
@@ -839,7 +844,10 @@ const freeSpace = ViewPlugin.define((view) => {
 export function tableEditing(options: TableOptions): Extension {
   const field = StateField.define<Found>({
     create: (state) => find(state, options),
-    update: (value, tr) => (tr.docChanged || tr.selection ? find(tr.state, options, value) : value),
+    update: (value, tr) => {
+      const isNew = tr.effects.some((e) => e.is(othersChanged)) && value.tables.some(({ rows }) => rows.some((r) => r.some((text) => isFormula(text) && text.includes("."))));
+      return tr.docChanged || tr.selection || isNew ? find(tr.state, options, value, isNew) : value;
+    },
     provide: (f) => [EditorView.decorations.from(f, (v) => v.shown), EditorView.atomicRanges.of((view) => view.state.field(f, false)?.shown ?? Decoration.none)],
   });
   return [

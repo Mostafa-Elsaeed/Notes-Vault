@@ -17,6 +17,7 @@ import { tasksOf, toggleTask } from "@/lib/tasks/lines";
 import { isPdf } from "@/lib/cite/place";
 import { isBoard } from "@/lib/board/file";
 import { renderInline, renderMarkdown } from "@/lib/markdown";
+import { notesToChoose } from "@/lib/otherNotes";
 import { editsBetween, mergeTexts } from "@/lib/merge";
 import { editorViews } from "@/lib/plugins/editors";
 import { Component } from "@/lib/plugins/obsidian";
@@ -498,7 +499,8 @@ function MarkdownLeaf({
                 detectCode={detectCode}
                 symbols={tasksOn && !sample ? { lists: () => listNames(vault, ofHabits()).map(listName), statuses: () => (ofHabits() ? [] : statusesOf(vault)), tags: () => vault.getTags().map(([tag]) => tag.replace(/^#/, "")), toList } : undefined}
                 task={canBeTask ? taskNote : undefined}
-                tables={tablesOn ? { render: (text) => renderInline(text, path, vault), showMenu: ws.showMenu } : undefined}
+                tables={tablesOn ? { render: (text) => renderInline(text, path, vault), showMenu: ws.showMenu, around: () => ({ path, notes: notesToChoose(vault) }) } : undefined}
+                vaultVersion={snapshot}
                 toTitle={() => focusTitle(leaf.id)}
                 templates={templatesOn ? templates : []}
                 readTemplate={async (template) => {

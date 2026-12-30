@@ -91,6 +91,23 @@ export function parseTable(source: string): Table {
   return { rows: [head, ...body].map(row), align };
 }
 
+/** All tables of a note, with their names. */
+export function readTables(text: string): Table[] {
+  const lines = text.split(/\r?\n/);
+  return findTables(lines).map(({ from, to, name }) => ({ ...parseTable(lines.slice(from, to).join("\n")), name }));
+}
+
+/** Changes what is written in the cells of all tables of a note. Everything else stays as it is, also the spaces in the tables. */
+export function changeCells(text: string, change: (cell: string) => string): string {
+  const lines = text.split("\n");
+  for (const { from, to } of findTables(lines.map((line) => line.replace(/\r$/, ""))))
+    for (let n = from; n < to; n++) {
+      if (n === from + 1) continue;
+      lines[n] = cellPlaces(lines[n]).reduceRight((line, { from: start, to: end }) => line.slice(0, start) + change(line.slice(start, end)) + line.slice(end), lines[n]);
+    }
+  return lines.join("\n");
+}
+
 /** As text, with the columns under each other. */
 export function writeTable({ rows, align }: Table): string {
   const cells = rows.map((r) => r.map(written));

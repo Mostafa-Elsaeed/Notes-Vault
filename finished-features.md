@@ -293,6 +293,11 @@ What is still to come is in [future-features.md](future-features.md).
   - Sorting goes by the results, and rows with totals, or called "Total", stay below. Cells go along when rows and columns are added, moved, sorted or deleted, and names when the head of a column is changed. A mistake says what is wrong in the cell.
   - A new row gets the formulas of its columns, when the rows next to it have them. Below a total it stays empty.
   - **From one table into another** of the same note: `=Cards!C5` or `=sum(Cards!Limit)`. Press a cell of the other table while writing, or choose the table from the list. A table gets its name by a press on the one above it, or in the menu of a cell (*Name this table*); without one it is `Table1`, `Table2` and so on. Formulas go along when a table gets another name, or when tables are added above. The name is a comment above the table (`<!-- table: Cards -->`), which other apps do not show.
+  - **From a table in another note:** `=[Note1].[Cards]!C5` or `=sum([Note1].Cards!Limit)`. The first letters of a note offer those with
+    tables, then the list shows the tables of the note, and its totals and columns. The note is found as for a link (`[Folder/Note1]`
+    when two have the same name). Results follow when the other note changes, and the name in the formula when it is renamed or moved.
+    When rows are added above a cell in the other note, the formula still means the same place, here `C5`; a whole column is safer.
+    Cells of a locked note are only for notes in the same locked folder, and a public page shows no results from other notes.
   - Other apps, such as Obsidian, show the formula itself.
 - Bold, links, tags and pictures in cells look as in the rest of the note, and show their Markdown while the cell is written in.
 - *Edit as text* shows the Markdown of the table. So does a search that finds something in it. Tables in lists and quotes stay text in the editor.

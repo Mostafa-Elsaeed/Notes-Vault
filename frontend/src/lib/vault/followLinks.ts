@@ -1,5 +1,6 @@
-// Links to a note go along when it gets another name or place.
+// Links to a note, and formulas about its tables, go along when it gets another name or place.
 
+import { changeNotes, notesIn } from "@/lib/otherNotes";
 import type { SaveQueue } from "./SaveQueue";
 import { editNote } from "./edit";
 import { type LinkCache, parseLinktext, parseMetadata } from "./metadata";
@@ -44,7 +45,8 @@ const TASK_LINE = /^\s*(?:[-*+]|\d+[.)])\s+\[.\]\s+\[\[/;
 export async function renameWithLinks(vault: VaultStore, saves: SaveQueue, from: string, to: string, isTask: (path: string) => boolean = () => false): Promise<{ changed: number; failed: string[] }> {
   const moved = (path: string) => (isSameOrInside(path, from) ? to + path.slice(from.length) : path);
   const before = vault.getMarkdownFiles().flatMap(({ path }) => {
-    const targets = new Map(linksOf(vault, path).flatMap((link) => (pathIn(link) ? [[pathIn(link), vault.getFirstLinkpathDest(link.link, path)?.path] as const] : [])));
+    const written = [...linksOf(vault, path).map(pathIn), ...notesIn(vault.cachedRead(path) ?? "")].filter(Boolean);
+    const targets = new Map(written.map((name) => [name, vault.getFirstLinkpathDest(name, path)?.path] as const));
     const tasks = new Set([...targets].flatMap(([written, target]) => (target && isTask(target) ? [written] : [])));
     return targets.size ? [{ path, targets, tasks }] : [];
   });
@@ -66,7 +68,8 @@ export async function renameWithLinks(vault: VaultStore, saves: SaveQueue, from:
     if (!wanted.size) continue;
     try {
       if (await editNote(vault, saves, source, (text) => {
-        const next = changeLinks(text, (written, line) => (tasks.has(written) && TASK_LINE.test(line) ? null : (wanted.get(written) ?? null)));
+        const links = changeLinks(text, (written, line) => (tasks.has(written) && TASK_LINE.test(line) ? null : (wanted.get(written) ?? null)));
+        const next = changeNotes(links, (written) => wanted.get(written) ?? null);
         return next === text ? null : next;
       })) changed++;
     } catch {

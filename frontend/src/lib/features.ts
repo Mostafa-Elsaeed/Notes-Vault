@@ -16,7 +16,7 @@ export const FEATURE_GROUPS = [
       { id: "folderIcons", name: "Icons of folders", description: "Every folder in the list of files can have an icon. When off, they are hidden there; the chosen ones are kept." },
       { id: "templates", name: "Templates", description: "Notes that new notes start with, also for daily notes and from the calendar. When off, they are notes like all others." },
       { id: "tables", name: "Tables while writing", description: "Tables in the editor are real tables: write in the cells, and add or move rows and columns. When off, they are text there; the reading view shows them always." },
-      { id: "formulas", name: "Formulas in tables", description: "Cells such as =Limit-Remaining, =B2*2 or =sum(Limit) show their result, also about another table: =Cards!C5. When off, the formulas themselves are shown; they are always kept in the note." },
+      { id: "formulas", name: "Formulas in tables", description: "Cells such as =Limit-Remaining, =B2*2 or =sum(Limit) show their result, also about another table: =Cards!C5, or one in another note: =[Note1].Cards!C5. When off, the formulas themselves are shown; they are always kept in the note." },
       { id: "export", name: "Export and import vaults", description: "Everyone can save their vaults, with all notes, folders and attachments, as one zip file, and add vaults from one." },
       { id: "history", name: "Version history", description: "Look at old versions of a note and restore them. Versions are kept even when this is off." },
       { id: "split", name: "Split view", description: "Two tabs next to each other. Tiles can do that too: when both are off, \"beside\" opens a normal tab." },

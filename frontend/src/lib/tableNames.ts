@@ -2,8 +2,26 @@
 
 import type { Table } from "@/lib/tables";
 
+/** A note as formulas see it. */
+export interface Note {
+  path: string;
+  tables: Table[];
+}
+/** The other notes of the vault, for "=[Note1].[Cards]!C5". */
+export interface Notes {
+  /** By the name that is written in the note `from`. A text says why its tables cannot be used. */
+  find: (name: string, from: string) => Note | string;
+  /** Those with a table, and how each is called in the note `from`. */
+  list?: (from: string) => string[];
+}
+/** What is around the tables of a note. Without it, formulas know only their own note. */
+export interface Around {
+  path?: string;
+  notes?: Notes;
+}
+
 /** One table among those of its note. */
-export interface Among {
+export interface Among extends Around {
   tables: Table[];
   at: number;
 }
@@ -42,3 +60,9 @@ export function tableWord(tables: Table[], at: number): string {
 }
 /** The name of a table at the start of a text, with its "!". Not "a != b". */
 export const TABLE_WORD = /^(?:\[([^\]]*)\]|([\p{L}\p{N}_](?:[\p{L}\p{M}\p{N}_ ]*[\p{L}\p{M}\p{N}_])?))!(?!=)/u;
+/** The name of a note at the start of a text, with the "." before the name of its table. */
+export const NOTE_WORD = /^(?:\[([^\]]*)\]|([\p{L}_][\p{L}\p{M}\p{N}_]*))\.(?=(?:\[[^\]]*\]|[\p{L}\p{N}_][\p{L}\p{M}\p{N}_ ]*)!(?!=))/u;
+/** For a formula, with the "." after it. */
+export const noteWord = (name: string) => `[${name}].`;
+/** Brackets and bars would end the name. */
+export const isNoteWord = (name: string) => !!name && !/[[\]|]/.test(name);

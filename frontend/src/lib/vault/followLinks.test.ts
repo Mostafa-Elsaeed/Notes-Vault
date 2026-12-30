@@ -55,3 +55,11 @@ it("leaves the lines that show a task to the lists", async () => {
   const { text } = await renamed({ "Tasks/Call.md": "", "L.md": "- [ ] [[Tasks/Call|Call]]\nsee [[Tasks/Call]]" }, "Tasks/Call.md", "Tasks/Ring.md", (path) => path.startsWith("Tasks/"));
   expect(text("L.md")).toBe("- [ ] [[Tasks/Call|Call]]\nsee [[Ring]]");
 });
+
+it("lets formulas follow a note whose tables they use", async () => {
+  const table = (formula: string) => `| A | B |\n|---|---|\n| [[Cards]] | ${formula} |`;
+  const { changed, text } = await renamed({ "Cards.md": table("1").replace("[[Cards]]", ""), "B.md": table("=[Cards].[Cards]!A2+Cards.Table1!B2"), "C.md": table("[Cards].x!A1").replace("[[Cards]]", "") }, "Cards.md", "My cards.md");
+  expect(changed).toBe(1);
+  expect(text("B.md")).toBe(table("=[My cards].[Cards]!A2+[My cards].Table1!B2").replace("[[Cards]]", "[[My cards]]"));
+  expect(text("C.md")).toContain("[Cards].x!A1");
+});
