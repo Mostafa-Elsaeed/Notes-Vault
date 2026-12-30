@@ -130,14 +130,24 @@ proxy to record from a phone. The proxy must allow uploads of 50 MB, the limit f
 
 ## Connected AI apps
 
-Create a key in **Settings → Connected AI apps**. The page shows the address (`https://<your server>/api/mcp`) and the key.
+In **Settings → AI**, below "Connect Claude, Codex and other apps", choose the app and press *Connect*. The page then shows what to do, with the
+address (`https://<your server>/api/mcp`) and a new key filled in. You sign in to the app itself, on your own computer or phone; Quanta never sees that
+account.
 
 - **Claude app** (including the Pro plan): add a custom connector with the address, sign-in method *API key*, header
   `authorization`, and the key. Anthropic's servers make the connection, so the address must be public https:// on port 443.
-- **Claude Code**: `claude mcp add --transport http notes-vault <address> --header "Authorization: Bearer <key>"`
+- **Claude Code**: `claude mcp add --scope user --transport http quanta <address> --header "Authorization: Bearer <key>"`
+- **Codex**: in `~/.codex/config.toml`:
+
+  ```toml
+  [mcp_servers.quanta]
+  url = "<address>"
+  http_headers = { "Authorization" = "Bearer <key>" }
+  ```
 - **Other MCP apps**: Streamable HTTP, with the key as `Authorization: Bearer <key>` or `X-Api-Key: <key>`.
 
-Apps cannot change notes. What they suggest waits for a review, behind the robot icon in the left sidebar.
+Then ask in that app, for example "Plan my trip to Rome in Quanta: a note, and tasks with days". It can propose notes, tasks, habits, and changes of
+them. Apps cannot change anything themselves: what they suggest waits for a review, behind the robot icon in the left sidebar.
 
 ## Community plugins
 

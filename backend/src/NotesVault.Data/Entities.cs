@@ -199,6 +199,9 @@ public class EditSuggestion
 	public string? OldText { get; set; }
 
 	public required string NewText { get; set; }
+
+	/// <summary>Something for the browser to do, such as a new task, as JSON; null for a change of a note's text. The path is its title then.</summary>
+	public string? Action { get; set; }
 	public string? Reason { get; set; }
 
 	/// <summary>Name of the key that was used.</summary>

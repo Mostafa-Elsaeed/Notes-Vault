@@ -47,7 +47,7 @@ What is still to come is in [future-features.md](future-features.md).
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
 - **Server settings**: allow sign-ups, and a switch for each of its features, for everyone on the server: calendar, tasks, reminders, templates, tables while writing, formulas in tables, version
   history, split view, tiles and workspaces, arranging tools, own keyboard shortcuts, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
-  save as PDF, search in handwriting, AI, AI chat, AI on whiteboards, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
+  save as PDF, search in handwriting, AI, AI chat, AI agent, AI on whiteboards, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
   public sharing, community plugins, and demo accounts.
 - Turning a feature off hides it and never deletes anything: boards, keys, links and fields are there when it is turned on
   again, and locked folders can still be opened. Other open devices follow when they are looked at again.
@@ -520,19 +520,28 @@ stylus.
 - With each question go the open note and the parts of other notes that fit it best, found by a word search in the
   browser, plus a few recently changed notes when there is room. *Open note only* limits it to one note. Every answer lists the notes that were sent.
 - Answers link to the notes they come from. Follow-up questions, stop, ask again and copy.
-- It cannot change notes, and nothing in an answer (such as an image) is loaded by itself.
+- **Agent**: say what to do ("Plan my trip to Rome in May"), and it proposes notes, additions, changes of a passage, renaming, tasks, habits, changing,
+  ticking and deleting them, and text for today's note. Each is a card that shows exactly what will be made or changed. Nothing is done before you accept;
+  single ones can be left out, and one *Undo* takes all of them back. It works with every provider, also local models.
+  - What it proposes is checked in the browser: a day it cannot read or a name that fits several tasks is an error on its card, never a guess. Locked and
+    hidden folders are out of reach.
+  - The names of tasks, habits, lists, routines and folders are sent with a question for this, but not with *Open note only*.
+  - `ask …` or `ai …` in the command prompt asks without opening the chat first.
+  - The admin can turn the agent off, and the chat only answers then.
+- Nothing in an answer (such as an image) is loaded by itself.
 - The chat stays in the browser tab: it survives a reload, and is gone when the tab closes or you sign out.
 
 ## Connected AI apps (MCP server)
 
-- Connect **Claude** (web, desktop, phone), **Claude Code**, **Cursor** or another app that supports the Model Context
+- Connect **Claude** (web, desktop, phone), **Claude Code** and **Codex** on your own computer, **Cursor** or another app that supports the Model Context
   Protocol. You use your own subscription in that app; Quanta needs no AI key for it.
-- Create a key under Settings → Connected AI apps. Each key opens **one vault** and is either read-only or may also
+- Under Settings → AI, choose the app: the page gives the command or the settings for it, with the key filled in. Each key opens **one vault** and is either read-only or may also
   suggest changes. Keys are shown once, stored as a hash, and stop working at once when removed.
 - Apps can search, list and read notes. They can **suggest** edits, additions and new notes, but never change anything:
   every suggestion waits until you accept it, shown as added and removed lines. The replaced text stays in the history.
+- They can also list tasks and habits, and suggest new ones, changing, ticking and deleting them. These are the same cards as in the AI chat.
 - Hidden folders (`.obsidian`, where plugin code lives) are never available to apps.
-- The Claude app needs the server on a public https:// address. Claude Code also works with a local one.
+- The Claude app needs the server on a public https:// address. Claude Code and Codex also work with a local one.
 - The admin can turn connected apps off for the whole server.
 
 ## Community plugins

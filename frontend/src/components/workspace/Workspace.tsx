@@ -178,7 +178,7 @@ export function Workspace({
       (fresh) =>
         notice(
           fresh.length === 1
-            ? `${fresh[0].app} suggests a change to "${stem(fresh[0].path)}". To review it, press the robot icon in the left sidebar.`
+            ? `${fresh[0].app} suggests ${fresh[0].action ? `"${fresh[0].path}"` : `a change to "${stem(fresh[0].path)}"`}. To review it, press the robot icon in the left sidebar.`
             : `${fresh.length} suggested changes wait for your review. Press the robot icon in the left sidebar.`,
         ),
       [notice],

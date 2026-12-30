@@ -58,9 +58,10 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Research and cite (`citing`) | | `lib/cite/`, `ws/Passages`, `ws/passages` | Clipper, PDFs, split |
 | Web clipper (`clipper`) | `Clipper/` | `lib/clip/`, `ws/ClipDialog`, `ws/PageView` | |
 | AI actions (`ai`), chat (`chat`) | `Ai/` | `lib/ai`, `lib/chat`, `lib/noteSearch`, `ws/Ai`, `ws/ChatView` | Diff review |
+| AI agent (`agent`) | `Ai/AiPrompts` (what it can write), `Mcp/TaskTools`, `Mcp/TaskReader` (for connected apps) | `lib/agent/`: `actions` (reads what the AI wrote), `plan` (what that would do, checked), `knows` (what is sent), `connect`; `ws/useAgent`, `ws/ProposedActions` | AI chat, connected apps, `lib/tasks/`, undo |
 | Handwriting search (`handwritingSearch`) | `Handwriting/` | `lib/handwriting/` | AI with pictures, boards, ink |
 | AI on whiteboards (`boardAi`) | `Ai/AiPrompts.BuildBoard`, `Ai/AiPicture` | `lib/board/material` (what is sent), `readFiles`, `picture`, `links` and `cards` (files on a board, also without AI), `ws/BoardAi`, `ws/BoardFiles`, `ws/useBoardCards` | AI, boards, `lib/pdf/text`; `lib/vault/followLinks` keeps the cards right |
-| Connected AI apps (`mcp`) | `Mcp/` | `ws/ConnectedApps`, `lib/suggestions` | Vault search, diff review |
+| Connected AI apps (`mcp`) | `Mcp/` | `ws/ConnectedApps`, `lib/suggestions` | Vault search, diff review, agent |
 | Voice notes (`voice`) | `Voice/` | `lib/voice/`, `ws/Voice` | AI for summaries |
 | Public sharing (`sharing`) | `Sharing/` | `app/s`, `ws/Sharing`, `lib/publicVault` | `lib/markdown` |
 | Live updates (`live`) | `Live/` | `lib/vault/live`, `lib/merge` | `SaveChanges` interceptor |

@@ -129,9 +129,12 @@ everyone adds their own.
 ![A summary by the AI, shown as added lines with the buttons Accept and Reject](docs/screenshots/ai.webp)
 
 In the **AI chat** you ask questions about your notes. The answers link to the notes they come from, and you can see which notes were
-sent. The chat cannot change anything.
+sent. Tell it what to do, such as "Plan my trip to Rome in May", and it proposes **notes, tasks, habits and changes of them** as cards. Nothing happens
+until you accept, and one *Undo* takes everything back.
 
 ![The AI chat answers a question and links to two notes](docs/screenshots/chat.webp)
+
+![The AI proposes a note, a task, a habit and a tick as cards with the button Accept](docs/screenshots/agent.webp)
 
 ### Live updates
 
@@ -239,13 +242,14 @@ If a note changed on both sides, both versions are kept.
 </details>
 
 <details>
-<summary><b>Connected AI apps</b>: Claude, Cursor and others can read a vault</summary>
+<summary><b>Connected AI apps</b>: use Claude Code, Codex or the Claude app as your agent</summary>
 
-Quanta is an [MCP](https://modelcontextprotocol.io) server: **Claude**, **Claude Code**, **Cursor** and others can search and read a
-vault with the subscription you have there. They can suggest edits, which wait until you accept them. Each key opens one vault.
+Quanta is an [MCP](https://modelcontextprotocol.io) server: **Claude Code** and **Codex** on your computer, the **Claude** app,
+**Cursor** and others can search and read a vault with the subscription you have there. They can propose notes, tasks, habits and edits, which wait until
+you accept them. Each key opens one vault.
 [How to connect an app](docs/integrations.md#connected-ai-apps)
 
-![Creating a key for a connected AI app](docs/screenshots/apps.webp)
+![Connecting Claude Code in the settings](docs/screenshots/apps.webp)
 
 </details>
 

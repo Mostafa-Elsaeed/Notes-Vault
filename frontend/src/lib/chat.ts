@@ -1,8 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { readAnswer as withActions } from "@/lib/agent/actions";
 import { cleanAnswer, notesRoom, readAnswer } from "@/lib/ai";
-import { api } from "@/lib/api";
+import { type AgentKnows, api } from "@/lib/api";
 import { isoDay } from "@/lib/days";
 import { NoteSearch } from "@/lib/noteSearch";
 import type { VaultStore } from "@/lib/vault/VaultStore";
@@ -18,6 +19,16 @@ export interface ChatTurn {
   error?: string;
   /** Stopped by the user or cut off by an error. */
   partial?: boolean;
+  /** What became of each thing the AI proposed; missing until the user has decided. */
+  outcomes?: Outcome[];
+}
+
+export interface Outcome {
+  state: "done" | "left" | "failed";
+  /** Why it failed. */
+  problem?: string;
+  /** The note that came of it. */
+  path?: string;
 }
 
 export type ChatScope = "vault" | "note";
@@ -43,7 +54,7 @@ const subscribe = (fn: () => void) => {
   return () => listeners.delete(fn);
 };
 
-function getChat(vaultId: string): Chat {
+export function getChat(vaultId: string): Chat {
   let chat = chats.get(vaultId);
   if (!chat) {
     chat = EMPTY;
@@ -99,14 +110,31 @@ export function history(turns: ChatTurn[], limit = HISTORY_LIMIT) {
   let room = limit;
   for (const turn of [...turns].reverse()) {
     if (!turn.answer) continue;
-    room -= turn.question.length + turn.answer.length;
+    const answer = turn.answer + saidAfter(turn);
+    room -= turn.question.length + answer.length;
     if (room < 0) break;
-    kept.unshift({ role: "user", content: turn.question }, { role: "assistant", content: turn.answer });
+    kept.unshift({ role: "user", content: turn.question }, { role: "assistant", content: answer });
   }
   return kept;
 }
 
-export async function ask(vault: VaultStore, question: string, openPath: string | null) {
+/** What the AI has to know about its proposals: whether the user wanted them. */
+function saidAfter({ answer, outcomes }: ChatTurn) {
+  const { actions } = withActions(answer);
+  if (!actions.length) return "";
+  if (!outcomes) return "\n\n[The user has not accepted these actions.]";
+  const said = { done: "done", left: "not wanted by the user", failed: "failed" };
+  return `\n\n[${outcomes.map((o, i) => `Action ${i + 1}: ${said[o.state]}${o.problem ? ` (${o.problem})` : ""}`).join(". ")}.]`;
+}
+
+/** After the user has decided about what the AI proposed. */
+export function setOutcomes(vaultId: string, index: number, outcomes: Outcome[]) {
+  updateChat(vaultId, { turns: getChat(vaultId).turns.map((t, i) => (i === index ? { ...t, outcomes } : t)) });
+  store(vaultId);
+}
+
+/** @param agent What the AI may know to propose something; null when it only answers. */
+export async function ask(vault: VaultStore, question: string, openPath: string | null, agent: AgentKnows | null) {
   const { id } = vault;
   const before = getChat(id);
   if (before.running) return;
@@ -142,6 +170,7 @@ export async function ask(vault: VaultStore, question: string, openPath: string 
         notes,
         openNote: open?.path ?? null,
         today: isoDay(new Date()),
+        agent,
       },
       controller.signal,
     );
@@ -156,9 +185,9 @@ export async function ask(vault: VaultStore, question: string, openPath: string 
 }
 
 /** Asks the last question again. */
-export function retry(vault: VaultStore, openPath: string | null) {
+export function retry(vault: VaultStore, openPath: string | null, agent: AgentKnows | null) {
   const { turns, running: busy } = getChat(vault.id);
   if (busy || turns.length === 0) return;
   updateChat(vault.id, { turns: turns.slice(0, -1) });
-  void ask(vault, turns.at(-1)!.question, openPath);
+  void ask(vault, turns.at(-1)!.question, openPath, agent);
 }

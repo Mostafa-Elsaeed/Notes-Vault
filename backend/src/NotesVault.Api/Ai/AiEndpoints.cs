@@ -64,8 +64,12 @@ public static class AiEndpoints
 		ai.MapPost("/run", (AiRunRequest body, HttpContext http, AiService svc, AiClient client, ILogger<AiClient> log) =>
 			StreamAsync(AiPrompts.Build(body), http, svc, client, log)).RequireRateLimiting(RunPolicy);
 
-		ai.MapPost("/chat", (AiChatRequest body, HttpContext http, AiService svc, AiClient client, ILogger<AiClient> log) =>
-			StreamAsync(AiPrompts.BuildChat(body), http, svc, client, log)).RequireRateLimiting(RunPolicy).RequireFeature(Features.Chat);
+		ai.MapPost("/chat", async (AiChatRequest body, HttpContext http, AiService svc, AiClient client, ServerSettingsService settings,
+				ILogger<AiClient> log) =>
+			{
+				var mayAct = body.Agent is not null && await settings.IsOnAsync(Features.Agent, http.RequestAborted);
+				await StreamAsync(AiPrompts.BuildChat(mayAct ? body : body with { Agent = null }), http, svc, client, log);
+			}).RequireRateLimiting(RunPolicy).RequireFeature(Features.Chat);
 
 		ai.MapPost("/board", (AiBoardRequest body, HttpContext http, AiService svc, AiClient client, ILogger<AiClient> log) =>
 			StreamAsync(AiPrompts.BuildBoard(body), http, svc, client, log)).RequireRateLimiting(RunPolicy).RequireFeature(Features.BoardAi);

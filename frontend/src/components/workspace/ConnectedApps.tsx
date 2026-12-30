@@ -1,13 +1,16 @@
 "use client";
 
 import { Copy, TOOL_ICONS } from "@/components/ui/appIcons";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Select } from "@/components/ui/Select";
+import { type Action, actionOf } from "@/lib/agent/actions";
+import { AI_APPS, type AiApp, appOf } from "@/lib/agent/connect";
 import { api, type McpKey, type SuggestionReview } from "@/lib/api";
 import { copyText } from "@/lib/shares";
 import { refreshSuggestions, useSuggestions } from "@/lib/suggestions";
 import { formatAgo, useLoad } from "./AdminSettings";
 import { DiffView } from "./DiffView";
+import { ProposedActions } from "./ProposedActions";
 import { Modal, Setting } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -31,7 +34,16 @@ export function SuggestionsRibbonButton({ onOpen }: { onOpen: () => void }) {
 export function SuggestionsDialog({ onClose }: { onClose: () => void }) {
   const ws = useWorkspace();
   const { vault, saves } = ws;
-  const list = useSuggestions(vault.id);
+  const all = useSuggestions(vault.id);
+  const list = useMemo(() => all.filter((s) => !s.action), [all]);
+  const toDo = useMemo(
+    () =>
+      all.flatMap(({ id, app, reason, action: written }) => {
+        const action = written && actionOf(written);
+        return action ? [{ id, app, reason, action }] : [];
+      }),
+    [all],
+  );
   const [position, setPosition] = useState(0);
   const [loaded, setLoaded] = useState<SuggestionReview | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -82,7 +94,8 @@ export function SuggestionsDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title="Suggested changes" onClose={onClose} className="mod-ai">
-      {!current && <p className="modal-message">Nothing is waiting for your review.</p>}
+      {toDo.length > 0 && <SuggestedActions key={toDo.map((s) => s.id).join()} waiting={toDo} />}
+      {!current && !toDo.length && <p className="modal-message">Nothing is waiting for your review.</p>}
       {current && (
         <>
           <p className="modal-message">
@@ -130,14 +143,42 @@ export function SuggestionsDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Tasks, habits and what else apps propose, all together. */
+function SuggestedActions({ waiting }: { waiting: { id: string; app: string; reason: string | null; action: Action }[] }) {
+  const ws = useWorkspace();
+  const { id: vaultId } = ws.vault;
+  const actions = useMemo(() => waiting.map((w) => w.action), [waiting]);
+  const drop = (at: number) => api.suggestions.reject(vaultId, waiting[at].id);
+  const reload = () => refreshSuggestions(vaultId).catch(() => {});
+  return (
+    <>
+      <p className="modal-message">
+        <b>{[...new Set(waiting.map((w) => w.app))].join(", ")}</b> suggests:
+      </p>
+      <ProposedActions
+        actions={actions}
+        reasons={waiting.map((w) => w.reason)}
+        // It stops waiting before it is done, so that two devices cannot both do it.
+        claim={drop}
+        onDone={(outcomes) => {
+          for (const { problem } of outcomes) if (problem) ws.notice(problem);
+          void reload();
+        }}
+        onDeclined={() => void Promise.allSettled(waiting.map((_, i) => drop(i))).then(reload)}
+      />
+    </>
+  );
+}
+
 // ---------- settings ----------
 
-/** Settings → Connected AI apps: the keys that let Claude and others read a vault. */
+/** In Settings → AI: the keys that let Claude, Codex and others work with a vault. */
 export function ConnectedAppsSettings() {
   const ws = useWorkspace();
   const { data, error, reload } = useLoad(api.mcpKeys.list);
   const [now] = useState(() => Date.now());
-  const [name, setName] = useState("Claude");
+  const [app, setApp] = useState<AiApp>("claude-code");
+  const [name, setName] = useState(appOf("claude-code").name);
   const [vaultId, setVaultId] = useState(ws.vault.id);
   const [canSuggest, setCanSuggest] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -168,18 +209,32 @@ export function ConnectedAppsSettings() {
 
   return (
     <>
-      <h2>Connected AI apps</h2>
+      <h2>Connect Claude, Codex and other apps</h2>
       <p className="setting-item-description">
-        Let Claude, Claude Code, Cursor or another app that supports MCP search and read a vault. You sign in to the app itself, so it works with the
-        subscription you have there and needs no API key. The notes it reads are sent to that app&apos;s provider.
+        Ask Claude Code or Codex on your computer, or the Claude app, to plan your week or write a note, and accept what it proposes here: notes, tasks,
+        habits, and changes of them. You sign in to the app itself, so it works with the subscription you have there and needs no API key. What it reads is
+        sent to that app&apos;s provider.
       </p>
       {error && <p className="setting-error">{error}</p>}
       {data && !data.enabled && <p className="setting-error">The admin has turned connected apps off on this server.</p>}
-      {created && <NewKey value={created} onDone={() => setCreated(null)} />}
+      {created && <NewKey app={app} value={created} onDone={() => setCreated(null)} />}
       {data?.enabled && !created && (
         <form className="gh-panel gh-form" onSubmit={create}>
           <div className="gh-panel-title">Connect an app</div>
           <div className="gh-field-row">
+            <label className="gh-field">
+              <span>App</span>
+              <Select
+                aria-label="App"
+                value={app}
+                options={AI_APPS.map((a) => ({ value: a.id, label: a.label }))}
+                onChange={(id) => {
+                  // A name of the user's own stays.
+                  if (name === appOf(app).name) setName(appOf(id).name);
+                  setApp(id);
+                }}
+              />
+            </label>
             <label className="gh-field">
               <span>Name</span>
               <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
@@ -190,12 +245,12 @@ export function ConnectedAppsSettings() {
             </label>
           </div>
           <label className="admin-checkbox">
-            <input type="checkbox" checked={canSuggest} onChange={(e) => setCanSuggest(e.target.checked)} /> Let it suggest changes. Nothing is saved until
-            you accept it here.
+            <input type="checkbox" checked={canSuggest} onChange={(e) => setCanSuggest(e.target.checked)} /> Let it suggest notes, tasks, habits and changes.
+            Nothing is saved until you accept it here.
           </label>
           <div className="setting-actions">
             <button type="submit" className="mod-cta" disabled={busy}>
-              Create key
+              Connect
             </button>
           </div>
         </form>
@@ -213,29 +268,29 @@ export function ConnectedAppsSettings() {
   );
 }
 
-function NewKey({ value, onDone }: { value: string; onDone: () => void }) {
-  const url = `${location.origin}/api/mcp`;
+function NewKey({ app, value, onDone }: { app: AiApp; value: string; onDone: () => void }) {
+  const address = `${location.origin}/api/mcp`;
+  const { steps, isOnline } = appOf(app);
   // The Claude app connects from Anthropic's servers, which only reach public HTTPS addresses on the standard port.
-  const reachable = location.protocol === "https:" && location.port === "";
+  const reachable = !isOnline || (location.protocol === "https:" && location.port === "");
   return (
     <div className="setting-key">
-      <div className="gh-panel-title">Copy the key now. It is not shown again.</div>
-      <CopyRow label="Key" value={value} />
-      <CopyRow label="Address" value={url} />
-      <p className="setting-item-description">
-        <b>Claude app (web, desktop and phone):</b> in Claude&apos;s settings, open Connectors and add a custom connector. Enter the address, choose the
-        sign-in method &quot;API key&quot; with the header &quot;authorization&quot;, and paste the key.
-      </p>
+      <div className="gh-panel-title">Do this now. The key is not shown again.</div>
       {!reachable && (
         <p className="setting-error">
           The Claude app cannot reach {location.origin}: it needs a public https:// address on the standard port. Apps on your own computer, such as Claude
-          Code, can use it.
+          Code and Codex, can use it.
         </p>
       )}
-      <p className="setting-item-description">
-        <b>Claude Code:</b> run this command.
-      </p>
-      <CopyRow label="Command" value={`claude mcp add --transport http notes-vault ${url} --header "Authorization: Bearer ${value}"`} />
+      <ol className="connect-steps">
+        {steps(address, value).map((step) => (
+          <li key={step.text}>
+            {step.text}
+            {step.copy?.map((c) => <CopyRow key={c.label} {...c} />)}
+          </li>
+        ))}
+      </ol>
+      <p className="setting-item-description">What it proposes shows up under the robot icon in the left sidebar within a few seconds.</p>
       <div className="setting-actions">
         <button className="mod-cta" onClick={onDone}>
           Done
@@ -249,7 +304,11 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   const ws = useWorkspace();
   return (
     <div className="share-link">
-      <input readOnly value={value} aria-label={label} onFocus={(e) => e.target.select()} />
+      {value.includes("\n") ? (
+        <textarea readOnly rows={value.split("\n").length} value={value} aria-label={label} onFocus={(e) => e.target.select()} />
+      ) : (
+        <input readOnly value={value} aria-label={label} onFocus={(e) => e.target.select()} />
+      )}
       <button
         type="button"
         onClick={() =>
