@@ -6,10 +6,14 @@ import { isHabit } from "@/lib/tasks/habits";
 import { habitList } from "@/lib/tasks/lists";
 import { changeTaskSettings, parseTaskSettings, TASK_SETTINGS } from "@/lib/tasks/settings";
 import { addAsNote, changeTask, type TaskItem, type Where, wholeNotes } from "@/lib/tasks/vault";
+import { setProperty } from "@/lib/properties";
+import { editNote } from "@/lib/vault/edit";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import { METHODS, type MethodId, type Prayer, PRAYERS, prayerTimes, type Rules } from "./times";
 
 export const PRAYER_NAMES: Record<Prayer, string> = { fajr: "Fajr", dhuhr: "Dhuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha" };
+/** How else people call them, for those who had them as habits before. */
+const OTHER_NAMES: Record<Prayer, string> = { fajr: "الفجر subh fajer", dhuhr: "الظهر zuhr duhr dhuhur thuhr", asr: "العصر", maghrib: "المغرب magrib", isha: "العشاء ishaa esha" };
 const ROUTINE = habitList("Prayers");
 /** More is a mistake, and not a mosque that waits a little. */
 export const MOST_ADJUST = 60;
@@ -63,18 +67,28 @@ export function timeOnDays(vault: Pick<VaultStore, "getFileCache" | "cachedRead"
   };
 }
 
-/** Adds those that are not there. One after the other: they are written into the same list. @returns How many it were. */
+const isCalled = (prayer: Prayer, { title }: TaskItem) => [prayer, ...OTHER_NAMES[prayer].split(" ")].includes(title.trim().toLowerCase().replace(/^صلاة /, ""));
+
+/** Adds those that are not there. One that the user had already becomes the prayer, with all its days. One after the other: they are written into the same list. @returns How many were added. */
 export async function addPrayers(where: Where, choices: PrayerChoices, now = new Date()): Promise<number> {
   const { vault } = where;
   const today = isoDay(now);
   const times = prayerTimes(today, choices);
-  const there = new Set(wholeNotes(vault).filter(isHabit).map((item) => prayerOf(vault, item)));
-  const missing = PRAYERS.filter((p) => !there.has(p));
-  for (const prayer of missing) {
+  const habits = wholeNotes(vault).filter(isHabit);
+  const there = new Set(habits.map((item) => prayerOf(vault, item)));
+  let added = 0;
+  for (const prayer of PRAYERS.filter((p) => !there.has(p))) {
+    const own = habits.find((item) => prayerOf(vault, item) === null && isCalled(prayer, item));
+    if (own) {
+      await editNote(vault, where.saves, own.path, (text) => setProperty(text, "prayer", prayer));
+      continue;
+    }
     const task = { body: PRAYER_NAMES[prayer], repeat: "every day", due: today, time: times[prayer], remind: null, priority: null, finished: null };
     await addAsNote(where, ROUTINE, task, "", `---\nprayer: ${prayer}\n---\n`);
+    added++;
   }
-  return missing.length;
+  await keepPrayerTimes(where, now);
+  return added;
 }
 
 /** Writes the times of the day into the prayers. Every device may do it: they all find the same. */

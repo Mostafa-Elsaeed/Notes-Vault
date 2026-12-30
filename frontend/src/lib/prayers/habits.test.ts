@@ -30,6 +30,16 @@ it("does not add one twice, also when it has another name", async () => {
   expect(await addPrayers(where, cairo, now)).toBe(0);
 });
 
+it("takes the habits that the user had already, with their days", async () => {
+  for (const path of Object.keys(notes)) if (path.startsWith("Habits/")) delete notes[path];
+  notes["Habits/Inbox/الفجر.md"] = "---\ndone: [2026-12-29]\n---\n@Date:30/12/2026, @Time:5:00am, @Repeat:every day, ~List:Inbox\n";
+  notes["Habits/Inbox/Isha.md"] = "@Date:30/12/2026, @Repeat:every day, ~List:Inbox\n";
+  expect(await addPrayers(where, cairo, now)).toBe(3);
+  expect(notes["Habits/Inbox/الفجر.md"]).toMatch(/done: \[2026-12-29\][\s\S]*prayer: fajr[\s\S]*@Time:5:18am/);
+  expect(notes["Habits/Inbox/Isha.md"]).toMatch(/prayer: isha[\s\S]*@Time:6:28pm/);
+  expect(notes["Habits/Prayers/Fajr.md"]).toBeUndefined();
+});
+
 it("writes the time of the next day, and nothing when it is right", async () => {
   const before = { ...notes };
   await keepPrayerTimes(where, now);
@@ -69,6 +79,7 @@ it("knows the countries, and guesses from the clock", () => {
   expect(countries.length).toBeGreaterThan(230);
   for (const { name, cities } of countries) for (const city of cities) expect(readPrayers(JSON.stringify({ prayers: { ...cairo, ...city } })), `${name} ${city.name}`).not.toBeNull();
   expect(placeOfZone(countries, "Africa/Cairo")).toMatchObject({ country: { code: "EG", name: "Egypt" }, city: { name: "Cairo" } });
+  expect(placeOfZone(countries, "Asia/Calcutta").country.name).toBe("India");
   expect(placeOfZone(countries, "Etc/UTC").city.name).toBe("Mecca");
   expect([usualFor("PK"), usualFor("EG"), usualFor("BR")]).toEqual([{ method: "karachi", hanafi: true }, { method: "egypt", hanafi: false }, { method: "mwl", hanafi: false }]);
 });
