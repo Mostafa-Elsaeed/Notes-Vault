@@ -80,7 +80,8 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
   const { vault } = ws;
   const snapshot = useVaultSnapshot(vault);
   const lists = useLists(as?.ofHabits);
-  const names = useMemo(() => lists.map(listName), [lists]);
+  // To be in no routine is not a routine to choose.
+  const names = useMemo(() => lists.filter((l) => l !== habitList(INBOX)).map(listName), [lists]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
   const tags = useMemo(() => vault.getTags().map(([tag]) => tag.replace(/^#/, "")), [vault, snapshot]);
   const name = as?.name ?? "task";
