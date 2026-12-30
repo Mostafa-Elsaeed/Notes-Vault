@@ -60,6 +60,8 @@ What is still to come is in [future-features.md](future-features.md).
   change the size, 0 makes all the same. Alt + 1 to 9 are workspaces with their own tabs and tiles; with Shift the tile goes along.
   Alt + / lists the keys, and everything is in the command palette. The lines between tiles can be dragged. With one tile, Alt + ←/→ still go back and
   forward. Saved per device and vault.
+- **Tasks, Habits and Templates in tiles:** they are tabs like notes. The quick switcher and Alt + Enter offer them; their icons open them in a new tab (Ctrl or middle
+  button) or beside what is open (right press, or hold); an empty tab has them, and so do the ⋯ menus. They are split, moved, resized and kept as any note.
 - **Icons for folders:** "Icon…" in the menu of a folder opens 140 icons below it, which can be searched. An icon goes along when the folder is renamed or moved, and is the same on
   all devices (`.obsidian/quanta-icons.json`). A list of tasks and its folder have the same icon.
 - Dark and light themes and an accent colour.

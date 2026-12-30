@@ -4,7 +4,7 @@ import {
   AudioLines,
   ChevronDown,
   ChevronRight,
-  ChevronsDownUp, Columns2,
+  ChevronsDownUp,
   Copy,
   Download,
   FilePlus,
@@ -22,7 +22,6 @@ import {
   SortAsc,
   Square,
   SquareCheck,
-  SquareSplitHorizontal,
   Trash2,
   Upload,
   X,
@@ -41,6 +40,7 @@ import { FolderIconPicker, useFolderIcons } from "./FolderIcon";
 import { pluginMenuItems } from "./plugins";
 import { transcribeFile } from "./Voice";
 import { saveAsTemplate } from "./TemplateDialogs";
+import { openItems } from "./openMenu";
 import { useWorkspace } from "./WorkspaceContext";
 import { useVaultSnapshot } from "./hooks";
 import { useSelection } from "./useSelection";
@@ -240,8 +240,7 @@ export function FileExplorer() {
     if (entry && selection.paths.length > 1 && selection.has(entry.path)) return ws.showMenu(at, selectedItems(), `${selection.paths.length} selected`);
     ws.showMenu(at, [
       ...(entry?.kind === "file"
-        ? [{ title: "Open in new tab", icon: <SquareSplitHorizontal size={16} />, onClick: () => ws.openFile(entry.path, { newLeaf: true }) },
-           ...on("split", { title: "Open beside", icon: <Columns2 size={16} />, onClick: () => ws.openBeside(entry.path, ws.activeLeaf.id) })]
+        ? openItems(ws, entry.path)
         : []),
       ...((note || entry?.kind === "folder") && !locked
         ? on("sharing", { title: isShared(entry.path) ? "Sharing options…" : "Share to web…", icon: <Globe size={16} />, onClick: () => ws.setNoteTool({ kind: "share", path: entry.path }) })

@@ -4,9 +4,11 @@
 
 import { ArrowLeftRight, EyeOff, HelpCircle, PanelLeft, PanelRight, Puzzle, Settings, SlidersHorizontal, TOOL_ICONS } from "@/components/ui/appIcons";
 import { useAiStatus } from "@/lib/ai";
+import { closeCalendar } from "@/lib/calendar/open";
 import { isOn, useFeatures } from "@/lib/features";
 import { useSettings } from "@/lib/settings";
 import { type Bar, barOf, currentOrder, opposite, placeTool, saveOrder, showTool, type Side, sideOf, swapSides, withPlugins } from "@/lib/tools";
+import { HABITS_TAB, TASKS_TAB, TEMPLATES_TAB, viewOfTool } from "@/lib/viewTab";
 import { useVoiceStatus } from "@/lib/voice/jobs";
 import { CalendarRibbonButton } from "./Calendar";
 import { SuggestionsRibbonButton } from "./ConnectedApps";
@@ -14,9 +16,7 @@ import { GitHubRibbonButton } from "./GitHubSettings";
 import { PeerRibbonButton } from "./PeerButton";
 import { DomSlot, PluginIcon, usePluginHost } from "./plugins";
 import { swapLayout } from "./commands";
-import { HabitsRibbonButton } from "./HabitsPage";
-import { TasksRibbonButton } from "./TaskDialogs";
-import { openTemplates } from "./TemplateDialogs";
+import { openItems, ViewRibbonButton } from "./openMenu";
 import { useKeyHint } from "./useShortcuts";
 import { useCardDrag } from "./useCardDrag";
 import { VoiceRibbonButton } from "./Voice";
@@ -153,7 +153,9 @@ export function useToolHandle({ order, canArrange, move, show, swap }: Tools) {
     const other = opposite(bar);
     const side = sideOf(other);
     const panel = other === side;
+    const view = viewOfTool(id);
     ws.showMenu(at as React.MouseEvent, [
+      ...(view ? [...openItems(ws, view), { separator: true }] : []),
       {
         title: `Move to the ${side} ${panel ? "sidebar" : "bar"}`,
         icon: side === "left" ? <PanelLeft size={16} /> : <PanelRight size={16} />,
@@ -220,11 +222,14 @@ export function Ribbon({ side, onClip, onReview }: { side: Side; onClip: () => v
       case "calendar":
         return <CalendarRibbonButton />;
       case "tasks":
-        return <TasksRibbonButton />;
+        return <ViewRibbonButton path={TASKS_TAB} icon="tasks" command="tasks:open" />;
       case "habits":
-        return <HabitsRibbonButton />;
+        return <ViewRibbonButton path={HABITS_TAB} icon="habits" command="tasks:habits" />;
       case "templates":
-        return button(id, () => openTemplates(ws));
+        return (
+          // The calendar would cover the first cards.
+          <ViewRibbonButton path={TEMPLATES_TAB} icon="templates" command="templates:open" onOpen={closeCalendar} />
+        );
       case "voice":
         return <VoiceRibbonButton />;
       case "commands":
