@@ -192,6 +192,7 @@ function NewNote({ day, template: wantedTemplate }: { day: string; template?: st
     const problem = validateName(name.trim());
     if (problem) return ws.notice(problem);
     void work(async () => {
+      await ws.saves.flush(template.path);
       const path = await noteFromTemplate(vault, template.path, folder, name.trim(), dateOf(day));
       localStorage.setItem(lastKey(vault), JSON.stringify({ template: template.path, folders: { ...last.folders, [template.path]: folder } }));
       ws.openFile(path);
@@ -245,6 +246,7 @@ function Insert() {
     work(async () => {
       const view = editorViews.get(ws.activeLeaf.id);
       if (!view) throw new Error("Open a note for writing first.");
+      await ws.saves.flush(chosen);
       const text = fillTemplate(await ws.vault.refresh(chosen), stem(path), new Date(), settings);
       const { from, to } = view.state.selection.main;
       putTemplate(view, text, from, to);

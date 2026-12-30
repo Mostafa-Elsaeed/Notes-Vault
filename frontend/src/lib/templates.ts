@@ -103,19 +103,25 @@ async function changePeriod(vault: VaultStore, period: Period, change: { templat
 export const setPeriodTemplate = (vault: VaultStore, period: Period, path: string | null) => changePeriod(vault, period, { template: path?.replace(/\.md$/i, "") });
 export const setPeriodFolder = (vault: VaultStore, period: Period, folder: string) => changePeriod(vault, period, { folder: folder || undefined });
 
-/** Makes the note of a day or a month from its template when there is none, and returns where it is. */
+/**
+ * Makes the note of a day or a month from its template when there is none, or only an empty one, and returns where it is.
+ * Save pending changes first: they may be in the template.
+ */
 export async function ensurePeriodNote(vault: VaultStore, period: Period, day: Date): Promise<string> {
   const settings = await readSettings(vault, PERIODS[period].settings);
   // The dates in the template of a month count from its first day.
   const date = period === "month" ? new Date(day.getFullYear(), day.getMonth(), 1) : day;
   const path = periodNotes(vault, settings, period)(date);
-  if (vault.exists(path)) return path;
+  const isThere = vault.exists(path);
+  if (isThere && (vault.lockOf(path) !== null || (await vault.refresh(path)).trim())) return path;
   const wanted = isOn("templates") ? periodTemplate(settings) : null;
   const template = wanted && vault.getMarkdownFiles().find((f) => key(f.path) === key(wanted))?.path;
   // What is locked must not get into a note that is not.
   const usable = template && vault.lockOf(template) === null;
   const text = usable ? fillTemplate(await vault.refresh(template), stem(path), date, templateSettings(await readSettings(vault, TEMPLATE_SETTINGS))) : "";
-  return (await vault.create(path, text)).path;
+  if (!isThere) return (await vault.create(path, text)).path;
+  if (text) await vault.modify(path, text);
+  return path;
 }
 
 /** Makes a note from a template, for a day. */

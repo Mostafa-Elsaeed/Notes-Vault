@@ -495,7 +495,10 @@ function MarkdownLeaf({
                 tables={tablesOn ? { render: (text) => renderInline(text, path, vault), showMenu: ws.showMenu } : undefined}
                 toTitle={() => focusTitle(leaf.id)}
                 templates={templatesOn ? templates : []}
-                readTemplate={async (template) => fillTemplate(await vault.refresh(template), title, new Date(), templateFormats)}
+                readTemplate={async (template) => {
+                  await ws.saves.flush(template);
+                  return fillTemplate(await vault.refresh(template), title, new Date(), templateFormats);
+                }}
                 notice={ws.notice}
                 uploadFiles={async (files) => {
                   const folder = parentOf(path);

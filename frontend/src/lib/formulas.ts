@@ -617,6 +617,18 @@ export function fillColumn(among: Among, row: number, column: number): Table {
   );
 }
 
+/** A formula for another cell of its table, as in other spreadsheets: the cells it uses are as far away as before. */
+export function moveFormula(among: Among, formula: string, by: { rows: number; columns: number }): string {
+  if (!isFormula(formula)) return formula;
+  return tokens(formula, among).reduceRight((now, token) => {
+    if ((token.kind !== "cell" && !(token.kind === "column" && token.isLetter)) || token.prefix) return now;
+    const column = token.column + by.columns;
+    const row = token.kind === "cell" ? token.row + by.rows : 0;
+    const next = column < 0 || row < 0 ? "#gone" : token.kind === "cell" ? cellName(row, column) : columnLetter(column);
+    return now.slice(0, token.from) + next + now.slice(token.to);
+  }, formula);
+}
+
 /** What is being written at the end of a formula, for suggestions: the word, and whether a value is expected there. */
 export function writingAt(formula: string): { word: string; wantsValue: boolean } | null {
   if (!/^\s*=/.test(formula) || /^\s*=[=>]/.test(formula)) return null;

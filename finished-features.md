@@ -240,7 +240,8 @@ What is still to come is in [future-features.md](future-features.md).
   in the cell. The arrow keys go through the cells, into the table and out of it. Escape leaves it. Undo works for cells, too.
 - The buttons beside and below a table add a column and a row. Its menu (the dots, or a right click on a cell) adds, moves and deletes rows and columns, sorts, and aligns.
 - **Letters and numbers:** while writing, the columns have letters above them and the rows numbers beside them (the head is row 1), so that `B2` is easy to find. Those of the open cell stand out.
-- **Rearranging:** drag a letter to move its column, or a number to move its row; with a finger or pen, hold it first. A press on one has the menu of that column or row: add, move, sort, align, delete.
+- **Rearranging:** drag a letter to move its column, or a number to move its row; with a finger or pen, hold it first. A right press (or a tap) on one has the menu of that column or row: copy, cut, paste, add, move, sort, align, delete.
+- **Selecting cells:** a press on a letter or number selects the whole column or row, with Shift several; dragging over cells or Shift and a press select a block, Ctrl+A twice the whole table. Ctrl+C, Ctrl+X, Ctrl+V and Delete work on all of them, also between two tables, and from and to Excel or Google Sheets. A table grows when more is pasted than it has room for. In the same table the formulas are copied; other tables get their results.
 - **Wide tables** use the empty space on the right of the text before they scroll. Words and numbers in cells are never cut in two.
 - **Formulas:** a cell that begins with `=` shows its result, in the editor, while reading, in templates and on shared pages. A press shows the formula again; the note always keeps the formula.
   - Columns of the same row by their name, `=Limit-Remaining` (`[Total cost (EUR)]` when it has other signs than letters), by their letter, `=B-C`, one cell with `=B2-C2`, and numbers with `+ - * / ^ %`.
@@ -263,7 +264,7 @@ What is still to come is in [future-features.md](future-features.md).
 - *Save as template…* in the menu of any note makes a template from it.
 - **In the calendar:** choose a day, then *New note from template*. The note gets that day and shows on it. Quanta remembers the folder that was used for each template,
   per device. From anywhere: Alt+Shift+N, for today.
-- **Daily notes** can have a template: with the small button next to *Create daily note*. Voice notes that go to today's note use it, too. Notes that are there already do not change.
+- **Daily notes** can have a template: with the small button next to *Create daily note*. Voice notes that go to today's note use it, too. Notes with text in them do not change; one that is still empty gets the template when it is opened from the calendar.
 - **While writing:** type `#` and the name of a template, as in `#Meeting` or `#{Meeting}`, and press Enter to insert it. Escape, or a space, leaves a normal tag.
 - Alt+Shift+I inserts a template into the open note. Its properties are only taken along when the note is empty.
 - `{{title}}`, `{{date}}` and `{{time}}` are filled in, `{{date:dddd D MMMM}}` has another format, and `{{date+1}}` or `{{date-7}}` is another day.

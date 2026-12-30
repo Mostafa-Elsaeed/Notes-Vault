@@ -92,6 +92,14 @@ describe("the template for daily notes", () => {
     expect(JSON.parse(notes[".obsidian/monthly-notes.json"])).toEqual({ template: "Templates/Month" });
   });
 
+  it("fills a note that is still empty, with the formulas of its tables, but no other one", async () => {
+    const plan = "| a | b |\n| - | - |\n| 1 | =a*2 |\n";
+    const notes: Record<string, string> = { ".obsidian/daily-notes.json": '{"template":"Plan"}', "Plan.md": plan, "2026-12-30.md": "\n", "2026-12-31.md": "mine" };
+    await ensurePeriodNote(vaultOf(notes), "day", day);
+    await ensurePeriodNote(vaultOf(notes), "day", new Date(2026, 11, 31));
+    expect([notes["2026-12-30.md"], notes["2026-12-31.md"]]).toEqual([plan, "mine"]);
+  });
+
   it("is left out when it is gone or locked", async () => {
     const notes: Record<string, string> = { ".obsidian/daily-notes.json": '{"template":"Secret/Day"}', "Secret/Day.md": "secret" };
     await ensurePeriodNote(vaultOf(notes, "Secret"), "day", day);
