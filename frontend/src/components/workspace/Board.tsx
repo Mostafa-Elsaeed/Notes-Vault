@@ -725,7 +725,7 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
           {hasSelection && tool === "lasso" && (
             <div className="board-options">
               {button("Delete selected", <Trash2 size={20} />, removeSelected)}
-              <span className="board-wide">
+              <span className="board-roomy">
                 {chosenFile && button(`Open "${stem(chosenFile)}"`, <ExternalLink size={20} />, () => ws.openFile(chosenFile))}
               </span>
             </div>

@@ -2352,7 +2352,8 @@ select.dropdown {
   margin-left: auto;
 }
 .board-wide,
-.board-narrow {
+.board-narrow,
+.board-roomy {
   display: contents;
 }
 @container board (min-width: 1120px) {
@@ -2491,6 +2492,7 @@ select.dropdown {
     padding: 2px 6px;
   }
   .board-bar .view-header-nav-buttons,
+  .board-roomy,
   .board-end {
     display: none;
   }

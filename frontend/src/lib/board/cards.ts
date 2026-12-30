@@ -1,6 +1,6 @@
 import { convertToExcalidrawElements } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import { linkTo } from "./links";
+import { linkTo, plainText } from "./links";
 
 /** The top left corner of a card */
 export type Spot = { x: number; y: number };
@@ -22,5 +22,5 @@ export const fileCard = (title: string, name: string, isPdf: boolean, { x, y }: 
 /** A card with a longer text. */
 export const textCard = (text: string, { x, y }: Spot): ExcalidrawElement[] =>
   convertToExcalidrawElements([
-    { ...LOOK, type: "rectangle", x, y, width: TEXT_WIDTH, height: 100, backgroundColor: "#ffffff", label: { text, fontSize: 16, fontFamily: FONT, textAlign: "left", verticalAlign: "top" } },
+    { ...LOOK, type: "rectangle", x, y, width: TEXT_WIDTH, height: 100, backgroundColor: "#ffffff", label: { text: plainText(text), fontSize: 16, fontFamily: FONT, textAlign: "left", verticalAlign: "top" } },
   ]);

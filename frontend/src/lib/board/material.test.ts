@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseBoard, writeBoard } from "./file";
-import { type BoardThing, changeBoardLinks, linkTo, namesIn, targetOf } from "./links";
+import { type BoardThing, changeBoardLinks, linkTo, namesIn, plainText, targetOf } from "./links";
 import { CUT, materialOf, shareRoom } from "./material";
 
 const thing = (id: string, type: string, more: Partial<BoardThing> = {}): BoardThing => ({ id, type, version: 1, versionNonce: 5, x: 0, y: 0, ...more });
@@ -50,6 +50,10 @@ it("long texts share the room that short ones leave", () => {
   expect(shareRoom([], 4)).toEqual([]);
 });
 
+it("Markdown on a card is plain text that keeps its links", () => {
+  expect(plainText("# Title\n\n- **One** and [[Two]]\n  * 2 * 3 ** 4\n")).toBe("Title\n\n• One and [[Two]]\n  • 2 * 3 ** 4");
+});
+
 describe("links on a board", () => {
   it("are those to files, not to the web", () => {
     expect([targetOf(linkTo("A/B")), targetOf("https://example.com"), targetOf(null)]).toEqual(["A/B", null, null]);
@@ -57,12 +61,13 @@ describe("links on a board", () => {
   });
 
   it("follow a file with a new name, as a newer version of the card", () => {
-    const text = writeBoard({ elements: [...card("a", "Old", { link: "[[Old]]" }), ...card("b", "see [[Old|it]]"), thing("w", "rectangle", { link: "https://example.com/Old" })], appState: {}, files: {}, paper: "dots" });
+    const text = writeBoard({ elements: [...card("a", "Old", { link: "[[Old]]" }), ...card("b", "see [[Old|it]]"), ...card("c", "My own words", { link: "[[Old]]" }), thing("w", "rectangle", { link: "https://example.com/Old" })], appState: {}, files: {}, paper: "dots" });
     const next = parseBoard(changeBoardLinks(text, (name) => (name === "Old" ? "New (1)" : null))!);
-    const [a, aText, , bText, w] = next.elements as BoardThing[];
+    const [a, aText, , bText, , own, w] = next.elements as BoardThing[];
     expect([a.link, a.version]).toEqual(["[[New (1)]]", 2]);
-    expect(aText).toMatchObject({ text: "Old", version: 1 });
+    expect(aText).toMatchObject({ text: "New (1)", originalText: "New (1)", version: 2 });
     expect(bText).toMatchObject({ text: "see [[New (1)|it]]", originalText: "see [[New (1)|it]]" });
+    expect(own).toMatchObject({ text: "My own words", version: 1 });
     expect(w).toMatchObject({ link: "https://example.com/Old", version: 1 });
     expect(next.paper).toBe("dots");
     expect(changeBoardLinks(text, () => null)).toBeNull();
