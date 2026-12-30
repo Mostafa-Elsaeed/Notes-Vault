@@ -15,7 +15,7 @@ import { codeFence } from "./codeFence";
 import { codeDetection } from "./codeFormat";
 import { livePreview } from "./livePreview";
 import { placeholders } from "./placeholders";
-import { type TableOptions, tableEditing } from "./tables";
+import { othersChanged, type TableOptions, tableEditing } from "./tables";
 import { symbolCompletion, type TaskSymbols, taskSymbols } from "./taskSymbols";
 import { startIn, taskHead, taskHeadLook, type TaskNote } from "./taskHead";
 import { templateCompletion } from "./templateCompletion";
@@ -45,6 +45,8 @@ interface Props {
   task?: () => TaskNote;
   /** Shows tables as tables; without it they are text. */
   tables?: Omit<TableOptions, "openLink">;
+  /** Is another one after each change in the vault. */
+  vaultVersion?: unknown;
   uploadFiles: (files: File[]) => Promise<string[]>;
   /** Recognise pasted code and the language of code blocks. */
   detectCode?: boolean;
@@ -142,12 +144,14 @@ export function MarkdownEditor(props: Props) {
     });
   }, [props.livePreview, hasTables, canBeTask]);
 
+  useEffect(() => view.current?.dispatch({ effects: othersChanged.of(null) }), [props.vaultVersion]);
+
   function livePreviewExtension() {
     const openLink = (l: string, n: boolean) => latest.current.openLink(l, n);
     const preview = livePreview({ openLink, isResolved: (l) => latest.current.isResolved(l) });
     const head = latest.current.task ? taskHeadLook : [];
     if (!latest.current.tables) return [preview, head];
-    return [preview, head, tableEditing({ openLink, render: (text) => latest.current.tables?.render(text) ?? "", showMenu: (...menu) => latest.current.tables?.showMenu(...menu), notice: (message) => latest.current.notice?.(message) })];
+    return [preview, head, tableEditing({ openLink, render: (text) => latest.current.tables?.render(text) ?? "", around: () => latest.current.tables?.around?.() ?? {}, showMenu: (...menu) => latest.current.tables?.showMenu(...menu), notice: (message) => latest.current.notice?.(message) })];
   }
 
   function wikilinkCompletion(context: CompletionContext) {

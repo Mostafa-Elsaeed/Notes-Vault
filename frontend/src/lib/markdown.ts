@@ -3,7 +3,8 @@ import { Marked, type Token, type Tokens } from "marked";
 import { api } from "@/lib/api";
 import { isOn } from "@/lib/features";
 import { calculateAll, type Result } from "@/lib/formulas";
-import { readTableName } from "@/lib/tableNames";
+import { notesOf } from "@/lib/otherNotes";
+import { type Around, readTableName } from "@/lib/tableNames";
 import { type Field, fieldClass, fieldsIn, shownValue } from "@/lib/tasks/fields";
 import { parseLinktext, slugifyHeading } from "@/lib/vault/metadata";
 import { isImage, isMarkdown, isSound, stem } from "@/lib/vault/paths";
@@ -13,6 +14,8 @@ export interface RenderVault {
   id?: string;
   getFirstLinkpathDest(linkpath: string, sourcePath: string): { path: string } | undefined;
   cachedRead(path: string): string | undefined;
+  /** The locked folder that a file is in. */
+  lockOf?(path: string): string | null;
   /** Where to load an image from. */
   fileUrl?(path: string): string;
   /** Where a link to a file leads on a page that is not the app. */
@@ -35,11 +38,11 @@ interface WikiToken extends Tokens.Generic {
 }
 
 /** The cells of tables with a formula show their result. */
-function showResults(tokens: Token[]) {
+function showResults(tokens: Token[], around: Around) {
   // Tables in quotes and lists are not counted: see findTables.
   const found = tokens.flatMap((token, i) => (token.type === "table" ? [{ table: token as Tokens.Table, above: tokens[i - 1]?.type === "html" ? tokens[i - 1].raw : "" }] : []));
   const cells = found.map(({ table }) => [table.header, ...table.rows]);
-  const results = calculateAll(found.map(({ table, above }, i) => ({ align: table.align, rows: cells[i].map((r) => r.map((cell) => cell.text)), name: readTableName(above.trimEnd().split("\n").at(-1)!) })));
+  const results = calculateAll(found.map(({ table, above }, i) => ({ align: table.align, rows: cells[i].map((r) => r.map((cell) => cell.text)), name: readTableName(above.trimEnd().split("\n").at(-1)!) })), around);
   results.forEach((ofTable, i) => {
     for (const [at, result] of ofTable) {
       const [row, column] = at.split(",").map(Number);
@@ -65,7 +68,7 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
   marked.use({
     hooks: {
       processAllTokens(tokens) {
-        if (isOn("formulas")) showResults(tokens);
+        if (isOn("formulas")) showResults(tokens, { path: sourcePath, notes: notesOf(vault) });
         return tokens;
       },
     },
