@@ -55,6 +55,7 @@ import { TaskDialogs } from "./TaskDialogs";
 import { TemplateDialogs } from "./TemplateDialogs";
 import { usePullDown } from "./usePullDown";
 import { viewTitle } from "@/lib/viewTab";
+import { followRename, foldersInUse } from "@/lib/ownFolders";
 import { getAiStatus, refreshAiStatus } from "@/lib/ai";
 import { followHandwriting } from "@/lib/handwriting/reader";
 import { useSuggestionLoader } from "@/lib/suggestions";
@@ -120,7 +121,7 @@ export function Workspace({
   email: string;
   isAdmin: boolean;
 }) {
-  const vault = useMemo(() => new VaultStore(vaultInfo.id, vaultInfo.name), [vaultInfo.id, vaultInfo.name]);
+  const vault = useMemo(() => new VaultStore(vaultInfo.id, vaultInfo.name, foldersInUse), [vaultInfo.id, vaultInfo.name]);
   useVaultSnapshot(vault);
   useShareLoader(vault);
   useFeatureLoader();
@@ -469,6 +470,7 @@ export function Workspace({
       try {
         await saves.flush();
         await vault.rename(from, to);
+        await followRename(vault, from, to);
         const remap = (p: string | null) =>
           p && (p.toLowerCase() === from.toLowerCase() || p.toLowerCase().startsWith(from.toLowerCase() + "/"))
             ? to + p.slice(from.length)

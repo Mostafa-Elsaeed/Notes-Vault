@@ -23,7 +23,7 @@ export interface TaskFolders {
 export const parseTaskSettings = (text: string): Written => parseSettings(text);
 
 const folderIn = (written: unknown, usual: string) => (typeof written === "string" && written.trim() ? written.trim() : usual);
-function readFolders(text: string): TaskFolders {
+export function readFolders(text: string): TaskFolders {
   const { folder, habits } = parseTaskSettings(text);
   return { tasks: folderIn(folder, "Tasks"), habits: folderIn(habits, "Habits") };
 }

@@ -5,8 +5,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ListKeeper } from "@/lib/tasks/keeper";
 import { useFeature } from "@/lib/features";
-import { changeTaskSettings, type TaskFolders } from "@/lib/tasks/settings";
-import { isSameOrInside, key, validateName } from "@/lib/vault/paths";
+import { OWN_FOLDERS } from "@/lib/ownFolders";
+import type { TaskFolders } from "@/lib/tasks/settings";
+import { key, validateName } from "@/lib/vault/paths";
 import { useTaskFolders, useVaultSnapshot } from "./hooks";
 import { Setting } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
@@ -62,10 +63,8 @@ function FolderField({ of, name, description }: FolderFieldProps) {
       const isTaken = vault.exists(wanted) && key(wanted) !== key(folder);
       const isMoved = moves && !isTaken;
       if (isMoved && !(await ws.renameTo(folder, wanted))) return;
-      // The other one goes along when it is inside.
-      const inside = isMoved && isSameOrInside(folders[other], folder);
-      const now = { ...folders, [of]: wanted, ...(inside && { [other]: wanted + folders[other].slice(folder.length) }) };
-      await changeTaskSettings(vault, (was) => ({ ...was, folder: now.tasks, habits: now.habits }));
+      // Moving it has changed the settings already.
+      if (!isMoved) await OWN_FOLDERS.find((f) => f.id === of)!.write(vault, wanted);
       setTyped(null);
       ws.notice(moves && isTaken ? `${what} are in "${wanted}" now. Those in "${folder}" stay there as notes.` : `${what} are in "${wanted}" now.`);
     } catch (error) {

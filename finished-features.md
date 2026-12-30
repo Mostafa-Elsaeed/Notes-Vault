@@ -62,6 +62,10 @@ What is still to come is in [future-features.md](future-features.md).
   forward. Saved per device and vault.
 - **Tasks, Habits and Templates in tiles:** they are tabs like notes. The quick switcher and Alt + Enter offer them; their icons open them in a new tab (Ctrl or middle
   button) or beside what is open (right press, or hold); an empty tab has them, and so do the ⋯ menus. They are split, moved, resized and kept as any note.
+- **Hidden folders:** a folder with a dot in front of its name is not in the list of files, the quick switcher or the suggestions for links. *Settings → Hidden folders* hides the
+  folders for tasks, habits and templates that way (`.tasks`, `.habits`, `.templates`), and so does the menu of the folder; their pages, search, calendar and reminders go on as before. The eye
+  above the files or Alt + Shift + V shows all hidden folders, on this device; Quanta's own `.obsidian` stays out. Obsidian, public pages and AI apps (MCP) do not see hidden folders.
+  When the folder for tasks, habits or templates is renamed or moved in the list of files, its settings follow.
 - **Icons for folders:** "Icon…" in the menu of a folder opens 140 icons below it, which can be searched. An icon goes along when the folder is renamed or moved, and is the same on
   all devices (`.obsidian/quanta-icons.json`). A list of tasks and its folder have the same icon.
 - Dark and light themes and an accent colour.

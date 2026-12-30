@@ -24,7 +24,7 @@ import { useAiStatus } from "@/lib/ai";
 import { useCodeColors } from "@/lib/code/useCodeColors";
 import { type FeatureId, isOn, useFeature, useFeatures, useHasTasks } from "@/lib/features";
 import { shareAround, useShares } from "@/lib/shares";
-import { useSettings } from "@/lib/settings";
+import { getSettings, useSettings } from "@/lib/settings";
 import { basename, extension, isImage, isMarkdown, isSound, join, key, parentOf, stem, validateName } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/api";
 import { AiDialog, type AiSource } from "./Ai";
@@ -490,7 +490,7 @@ function MarkdownLeaf({
                 openLink={(linktext, newLeaf) => void ws.openLink(linktext, path, newLeaf)}
                 isResolved={(linktext) => !!vault.getFirstLinkpathDest(linktext, path)}
                 linkSuggestions={() =>
-                  vault.getFiles().map((f) => ({
+                  vault.getFiles(getSettings().showHidden).map((f) => ({
                     label: vault.linkText(f.path, path),
                     detail: parentOf(f.path) || undefined,
                   }))

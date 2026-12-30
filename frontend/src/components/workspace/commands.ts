@@ -16,6 +16,7 @@ import { isMarkdown, parentOf, stem } from "@/lib/vault/paths";
 import { moveTo } from "@/lib/arrange";
 import { toggleCalendar } from "@/lib/calendar/open";
 import { openPeriodNote } from "./Calendar";
+import { toggleHidden } from "./FolderSettings";
 import { startOrPause } from "./FocusTimer";
 import { openHabits } from "./HabitsPage";
 import { askForTask, openTasks } from "./TaskDialogs";
@@ -120,6 +121,7 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     { id: "view:edit", name: "Note: Edit it", keys: ["Alt+E"], run: () => show("source"), available: isNote },
     { id: "view:read", name: "Note: Read it", keys: ["Alt+R"], run: () => show("preview"), available: isNote },
     { id: "markdown:toggle-preview", name: "Note: Switch between reading and editing", run: () => show(ws.activeLeaf.mode === "source" ? "preview" : "source"), available: isNote },
+    { id: "file-explorer:toggle-hidden", name: "Files: Show or hide the hidden folders", keys: ["Alt+Shift+V"], run: () => toggleHidden(ws) },
     { id: "app:toggle-left-sidebar", name: "Sidebars: Open or close the left one", keys: ["Alt+V"], run: () => ws.setLayout((l) => ({ ...l, leftOpen: !l.leftOpen })) },
     { id: "app:toggle-right-sidebar", name: "Sidebars: Open or close the right one", keys: ["Alt+M"], run: () => ws.setLayout((l) => ({ ...l, rightOpen: !l.rightOpen })) },
     {

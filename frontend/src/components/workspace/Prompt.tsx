@@ -3,6 +3,7 @@
 import { CornerDownLeft } from "@/components/ui/appIcons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isBoard } from "@/lib/board/file";
+import { useSettings } from "@/lib/settings";
 import { basename, isMarkdown, parentOf, stem } from "@/lib/vault/paths";
 import { viewsNow } from "@/lib/viewTab";
 import { useKeyHint } from "./useShortcuts";
@@ -38,6 +39,7 @@ interface Suggestion {
 export function Prompt({ kind, onClose }: { kind: "switcher" | "commands"; onClose: () => void }) {
   const ws = useWorkspace();
   const { label } = useKeyHint();
+  const { showHidden } = useSettings();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const list = useRef<HTMLDivElement>(null);
@@ -53,7 +55,7 @@ export function Prompt({ kind, onClose }: { kind: "switcher" | "commands"; onClo
     }
 
     const files = ws.vault
-      .getFiles()
+      .getFiles(showHidden)
       .map((f) => ({ f, score: fuzzyScore(query, f.path) }))
       .filter((x) => x.score !== null)
       .sort((a, b) => a.score! - b.score! || b.f.mtime - a.f.mtime)
@@ -73,7 +75,7 @@ export function Prompt({ kind, onClose }: { kind: "switcher" | "commands"; onClo
     if (!query.trim()) files.splice(RECENT, 0, ...views);
     else files.unshift(...views.filter((v) => v.score < 0));
 
-    const exact = ws.vault.getFiles().some((f) => stem(f.path).toLowerCase() === query.trim().toLowerCase());
+    const exact = ws.vault.getFiles(showHidden).some((f) => stem(f.path).toLowerCase() === query.trim().toLowerCase());
     if (query.trim() && !exact) {
       files.push({
         id: "__create",
@@ -83,7 +85,7 @@ export function Prompt({ kind, onClose }: { kind: "switcher" | "commands"; onClo
       });
     }
     return files;
-  }, [kind, query, ws]);
+  }, [kind, query, ws, showHidden]);
 
   useEffect(() => {
     list.current?.querySelector(".is-selected")?.scrollIntoView({ block: "nearest" });
