@@ -43,17 +43,18 @@ export function usePromptFiles() {
   const active = vault.getEntry(ws.activeLeaf.path ?? "")?.kind === "file" ? ws.activeLeaf.path : null;
 
   const ownKey = (path: string) => keyOf(viewTitle(path) ? { kind: "page", id: path } : { kind: "file", vault: vault.id, id: path });
-  /** Files and pages whose names fit, the best first; the last ones that were changed before something is typed. */
-  const find = (query: string): (Suggestion & { score: number })[] => {
+  /** Files and pages whose names fit, the best first; the last ones that were changed before something is typed. @param fits Only these files, and no pages */
+  const find = (query: string, fits?: (path: string) => boolean): (Suggestion & { score: number })[] => {
     const files = vault
       .getFiles(showHidden)
       .flatMap((f) => {
-        const score = fuzzyScore(query, f.path);
+        const score = fits && !fits(f.path) ? null : fuzzyScore(query, f.path);
         return score === null ? [] : [{ f, score }];
       })
       .sort((a, b) => a.score - b.score || b.f.mtime - a.f.mtime)
       .slice(0, 50)
       .map(({ f, score }) => ({ id: f.path, own: ownKey(f.path), preview: f.path, title: nameOf(f.path), note: parentOf(f.path), score, run: (inNewLeaf: boolean) => ws.openFile(f.path, { newLeaf: inNewLeaf }) }));
+    if (fits) return files;
     const views = viewsNow(features).flatMap(({ path, title }) => {
       const score = fuzzyScore(query, title);
       return score === null ? [] : [{ id: path, own: ownKey(path), title, note: "Page", score, run: (inNewLeaf: boolean) => ws.openFile(path, { newLeaf: inNewLeaf }) }];

@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/appIcons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isIcon, NamedIcon } from "@/components/ui/icons";
+import { DRAGGED, draggedPaths } from "@/lib/draggedFiles";
 import { isBoard } from "@/lib/board/file";
 import { type FeatureId, isOn, useFeatures } from "@/lib/features";
 import { isPdf } from "@/lib/cite/place";
@@ -88,10 +89,6 @@ function buildTree(entries: EntryStat[], sort: SortOrder): TreeNode[] {
 }
 
 const LONG_PRESS = 450;
-
-/** What is being dragged from this list: paths, one in each line. */
-const DRAGGED = "text/x-vault-path";
-const draggedPaths = (data: DataTransfer) => data.getData(DRAGGED).split("\n").filter(Boolean);
 
 const withSeparator = <T extends object>(items: T[]) => (items.length ? [{ separator: true }, ...items] : []);
 

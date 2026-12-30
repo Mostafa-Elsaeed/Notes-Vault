@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { cleanAnswer, getAiStatus, readAnswer } from "@/lib/ai";
+import { cleanAnswer, notesRoom, readAnswer } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { isoDay } from "@/lib/days";
 import { NoteSearch } from "@/lib/noteSearch";
@@ -30,9 +30,6 @@ export interface Chat {
 }
 
 const EMPTY: Chat = { turns: [], running: false, draft: "", scope: "vault" };
-/** Characters of notes sent with a question. Models on the user's own computer often take far less text. */
-const NOTES_LIMIT = 60_000;
-const NOTES_LIMIT_LOCAL = 16_000;
 const HISTORY_LIMIT = 40_000;
 const STORAGE_PREFIX = "notesvault.chat.";
 
@@ -125,7 +122,7 @@ export async function ask(vault: VaultStore, question: string, openPath: string 
     before.turns.map((t) => t.question),
     inScope.map((f) => ({ path: f.path, text: vault.cachedRead(f.path) ?? "", mtime: f.mtime })),
     open?.path ?? null,
-    getAiStatus()?.provider === "custom" ? NOTES_LIMIT_LOCAL : NOTES_LIMIT,
+    notesRoom(),
   );
 
   const controller = new AbortController();

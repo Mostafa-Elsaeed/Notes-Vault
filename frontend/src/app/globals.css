@@ -2217,6 +2217,11 @@ select.dropdown {
 .ai-instruction button {
   flex: none;
 }
+/* An answer in Markdown, not the text of a note. */
+.ai-preview.mod-rendered {
+  white-space: normal;
+  user-select: text;
+}
 .ai-preview {
   max-height: 50vh;
   min-height: 60px;
@@ -2345,6 +2350,20 @@ select.dropdown {
 .board-end,
 .board-short-end {
   margin-left: auto;
+}
+.board-wide,
+.board-narrow {
+  display: contents;
+}
+@container board (min-width: 1120px) {
+  .board-narrow {
+    display: none;
+  }
+}
+@container board (max-width: 1119.9px) {
+  .board-wide {
+    display: none;
+  }
 }
 .board-ink-button,
 .board-short-end {

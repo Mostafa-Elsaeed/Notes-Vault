@@ -47,7 +47,7 @@ What is still to come is in [future-features.md](future-features.md).
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
 - **Server settings**: allow sign-ups, and a switch for each of its features, for everyone on the server: calendar, tasks, reminders, templates, tables while writing, formulas in tables, version
   history, split view, tiles and workspaces, arranging tools, own keyboard shortcuts, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
-  save as PDF, search in handwriting, AI, AI chat, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
+  save as PDF, search in handwriting, AI, AI chat, AI on whiteboards, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
   public sharing, community plugins, and demo accounts.
 - Turning a feature off hides it and never deletes anything: boards, keys, links and fields are there when it is turned on
   again, and locked folders can still be opened. Other open devices follow when they are looked at again.
@@ -425,7 +425,7 @@ stylus.
 
 - All tools, widths and colors are in one row at the top, so the page gets the rest of the screen. On a narrow screen the
   widths and colors open with a tap on the color button (or a second tap on the pen) and close when you write. On a
-  phone, paper, fingers, picture and full screen are in the *More tools* menu.
+  phone or a narrow tablet, paper, fingers and picture are in the *More tools* menu.
 - **Pen**: every position the pen reports is used, with its pressure. Three widths, any color, and a highlighter.
 - **Fingers never write.** They move and zoom the page, or do nothing at all; choose with the hand button. A tap with two
   fingers undoes. Fingers can be allowed to write, for phones and tablets without a pen.
@@ -451,6 +451,14 @@ stylus.
     folder deletes what was read in it.
   - Only what changed is read again, three minutes after the last change, or right away when you search.
   - The search panel says when something is not read yet, and why. Connected AI apps find handwriting as well.
+- **Notes and PDFs on a board:** the button with a page and a plus (or a drag from the file list) puts them on the board as cards. The sign with a link on a card
+  opens the file, as does *Open* when it is selected. Links typed as `[[Note]]` count, too. Cards follow when a file gets another name or place.
+- **Ask AI about a board:** the sparkles button sends what is selected, or the whole board when nothing is: the typed text, the arrows between cards, a picture
+  when there is handwriting, a drawing or a photo, and the text of the notes and PDFs that the cards lead to. *Find connections*, *Find gaps*, *Write a document*, or a question
+  of your own. The answer can be saved as a note next to the board, put on the board or copied; nothing is saved before that.
+  - Pictures need a model that sees pictures. A board of typed cards alone works with any model.
+  - Very long notes are shortened, and PDFs without text (scans) are named as not read. A large board becomes one picture, so for small handwriting select a part.
+  - Boards and notes in locked folders are never sent, nor the cards that name them.
 - When two devices change the same board, the lines of both are kept. Changes from another device show when you come back
   to the board.
 - "Save as picture" puts a PNG next to the board, to use in notes.

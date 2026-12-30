@@ -120,6 +120,16 @@ export interface PublicFile {
 
 export type AiProvider = "anthropic" | "openai" | "gemini" | "custom";
 export type AiMode = "off" | "shared" | "personal";
+export type BoardTask = "connections" | "gaps" | "document" | "ask";
+export interface AiBoardRequest {
+  task: BoardTask;
+  text: string;
+  notes: { path: string; text: string }[];
+  /** A PNG in base64. */
+  picture?: string;
+  instruction?: string;
+}
+
 export type AiAction = "summarize" | "rewrite" | "actions" | "tags";
 
 /** An AI connection as the server shows it: never with the key. */
@@ -519,6 +529,8 @@ export const api = {
     models: (body: AiConnectionInput) => request<string[]>("/api/ai/models", { method: "POST", body: json(body) }),
     /** The answer is a stream; see runAi. */
     run: (body: AiRun, signal: AbortSignal) => send("/api/ai/run", { method: "POST", body: json(body), signal }),
+    /** The answer is a stream; see readAnswer in lib/ai.ts. */
+    board: (body: AiBoardRequest, signal: AbortSignal) => send("/api/ai/board", { method: "POST", body: json(body), signal }),
     /** The answer is a stream; see ask in lib/chat.ts. */
     chat: (body: AiChatRequest, signal: AbortSignal) => send("/api/ai/chat", { method: "POST", body: json(body), signal }),
   },

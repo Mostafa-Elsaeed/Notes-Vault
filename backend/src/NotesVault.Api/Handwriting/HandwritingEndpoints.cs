@@ -11,7 +11,6 @@ public static class HandwritingEndpoints
 	public const int ReadsPerMinute = 40;
 
 	private const string ReadPolicy = "handwriting-read";
-	private const int MaxPictureBytes = 4 * 1024 * 1024;
 
 	public static IServiceCollection AddHandwriting(this IServiceCollection services)
 	{
@@ -46,7 +45,7 @@ public static class HandwritingEndpoints
 		var picture = await PictureAsync(http.Request, ct);
 		if (picture is null)
 		{
-			return Results.Problem("Send a PNG picture of up to 4 MB.", statusCode: StatusCodes.Status400BadRequest);
+			return Results.Problem(AiPicture.Problem, statusCode: StatusCodes.Status400BadRequest);
 		}
 
 		if (known || !reads.Start(entryId, key!))
@@ -73,13 +72,13 @@ public static class HandwritingEndpoints
 		for (int read; (read = await request.Body.ReadAsync(part, ct)) > 0;)
 		{
 			buffer.Write(part, 0, read);
-			if (buffer.Length > MaxPictureBytes)
+			if (buffer.Length > AiPicture.MaxBytes)
 			{
 				return null;
 			}
 		}
 
 		var bytes = buffer.ToArray();
-		return bytes is [0x89, (byte)'P', (byte)'N', (byte)'G', ..] ? bytes : null;
+		return AiPicture.IsUsable(bytes) ? bytes : null;
 	}
 }

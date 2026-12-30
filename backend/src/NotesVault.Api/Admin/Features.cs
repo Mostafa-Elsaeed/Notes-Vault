@@ -24,6 +24,7 @@ public static class Features
 
 	public static readonly Feature Chat = Named("chat") with { InDemo = false };
 	public static readonly Feature HandwritingSearch = Named("handwritingSearch") with { InDemo = false };
+	public static readonly Feature BoardAi = Named("boardAi") with { InDemo = false };
 	public static readonly Feature Live = Named("live");
 	public static readonly Feature History = Named("history");
 
@@ -39,7 +40,7 @@ public static class Features
 	/// <summary>The rest is work of the app alone: the server only keeps the switch.</summary>
 	public static readonly IReadOnlyList<Feature> All =
 	[
-		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, HandwritingSearch, Live, History, Export, Reminders, Calendars, Demo,
+		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, HandwritingSearch, BoardAi, Live, History, Export, Reminders, Calendars, Demo,
 		Named("whiteboards"), Named("pdfInk"), Named("pdfExport"), Named("lockedFolders"), Named("calendar"), Named("tasks"), Named("habits"), Named("focus"), Named("templates"), Named("folderIcons"), Named("tables"), Named("formulas"), Named("citing"),
 		Named("split"), Named("pullDown"), Named("codeDetection"), Named("arrangeTools"), Named("ownIcons"), Named("tiling"), Named("shortcuts"), Named("promptOwn"),
 	];

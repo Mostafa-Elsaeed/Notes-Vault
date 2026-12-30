@@ -52,6 +52,48 @@ export interface AiSource {
 
 type Answer = { action: AiAction; source: AiSource; text: string; done: boolean };
 
+/** In place of a dialog that needs AI: what is missing, and the way to it. */
+export function AiUnavailable({ title, onClose }: { title: string; onClose: () => void }) {
+  const ws = useWorkspace();
+  const status = useAiStatus();
+  return (
+    <Modal title={title} onClose={onClose} className="mod-ai">
+      <p className="modal-message">{!status ? "Loading…" : unavailableText(status.mode)}</p>
+      {status?.mode === "personal" && (
+        <div className="modal-button-container">
+          <button
+            className="mod-cta"
+            onClick={() => {
+              onClose();
+              ws.openSettings("ai");
+            }}
+          >
+            Set up AI
+          </button>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+/** What the user wants from the AI, in their own words. */
+export function AiInstruction({ value, onChange, label, placeholder, button, onSubmit }: { value: string; onChange: (text: string) => void; label: string; placeholder: string; button: string; onSubmit: () => void }) {
+  return (
+    <form
+      className="ai-instruction"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value.trim()) onSubmit();
+      }}
+    >
+      <input dir="auto" aria-label={label} placeholder={placeholder} maxLength={2000} value={value} onChange={(e) => onChange(e.target.value)} />
+      <button type="submit" className="mod-cta" disabled={!value.trim()}>
+        {button}
+      </button>
+    </form>
+  );
+}
+
 /** Runs an action on a note and shows what would change. Nothing is saved until the user accepts it. */
 export function AiDialog({
   path,
@@ -131,26 +173,7 @@ export function AiDialog({
   };
 
   const title = `AI: ${stem(path)}`;
-  if (!status || !status.available) {
-    return (
-      <Modal title={title} onClose={onClose} className="mod-ai">
-        <p className="modal-message">{!status ? "Loading…" : unavailableText(status.mode)}</p>
-        {status?.mode === "personal" && (
-          <div className="modal-button-container">
-            <button
-              className="mod-cta"
-              onClick={() => {
-                onClose();
-                ws.openSettings("ai");
-              }}
-            >
-              Set up AI
-            </button>
-          </div>
-        )}
-      </Modal>
-    );
-  }
+  if (!status?.available) return <AiUnavailable title={title} onClose={onClose} />;
 
   if (!answer) {
     return (
@@ -174,24 +197,7 @@ export function AiDialog({
             </button>
           ))}
         </div>
-        <form
-          className="ai-instruction"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (instruction.trim()) void start("rewrite", instruction);
-          }}
-        >
-          <input
-            aria-label="Your own instruction"
-            placeholder="e.g. translate to Arabic"
-            maxLength={2000}
-            value={instruction}
-            onChange={(e) => setInstruction(e.target.value)}
-          />
-          <button type="submit" className="mod-cta" disabled={!instruction.trim()}>
-            Rewrite
-          </button>
-        </form>
+        <AiInstruction value={instruction} onChange={setInstruction} label="Your own instruction" placeholder="e.g. translate to Arabic" button="Rewrite" onSubmit={() => void start("rewrite", instruction)} />
       </Modal>
     );
   }
