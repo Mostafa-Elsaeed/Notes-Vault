@@ -378,7 +378,9 @@ export const writeDetails = ({ vault, saves }: Where, path: string, before: stri
 
 export type NewTask = Pick<Task, "body" | "due" | "time" | "priority" | "remind" | "repeat" | "finished"> & { status?: Status };
 
+export const withStatus = (vault: Reading, status: Status) => wholeNotes(vault).filter((item) => key(item.status) === key(status));
+
 /** All tasks with one status get another one: it has another name, or is gone. */
 export async function replaceStatus(where: Where, from: Status, to: Status) {
-  for (const item of wholeNotes(where.vault)) if (key(item.status) === key(from) && item.status !== to) await setStatus(where, item, to);
+  for (const item of withStatus(where.vault, from)) if (item.status !== to) await setStatus(where, item, to);
 }

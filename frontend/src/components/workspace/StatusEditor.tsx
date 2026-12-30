@@ -9,7 +9,7 @@ import type { Column } from "@/lib/tasks/board";
 import { colourOf } from "@/lib/tasks/colours";
 import { isOwnStatus, type Status, statusIn } from "@/lib/tasks/lines";
 import { changeStatuses, dropStatus, lookOfStatus, moveStatus, problemWith, putStatus, type StatusLook, withUsed } from "@/lib/tasks/statuses";
-import { replaceStatus } from "@/lib/tasks/vault";
+import { replaceStatus, withStatus } from "@/lib/tasks/vault";
 import { Dot } from "./Dot";
 import { Colours, EditLine } from "./EditLine";
 import { useCardDrag } from "./useCardDrag";
@@ -30,8 +30,10 @@ export function useStatusEditor(columns: Column[]) {
     await changeStatuses(ws.vault, used, (was) => putStatus(was, look, before ?? undefined));
     if (before && before !== look.value) await replaceStatus(ws, before, look.value);
   };
-  const remove = async ({ id, name, items }: Column) => {
-    const also = items.length ? ` ${items.length === 1 ? "Its task goes" : `Its ${items.length} tasks go`} to "To do".` : "";
+  const remove = async ({ id, name }: Column) => {
+    // Also those that a filter hides.
+    const { length } = withStatus(ws.vault, id);
+    const also = length ? ` ${length === 1 ? "Its task goes" : `Its ${length} tasks go`} to "To do".` : "";
     if (!(await ws.askConfirm("Delete status", `Delete the status "${name}"?${also}`, "Delete"))) return;
     // The tasks first: one that still has it would bring its column back.
     await replaceStatus(ws, id, "todo");
