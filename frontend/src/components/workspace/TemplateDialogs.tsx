@@ -2,7 +2,7 @@
 
 // Making notes from templates, making templates, and choosing those for daily and monthly notes.
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { putTemplate } from "@/components/editor/templateCompletion";
 import { Select } from "@/components/ui/Select";
 import { closeCalendar } from "@/lib/calendar/open";
@@ -58,22 +58,8 @@ export function useTemplateSettings() {
 }
 
 export function TemplateDialogs() {
-  const { vault, notice } = useWorkspace();
   const request = dialog.use();
   const on = useFeature("templates");
-  // Daily and monthly notes keep their template when it gets another name.
-  useEffect(() => {
-    const ref = vault.on("rename", (entry: { path: string }, before: string) => {
-      for (const period of Object.keys(PERIODS) as Period[])
-        void readSettings(vault, PERIODS[period].settings)
-          .then((text) => {
-            const used = periodTemplate(text);
-            return used && key(used) === key(before) ? setPeriodTemplate(vault, period, entry.path) : undefined;
-          })
-          .catch((error) => notice((error as Error).message));
-    });
-    return () => vault.offref(ref);
-  }, [vault, notice]);
   if (!request || !on) return null;
   if (request.kind === "note") return <NewNote day={request.day} template={request.template} />;
   return request.kind === "insert" ? <Insert /> : <PeriodNotes period={request.period} />;
