@@ -6019,6 +6019,29 @@ button.task-chip,
   padding-inline-start: 32px;
 }
 /* ---------- habits ---------- */
+.prayers {
+  padding-inline-start: 14px;
+  border-inline-start: 2px solid var(--background-modifier-border);
+}
+.prayer-times {
+  margin: 12px 0;
+  border-spacing: 0;
+}
+.prayer-times :is(th, td) {
+  padding: 4px 24px 4px 0;
+  text-align: start;
+}
+.prayer-times th {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+}
+.prayer-times td:nth-child(2) {
+  font-variant-numeric: tabular-nums;
+}
+.prayer-times input {
+  width: 72px;
+}
 .sleep-times {
   display: flex;
   flex-wrap: wrap;

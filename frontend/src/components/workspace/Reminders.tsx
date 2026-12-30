@@ -11,6 +11,7 @@ import { useFocus } from "@/lib/focus/store";
 import { focusReminders } from "@/lib/focus/timer";
 import { addressOf, takeWanted } from "@/lib/opened";
 import { type PushState, sendTest, startPush, turnOff, turnOn, usePushState } from "@/lib/push";
+import { timeOnDays } from "@/lib/prayers/habits";
 import { changeChoices, readChoices, type ReminderChoices, type Sleep } from "@/lib/tasks/reminderChoices";
 import { remindersOf } from "@/lib/tasks/reminders";
 import { TASK_SETTINGS } from "@/lib/tasks/settings";
@@ -50,7 +51,7 @@ export function ReminderKeeper() {
     const send = async () => {
       // At the start, what the vault has chosen may not be there yet.
       const chosen = readChoices(await readSettings(vault, TASK_SETTINGS));
-      const items = remindersOf(all, new Date(), chosen, focusOn ? focusReminders(focus, vault.id) : []);
+      const items = remindersOf(all, new Date(), chosen, focusOn ? focusReminders(focus, vault.id) : [], timeOnDays(vault));
       const text = JSON.stringify(items);
       if (text === sent.current) return;
       sent.current = text;

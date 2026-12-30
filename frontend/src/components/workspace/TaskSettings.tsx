@@ -3,16 +3,20 @@
 // The folders for tasks and habits in the settings, and what keeps its files the same as the tasks.
 
 import { useEffect, useRef, useState } from "react";
+import { keepPrayerTimes } from "@/lib/prayers/habits";
 import { ListKeeper } from "@/lib/tasks/keeper";
-import { useFeature } from "@/lib/features";
+import { isOn, useFeature } from "@/lib/features";
 import { OWN_FOLDERS } from "@/lib/ownFolders";
 import type { TaskFolders } from "@/lib/tasks/settings";
 import { key, validateName } from "@/lib/vault/paths";
 import { useTaskFolders, useVaultSnapshot } from "./hooks";
+import { PrayerSettings } from "./PrayerSettings";
 import { Setting } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
 const WAIT_MS = 1500;
+/** Prayers have other times on the next day, also when Quanta stays open. */
+const AGAIN_MS = 30 * 60 * 1000;
 
 /** Works while the vault is open, on every device: each writes only what is not right yet. */
 export function TaskKeeper() {
@@ -23,13 +27,22 @@ export function TaskKeeper() {
   const keeper = useRef<{ of: string; keeper: ListKeeper } | null>(null);
   useEffect(() => {
     if (!vault.loaded) return;
-    const timer = setTimeout(() => {
+    const keep = () => {
+      const where = { vault: ws.vault, saves: ws.saves };
       const of = `${vault.id}\n${folders.tasks}\n${folders.habits}`;
-      if (keeper.current?.of !== of) keeper.current = { of, keeper: new ListKeeper({ vault: ws.vault, saves: ws.saves }) };
+      if (keeper.current?.of !== of) keeper.current = { of, keeper: new ListKeeper(where) };
       // Tried again with the next change.
-      keeper.current.keeper.run().catch((error) => console.warn("The lists could not be written yet", error));
-    }, WAIT_MS);
-    return () => clearTimeout(timer);
+      keeper.current.keeper
+        .run()
+        .then(() => (isOn("prayers") ? keepPrayerTimes(where) : undefined))
+        .catch((error) => console.warn("The lists could not be written yet", error));
+    };
+    const timer = setTimeout(keep, WAIT_MS);
+    const again = setInterval(keep, AGAIN_MS);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(again);
+    };
   }, [vault, ws.vault, ws.saves, folders, snapshot]);
   return null;
 }
@@ -94,6 +107,7 @@ function FolderField({ of, name, description }: FolderFieldProps) {
 export function TaskSettings() {
   const tasksOn = useFeature("tasks");
   const habitsOn = useFeature("habits");
+  const prayersOn = useFeature("prayers");
   return (
     <>
       <h2>{[tasksOn && "Tasks", habitsOn && "Habits"].filter(Boolean).join(" and ")}</h2>
@@ -105,6 +119,7 @@ export function TaskSettings() {
         />
       )}
       {habitsOn && <FolderField of="habits" name="Folder for habits" description="Your routines are kept in it: a file for each one, and a folder with a note for each of its habits. A habit in no routine is in the folder Inbox. Another name moves it." />}
+      {prayersOn && <PrayerSettings />}
     </>
   );
 }

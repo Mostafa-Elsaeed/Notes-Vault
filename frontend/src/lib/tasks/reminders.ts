@@ -73,28 +73,32 @@ export function reminderTime({ due, time, remind }: Pick<Task, "due" | "time" | 
   return Number.isNaN(at.getTime()) ? null : before(at, remind ?? AT_ITS_TIME);
 }
 
-function timesOf(item: TaskItem, now: Date, { sleep }: ReminderChoices): (Date | null)[] {
+/** For a habit that is not always at the same time, such as a prayer. Null for all others. */
+type TimeOn = (item: TaskItem, day: string) => string | null;
+
+function timesOf(item: TaskItem, now: Date, { sleep }: ReminderChoices, timeOn: TimeOn): (Date | null)[] {
   const { due, time, remind, repeat } = item.task;
   const again = againOf(remind);
-  if (!again) return momentsOf(item, now).map((moment) => reminderTime({ ...item.task, ...moment }));
+  if (!again) return momentsOf(item, now).map(({ due: day, time: usual }) => reminderTime({ due: day, time: (day && timeOn(item, day)) ?? usual, remind }));
   if (!due) return [];
   if (isHabit(item) && repeat && !isByClock(repeat)) {
     // Who goes to bed later is reminded until then.
     const until = sleep.on && sleep.from > NIGHT ? sleep.from : NIGHT;
     // On the days that the habit is for, each from its time on.
     const days = [...new Set(momentsOf(item, now).map((m) => m.due!))];
-    return days.flatMap((day) => againFrom({ due: day, time }, again, true, now, until).filter((at) => isoDay(at) === day)).sort((a, b) => a.getTime() - b.getTime()).slice(0, MOST_OF_ONE);
+    return days.flatMap((day) => againFrom({ due: day, time: timeOn(item, day) ?? time }, again, true, now, until).filter((at) => isoDay(at) === day)).sort((a, b) => a.getTime() - b.getTime()).slice(0, MOST_OF_ONE);
   }
   return againFrom({ due, time }, again, false, now);
 }
 
 /** @param more Others than those of tasks. */
-export function remindersOf(items: TaskItem[], now = new Date(), choices = USUAL_CHOICES, more: ReminderItem[] = []): ReminderItem[] {
+export function remindersOf(items: TaskItem[], now = new Date(), choices = USUAL_CHOICES, more: ReminderItem[] = [], timeOn: TimeOn = () => null): ReminderItem[] {
   const { tasks, habits } = apart(items);
   return [...(choices.tasks ? tasks : []), ...(choices.habits ? habits : [])]
     .filter((item) => !item.done)
     .flatMap((item) => {
-      const times = timesOf(item, now, choices).flatMap((time) => (time && isHabit(item) ? afterSleep(item, time, choices.sleep) : time)?.getTime() ?? []);
+      const on = (at: Date) => ({ task: { ...item.task, time: timeOn(item, isoDay(at)) ?? item.task.time } });
+      const times = timesOf(item, now, choices, timeOn).flatMap((time) => (time && isHabit(item) ? afterSleep(on(time), time, choices.sleep) : time)?.getTime() ?? []);
       // All of a night are one in the morning.
       return [...new Set(times)].filter((at) => at > now.getTime() - LATE_MS).map((at) => ({ at, title: item.title, path: item.path }));
     })

@@ -301,13 +301,13 @@ export async function addToList({ vault, saves }: Where, list: string, block: st
   else await vault.create(path, appendTask("", block));
 }
 
-/** Adds a task as a note of its own. @returns Its path. */
-export async function addAsNote(where: Where, list: string, { status = "todo", ...task }: NewTask, details = "") {
+/** Adds a task as a note of its own. @param top The properties of the note. @returns Its path. */
+export async function addAsNote(where: Where, list: string, { status = "todo", ...task }: NewTask, details = "", top = "") {
   const { vault } = where;
   const { name, text } = noteFor(task, status, details, list);
   const path = vault.getAvailablePath(folderOf(vault, list), name, "md");
   if (vault.lockOf(path) !== null) throw lockedList(path);
-  await vault.create(path, text);
+  await vault.create(path, top + text);
   await showInList(where, path);
   return path;
 }

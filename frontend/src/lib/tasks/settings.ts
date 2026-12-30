@@ -14,6 +14,8 @@ interface Written {
   statuses?: unknown;
   /** See reminderChoices.ts. */
   reminders?: unknown;
+  /** See lib/prayers/habits.ts. */
+  prayers?: unknown;
 }
 export interface TaskFolders {
   tasks: string;
