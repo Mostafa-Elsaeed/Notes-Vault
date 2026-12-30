@@ -7,13 +7,15 @@ import { type ReactNode, useState } from "react";
 import { addDays, isoDay } from "@/lib/days";
 import { isOn } from "@/lib/features";
 import { askForFocus } from "@/lib/focus/store";
-import { PRIORITIES, priorityOf, STATUSES } from "@/lib/tasks/board";
+import { PRIORITIES, priorityOf, statusesFor } from "@/lib/tasks/board";
 import { backAgain } from "@/lib/tasks/finish";
 import { withDue } from "@/lib/tasks/format";
 import type { Status } from "@/lib/tasks/lines";
 import { changeTask, idOf, isWhole, makeNote, setStatus, type TaskItem } from "@/lib/tasks/vault";
+import { Dot } from "./Dot";
 import { deleteTask, editTask, openTask } from "./TaskDialogs";
 import type { MenuItem } from "./ui";
+import { useStatuses } from "./useStatuses";
 import { useWorkspace } from "./WorkspaceContext";
 
 export interface TaskActions {
@@ -26,11 +28,12 @@ export interface TaskActions {
   menu: (item: TaskItem, at: React.MouseEvent) => void;
 }
 
-const STATUS_ICONS: Record<Status, ReactNode> = { todo: <CircleDashed size={16} />, doing: <CircleDot size={16} />, done: <CircleCheck size={16} /> };
+const STATUS_ICONS: Record<Status, ReactNode | undefined> = { todo: <CircleDashed size={16} />, doing: <CircleDot size={16} />, done: <CircleCheck size={16} /> };
 
 /** @param open In a window, unless there is another place for it. */
 export function useTaskActions(open = editTask): TaskActions {
   const ws = useWorkspace();
+  const statuses = useStatuses();
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
 
   /** One change of a task at a time: the next one has to start from its new text. */
@@ -71,7 +74,7 @@ export function useTaskActions(open = editTask): TaskActions {
         ...(isOn("focus") && !item.done ? [{ title: "Focus on it", icon: <Timer size={16} />, onClick: () => askForFocus(item) }] : []),
         ...(isWhole(item) ? [] : [{ title: "Make it a note", icon: <FilePlus size={16} />, onClick: () => void run(item, () => makeNote(ws, item)) }]),
         { separator: true },
-        ...STATUSES.filter((s) => s.value !== item.status).map(({ value, label }) => ({ title: label, icon: STATUS_ICONS[value], onClick: () => setTo(item, value) })),
+        ...statusesFor(item, statuses).filter((s) => s.value !== item.status).map(({ value, label, colour }) => ({ title: label, icon: STATUS_ICONS[value] ?? <Dot colour={colour} />, onClick: () => setTo(item, value) })),
         { separator: true },
         day("Today", isoDay(now)),
         day("Tomorrow", isoDay(addDays(now, 1))),

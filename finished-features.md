@@ -130,6 +130,10 @@ What is still to come is in [future-features.md](future-features.md).
 - A page with **all tasks in the folder for tasks** (list icon in the icon bar, or Alt+Shift+T) in four views, which each device remembers, and which can fill the screen:
   - **List**: Late, Today, Upcoming, No day and Done. Parts of a task are below it.
   - **Board**: columns for the status (To do, Doing, Done), the priority or the lists. Moving a card changes the task: its status, its priority, or the note it is in.
+    - **Own statuses**: *Add a status* at the end of the board by status makes another one, such as "Waiting", with a name and a colour. A column is dragged by its
+      name to where it belongs, or moved with *Move left* and *Move right* in its menu (⋯), where it also gets another name or is deleted; its tasks then go to *To do*.
+      The order and the colours are in `.obsidian/quanta-lists.json`, so all devices have them. A task says it as `%Status:Waiting` or `%Status:"In review"`, also by hand:
+      one that is not on the board yet gets a column. The line in the file of the list shows it as begun (`[/]`), because a box only knows three.
   - **Matrix**: the four fields of the Eisenhower matrix. Important is a high or medium priority; urgent is what is late, or for today or tomorrow. Moving a task to
     *Do first* or *Do quickly* gives it today, to *Plan* or *Later* a day a week from now, and its priority follows. What fits the field already is not changed.
   - **Calendar**: a month with the tasks on their days, and those without a day beside it. Moving a task changes its day; a press on a day adds one. On a phone,

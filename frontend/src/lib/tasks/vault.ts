@@ -15,7 +15,8 @@ import { linkedNote, linkTo, type Listed, syncList } from "./listFile";
 import { changeHabitDay } from "./habits";
 import { folderOf, habitList, INBOX, isHabitList, isList, listFile, listName, listOfFile, listOfNote, listPath, type ReadingOne } from "./lists";
 import { type TaskFolders, taskFolders } from "./settings";
-import { addPart as addPartLine, appendTask, boxOf, cutTask, type Status, tasksOf } from "./lines";
+import { takeFields } from "./fields";
+import { addPart as addPartLine, appendTask, boxOf, cutTask, isOwnStatus, type Status, tasksOf } from "./lines";
 
 export interface TaskItem {
   path: string;
@@ -266,9 +267,17 @@ export async function setHabitDay({ vault, saves }: Where, item: TaskItem, day: 
   const found = await editNote(vault, saves, item.path, (source) => changeHabitDay(source, { name: stem(item.path), now: writtenAt(vault, item.path), list: listName(item.list!) }, day, isDone, now));
   if (!found) throw gone(item);
 }
+
+/** Only a note has a place for a status of the vault itself. The line of a list becomes one; a part of a task or a box in another note does not. */
+export const canHaveOwnStatus = (item: TaskItem) => isWhole(item) || (item.list !== null && item.parent === null);
+
 /** @param status Leaves it as it is when it is not given. @returns The path of the note the task is in afterwards. */
 export async function changeTask(where: Where, item: TaskItem, change: (task: Task) => Task, status?: Status, now = new Date()): Promise<string> {
   if (isWhole(item)) return changeNote(where, item, change, status, now);
+  if (status && isOwnStatus(status)) {
+    if (!canHaveOwnStatus(item)) throw new Error(`"${item.title}" is a box in a note, which can only be to do, doing or done.`);
+    return makeNote(where, { ...item, task: change(item.task), status });
+  }
   await edit(where, item, (source, index) => changeTaskLine(source, index, change, status, now));
   return item.path;
 }
@@ -342,7 +351,10 @@ export async function renameList({ vault, saves, renameTo }: Where, list: string
 export async function makeNote(where: Where, item: TaskItem, list = item.list ?? INBOX) {
   const [, ...below] = (await blockOf(where, item)).split("\n");
   const indent = Math.min(...below.filter((l) => l.trim()).map((l) => /^\s*/.exec(l)![0].length));
-  const { task, status } = item;
+  // A status that was written into the line: see symbols.ts.
+  const { values, rest } = takeFields(item.task.body, ["status"]);
+  const task = { ...item.task, body: rest.replace(/\s+/g, " ").trim() };
+  const status = values.status ?? item.status;
   // A note has no place for the marks of other apps, so they are in the text.
   const details = [task.other.join(" "), below.map((l) => l.slice(indent)).join("\n")].filter((t) => t.trim()).join("\n\n");
   const path = await addAsNote(where, list, { ...task, status }, details);
@@ -365,3 +377,10 @@ export const writeDetails = ({ vault, saves }: Where, path: string, before: stri
   editNote(vault, saves, path, (source) => withDetails(source, mergeTexts(before, after, detailsOf(source)), writtenAt(vault, path)));
 
 export type NewTask = Pick<Task, "body" | "due" | "time" | "priority" | "remind" | "repeat" | "finished"> & { status?: Status };
+
+export const withStatus = (vault: Reading, status: Status) => wholeNotes(vault).filter((item) => key(item.status) === key(status));
+
+/** All tasks with one status get another one: it has another name, or is gone. */
+export async function replaceStatus(where: Where, from: Status, to: Status) {
+  for (const item of withStatus(where.vault, from)) if (item.status !== to) await setStatus(where, item, to);
+}

@@ -8,6 +8,7 @@ import { endWithComma, fieldClass, fieldsIn, type FieldKind, missingFields, writ
 import { boxOf } from "@/lib/tasks/lines";
 import { headOf } from "@/lib/tasks/note";
 import { parseQuick } from "@/lib/tasks/quick";
+import type { StatusLook } from "@/lib/tasks/statuses";
 import { suggest, type Suggestion, type Symbol, symbolAt } from "@/lib/tasks/suggest";
 import { convertSymbols, taskAtLine } from "@/lib/tasks/symbols";
 import { fieldAt } from "./taskFields";
@@ -16,6 +17,7 @@ import { headIn } from "./taskHead";
 export interface TaskSymbols {
   lists: () => string[];
   tags: () => string[];
+  statuses: () => StatusLook[];
   /** The task belongs to a list, and gets a note there. @param index Which task of the note, counted from 0. */
   toList: (index: number, list: string) => void;
 }
@@ -50,7 +52,7 @@ export const symbolCompletion = (options: () => TaskSymbols | undefined, canBeTa
   const inHead = symbols && canBeTask() ? headAt(state, pos) : null;
   const task = inHead ?? (symbols && taskAt(state, pos));
   if (!symbols || !task || pos < task.from) return null;
-  const from = { quick: parseQuick(task.text, new Date(), { symbolsOnly: true }), lists: symbols.lists(), tags: symbols.tags() };
+  const from = { quick: parseQuick(task.text, new Date(), { symbolsOnly: true }), lists: symbols.lists(), tags: symbols.tags(), statuses: symbols.statuses() };
 
   // A label was pressed: its value is selected, and all others are offered.
   const chosen = context.explicit && !state.selection.main.empty ? fieldAt(state, pos) : null;

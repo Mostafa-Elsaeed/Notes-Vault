@@ -6,7 +6,7 @@ import { isoDay } from "@/lib/days";
 import { isOn } from "@/lib/features";
 import { doneDays } from "./doneDays";
 import { isWaiting } from "./habits";
-import { type Status, tasksOf } from "./lines";
+import { inBox, type Status, tasksOf } from "./lines";
 import { noteOfLine, syncList } from "./listFile";
 import { TASK_SETTINGS } from "./settings";
 import { listFile } from "./lists";
@@ -73,7 +73,7 @@ export class ListKeeper {
     if (!vault.exists(path) || vault.lockOf(path) !== null) return;
     for (const { text, status } of tasksOf(vault.cachedRead(path) ?? "")) {
       const note = noteOfLine(text, notes, inOtherNote);
-      if (!note || status === known.get(note) || known.get(note) !== note.status || !this.isLineNewer(status, note, path)) continue;
+      if (!note || status === inBox(known.get(note)!) || known.get(note) !== note.status || !this.isLineNewer(status, note, path)) continue;
       const isRepeating = note.task.repeat !== null && status === "done";
       if (!isRepeating || !this.isDoneToday(note)) await setStatus(this.where, note, status);
       // One that repeats is open again, and so is its line.
