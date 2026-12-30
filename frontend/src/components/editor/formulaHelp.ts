@@ -51,6 +51,8 @@ export function choicesFor(among: Among, row: number, column: number, before: st
   const word = writing.word.replace(/^\[/, "").trimStart().toLowerCase();
   const fits = (name: string) => name.toLowerCase().split(" ").some((_, i, words) => words.slice(i).join(" ").startsWith(word));
   const isName = (name: string) => name.trim().toLowerCase() === word.trim();
+  // A capital that is the letter of a column: Enter keeps it.
+  const isLetter = table.rows[0].some((_, c) => columnLetter(c) === writing.word.trim());
   // A cell cannot use itself, but it can be the total of what is above it.
   const inTotal = isInTotal(before.slice(0, before.length - writing.word.length));
   const columns = table.rows[0].flatMap((name, c) =>
@@ -59,7 +61,7 @@ export function choicesFor(among: Among, row: number, column: number, before: st
   const functions = (word ? FUNCTIONS.filter((f) => f.name.startsWith(word)) : FUNCTIONS.slice(0, FIRST_FUNCTIONS)).map((f) => ({ label: `${f.name}( )`, note: f.note, text: `${f.name}(` }));
   if (inTotal) columns.sort((a, b) => Number(b.note === columnLetter(column)) - Number(a.note === columnLetter(column)));
   const others = tables.flatMap((_, i) => (i !== at && fits(tableTitle(tables, i)) ? [{ label: tableTitle(tables, i), note: "Table", text: tableWord(tables, i) }] : []));
-  return { word: writing.word, choices: [...columns, ...others, ...functions], isWhole: !word || table.rows[0].some(isName) };
+  return { word: writing.word, choices: [...columns, ...others, ...functions], isWhole: !word || isLetter || table.rows[0].some(isName) };
 }
 
 export interface FormulaHelp {

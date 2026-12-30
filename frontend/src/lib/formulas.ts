@@ -111,7 +111,8 @@ type Token = { from: number; to: number } & (
   | { kind: "number"; value: Num }
   | { kind: "text"; value: string }
   // With `table` in another table of the note, and with `prefix` as it is written there: "Cards!".
-  | { kind: "column"; column: number; table?: number; prefix?: string }
+  // As a letter when it is not called by its name.
+  | { kind: "column"; column: number; isLetter?: boolean; table?: number; prefix?: string }
   | { kind: "cell"; row: number; column: number; table?: number; prefix?: string }
   | { kind: "function"; name: string }
   | { kind: "sign"; sign: string }
@@ -180,7 +181,7 @@ const FUNCTION_NAMES = new Set([...FUNCTIONS.map((f) => f.name), ...Object.keys(
 const namesOf = (table: Table) => table.rows[0].map(nameOf);
 
 /** A column by its name, or a cell, at the start of a text. */
-function placeAt(text: string, names: string[]): { length: number; token: { kind: "column"; column: number } | { kind: "cell"; row: number; column: number } | { kind: "unknown"; message: string } } | null {
+function placeAt(text: string, names: string[]): { length: number; token: { kind: "column"; column: number; isLetter?: boolean } | { kind: "cell"; row: number; column: number } | { kind: "unknown"; message: string } } | null {
   const inBrackets = /^\[([^\]]*)\]/.exec(text);
   if (inBrackets) {
     const column = names.indexOf(nameOf(inBrackets[1]));
@@ -194,7 +195,10 @@ function placeAt(text: string, names: string[]): { length: number; token: { kind
   }, -1);
   if (column >= 0) return { length: names[column].length, token: { kind: "column", column } };
   const cell = /^([A-Za-z]{1,2})([1-9]\d{0,4})(?![\p{L}\p{M}\p{N}_])/u.exec(text);
-  return cell && { length: cell[0].length, token: { kind: "cell", row: Number(cell[2]) - 1, column: columnOf(cell[1]) } };
+  if (cell) return { length: cell[0].length, token: { kind: "cell", row: Number(cell[2]) - 1, column: columnOf(cell[1]) } };
+  // "C" is the column with this letter above it.
+  const letter = /^[A-Za-z]{1,2}(?![\p{L}\p{M}\p{N}_]|\s*\()/u.exec(text)?.[0];
+  return letter && columnOf(letter) < names.length ? { length: letter.length, token: { kind: "column", column: columnOf(letter), isLetter: true } } : null;
 }
 
 function tokens(formula: string, { tables, at: own }: Among): Token[] {
@@ -360,6 +364,7 @@ function parse(formula: string, tables: Table[], own: Spot, columnCells: (table:
         return () => t.value;
       case "column":
         if (t.table !== undefined && t.table !== own.table) throw new Mistake(`${formula.slice(t.from, t.to)} is a whole column: use sum() around it, or one cell`);
+        if (isSign(":")) throw new Mistake(`From … to … needs row numbers, such as sum(${cellName(own.row, t.column)}:${cellName(own.row, tables[own.table].align.length - 1)})`);
         return () => cell({ ...own, column: t.column });
       case "cell": {
         const spot = spotOf(t);
@@ -529,6 +534,10 @@ export function followCells({ tables, at: changed }: Among, { row = STAY, column
   };
   return tables.map((_, own) =>
     rewriteParts({ tables, at: own }, (token, all, at) => {
+      if (token.kind === "column" && token.isLetter && (token.table ?? own) === changed) {
+        const to = column(token.column);
+        return to === null ? "#gone" : `${token.prefix ?? ""}${columnLetter(to)}`;
+      }
       if (token.kind !== "cell" || (token.table ?? own) !== changed || token.row >= sizes.row || token.column >= sizes.column) return null;
       const isColon = (t?: Token) => t?.kind === "sign" && t.sign === ":";
       const by = isColon(all[at + 1]) ? 1 : isColon(all[at - 1]) ? -1 : 0;
@@ -555,7 +564,7 @@ export function followName({ tables, at: changed }: Among, column: number, befor
   const all = withOwn({ tables, at: changed }, old);
   return tables.map((own, at) => {
     const next = rewriteParts({ tables: all, at }, (token) =>
-      token.kind === "column" && token.column === column && (token.table ?? at) === changed ? `${token.prefix ?? ""}${columnWord(table, column, 0)}` : null,
+      token.kind === "column" && !token.isLetter && token.column === column && (token.table ?? at) === changed ? `${token.prefix ?? ""}${columnWord(table, column, 0)}` : null,
     );
     return at === changed ? { ...next, rows: [own.rows[0], ...next.rows.slice(1)] } : next;
   });
@@ -576,7 +585,7 @@ export function followTables(before: Table[], tables: Table[], place: (at: numbe
       if (now === null) return "#gone";
       const isRight = findByName(tables, TABLE_WORD.exec(token.prefix)!.slice(1).find(Boolean)!) === now && tableWord(before, token.table) === tableWord(tables, now);
       if (isRight) return null;
-      const cell = token.kind === "cell" ? cellName(token.row, token.column) : columnWord(tables[now], token.column, 0);
+      const cell = token.kind === "cell" ? cellName(token.row, token.column) : token.isLetter ? columnLetter(token.column) : columnWord(tables[now], token.column, 0);
       return `${tableWord(tables, now)}${cell}`;
     });
   });

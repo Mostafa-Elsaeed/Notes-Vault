@@ -154,3 +154,20 @@ describe("formulas about other tables", () => {
     expect(fillColumn({ tables: [cards, other("=Table1!B2+Table1!B4", "")], at: 1 }, 1, 1).rows[2][1]).toBe("=Table1!B3+Table1!B4");
   });
 });
+
+describe("the letter of a column", () => {
+  const plan = tableOf("n | Income | Home | Card fees | Left", "a | 90,000 | 30,000 | 3,000 | =Income-sum(C+D)", "b | 10 | 4 | 1 | =B-C-D", "all | =sum(B) | | | ");
+  const shownNow = (table: Table) => [...calculate(table).values()].map((r) => r.text);
+  it("is its cell in this row, and all of it in a total", () => {
+    expect(shownNow(plan)).toEqual(["57,000", "5", "90,010"]);
+    expect(calculate(tableOf("a | b | c", "1 | 2 | =sum(A:B)")).get("1,2")!.text).toContain("sum(A2:C2)");
+    // A name comes first.
+    expect(calculate(tableOf("C | b | c", "7 | 2 | =C+0")).get("1,2")!.text).toBe("7");
+    expect(calculate(tableOf("a | b", "1 | =Z")).get("1,1")!.text).toBe("There is no column “Z”");
+  });
+  it("goes along with its column, also in other tables", () => {
+    const next = followCells({ tables: [plan, tableOf("x", "=sum(Table1!C)")], at: 0 }, { column: (c) => (c === 3 ? null : c > 0 && c < 3 ? 3 - c : c) });
+    expect(next[0].rows.slice(1).map((r) => r.join("|"))).toEqual(["a|90,000|30,000|3,000|=Income-sum(B+#gone)", "b|10|4|1|=C-B-#gone", "all|=sum(C)|||"]);
+    expect(next[1].rows[1][0]).toBe("=sum(Table1!B)");
+  });
+});
