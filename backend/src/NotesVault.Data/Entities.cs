@@ -465,6 +465,28 @@ public class PushDevice
 	public DateTime CreatedAt { get; set; }
 }
 
+/// <summary>A calendar that a user has elsewhere, such as at Google. Only its address is kept, not the events.</summary>
+public class CalendarFeed
+{
+	public Guid Id { get; set; }
+	public Guid UserId { get; set; }
+	public required string Name { get; set; }
+
+	/// <summary>One of the colours of the app.</summary>
+	public required string Color { get; set; }
+
+	/// <summary>Whoever has the address can read the calendar.</summary>
+	public required string EncryptedUrl { get; set; }
+
+	/// <summary>For people, to tell calendars apart: "calendar.google.com".</summary>
+	public required string Host { get; set; }
+
+	/// <summary>Whether its events are shown.</summary>
+	public bool IsOn { get; set; } = true;
+
+	public DateTime CreatedAt { get; set; }
+}
+
 /// <summary>When to remind of a task. The app works it out from the notes, and sends the list again when they change.</summary>
 public class Reminder
 {

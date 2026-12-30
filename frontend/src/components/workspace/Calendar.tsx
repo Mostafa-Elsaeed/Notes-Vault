@@ -2,7 +2,7 @@
 
 // The small calendar that a button or a command opens. It stays open next to the notes; on a phone it comes from the bottom.
 
-import { CalendarDays, CalendarPlus, FilePlus, FileText, LayoutTemplate, Plus, Square, SquareCheck, X, TOOL_ICONS } from "@/components/ui/appIcons";
+import { CalendarDays, CalendarPlus, FilePlus, FileText, LayoutTemplate, Plus, SECTION_ICONS, Square, SquareCheck, X, TOOL_ICONS } from "@/components/ui/appIcons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MonthBar, MonthDays } from "@/components/ui/Month";
@@ -10,6 +10,7 @@ import { type Entry, entriesByDay, marksOf } from "@/lib/calendar/entries";
 import { calendarOpen, closeCalendar, toggleCalendar } from "@/lib/calendar/open";
 import { dayAfterKey, firstWeekday, isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
+import { useOtherEvents } from "@/lib/calendar/feeds";
 import { type Period, periodNotes, PERIODS } from "@/lib/periodNotes";
 import { type Place, placeBeside } from "@/lib/popup";
 import { useScreen } from "@/lib/screen";
@@ -17,6 +18,7 @@ import { useSettings } from "@/lib/settings";
 import { ensurePeriodNote } from "@/lib/templates";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import { useVaultSettings, useVaultSnapshot } from "./hooks";
+import { EventLines } from "./OtherEvents";
 import { askForTask } from "./TaskDialogs";
 import { choosePeriodTemplate, newFromTemplate, useTemplateFolder } from "./TemplateDialogs";
 import { useKeyHint } from "./useShortcuts";
@@ -124,6 +126,7 @@ function Panel() {
   const monthlyNote = usePeriodNotes(vault, "month", snapshot);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
   const entries = useMemo(() => entriesByDay(vault, templates), [vault, templates, snapshot]);
+  const other = useOtherEvents(shown);
   const today = isoDay(new Date());
   const chosenDay = isoDay(chosen);
 
@@ -219,7 +222,8 @@ function Panel() {
         <MonthDays shown={shown} weeks={6}>
           {({ date, day, state }) => {
             const { list, hasDaily } = on(date);
-            const count = list.length + Number(hasDaily);
+            const events = other.days.get(day)?.length ?? 0;
+            const count = list.length + events + Number(hasDaily);
             return (
               <button
                 className={`calendar-day${state}${day === chosenDay ? " is-chosen" : ""}`}
@@ -231,7 +235,7 @@ function Panel() {
               >
                 {date.getDate()}
                 <span className="calendar-marks">
-                  {marksOf(list, hasDaily, day < today).map((mark) => (
+                  {marksOf(list, hasDaily, day < today, events > 0).map((mark) => (
                     <i key={mark} className={`is-${mark}`} />
                   ))}
                 </span>
@@ -265,6 +269,7 @@ function Panel() {
             <span>Add task</span>
           </button>
         )}
+        <EventLines list={other.days.get(chosenDay) ?? []} calendars={other.calendars} />
         {list.map((e) => (
           <button
             key={`${e.path}:${e.task ?? ""}`}
@@ -279,6 +284,12 @@ function Panel() {
             </span>
           </button>
         ))}
+        {(other.calendars?.length === 0 || Object.keys(other.problems).length > 0) && (
+          <button className="calendar-entry is-hint" onClick={() => ask(() => ws.openSettings("calendars"))}>
+            <SECTION_ICONS.calendars size={16} />
+            <span>{other.calendars?.length ? "A calendar could not be read" : "Show Google or Outlook here"}</span>
+          </button>
+        )}
       </section>
     </div>
   );

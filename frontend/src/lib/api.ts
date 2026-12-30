@@ -1,3 +1,4 @@
+import type { CalendarEvent } from "./calendar/events";
 // Thin typed client for the ASP.NET Core API (proxied under /api by next.config.ts).
 
 export interface VaultInfo {
@@ -74,6 +75,18 @@ export interface VoiceAdmin {
   enabled: boolean;
   model: string;
   models: { id: string; name: string; description: string; bytes: number; downloaded: boolean }[];
+}
+
+export const CALENDAR_COLORS = ["blue", "green", "purple", "orange", "pink", "cyan", "red", "yellow"] as const;
+
+/** A calendar that the user has elsewhere. Its address stays on the server. */
+export interface OtherCalendar {
+  id: string;
+  name: string;
+  color: string;
+  host: string;
+  /** Whether its events are shown. */
+  isOn: boolean;
 }
 
 /** A public link to a note, or to a folder with everything in it. */
@@ -513,6 +526,14 @@ export const api = {
   preferences: {
     get: () => request<Record<string, unknown>>("/api/preferences"),
     set: (name: string, value: unknown) => request<void>(`/api/preferences/${name}`, { method: "PUT", body: json({ value }) }),
+  },
+  calendars: {
+    list: () => request<OtherCalendar[]>("/api/calendars"),
+    add: (calendar: { url: string; name: string; color: string }) => request<OtherCalendar>("/api/calendars", { method: "POST", body: json(calendar) }),
+    change: (id: string, patch: Partial<Pick<OtherCalendar, "name" | "color" | "isOn">>) => request<OtherCalendar>(`/api/calendars/${id}`, { method: "PUT", body: json(patch) }),
+    remove: (id: string) => request<void>(`/api/calendars/${id}`, { method: "DELETE" }),
+    /** The last day is not included. */
+    events: (from: string, to: string) => request<{ events: CalendarEvent[]; problems: Record<string, string> }>(`/api/calendars/events?from=${from}&to=${to}`),
   },
   reminders: {
     /** Replaces those of a vault. */

@@ -4,10 +4,14 @@ import { Plus } from "@/components/ui/appIcons";
 import { useState } from "react";
 import { MonthBar, MonthDays } from "@/components/ui/Month";
 import { useSome } from "@/components/ui/useSome";
+import type { OtherCalendar } from "@/lib/api";
+import type { EventOnDay } from "@/lib/calendar/events";
+import { useOtherEvents } from "@/lib/calendar/feeds";
 import { dateOf, isoDay } from "@/lib/days";
 import { useScreen } from "@/lib/screen";
 import type { Preset } from "@/lib/tasks/board";
 import { byDay, idOf, type TaskItem } from "@/lib/tasks/vault";
+import { eventCards, colorOf, EventLines } from "./OtherEvents";
 import { type Drag, TaskRow, type TaskShown } from "./TaskParts";
 import { useAddHere } from "./useAddHere";
 import { useCardDrag } from "./useCardDrag";
@@ -15,6 +19,7 @@ import { useCardDrag } from "./useCardDrag";
 /** So many fit on a day before it is opened. */
 const MOST = 4;
 const DOTS = 3;
+const NO_EVENTS: EventOnDay[] = [];
 
 /** The tasks of a month on their days. Moving one to another day changes its date.
  *  @param preset What a new task gets on every day. */
@@ -24,6 +29,7 @@ export function TaskCalendar({ items, preset, ...shown }: TaskShown & { items: T
   const { ask, field } = useAddHere({ ...preset, day: chosen });
   const isPhone = useScreen() === "phone";
   const { actions } = shown;
+  const other = useOtherEvents(month);
   const days = Map.groupBy(items.filter((i) => i.task.due).sort((a, b) => Number(a.done) - Number(b.done) || byDay(a, b)), (i) => i.task.due!);
   const undated = items.filter((i) => !i.task.due && !i.done).sort(byDay);
   const drag = useCardDrag((id, day) => {
@@ -35,6 +41,7 @@ export function TaskCalendar({ items, preset, ...shown }: TaskShown & { items: T
 
   if (isPhone) {
     const here = days.get(chosen) ?? [];
+    const events = other.days.get(chosen) ?? [];
     const rows = (list: TaskItem[]) => <ul>{list.map((item) => <TaskRow key={idOf(item.path, item.index)} item={item} {...shown} />)}</ul>;
     return (
       <div className="task-calendar is-small">
@@ -43,11 +50,12 @@ export function TaskCalendar({ items, preset, ...shown }: TaskShown & { items: T
           <MonthDays shown={month}>
             {({ date, day, state }) => {
               const list = days.get(day) ?? [];
+              const events = other.days.get(day) ?? [];
               return (
                 <button
                   className={`task-day${state}${day === chosen ? " is-chosen" : ""}`}
                   aria-pressed={day === chosen}
-                  aria-label={`${date.toLocaleDateString(undefined, { day: "numeric", month: "long" })}, ${list.length} ${list.length === 1 ? "task" : "tasks"}`}
+                  aria-label={`${date.toLocaleDateString(undefined, { day: "numeric", month: "long" })}, ${list.length} ${list.length === 1 ? "task" : "tasks"}${events.length ? `, ${events.length} ${events.length === 1 ? "event" : "events"}` : ""}`}
                   onClick={() => setChosen(day)}
                 >
                   <span className="task-day-number">{date.getDate()}</span>
@@ -55,6 +63,7 @@ export function TaskCalendar({ items, preset, ...shown }: TaskShown & { items: T
                     {list.slice(0, DOTS).map((i) => (
                       <i key={idOf(i.path, i.index)} className={stateOf(i)} />
                     ))}
+                    {events.length > 0 && <i style={{ background: colorOf(other.calendars?.find((c) => c.id === events[0].event.calendar)) }} />}
                   </span>
                 </button>
               );
@@ -69,7 +78,8 @@ export function TaskCalendar({ items, preset, ...shown }: TaskShown & { items: T
             </button>
           </h2>
           {field}
-          {here.length ? rows(here) : !field && <p className="tasks-empty">Nothing on this day.</p>}
+          <EventLines list={events} calendars={other.calendars} />
+          {here.length ? rows(here) : !field && !events.length && <p className="tasks-empty">Nothing on this day.</p>}
         </section>
         {undated.length > 0 && (
           <section className="task-group" aria-label="No day">
@@ -88,7 +98,7 @@ export function TaskCalendar({ items, preset, ...shown }: TaskShown & { items: T
         <div className="task-days">
           <MonthDays shown={month}>
             {({ date, day, state }) => (
-              <Day date={date} day={day} state={state} items={days.get(day) ?? []} drag={drag} actions={actions} preset={preset} />
+              <Day date={date} day={day} state={state} items={days.get(day) ?? []} events={other.days.get(day) ?? NO_EVENTS} calendars={other.calendars} drag={drag} actions={actions} preset={preset} />
             )}
           </MonthDays>
         </div>
@@ -120,11 +130,22 @@ function Event({ item, drag, actions }: Moving & { item: TaskItem }) {
   );
 }
 
-function Day({ date, day, state, items, preset, ...moving }: Moving & { date: Date; day: string; state: string; items: TaskItem[]; preset: Preset }) {
+interface DayProps extends Moving {
+  date: Date;
+  day: string;
+  state: string;
+  items: TaskItem[];
+  events: EventOnDay[];
+  calendars: OtherCalendar[] | null;
+  preset: Preset;
+}
+
+function Day({ date, day, state, items, events, calendars, preset, ...moving }: DayProps) {
   const [open, setOpen] = useState(false);
   const { ask, field } = useAddHere({ ...preset, day });
   // A line that says "1 more" takes as much room as that one.
-  const some = open || items.length <= MOST ? items : items.slice(0, MOST - 1);
+  const all = [...eventCards(events, calendars), ...items.map((item) => <Event key={idOf(item.path, item.index)} item={item} {...moving} />)];
+  const some = open || all.length <= MOST ? all : all.slice(0, MOST - 1);
   const name = date.toLocaleDateString(undefined, { day: "numeric", month: "long" });
   return (
     <div className={`task-day${state}`} data-drop={day} onClick={ask}>
@@ -132,12 +153,10 @@ function Day({ date, day, state, items, preset, ...moving }: Moving & { date: Da
         {date.getDate()}
       </button>
       {field}
-      {some.map((item) => (
-        <Event key={idOf(item.path, item.index)} item={item} {...moving} />
-      ))}
-      {items.length > MOST && (
+      {some}
+      {all.length > MOST && (
         <button className="task-day-more" aria-expanded={open} onClick={(e) => (e.stopPropagation(), setOpen((o) => !o))}>
-          {open ? "Show less" : `${items.length - some.length} more`}
+          {open ? "Show less" : `${all.length - some.length} more`}
         </button>
       )}
     </div>
