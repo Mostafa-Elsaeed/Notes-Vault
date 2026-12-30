@@ -2,7 +2,7 @@
 
 // One task: as a row of a list, as a card on the board, and the marks that both have.
 
-import { Bell, ChevronRight, FileText, Flag, MoreVertical, Repeat, Timer } from "lucide-react";
+import { Bell, ChevronRight, FileText, Flag, MoreVertical, Repeat, Timer } from "@/components/ui/appIcons";
 import { useState } from "react";
 import { dayLabel, isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";

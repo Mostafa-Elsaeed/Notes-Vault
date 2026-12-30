@@ -1,6 +1,6 @@
 "use client";
 
-import { EyeOff, PanelLeft, PanelRight } from "lucide-react";
+import { EyeOff, PanelLeft, PanelRight } from "@/components/ui/appIcons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Select } from "@/components/ui/Select";
 import { api, type AiAction, type AiConnection, type AiConnectionInput, type AiProvider } from "@/lib/api";

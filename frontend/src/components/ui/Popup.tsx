@@ -2,7 +2,7 @@
 
 // Every list that pops up looks and works like this one: menus, select boxes and suggestions under a text field.
 
-import { Check } from "lucide-react";
+import { Check } from "@/components/ui/appIcons";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { findTyped, moveTo, type Place, placeAt, placeBy } from "@/lib/popup";

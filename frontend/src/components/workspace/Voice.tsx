@@ -2,7 +2,7 @@
 
 // Voice notes: recording, choosing where the text goes, and following the recordings that become text.
 
-import { AudioLines, Check, CircleAlert, LoaderCircle, Mic, Pause, Play, RotateCcw, Square, Trash2, X } from "lucide-react";
+import { AudioLines, Check, CircleAlert, LoaderCircle, Pause, Play, RotateCcw, Square, Trash2, X, TOOL_ICONS } from "@/components/ui/appIcons";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Select } from "@/components/ui/Select";
 import { api, type VoiceJob } from "@/lib/api";
@@ -172,7 +172,7 @@ export function VoiceRibbonButton() {
   const label = on ? "Stop recording" : "Record a voice note";
   return (
     <button className={`clickable-icon side-dock-ribbon-action${on ? " is-recording" : ""}`} aria-label={label} title={label} onClick={() => void toggleRecording(ws)}>
-      {on ? <Square size={18} /> : <Mic size={18} />}
+      {on ? <Square size={18} /> : <TOOL_ICONS.voice size={18} />}
     </button>
   );
 }

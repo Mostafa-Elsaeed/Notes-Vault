@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Copy } from "lucide-react";
+import { Copy, TOOL_ICONS } from "@/components/ui/appIcons";
 import { useEffect, useState } from "react";
 import { Select } from "@/components/ui/Select";
 import { api, type McpKey, type SuggestionReview } from "@/lib/api";
@@ -21,7 +21,7 @@ export function SuggestionsRibbonButton({ onOpen }: { onOpen: () => void }) {
   const label = `Review suggested changes (${count})`;
   return (
     <button className="clickable-icon side-dock-ribbon-action gh-ribbon" aria-label={label} title={label} onClick={onOpen}>
-      <Bot size={18} />
+      <TOOL_ICONS.suggestions size={18} />
       <span className="gh-ribbon-dot" />
     </button>
   );

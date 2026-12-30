@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Download, FileText, Folder, Paperclip, PenTool } from "lucide-react";
+import { ArrowLeft, Download, FileText, Folder, Paperclip, PenTool } from "@/components/ui/appIcons";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api, type PublicFile, type PublicNote } from "@/lib/api";
 import { isBoard, parseBoard } from "@/lib/board/file";

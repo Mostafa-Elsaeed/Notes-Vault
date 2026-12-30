@@ -83,6 +83,10 @@ What is still to come is in [future-features.md](future-features.md).
 - The app is called **Quanta**, with its own logo: on the sign-in, loading and empty screens, next to the vault's name, at
   the end of public notes, in the browser tab and as the icon of the Android app.
 - Dark and light theme in the colours of the logo. The accent colour can still be chosen in the settings.
+- **Your own icons:** *Settings → Icons* shows every icon of the app, with a search. Choose one to change it everywhere: to any of a large set, or to an own
+  picture (SVG, PNG, JPEG or WebP). A picture of one colour follows the theme. The tools at the sides and the settings pages have their own entries, so the
+  same picture can be changed in one place only. "Usual icon" and "Reset all" give the old ones back. Each device keeps its own icons. The logo stays, icons of
+  plugins are theirs, and those of folders and lists are chosen where they are. The switch "Own icons" shows the usual ones to everyone; the chosen ones are kept.
 - "Add to home screen" in a browser gives the app its icon and opens it without the address bar.
 - Colours and rules are in [docs/brand.md](docs/brand.md).
 

@@ -2,8 +2,8 @@
 
 // Icons to choose from, with a field to find them. It is a part of the page where it is needed, and no window.
 
-import { Search } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { Search } from "@/components/ui/appIcons";
+import { type ComponentType, type ReactNode, useState } from "react";
 import { findIcons, NamedIcon } from "./icons";
 
 interface IconPickerProps {
@@ -12,11 +12,15 @@ interface IconPickerProps {
   /** Other choices, before the icons. */
   children?: ReactNode;
   autoFocus?: boolean;
+  /** Which there are, and how one is drawn. Usually those of folders and lists. */
+  from?: { find: (words: string) => string[]; Icon: ComponentType<{ name: string }> };
 }
 
-export function IconPicker({ icon, onIcon, children, autoFocus }: IconPickerProps) {
+const OF_FOLDERS = { find: findIcons, Icon: NamedIcon };
+
+export function IconPicker({ icon, onIcon, children, autoFocus, from: { find, Icon } = OF_FOLDERS }: IconPickerProps) {
   const [words, setWords] = useState("");
-  const found = findIcons(words);
+  const found = find(words);
   return (
     <div className="icon-picker" role="group" aria-label="Icons">
       <label>
@@ -41,7 +45,7 @@ export function IconPicker({ icon, onIcon, children, autoFocus }: IconPickerProp
         {!words && children}
         {found.map((name) => (
           <button key={name} type="button" aria-pressed={name === icon} aria-label={name.replace(/-/g, " ")} title={name.replace(/-/g, " ")} onClick={() => onIcon(name)}>
-            <NamedIcon name={name} />
+            <Icon name={name} />
           </button>
         ))}
       </div>

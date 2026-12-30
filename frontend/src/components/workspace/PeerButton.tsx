@@ -2,7 +2,7 @@
 
 // Left ribbon button: syncs with the linked servers now, instead of waiting for the next scheduled sync.
 
-import { RefreshCw } from "lucide-react";
+import { TOOL_ICONS } from "@/components/ui/appIcons";
 import { api } from "@/lib/api";
 import { isOn } from "@/lib/features";
 import { refreshPeerLinks, syncAllPeers, usePeerLinks } from "@/lib/peerLinks";
@@ -66,7 +66,7 @@ export function PeerRibbonButton({ onSettings }: { onSettings: () => void }) {
       disabled={syncing}
       onClick={press}
     >
-      <RefreshCw size={18} className={syncing ? "gh-spin" : undefined} />
+      <TOOL_ICONS.peers size={18} className={syncing ? "gh-spin" : undefined} />
       {!syncing && (failed || changed) && <span className={`gh-ribbon-dot ${failed ? "is-error" : "is-warning"}`} />}
     </button>
   );

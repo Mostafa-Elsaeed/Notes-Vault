@@ -1,4 +1,4 @@
-import { Mail } from "lucide-react";
+import { Mail } from "@/components/ui/appIcons";
 import { TextField, type TextFieldProps } from "@/components/ui/TextField";
 
 export const EmailField = ({ label = "Email", ...props }: Omit<TextFieldProps, "type" | "icon" | "label"> & { label?: string }) => (

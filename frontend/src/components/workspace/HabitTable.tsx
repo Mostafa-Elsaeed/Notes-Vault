@@ -2,7 +2,7 @@
 
 // The habits with the last seven days, how each went, and how the last month was.
 
-import { Check, CircleCheck, Flame, Minus, MoreVertical, Pencil, Timer } from "lucide-react";
+import { Check, CircleCheck, Flame, Minus, MoreVertical, Pencil, Timer } from "@/components/ui/appIcons";
 import { useState } from "react";
 import { useWidth } from "@/components/ui/useWidth";
 import { addDays, dayLabel, firstWeekday, isoDay } from "@/lib/days";

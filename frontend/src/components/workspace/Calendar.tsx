@@ -2,7 +2,7 @@
 
 // The small calendar that a button or a command opens. It stays open next to the notes; on a phone it comes from the bottom.
 
-import { CalendarDays, CalendarPlus, FilePlus, FileText, LayoutTemplate, Plus, Square, SquareCheck, X } from "lucide-react";
+import { CalendarDays, CalendarPlus, FilePlus, FileText, LayoutTemplate, Plus, Square, SquareCheck, X, TOOL_ICONS } from "@/components/ui/appIcons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MonthBar, MonthDays } from "@/components/ui/Month";
@@ -34,7 +34,7 @@ export function CalendarRibbonButton() {
       title={`Calendar${hint("calendar:toggle")}`}
       onClick={toggleCalendar}
     >
-      <CalendarDays size={18} />
+      <TOOL_ICONS.calendar size={18} />
     </button>
   );
 }

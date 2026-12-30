@@ -1,32 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import {
-  Asterisk,
-  Bell,
-  Bot,
-  ChevronLeft,
-  ChevronRight,
-  FolderOpen,
-  GitBranch,
-  Globe,
-  Keyboard,
-  LayoutDashboard,
-  ListTodo,
-  Mic,
-  Moon,
-  Network,
-  Palette,
-  PenLine,
-  Puzzle,
-  ServerCog,
-  SlidersHorizontal,
-  Sparkles,
-  Sun,
-  UserRound,
-  Users,
-  X,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Moon, Puzzle, Sun, X, SECTION_ICONS } from "@/components/ui/appIcons";
 import { useState } from "react";
 import { Select } from "@/components/ui/Select";
 import { useScreen } from "@/lib/screen";
@@ -40,6 +15,7 @@ import { KeptFiles } from "./KeptFiles";
 import { AdminAiSettings, AiSettings } from "./Ai";
 import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
 import { ConnectedAppsSettings } from "./ConnectedApps";
+import { IconSettings } from "./IconSettings";
 import { GitHubSettings, GitHubVaultPanel, VaultStatusRow } from "./GitHubSettings";
 import { ReminderSettings } from "./Reminders";
 import { SymbolGuide } from "./SymbolGuide";
@@ -53,9 +29,14 @@ import { ShortcutSettings } from "./ShortcutSettings";
 import { ToolSettings } from "./ToolSettings";
 import { useWorkspace } from "./WorkspaceContext";
 
-export type Section = "editor" | "appearance" | "shortcuts" | "symbols" | "tools" | "tasks" | "reminders" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
+export type Section = "editor" | "appearance" | "icons" | "shortcuts" | "symbols" | "tools" | "tasks" | "reminders" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
 
-type SectionInfo = { id: Section; label: string; icon: React.ReactNode };
+type SectionInfo = { id: Section; label: string };
+function SectionIcon({ of }: { of: Section }) {
+  // A plugin has none of its own.
+  const Icon = Object.hasOwn(SECTION_ICONS, of) ? SECTION_ICONS[of as keyof typeof SECTION_ICONS] : Puzzle;
+  return <Icon size={18} />;
+}
 
 export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClose: () => void; initial?: Section; vaultId?: string }) {
   const ws = useWorkspace();
@@ -64,39 +45,40 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
   // On phones, plain "open settings" starts at the list of sections; a link to a section opens it directly.
   const [listOpen, setListOpen] = useState(initial === "editor");
   const features = useFeatures();
-  const needs: Partial<Record<Section, FeatureId>> = { tools: "arrangeTools", tasks: "tasks", reminders: "reminders", shortcuts: "shortcuts", github: "github", shares: "sharing", ai: "ai", apps: "mcp", plugins: "plugins" };
+  const needs: Partial<Record<Section, FeatureId>> = { tools: "arrangeTools", tasks: "tasks", reminders: "reminders", shortcuts: "shortcuts", icons: "ownIcons", github: "github", shares: "sharing", ai: "ai", apps: "mcp", plugins: "plugins" };
   const allSections: SectionInfo[] = [
-    { id: "editor", label: "Editor", icon: <PenLine size={18} /> },
-    { id: "appearance", label: "Appearance", icon: <Palette size={18} /> },
-    { id: "shortcuts", label: "Keyboard shortcuts", icon: <Keyboard size={18} /> },
-    { id: "symbols", label: "Symbols", icon: <Asterisk size={18} /> },
-    { id: "tools", label: "Tools and panels", icon: <SlidersHorizontal size={18} /> },
-    { id: "tasks", label: "Tasks", icon: <ListTodo size={18} /> },
-    { id: "reminders", label: "Reminders", icon: <Bell size={18} /> },
-    { id: "vaults", label: "Vaults", icon: <FolderOpen size={18} /> },
-    { id: "github", label: "GitHub sync", icon: <GitBranch size={18} /> },
-    { id: "shares", label: "Shared notes", icon: <Globe size={18} /> },
-    { id: "ai", label: "AI", icon: <Sparkles size={18} /> },
-    { id: "apps", label: "Connected AI apps", icon: <Bot size={18} /> },
-    { id: "plugins", label: "Community plugins", icon: <Puzzle size={18} /> },
-    { id: "account", label: "Account", icon: <UserRound size={18} /> },
+    { id: "editor", label: "Editor" },
+    { id: "appearance", label: "Appearance" },
+    { id: "icons", label: "Icons" },
+    { id: "shortcuts", label: "Keyboard shortcuts" },
+    { id: "symbols", label: "Symbols" },
+    { id: "tools", label: "Tools and panels" },
+    { id: "tasks", label: "Tasks" },
+    { id: "reminders", label: "Reminders" },
+    { id: "vaults", label: "Vaults" },
+    { id: "github", label: "GitHub sync" },
+    { id: "shares", label: "Shared notes" },
+    { id: "ai", label: "AI" },
+    { id: "apps", label: "Connected AI apps" },
+    { id: "plugins", label: "Community plugins" },
+    { id: "account", label: "Account" },
   ];
   const sections = allSections.filter((s) => !needs[s.id] || isOn(needs[s.id]!, features));
   const adminSections: SectionInfo[] = ws.isAdmin
     ? [
-        { id: "admin-overview", label: "Overview", icon: <LayoutDashboard size={18} /> },
-        { id: "admin-users", label: "Users", icon: <Users size={18} /> },
-        { id: "admin-settings", label: "Server settings", icon: <ServerCog size={18} /> },
-        { id: "admin-ai", label: "AI", icon: <Sparkles size={18} /> },
-        { id: "admin-voice", label: "Voice notes", icon: <Mic size={18} /> },
-        { id: "admin-servers", label: "Linked servers", icon: <Network size={18} /> },
+        { id: "admin-overview", label: "Overview" },
+        { id: "admin-users", label: "Users" },
+        { id: "admin-settings", label: "Server settings" },
+        { id: "admin-ai", label: "AI" },
+        { id: "admin-voice", label: "Voice notes" },
+        { id: "admin-servers", label: "Linked servers" },
       ]
     : [];
   // Plugins with options get their own section, as in Obsidian.
   const pluginHost = usePluginHost();
   const pluginSections: SectionInfo[] = pluginHost
     ? [...pluginHost.app.plugins.settingTabs.values()]
-        .map((tab) => ({ id: `plugin:${tab.id}` as Section, label: tab.name, icon: <Puzzle size={18} /> }))
+        .map((tab) => ({ id: `plugin:${tab.id}` as Section, label: tab.name }))
         .sort((a, b) => a.label.localeCompare(b.label))
     : [];
 
@@ -104,6 +86,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
     <>
       {section === "editor" && <EditorSettings />}
       {section === "appearance" && <AppearanceSettings />}
+      {section === "icons" && <IconSettings />}
       {section === "shortcuts" && <ShortcutSettings />}
       {section === "tools" && <ToolSettings />}
       {section === "tasks" && <TaskSettings />}
@@ -149,7 +132,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
                   setListOpen(false);
                 }}
               >
-                <span className="mobile-settings-icon">{x.icon}</span>
+                <span className="mobile-settings-icon"><SectionIcon of={x.id} /></span>
                 <span className="mobile-settings-label">{x.label}</span>
                 <ChevronRight size={18} className="mobile-settings-chevron" />
               </button>

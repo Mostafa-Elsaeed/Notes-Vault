@@ -9,7 +9,7 @@ import {
   Columns2,
   Download,
   FileDown,
-} from "lucide-react";
+} from "@/components/ui/appIcons";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, type EntryStat, type VaultInfo } from "@/lib/api";
 import { codeToText, formatAsCode, runInEditor } from "@/components/editor/codeFormat";

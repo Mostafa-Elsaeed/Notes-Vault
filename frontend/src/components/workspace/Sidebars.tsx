@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronRight, PenLine, Search as SearchIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, PenLine, Search as SearchIcon } from "@/components/ui/appIcons";
 import { useEffect, useMemo, useState } from "react";
 import { useAiStatus } from "@/lib/ai";
 import { api, type SearchHit } from "@/lib/api";

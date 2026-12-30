@@ -1,6 +1,6 @@
 "use client";
 
-import { Play } from "lucide-react";
+import { Play } from "@/components/ui/appIcons";
 import { useRouter } from "next/navigation";
 import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/Button";

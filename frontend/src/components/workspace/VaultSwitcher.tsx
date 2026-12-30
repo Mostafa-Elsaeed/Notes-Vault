@@ -2,7 +2,7 @@
 
 // The vault name at the bottom of the left sidebar: a menu to open another vault, with a settings button per vault.
 
-import { Check, ChevronsUpDown, FolderCog, GripVertical, LogOut, Plus, Settings } from "lucide-react";
+import { Check, ChevronsUpDown, FolderCog, GripVertical, LogOut, Plus, Settings } from "@/components/ui/appIcons";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";

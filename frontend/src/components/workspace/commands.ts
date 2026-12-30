@@ -30,6 +30,7 @@ export const swapLayout = (l: Layout): Layout => ({ ...l, leftTab: l.rightTab, r
 const PAGES: [Section, string][] = [
   ["shortcuts", "Keyboard shortcuts"],
   ["appearance", "Appearance"],
+  ["icons", "Icons"],
   ["reminders", "Reminders"],
   ["vaults", "Vaults"],
   ["shares", "Shared notes"],

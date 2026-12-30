@@ -2,7 +2,7 @@
 
 // The page with all templates: how a note from each will look, and examples to start with.
 
-import { BookOpen, CalendarDays, CalendarRange, CookingPot, Copy, FilePlus, FileText, GraduationCap, MoreVertical, Pencil, PencilLine, Plane, Plus, Sun, Target, Trash2, Users } from "lucide-react";
+import { BookOpen, CalendarDays, CalendarRange, CookingPot, Copy, FilePlus, FileText, GraduationCap, MoreVertical, Pencil, PencilLine, Plane, Plus, Sun, Target, Trash2, Users } from "@/components/ui/appIcons";
 import { type ReactNode, useMemo } from "react";
 import { FRONTMATTER } from "@/lib/ai";
 import { renderMarkdown } from "@/lib/markdown";

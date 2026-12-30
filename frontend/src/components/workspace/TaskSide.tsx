@@ -2,7 +2,7 @@
 
 // The places at the side of the page with tasks: days, lists and tags.
 
-import { CalendarDays, CalendarRange, CircleCheck, Files, Hash, Inbox, Layers, Pencil, Plus } from "lucide-react";
+import { CalendarDays, CalendarRange, CircleCheck, Files, Hash, Inbox, Layers, Pencil, Plus } from "@/components/ui/appIcons";
 import { Fragment, type ReactNode } from "react";
 import type { Option } from "@/components/ui/Select";
 import { ALL, DONE, LISTS, type Place, type Places, TODAY, WEEK } from "@/lib/tasks/places";

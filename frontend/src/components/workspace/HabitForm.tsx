@@ -2,7 +2,7 @@
 
 // A new habit with everything to choose from, for whoever does not want to write it: its name, its days, its time and its area.
 
-import { Check } from "lucide-react";
+import { Check } from "@/components/ui/appIcons";
 import { type FormEvent, useState } from "react";
 import { firstWeekday } from "@/lib/days";
 import { ROUTINES, routineOf } from "@/lib/tasks/habitPlaces";

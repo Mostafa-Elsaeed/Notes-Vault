@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import type { Paper } from "@/lib/board/file";
 import type { FingerMode } from "@/lib/board/fingers";
+import type { OwnIcons } from "@/lib/ownIcons";
 import type { Shortcuts } from "@/lib/shortcuts";
 import type { Theme } from "@/lib/theme";
 import type { ToolOrder } from "@/lib/tools";
@@ -49,6 +50,8 @@ export interface AppSettings {
   cheatSheet: boolean;
   /** Once the user has moved or hidden a tool. */
   tools?: ToolOrder;
+  /** Icons that the user has changed. */
+  ownIcons?: OwnIcons;
   /** Where clipped web pages go. */
   clipFolder: string;
   clipImages: boolean;
@@ -102,13 +105,8 @@ export function updateSettings(patch: Partial<AppSettings>) {
   for (const fn of listeners) fn();
 }
 
-export function useSettings() {
-  return useSyncExternalStore(
-    (fn) => {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
-    getSettings,
-    () => DEFAULTS,
-  );
-}
+export const subscribeSettings = (fn: () => void) => {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+};
+export const useSettings = () => useSyncExternalStore(subscribeSettings, getSettings, () => DEFAULTS);

@@ -2,7 +2,7 @@
 
 // The colours of the lists, and the line that makes a list or gives it another name and icon.
 
-import { Check } from "lucide-react";
+import { Check } from "@/components/ui/appIcons";
 import { useMemo, useRef, useState } from "react";
 import { IconPicker } from "@/components/ui/IconPicker";
 import { isIcon, NamedIcon } from "@/components/ui/icons";

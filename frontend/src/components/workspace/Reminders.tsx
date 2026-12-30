@@ -2,7 +2,7 @@
 
 // Reminders of tasks: keeps the server's list up to date, opens the task from a notification, and the settings for this device.
 
-import { Bell, X } from "lucide-react";
+import { Bell, X } from "@/components/ui/appIcons";
 import { useEffect, useRef, useState } from "react";
 import { appReminders, tellAppReminders } from "@/lib/androidApp";
 import { api } from "@/lib/api";

@@ -49,6 +49,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Focus timer (`focus`) | | `lib/focus/` (`timer` counts, `store` keeps it in the browser, `work` writes the time into the note), `lib/tasks/spent`, `ws/FocusTimer` | Tasks or Habits; Reminders send its notifications |
 | Reminders (`reminders`) | `Reminders/` | `lib/tasks/reminders`, `lib/push`, `lib/opened`, `ws/Reminders`, `public/sw.js` | Tasks or Habits; `android/` sets its own alarms |
 | Icons of folders (`folderIcons`) | | `lib/folderIcons`, `components/ui/icons`, `components/ui/IconPicker`, `ws/FolderIcon` | `VaultStore.rename` takes them along; lists of tasks show them |
+| Own icons (`ownIcons`) | | `lib/ownIcons`, `components/ui/appIcons` (every icon of the app itself, so nothing else imports from `lucide-react`; ESLint checks it), `ws/IconSettings` | Chosen per device, in `lib/settings` |
 | Locked folders (`lockedFolders`) | `Vaults/LockedFolder` (recognises, refuses) | `lib/vault/crypto`, `ws/FolderLock` | Every feature that reads content |
 | Whiteboards (`whiteboards`) | `Vaults/Whiteboard` (text for search) | `lib/board/`, `ws/Board`, `ws/BoardView`, `ws/InkTools` | Excalidraw |
 | PDFs, ink (`pdfInk`), export (`pdfExport`) | | `lib/pdf/`, `ws/PdfView`, `ws/PdfInk` | PDF.js, board pen code |

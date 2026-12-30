@@ -26,7 +26,7 @@ import {
   Trash2,
   Upload,
   X,
-} from "lucide-react";
+} from "@/components/ui/appIcons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isIcon, NamedIcon } from "@/components/ui/icons";
 import { isBoard } from "@/lib/board/file";

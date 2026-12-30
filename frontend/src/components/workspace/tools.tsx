@@ -2,36 +2,7 @@
 
 // The bars at the edges, and moving their tools and the panels of the sidebars around. ToolSettings.tsx has the settings page.
 
-import {
-  ArrowLeftRight,
-  Bot,
-  CalendarDays,
-  ChevronsUpDown,
-  EyeOff,
-  FilePlus,
-  Files,
-  Flame,
-  GitBranch,
-  Globe,
-  HelpCircle,
-  Link2,
-  LayoutTemplate,
-  ListTodo,
-  ListTree,
-  MessageSquare,
-  Mic,
-  PanelLeft,
-  PanelRight,
-  PenTool,
-  Puzzle,
-  RefreshCw,
-  Search,
-  Settings,
-  SlidersHorizontal,
-  Tags,
-  Terminal,
-  Waypoints,
-} from "lucide-react";
+import { ArrowLeftRight, EyeOff, HelpCircle, PanelLeft, PanelRight, Puzzle, Settings, SlidersHorizontal, TOOL_ICONS } from "@/components/ui/appIcons";
 import { useAiStatus } from "@/lib/ai";
 import { isOn, useFeatures } from "@/lib/features";
 import { useSettings } from "@/lib/settings";
@@ -59,27 +30,27 @@ interface Tool {
 }
 
 /** What it does, its icon, and a short name for the settings page. */
-const TOOLS: Record<string, [string, typeof Files, string?]> = {
-  switcher: ["Open quick switcher", ChevronsUpDown, "Quick switcher"],
-  note: ["Create new note", FilePlus, "New note"],
-  board: ["Create new whiteboard", PenTool, "Whiteboard"],
-  calendar: ["Calendar", CalendarDays],
-  tasks: ["Tasks", ListTodo],
-  habits: ["Habits", Flame],
-  templates: ["Templates", LayoutTemplate],
-  voice: ["Record a voice note", Mic, "Voice note"],
-  commands: ["Open command palette", Terminal, "Commands"],
-  clip: ["Clip web page", Globe, "Web clipper"],
-  github: ["GitHub sync", GitBranch, "GitHub sync"],
-  peers: ["Sync with linked servers", RefreshCw, "Server sync"],
-  suggestions: ["Review suggested changes", Bot, "AI suggestions"],
-  files: ["Files", Files],
-  search: ["Search", Search],
-  tags: ["Tags", Tags],
-  backlinks: ["Backlinks", Link2],
-  outgoing: ["Outgoing links", Waypoints],
-  outline: ["Outline", ListTree],
-  chat: ["AI chat", MessageSquare],
+const TOOLS: Record<string, [string, typeof TOOL_ICONS.files, string?]> = {
+  switcher: ["Open quick switcher", TOOL_ICONS.switcher, "Quick switcher"],
+  note: ["Create new note", TOOL_ICONS.note, "New note"],
+  board: ["Create new whiteboard", TOOL_ICONS.board, "Whiteboard"],
+  calendar: ["Calendar", TOOL_ICONS.calendar],
+  tasks: ["Tasks", TOOL_ICONS.tasks],
+  habits: ["Habits", TOOL_ICONS.habits],
+  templates: ["Templates", TOOL_ICONS.templates],
+  voice: ["Record a voice note", TOOL_ICONS.voice, "Voice note"],
+  commands: ["Open command palette", TOOL_ICONS.commands, "Commands"],
+  clip: ["Clip web page", TOOL_ICONS.clip, "Web clipper"],
+  github: ["GitHub sync", TOOL_ICONS.github, "GitHub sync"],
+  peers: ["Sync with linked servers", TOOL_ICONS.peers, "Server sync"],
+  suggestions: ["Review suggested changes", TOOL_ICONS.suggestions, "AI suggestions"],
+  files: ["Files", TOOL_ICONS.files],
+  search: ["Search", TOOL_ICONS.search],
+  tags: ["Tags", TOOL_ICONS.tags],
+  backlinks: ["Backlinks", TOOL_ICONS.backlinks],
+  outgoing: ["Outgoing links", TOOL_ICONS.outgoing],
+  outline: ["Outline", TOOL_ICONS.outline],
+  chat: ["AI chat", TOOL_ICONS.chat],
 };
 
 /** Only there sometimes, which the settings page has to say. */
