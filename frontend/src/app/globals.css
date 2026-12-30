@@ -423,6 +423,24 @@ kbd {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
 }
+/* Where a tab goes that is being moved: before this one, or after it when it comes from the left. */
+.workspace-tabs .workspace-tab-header.is-over:not(.is-moving) {
+  outline: none;
+  box-shadow: inset 2px 0 0 var(--interactive-accent);
+}
+.workspace-tabs .workspace-tab-header.is-moving ~ .workspace-tab-header.is-over {
+  box-shadow: inset -2px 0 0 var(--interactive-accent);
+}
+.workspace-tab-header-spacer.is-over {
+  outline: none;
+  box-shadow: inset 2px 0 0 var(--interactive-accent);
+}
+.workspace-tab-header.is-ghost .workspace-tab-header-inner {
+  color: var(--text-normal);
+  background: var(--background-primary);
+  border: 1px solid var(--interactive-accent);
+  border-radius: var(--radius-m);
+}
 .workspace-tab-header-new-tab {
   align-self: center;
   margin-left: 4px;

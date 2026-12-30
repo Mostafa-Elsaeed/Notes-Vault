@@ -13,6 +13,7 @@ import { insertTable } from "@/components/editor/tables";
 import { getSettings, updateSettings } from "@/lib/settings";
 import { currentOrder, saveOrder, swapSides } from "@/lib/tools";
 import { isMarkdown, parentOf, stem } from "@/lib/vault/paths";
+import { moveTo } from "@/lib/arrange";
 import { toggleCalendar } from "@/lib/calendar/open";
 import { openPeriodNote } from "./Calendar";
 import { startOrPause } from "./FocusTimer";
@@ -75,6 +76,11 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     const at = leaves.findIndex((l) => l.id === activeId);
     ws.setActiveLeaf(leaves[(at + by + leaves.length) % leaves.length].id);
   };
+  const moveTab = (by: number) =>
+    ws.setLayout((l) => {
+      const next = l.leaves[l.leaves.findIndex((x) => x.id === l.activeId) + by];
+      return next ? { ...l, leaves: moveTo(l.leaves, l.activeId, next.id) } : l;
+    });
   const asPdf = (which: 0 | 1) => ws.pdfItems(path())[which]?.onClick?.();
   const canPdf = () => isOn("pdfExport") && hasFile() && (isBoard(path()) || isPdf(path()));
   const size = (by: number) => updateSettings({ fontSize: Math.min(30, Math.max(10, getSettings().fontSize + by)) });
@@ -106,6 +112,8 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
 
     { id: "workspace:next-tab", name: "Next tab", keys: ["Alt+]"], repeats: true, run: () => step(1) },
     { id: "workspace:previous-tab", name: "Previous tab", keys: ["Alt+["], repeats: true, run: () => step(-1) },
+    { id: "workspace:tab-right", name: "Move tab to the right", keys: ["Alt+Shift+]"], repeats: true, run: () => moveTab(1), available: () => ws.layout.leaves.length > 1 },
+    { id: "workspace:tab-left", name: "Move tab to the left", keys: ["Alt+Shift+["], repeats: true, run: () => moveTab(-1), available: () => ws.layout.leaves.length > 1 },
     {
       id: "workspace:close-others",
       name: "Close all other tabs",
