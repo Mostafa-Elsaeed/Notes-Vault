@@ -3,10 +3,7 @@
 import {
   PanelLeft,
   PanelRight,
-  Plus,
   Terminal,
-  X,
-  Columns2,
   Download,
   FileDown,
 } from "@/components/ui/appIcons";
@@ -37,6 +34,7 @@ import { FolderLockDialog, useAutoLock } from "./FolderLock";
 import { useVaultSnapshot } from "./hooks";
 import { NoteView } from "./NoteView";
 import { Panes } from "./Panes";
+import { TabRow } from "./TabRow";
 import { DeskSwitcher, focusOpened, longSide, SplitButton, tilingCommands, TilingHelp } from "./tiling";
 import { Prompt } from "./Prompt";
 import { comboOfPlugin } from "@/lib/shortcuts";
@@ -858,44 +856,7 @@ export function Workspace({
                       <PanelLeft size={18} />
                     </button>
                   )}
-                  <div className="workspace-tab-header-container-inner">
-                    {layout.leaves.map((leaf) => (
-                      <div
-                        key={leaf.id}
-                        className={`workspace-tab-header tappable${leaf.id === activeLeaf.id ? " is-active mod-active" : ws.panes.includes(leaf.id) ? " is-beside" : ""}`}
-                        onContextMenu={(e) => {
-                          e.preventDefault();
-                          ws.showMenu(e, [
-                            ...(splitOn || tilingOn ? [{ title: "Show beside", icon: <Columns2 size={16} />, onClick: () => ws.showBeside(leaf.id) }] : []),
-                            { title: "Close", icon: <X size={16} />, onClick: () => ws.closeLeaf(leaf.id) },
-                          ]);
-                        }}
-                        onClick={() => ws.setActiveLeaf(leaf.id)}
-                        onAuxClick={(e) => e.button === 1 && ws.closeLeaf(leaf.id)}
-                        title={viewTitle(leaf.path) ?? leaf.path ?? "New tab"}
-                      >
-                        <div className="workspace-tab-header-inner">
-                          <div className="workspace-tab-header-inner-title">
-                            {viewTitle(leaf.path) ?? (leaf.path ? (isMarkdown(leaf.path) || isBoard(leaf.path) ? stem(leaf.path) : basename(leaf.path)) : "New tab")}
-                          </div>
-                          <div
-                            className="workspace-tab-header-inner-close-button"
-                            aria-label="Close"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              ws.closeLeaf(leaf.id);
-                            }}
-                          >
-                            <X size={14} />
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                    <button className="clickable-icon workspace-tab-header-new-tab" aria-label="New tab" onClick={() => ws.newTab()}>
-                      <Plus size={16} />
-                    </button>
-                  </div>
-                  <div className="workspace-tab-header-spacer" />
+                  <TabRow />
                   <DeskSwitcher />
                   <SplitButton />
                   {(!rightBar || rightDrawer) && (

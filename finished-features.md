@@ -48,6 +48,7 @@ What is still to come is in [future-features.md](future-features.md).
 ## Workspace (Obsidian-style)
 
 - An icon bar at each edge, file explorer, tabs with back/forward history, resizable left and right sidebars, status bar.
+- **Arrange the tabs:** drag a tab to another place; with a finger or pen, hold it first. With the keyboard, Alt+Shift+[ and ] move the open one. Its menu has *Move left* and *Move right*, too.
 - **Arrange the tools:** drag the icons of the two bars, and the panels of the two sidebars (files, search, tags, backlinks, outgoing links, outline,
   AI chat, views of plugins), to any place on either side; with a finger or pen, hold one first. Right-click one to move or hide it.
   Settings → Tools and panels is a small picture of the app: drag a tool to a side or to "Hidden", or tap it for a menu. Swap both sides, or
@@ -76,7 +77,7 @@ What is still to come is in [future-features.md](future-features.md).
   turned off in Settings → Keyboard shortcuts.
 - Commands for writing: bold (Ctrl+B), italic (Ctrl+I), strikethrough (Alt+Shift+X), highlight (Alt+M), code (Alt+C), link (Alt+U),
   task (Alt+X), bullet list (Alt+.), numbered list (Alt+Shift+.), quote (Alt+'), headings
-  (Ctrl+Alt+1 to 6). Also for tabs (Alt+N, Alt+T, Alt+W, Alt+[ and ]), files, text size, vaults and the pages of the settings.
+  (Ctrl+Alt+1 to 6). Also for tabs (Alt+N, Alt+T, Alt+W, Alt+[ and ], Alt+Shift+[ and ]), files, text size, vaults and the pages of the settings.
 
 ## Name and look
 
