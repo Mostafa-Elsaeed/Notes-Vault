@@ -14,7 +14,7 @@ import {
 } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawFreeDrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
-import { ArrowLeft, ArrowRight, Eraser, FileText, Hand, Highlighter, ImageDown, Lasso, Maximize, Minimize, MoreVertical, PenLine, Redo2, Shapes, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eraser, FileText, Hand, Highlighter, ImageDown, Lasso, Maximize, Minimize, MoreVertical, PenLine, Redo2, Shapes, Trash2, Undo2 } from "@/components/ui/appIcons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { EntryStat } from "@/lib/api";

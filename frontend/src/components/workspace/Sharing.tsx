@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, ExternalLink, Globe } from "lucide-react";
+import { Copy, ExternalLink, Globe } from "@/components/ui/appIcons";
 import { useState } from "react";
 import type { NoteShare } from "@/lib/api";
 import { copyText, removeShare, saveShare, shareAround, shareUrl, useShares } from "@/lib/shares";

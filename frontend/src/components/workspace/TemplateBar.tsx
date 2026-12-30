@@ -2,7 +2,7 @@
 
 // Above an open template: puts in what is filled in later, so that nobody has to know how that is written.
 
-import { CalendarDays, ChevronDown, Clock, Eye, FilePlus, LayoutTemplate, PencilLine, Type } from "lucide-react";
+import { CalendarDays, ChevronDown, Clock, Eye, FilePlus, LayoutTemplate, PencilLine, Type } from "@/components/ui/appIcons";
 import { useMemo } from "react";
 import { editorViews } from "@/lib/plugins/editors";
 import { DATES, fillTemplate, setDailyTemplate } from "@/lib/templates";

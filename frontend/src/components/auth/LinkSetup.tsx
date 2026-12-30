@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, FilePlus2, KeyRound, RefreshCw, Server } from "lucide-react";
+import { Archive, FilePlus2, KeyRound, RefreshCw, Server } from "@/components/ui/appIcons";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/Button";

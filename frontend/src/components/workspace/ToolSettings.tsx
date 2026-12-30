@@ -2,7 +2,7 @@
 
 // Settings → Tools and panels: a small picture of the workspace, in which the tools can be moved around.
 
-import { ArrowDown, ArrowLeftRight, ArrowUp, Eye, EyeOff, PanelLeft, PanelRight, RotateCcw, Settings, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowLeftRight, ArrowUp, Eye, EyeOff, PanelLeft, PanelRight, RotateCcw, Settings, Undo2 } from "@/components/ui/appIcons";
 import { useState } from "react";
 import { useScreen } from "@/lib/screen";
 import { getSettings, updateSettings } from "@/lib/settings";

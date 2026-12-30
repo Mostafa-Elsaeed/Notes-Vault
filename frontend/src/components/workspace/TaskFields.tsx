@@ -2,7 +2,7 @@
 
 // What a task has beside its text. In the window of a task, and beside the list.
 
-import { CircleCheck, RotateCcw } from "lucide-react";
+import { CircleCheck, RotateCcw } from "@/components/ui/appIcons";
 import { type Option, Select } from "@/components/ui/Select";
 import { isoDay } from "@/lib/days";
 import { PRIORITIES, priorityOf, STATUSES } from "@/lib/tasks/board";

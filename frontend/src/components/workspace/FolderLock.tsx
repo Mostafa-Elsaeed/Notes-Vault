@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock } from "lucide-react";
+import { Lock } from "@/components/ui/appIcons";
 import { useEffect, useRef, useState } from "react";
 import { MIN_PASSPHRASE, WrongPassphrase } from "@/lib/vault/crypto";
 import { useSettings } from "@/lib/settings";

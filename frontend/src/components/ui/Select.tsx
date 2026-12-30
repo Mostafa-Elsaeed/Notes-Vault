@@ -2,7 +2,7 @@
 
 // Fields to choose from a list. The browser's own ones look different everywhere, and cannot be given the colours of the app.
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/ui/appIcons";
 import { type InputHTMLAttributes, type ReactNode, useCallback, useId, useMemo, useRef, useState } from "react";
 import { Popup } from "./Popup";
 

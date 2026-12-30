@@ -1,4 +1,4 @@
-import { CircleAlert, Info } from "lucide-react";
+import { CircleAlert, Info } from "@/components/ui/appIcons";
 import type { ReactNode } from "react";
 import styles from "./Message.module.css";
 

@@ -2,7 +2,7 @@
 
 // Settings → Keyboard shortcuts: every command with its keys.
 
-import { Keyboard, Plus, RotateCcw, Search, X } from "lucide-react";
+import { Keyboard, Plus, RotateCcw, Search, X } from "@/components/ui/appIcons";
 import { useMemo, useRef, useState } from "react";
 import { getSettings, updateSettings, useSettings } from "@/lib/settings";
 import { assign, comboOf, isBrowserKey, keyLabel, keysOf, ownerOf, refusal, type Shortcuts } from "@/lib/shortcuts";

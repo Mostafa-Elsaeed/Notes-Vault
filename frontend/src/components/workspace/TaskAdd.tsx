@@ -2,7 +2,7 @@
 
 // The field for a new task. A symbol brings suggestions, and what was understood is coloured in the text and shown below it.
 
-import { Bell, CalendarDays, Check, CirclePlus, Clock, FileText, CircleDot, Flag, List, Repeat, Tag, X } from "lucide-react";
+import { Bell, CalendarDays, Check, CirclePlus, Clock, FileText, CircleDot, Flag, List, Repeat, Tag, X } from "@/components/ui/appIcons";
 import { type ClipboardEvent, type FocusEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popup } from "@/components/ui/Popup";
 import { dayLabel } from "@/lib/days";

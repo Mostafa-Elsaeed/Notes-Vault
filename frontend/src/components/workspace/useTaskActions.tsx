@@ -2,7 +2,7 @@
 
 // What can be done with a task that is shown, in the list, on the board and in the calendar.
 
-import { CalendarDays, CircleCheck, CircleDashed, CircleDot, FileText, FilePlus, Flag, Pencil, Timer, Trash2 } from "lucide-react";
+import { CalendarDays, CircleCheck, CircleDashed, CircleDot, FileText, FilePlus, Flag, Pencil, Timer, Trash2 } from "@/components/ui/appIcons";
 import { type ReactNode, useState } from "react";
 import { addDays, isoDay } from "@/lib/days";
 import { isOn } from "@/lib/features";

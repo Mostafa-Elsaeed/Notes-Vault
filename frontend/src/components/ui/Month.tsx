@@ -2,7 +2,7 @@
 
 // What every calendar in the app has: the bar to go through the months, and the days of one.
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/ui/appIcons";
 import { Fragment, type ReactNode } from "react";
 import { addMonths, firstWeekday, isoDay, monthDays } from "@/lib/days";
 

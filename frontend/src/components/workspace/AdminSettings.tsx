@@ -3,7 +3,7 @@
 // Admin sections of the settings modal: server overview, user management and server-wide settings.
 // The server checks the admin role on every call; these sections are only shown to admins.
 
-import { Ban, CircleCheck, KeyRound, MoreVertical, ShieldCheck, ShieldOff, Trash2, UserPlus } from "lucide-react";
+import { Ban, CircleCheck, KeyRound, MoreVertical, ShieldCheck, ShieldOff, Trash2, UserPlus } from "@/components/ui/appIcons";
 import { useCallback, useEffect, useState } from "react";
 import { api, type AdminStats, type AdminUser, type ServerSettings } from "@/lib/api";
 import { FEATURE_GROUPS, type FeatureId, setFeatures, useFeatures } from "@/lib/features";

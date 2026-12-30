@@ -2,7 +2,7 @@
 
 // All tasks of the vault on one page: as a list by day, as a board, as a matrix, or on the days of a month.
 
-import { CalendarDays, ChevronRight, Columns3, Grid2x2, PartyPopper, Pencil, Plus, Rows3, SquareKanban } from "lucide-react";
+import { CalendarDays, ChevronRight, Columns3, Grid2x2, PartyPopper, Pencil, Plus, Rows3, SquareKanban } from "@/components/ui/appIcons";
 import { useMemo, useState } from "react";
 import { type Option, Select } from "@/components/ui/Select";
 import { useSome } from "@/components/ui/useSome";

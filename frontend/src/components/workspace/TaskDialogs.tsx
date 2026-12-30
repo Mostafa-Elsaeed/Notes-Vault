@@ -2,7 +2,7 @@
 
 // Writing a new task, on the page with all tasks or in a window from anywhere, and changing one.
 
-import { ListTodo } from "lucide-react";
+import { TOOL_ICONS } from "@/components/ui/appIcons";
 import { useEffect, useState } from "react";
 import { useFeature, useHasTasks } from "@/lib/features";
 import { createStore } from "@/lib/store";
@@ -36,7 +36,7 @@ export function TasksRibbonButton() {
   const { hint } = useKeyHint();
   return (
     <button className="clickable-icon side-dock-ribbon-action" aria-label="Tasks" title={`Tasks${hint("tasks:open")}`} onClick={() => openTasks(ws)}>
-      <ListTodo size={18} />
+      <TOOL_ICONS.tasks size={18} />
     </button>
   );
 }

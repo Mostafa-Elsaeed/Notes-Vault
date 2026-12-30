@@ -10,6 +10,7 @@ import {
   Settings, Shield, Ship, Shirt, ShoppingBag, ShoppingCart, Smartphone, Smile, Sofa, Sparkles, Sprout, Star, Stethoscope, Store, Sun, Target, Tent, Terminal, Ticket, Train,
   TreePine, Trophy, Truck, Tv, Umbrella, User, Users, Utensils, Video, Wallet, Watch, Wifi, Wine, Wrench, Zap,
 } from "lucide-react";
+import { createElement } from "react";
 
 /** Each with other words that it is found by. */
 const ALL: Record<string, [LucideIcon, string?]> = {
@@ -43,9 +44,10 @@ export function findIcons(words: string) {
   return ICON_NAMES.filter((name) => wanted.every((w) => name.includes(w) || ALL[name][1]?.includes(w)));
 }
 
+export const iconOf = (name: string): LucideIcon | undefined => (Object.hasOwn(ALL, name) ? ALL[name][0] : undefined);
 /** Nothing for a name that this version does not know. */
 export function NamedIcon({ name, size = 16 }: { name: string; size?: number }) {
-  const Icon = Object.hasOwn(ALL, name) ? ALL[name][0] : null;
-  return Icon && <Icon size={size} aria-hidden="true" />;
+  const Icon = iconOf(name);
+  return Icon ? createElement(Icon, { size, "aria-hidden": true }) : null;
 }
 export const isIcon = (name: string | undefined): name is string => name !== undefined && Object.hasOwn(ALL, name);

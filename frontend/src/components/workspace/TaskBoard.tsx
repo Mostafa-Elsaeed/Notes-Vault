@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/ui/appIcons";
 import { useSome } from "@/components/ui/useSome";
 import { type Column, moveToColumn, type Preset } from "@/lib/tasks/board";
 import { backAgain } from "@/lib/tasks/finish";

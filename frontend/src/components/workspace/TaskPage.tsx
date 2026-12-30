@@ -2,7 +2,7 @@
 
 // What the page with the tasks and the one with the habits have in common: the head, the full screen, and the task that opens at the side.
 
-import { Maximize2, Minimize2, Search } from "lucide-react";
+import { Maximize2, Minimize2, Search } from "@/components/ui/appIcons";
 import { type ReactNode, type Ref, useState } from "react";
 import { follow } from "@/lib/tasks/places";
 import { idOf, partsOf, type TaskItem } from "@/lib/tasks/vault";

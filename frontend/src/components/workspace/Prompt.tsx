@@ -1,6 +1,6 @@
 "use client";
 
-import { CornerDownLeft } from "lucide-react";
+import { CornerDownLeft } from "@/components/ui/appIcons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isBoard } from "@/lib/board/file";
 import { basename, isMarkdown, parentOf, stem } from "@/lib/vault/paths";

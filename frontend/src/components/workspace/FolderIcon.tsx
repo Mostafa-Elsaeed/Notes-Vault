@@ -2,7 +2,7 @@
 
 // Choosing the icon of a folder, below its name in the list of files.
 
-import { X } from "lucide-react";
+import { X } from "@/components/ui/appIcons";
 import { useMemo } from "react";
 import { IconPicker } from "@/components/ui/IconPicker";
 import { FOLDER_ICONS, iconAt, parseIcons, saveIcon } from "@/lib/folderIcons";

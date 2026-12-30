@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, NotebookPen, PenLine, ZoomIn, ZoomOut } from "lucide-react";
+import { Download, NotebookPen, PenLine, ZoomIn, ZoomOut } from "@/components/ui/appIcons";
 import type { PDFDocumentProxy, RenderTask, TextLayer } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { EntryStat } from "@/lib/api";

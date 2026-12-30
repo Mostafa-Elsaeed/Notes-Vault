@@ -26,6 +26,7 @@ export const FEATURE_GROUPS = [
       { id: "lockedFolders", name: "Encrypted locked folders", description: "Lock folders with a passphrase. When off, no new ones can be locked; folders that are locked can still be opened." },
       { id: "codeDetection", name: "Recognise code", description: "Pasted code becomes a code block in the colours of its language, such as Python, C# or SQL. Worked out on the device, without AI." },
       { id: "arrangeTools", name: "Arrange tools", description: "Everyone can move and hide the icons and panels at the sides, and put their vaults in an order. When off, the tools are in their usual places and nothing can be moved; the order is kept." },
+      { id: "ownIcons", name: "Own icons", description: "Everyone can choose other icons for the app, or their own pictures. When off, the usual icons are shown; the chosen ones are kept." },
       { id: "pullDown", name: "Pull down for commands", description: "Pulling a note down with a finger opens the command palette." },
     ],
   },
@@ -70,7 +71,7 @@ export type FeatureStates = Partial<Record<string, boolean>>;
 
 let states: FeatureStates = {};
 const listeners = new Set<() => void>();
-const subscribe = (fn: () => void) => {
+export const subscribeFeatures = (fn: () => void) => {
   listeners.add(fn);
   return () => void listeners.delete(fn);
 };
@@ -90,9 +91,9 @@ export const isOn = (id: FeatureId, all: FeatureStates = states) =>
 /** Habits are written like tasks, so what both need is there for either. */
 export const hasTasks = (all?: FeatureStates) => isOn("tasks", all) || isOn("habits", all);
 
-export const useFeature = (id: FeatureId) => useSyncExternalStore(subscribe, () => isOn(id), () => true);
-export const useHasTasks = () => useSyncExternalStore(subscribe, () => hasTasks(), () => true);
-export const useFeatures = () => useSyncExternalStore(subscribe, () => states, () => states);
+export const useFeature = (id: FeatureId) => useSyncExternalStore(subscribeFeatures, () => isOn(id), () => true);
+export const useHasTasks = () => useSyncExternalStore(subscribeFeatures, () => hasTasks(), () => true);
+export const useFeatures = () => useSyncExternalStore(subscribeFeatures, () => states, () => states);
 
 export const refreshFeatures = async () => setFeatures((await api.auth.me()).features);
 

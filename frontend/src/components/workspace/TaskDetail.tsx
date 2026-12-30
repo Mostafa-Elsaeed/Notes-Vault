@@ -2,7 +2,7 @@
 
 // A task beside the list. There is no button to save: what is changed is written after a moment, and when the field is left.
 
-import { FilePlus, FileText, Flag, MoreHorizontal, Plus, Timer, Trash2, X } from "lucide-react";
+import { FilePlus, FileText, Flag, MoreHorizontal, Plus, Timer, Trash2, X } from "@/components/ui/appIcons";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFeature } from "@/lib/features";
 import { askForFocus } from "@/lib/focus/store";

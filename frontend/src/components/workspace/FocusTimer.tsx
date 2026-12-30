@@ -2,7 +2,7 @@
 
 // The focus timer: a small panel over the page, so that it stays there whatever is open.
 
-import { BellOff, BellRing, Check, Coffee, Pause, Play, RotateCcw, SkipForward, Timer as TimerIcon, X } from "lucide-react";
+import { BellOff, BellRing, Check, Coffee, Pause, Play, RotateCcw, SkipForward, Timer as TimerIcon, X } from "@/components/ui/appIcons";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Select } from "@/components/ui/Select";
 import { allowChime, chime } from "@/lib/focus/chime";

@@ -3,7 +3,7 @@
 // Where community plugins show up in the app: ribbon icons, status bar items, sidebar views, context menu items,
 // their settings tabs, and the Community plugins page to browse, install and turn them on.
 
-import { Download, RefreshCw, Settings as SettingsIcon, Trash2 } from "lucide-react";
+import { Download, RefreshCw, Settings as SettingsIcon, Trash2 } from "@/components/ui/appIcons";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api, ApiError, type PluginListing } from "@/lib/api";
 import { setIcon, type Menu as PluginMenu } from "@/lib/plugins/obsidian";

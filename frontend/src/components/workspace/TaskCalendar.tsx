@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/ui/appIcons";
 import { useState } from "react";
 import { MonthBar, MonthDays } from "@/components/ui/Month";
 import { useSome } from "@/components/ui/useSome";

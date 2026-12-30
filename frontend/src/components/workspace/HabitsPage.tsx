@@ -2,7 +2,7 @@
 
 // The page with the habits: routines and areas at the side, the last seven days with one tap each, and how it goes.
 
-import { Flame, Moon, Plus, Repeat, Sun, Sunrise } from "lucide-react";
+import { Flame, Moon, Plus, Repeat, Sun, Sunrise, TOOL_ICONS } from "@/components/ui/appIcons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Select } from "@/components/ui/Select";
 import { useWidth } from "@/components/ui/useWidth";
@@ -42,7 +42,7 @@ export function HabitsRibbonButton() {
   const { hint } = useKeyHint();
   return (
     <button className="clickable-icon side-dock-ribbon-action" aria-label="Habits" title={`Habits${hint("tasks:habits")}`} onClick={() => openHabits(ws)}>
-      <Flame size={18} />
+      <TOOL_ICONS.habits size={18} />
     </button>
   );
 }
