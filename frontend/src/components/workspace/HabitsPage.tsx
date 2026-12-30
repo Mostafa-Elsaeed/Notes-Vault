@@ -195,7 +195,7 @@ export function HabitsPage() {
           </div>
         )
       )}
-      {isHabitList(here.id) && <AddToRoutine key={here.id} name={here.name} habits={habits.filter((h) => !isAt(h, here.id))} onAdd={(habit) => void actions.run(habit, () => moveToList(ws, habit, here.id))} />}
+      {isHabitList(here.id) && <AddToRoutine key={`to ${here.id}`} name={here.name} habits={habits.filter((h) => !isAt(h, here.id))} onAdd={(habit) => void actions.run(habit, () => moveToList(ws, habit, here.id))} />}
     </TaskPage>
   );
 }
