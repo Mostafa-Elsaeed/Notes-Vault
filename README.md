@@ -9,9 +9,9 @@ you, and your notes stay plain Markdown.
 
 **[Quick start](#quick-start)** · **[Features](#features)** · **[Compare](#how-it-compares)** · **[Android app](#android-app)** · **[Documentation](#documentation)** · **[Download the APK](https://github.com/cloudcodes-uk/Quanta-Vault/raw/main/android/quanta.apk)**
 
-![A tour: writing and linking notes, tag views, version history, whiteboard, PDFs, quotes, web clipper, voice notes, AI, live updates, sharing, locked folders, sync, plugins and the admin panel](docs/screenshots/demo.gif)
+![A tour: writing and linking notes, the command prompt, tasks, habits, reminders, the focus timer, calendars, tables that calculate, version history, whiteboard, PDFs, quotes, web clipper, voice notes, AI for notes and boards, live updates, sharing, locked folders, sync, plugins, the admin panel, own icons and export](docs/screenshots/demo.gif)
 
-<p align="center"><sub>A tour of a minute and a half. It starts again by itself.</sub></p>
+<p align="center"><sub>A tour of two minutes. It starts again by itself.</sub></p>
 
 ## Who it is for
 
