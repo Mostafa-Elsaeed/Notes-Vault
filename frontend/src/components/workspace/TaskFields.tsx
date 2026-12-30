@@ -16,7 +16,7 @@ import { habitList, INBOX, isHabitList, listLabel } from "@/lib/tasks/lists";
 import { isWhole, type TaskItem } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { RepeatSelect } from "./RepeatSelect";
-import { useLists } from "./TaskAdd";
+import { useLists } from "./useQuickAdd";
 import { Dot } from "./Dot";
 import { useStatuses } from "./useStatuses";
 import { useWorkspace } from "./WorkspaceContext";

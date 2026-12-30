@@ -17,7 +17,7 @@ import { Dot } from "./Dot";
 import { Colours, EditLine } from "./EditLine";
 import { useFolderIcons } from "./FolderIcon";
 import { useVaultSettings } from "./hooks";
-import { useLists } from "./TaskAdd";
+import { useLists } from "./useQuickAdd";
 import { useWorkspace } from "./WorkspaceContext";
 
 export interface ListLook {

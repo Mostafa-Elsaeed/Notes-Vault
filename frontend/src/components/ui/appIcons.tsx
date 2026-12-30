@@ -172,6 +172,7 @@ export const Moon = view("moon", Lucide.Moon, "Dark theme");
 export const Settings = view("settings", Lucide.Settings, "Settings");
 export const HelpCircle = view("help-circle", Lucide.HelpCircle, "Help");
 export const LayoutDashboard = view("layout-dashboard", Lucide.LayoutDashboard, "Overview");
+export const Calculator = view("calculator", Lucide.Calculator, "Result of a sum");
 export const Terminal = view("terminal", Lucide.Terminal, "Commands");
 
 const notes = group("Notes and files");
