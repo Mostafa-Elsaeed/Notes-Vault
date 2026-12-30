@@ -41,7 +41,7 @@ export function TemplatesView() {
   const names = new Set(templates.map((t) => key(t.name)));
   const examples = EXAMPLES.filter((s) => !names.has(key(s.name)));
 
-  const use = (period: Period, path: string | null) => void setPeriodTemplate(vault, period, path).catch((error) => ws.notice((error as Error).message));
+  const startWith = (period: Period, path: string | null) => void setPeriodTemplate(vault, period, path).catch((error) => ws.notice((error as Error).message));
   const menu = (e: React.MouseEvent, path: string, name: string) =>
     ws.showMenu(
       e,
@@ -50,7 +50,7 @@ export function TemplatesView() {
         ...PERIOD_KEYS.map((p) => ({
           title: `${used[p] === path ? "Stop using" : "Use"} for ${PERIODS[p].word} notes`,
           icon: <CalendarDays size={16} />,
-          onClick: () => use(p, used[p] === path ? null : path),
+          onClick: () => startWith(p, used[p] === path ? null : path),
         })),
         { separator: true },
         { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(path) },
