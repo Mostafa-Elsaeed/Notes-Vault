@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addColumn, addRow, alignColumn, emptyTable, findTables, moveColumn, moveRow, parseTable, removeColumn, removeRow, setCell, sortBy, tableFromTabs, writeTable } from "./tables";
+import { addColumn, addRow, alignColumn, emptyTable, findTables, moveColumn, moveRow, parseTable, removeColumn, removeRow, setCell, sortedRows, tableFromTabs, writeTable } from "./tables";
 
 const source = "| Name | Age |\n| :-- | --: |\n| Omar | 30 |\n| Lina | 4 |";
 const find = (text: string) => findTables(text.split("\n")).map((t) => [t.from, t.to]);
@@ -55,8 +55,9 @@ describe("rows and columns", () => {
     expect(alignColumn(table, 0, "center").align).toEqual(["center", "right"]);
   });
   it("are sorted, numbers by their value and empty cells last", () => {
-    expect(names(sortBy(table, 1, false)).slice(1)).toEqual(["Lina,4", "Omar,30"]);
-    expect(names(sortBy(addRow(table, 1), 1, true)).slice(1)).toEqual(["Omar,30", "Lina,4", ","]);
+    expect(sortedRows(table.rows, 1, false)).toEqual([0, 2, 1]);
+    expect(sortedRows(addRow(table, 1).rows, 1, true)).toEqual([0, 2, 3, 1]);
+    expect(sortedRows([["n"], ["1,918.30"], ["950"], ["x"]], 0, false)).toEqual([0, 2, 1, 3]);
   });
   it("can be empty to start with", () => {
     expect(find(writeTable(emptyTable(3, 2)))).toEqual([[0, 4]]);

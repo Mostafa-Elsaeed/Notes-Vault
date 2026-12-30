@@ -37,7 +37,7 @@ What is still to come is in [future-features.md](future-features.md).
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
-- **Server settings**: allow sign-ups, and a switch for each of 29 features, for everyone on the server: calendar, tasks, reminders, templates, tables while writing, version
+- **Server settings**: allow sign-ups, and a switch for each of its features, for everyone on the server: calendar, tasks, reminders, templates, tables while writing, formulas in tables, version
   history, split view, tiles and workspaces, arranging tools, own keyboard shortcuts, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
   save as PDF, search in handwriting, AI, AI chat, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
   public sharing, community plugins, and demo accounts.
@@ -235,6 +235,15 @@ What is still to come is in [future-features.md](future-features.md).
 - **Keys:** Tab and Shift+Tab go through the cells, and Tab in the last one adds a row. Enter goes down; in an empty last row it ends the table. Shift+Enter is a new line
   in the cell. The arrow keys go through the cells, into the table and out of it. Escape leaves it. Undo works for cells, too.
 - The buttons beside and below a table add a column and a row. Its menu (the dots, or a right click on a cell) adds, moves and deletes rows and columns, sorts, and aligns.
+- **Letters and numbers:** while writing, the columns have letters above them and the rows numbers beside them (the head is row 1), so that `B2` is easy to find. Those of the open cell stand out.
+- **Formulas:** a cell that begins with `=` shows its result, in the editor, while reading, in templates and on shared pages. A press shows the formula again; the note always keeps the formula.
+  - Columns of the same row by their name, `=Limit-Remaining` (`[Total cost (EUR)]` when it has other signs than letters), one cell with `=B2-C2`, and numbers with `+ - * / ^ %`.
+  - `sum`, `avg`, `min`, `max` and `count` of a whole column (`=sum(Limit)`) or of cells (`=sum(B2:B5)`). A total does not count itself or other totals of its column. Also `round`, `floor`, `ceil`, `abs`,
+    `sqrt`, `if(Used > 100, "High", "OK")`, `and`, `or` and `not`.
+  - `26,000`, `24.081,70`, `$5`, `15%` and Arabic digits are understood, and results are written the same way as the numbers they come from.
+  - Typing `=` shows the columns and functions. Where a value is missing, a press on another cell puts it in. *Use this formula in the whole column* in the menu of a cell fills the empty cells of its column.
+  - Sorting goes by the results, and rows with totals stay below. Cells go along when rows and columns are added, moved, sorted or deleted, and names when the head of a column is changed. A mistake says what is wrong in the cell.
+  - Other apps, such as Obsidian, show the formula itself.
 - Bold, links, tags and pictures in cells look as in the rest of the note, and show their Markdown while the cell is written in.
 - *Edit as text* shows the Markdown of the table. So does a search that finds something in it. Tables in lists and quotes stay text in the editor.
 

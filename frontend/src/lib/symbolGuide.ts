@@ -51,6 +51,7 @@ export const MARKDOWN_GUIDE: GuideGroup[] = [
     entries: [
       { write: "```python\nprint(1)\n```", what: "Code with the colours of its language" },
       { write: "| Name | Age |\n| --- | --- |\n| Omar | 30 |", what: "A table. In the editor, write right in its cells." },
+      { write: "| Limit | Used | Left |\n| --- | --- | --- |\n| 500 | 120 | =Limit-Used |", what: "A formula in a cell: names of columns, cells such as =B2*2, or =sum(Limit), avg, min, max, count, round and if. The cell shows the result." },
       { write: "> [!tip] Good to know\n> The text", what: "A coloured box. Also note, info, warning, danger, question and others." },
       { write: "---\ntags: work\n---", what: "Properties of a note, in its first lines" },
     ],
