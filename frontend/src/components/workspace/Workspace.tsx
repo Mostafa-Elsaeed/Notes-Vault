@@ -72,7 +72,7 @@ import { toggleRecording, VoicePanel } from "./Voice";
 import { refreshVoiceStatus, useVoiceStatus } from "@/lib/voice/jobs";
 import { Sidebar } from "./Sidebars";
 import { Ribbon } from "./tools";
-import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeItem, Notices } from "./ui";
+import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeAction, type NoticeItem, Notices } from "./ui";
 import {
   type Command,
   type FolderLockRequest,
@@ -166,10 +166,10 @@ export function Workspace({
     localStorage.setItem(layoutKey(vaultInfo.id), JSON.stringify(layout));
   }, [layout, vaultInfo.id]);
 
-  const notice = useCallback((message: string) => {
+  const notice = useCallback((message: string, action?: NoticeAction) => {
     const id = Date.now() + Math.random();
-    setNotices((n) => [...n, { id, message }]);
-    setTimeout(() => setNotices((n) => n.filter((x) => x.id !== id)), 5000);
+    setNotices((n) => [...n, { id, message, action }]);
+    setTimeout(() => setNotices((n) => n.filter((x) => x.id !== id)), action ? 10_000 : 5000);
   }, []);
 
   useSuggestionLoader(

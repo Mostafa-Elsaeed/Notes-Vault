@@ -88,6 +88,14 @@ What is still to come is in [future-features.md](future-features.md).
     Ctrl + Shift + Enter a tile on the right, F2 rename, Ctrl + Shift + M move, Ctrl + D delete (it asks first).
   - A short name is a word of your own, such as `td`, for a command, a file, a page, or a list or routine. Typing it puts that first.
   - Favourites and short names are the same on all devices, and follow a file that is renamed or moved.
+  - The arrow up in the empty prompt brings back what was typed before, on this device.
+- **More in the command prompt:**
+  - *Undo:* after something was ticked, changed, moved, renamed or deleted in it, the message has a button to undo it for ten seconds. Later, type `undo`. It takes back the last one, and never overwrites a note that was changed since.
+  - *Layouts:* `save this layout as Work` keeps the tiles with their notes and sizes; typing `Work` brings them back. The same on all devices, for each vault. They follow renamed files and leave out those that are gone.
+  - *Sizes:* `left half`, `right two thirds` or `bottom 40%` put the active tile there; `60%` and `height 30%` give it that size.
+  - *Days and units:* `days until 31 Mar`, `monday in 3 weeks`, `2 weeks after 5 jan`, `10 ft in m`, `100 F in C`, `2 GB in MB`. Enter copies the answer.
+  - *A preview* of the selected note or task is beside the list on wide screens.
+  - *Fewer windows:* a note from a template, inserting a template, the templates of daily and monthly notes, moving, renaming, deleting and sharing the open note ask in the prompt itself. Their buttons and shortcuts still open a window.
 - **Hidden folders:** a folder with a dot in front of its name is not in the list of files, the quick switcher or the suggestions for links. *Settings → Hidden folders* hides the
   folders for tasks, habits and templates that way (`.tasks`, `.habits`, `.templates`), and so does the menu of the folder; their pages, search, calendar and reminders go on as before. The eye
   above the files or Alt + Shift + V shows all hidden folders, on this device; Quanta's own `.obsidian` stays out. Obsidian, public pages and AI apps (MCP) do not see hidden folders.

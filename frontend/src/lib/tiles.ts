@@ -81,6 +81,8 @@ function put(t: Tiles, id: string, by: Tiles): Tiles {
   return { ...t, a: put(t.a, id, by), b: put(t.b, id, by) };
 }
 
+const renamed = (t: Tiles, to: (id: string) => string): Tiles => (typeof t === "string" ? to(t) : { ...t, a: renamed(t.a, to), b: renamed(t.b, to) });
+
 /** Keeps the tiles in order after any change: closed tabs leave them, and the active tab always has one. */
 export function settle<L extends Desk>(l: L): L {
   if (!l.tiles) return l.zoomed ? { ...l, zoomed: false } : l;
@@ -182,8 +184,7 @@ export function neighbour(l: Desk, id: string, side: Side, narrow = false): stri
 }
 
 export function swapTiles<L extends Desk>(l: L, a: string, b: string): L {
-  const swap = (t: Tiles): Tiles => (typeof t === "string" ? (t === a ? b : t === b ? a : t) : { ...t, a: swap(t.a), b: swap(t.b) });
-  return l.tiles ? { ...l, tiles: swap(l.tiles) } : l;
+  return l.tiles ? { ...l, tiles: renamed(l.tiles, (t) => (t === a ? b : t === b ? a : t)) } : l;
 }
 
 type Split = Exclude<Tiles, string>;
@@ -214,6 +215,58 @@ export function grow<L extends Desk>(l: L, id: string, by: number, outer = false
   const split = path.slice(0, at);
   const share = arrange(l.tiles!).lines.find((x) => x.path === split)!.share;
   return setShare(l, split, share + (path[at] === "a" ? by : -by));
+}
+
+/** Gives a tile this part of the width or height of all, as far as the tiles around it let it. */
+export function sizeTo<L extends Desk>(l: L, id: string, dir: Direction, share: number): L {
+  const path = l.tiles && pathTo(l.tiles, id);
+  if (!path) return l;
+  const { tiles, lines } = arrange(l.tiles!);
+  const line = lines.filter((x) => x.dir === dir && path.startsWith(x.path)).sort((a, b) => b.path.length - a.path.length)[0];
+  if (!line) return l;
+  const isFirst = path[line.path.length] === "a";
+  const size = dir === "row" ? tiles.get(id)!.w : tiles.get(id)!.h;
+  const now = isFirst ? line.share : 1 - line.share;
+  const next = (now * share) / size;
+  return setShare({ ...l, zoomed: false }, line.path, isFirst ? next : 1 - next);
+}
+
+/** Moves a tile to one side, over the whole length of it. The others share the rest as before. @param blank For the rest, when there is no other tab. */
+export function putAtSide<L extends Desk>(l: L, id: string, side: Side, share: number, blank: () => Leaf): L {
+  const other = l.leaves.find((x) => x.id !== id) ?? blank();
+  const leaves = l.leaves.some((x) => x.id === other.id) ? l.leaves : [...l.leaves, other];
+  const rest = (l.tiles && prune(l.tiles, (x) => x !== id)) || other.id;
+  const isFirst = side === "left" || side === "up";
+  const dir: Direction = side === "left" || side === "right" ? "row" : "column";
+  return { ...l, leaves, activeId: id, tileId: id, zoomed: false, tiles: { dir, share: isFirst ? share : 1 - share, a: isFirst ? id : rest, b: isFirst ? rest : id } };
+}
+
+// ---------- layouts that are kept ----------
+
+/** Tiles without tabs: their names are numbers, for the files in `paths`. Null is an empty tab. */
+export interface Arrangement {
+  tiles: Tiles;
+  paths: (string | null)[];
+}
+
+export function arrangementOf(l: Desk): Arrangement {
+  const ids = tiled(l);
+  return { tiles: renamed(l.tiles ?? l.activeId, (id) => String(ids.indexOf(id))), paths: ids.map((id) => l.leaves.find((x) => x.id === id)?.path ?? null) };
+}
+
+/** Shows them again. Tabs that are open are used; the others stay behind. What `isThere` does not know gets no tile. Null when nothing is left. */
+export function withArrangement<L extends Desk>(l: L, { tiles, paths }: Arrangement, isThere: (path: string) => boolean): L | null {
+  const used: Leaf[] = [];
+  const leaves = paths.map((path) => {
+    if (path !== null && !isThere(path)) return null;
+    const leaf = l.leaves.find((x) => x.path === path && !used.includes(x)) ?? newLeaf(path);
+    used.push(leaf);
+    return leaf;
+  });
+  const kept = prune(tiles, (n) => !!leaves[Number(n)]);
+  if (!kept) return null;
+  const activeId = used[0].id;
+  return settle({ ...l, leaves: [...l.leaves, ...used.filter((x) => !l.leaves.includes(x))], activeId, tileId: activeId, zoomed: false, tiles: renamed(kept, (n) => leaves[Number(n)]!.id) });
 }
 
 /** From next to each other to above each other, and back. */

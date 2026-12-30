@@ -1,11 +1,12 @@
 "use client";
 
-import { Calculator, CalendarDays, CirclePlus, CornerDownLeft, FilePlus, FileText, Flame, Keyboard, Search, Terminal } from "@/components/ui/appIcons";
+import { Calculator, CalendarDays, CirclePlus, CornerDownLeft, FilePlus, FileText, Flame, Keyboard, Search, Terminal, Undo2 } from "@/components/ui/appIcons";
 import { useState } from "react";
 import { useFeatures, isOn } from "@/lib/features";
-import { type Doing, fuzzyScore, hasSymbol, isFinished, matchesWords, readPrompt, sumOf, wordsOf } from "@/lib/prompt";
+import { type Doing, fuzzyScore, hasSymbol, isFinished, layoutToSave, matchesWords, readPrompt, sumOf, wordsOf } from "@/lib/prompt";
 import { keyOf, knownOf } from "@/lib/promptOwn";
 import { useSettings } from "@/lib/settings";
+import { answerTo } from "@/lib/answers";
 import { copyText } from "@/lib/shares";
 import { tagsOf } from "@/lib/tasks/format";
 import { INBOX, listName } from "@/lib/tasks/lists";
@@ -17,11 +18,14 @@ import { isHidden, stem, validateName } from "@/lib/vault/paths";
 import { append } from "@/lib/voice/notes";
 import { PromptBox, type PromptProps, type Step, type Suggestion } from "./PromptBox";
 import { nameOf, usePromptFiles } from "./promptFiles";
+import { usePromptCommands } from "./promptCommands";
+import { usePromptLayouts } from "./promptLayouts";
 import { usePromptOwn } from "./promptOwn";
 import { usePromptTasks } from "./promptTasks";
 import { ICONS, TaskChips } from "./TaskAdd";
 import { type AddKind, habitKind, useQuickAdd } from "./useQuickAdd";
 import { useKeyHint } from "./useShortcuts";
+import { useUndo } from "./useUndo";
 import { type Command, useWorkspace } from "./WorkspaceContext";
 
 /** How many files the command prompt offers, below the commands. */
@@ -151,6 +155,9 @@ function Commands({ onClose }: PromptProps) {
   const { tasks, habits, making } = useMaking();
   const files = usePromptFiles();
   const there = usePromptTasks();
+  const layouts = usePromptLayouts();
+  const stepFor = usePromptCommands(files);
+  const undo = useUndo();
   const step = steps.at(-1)?.step;
 
   const available = ws.commands.filter((c) => !c.available || c.available());
@@ -169,7 +176,7 @@ function Commands({ onClose }: PromptProps) {
         ],
       }),
     };
-    return { id: c.id, own: keyOf({ kind: "command", id: c.id }), title: c.name, icon: <Terminal size={16} />, keys: label(c.id), group: "Commands", stays, run, step };
+    return { id: c.id, own: keyOf({ kind: "command", id: c.id }), title: c.name, icon: <Terminal size={16} />, keys: label(c.id), group: "Commands", stays, run, step, into: stepFor(c.id) };
   };
   const own = usePromptOwn((key) => {
     const known = knownOf(key);
@@ -178,6 +185,7 @@ function Commands({ onClose }: PromptProps) {
       const command = available.find((c) => c.id === known.id);
       return command ? commandRow(command) : null;
     }
+    if (known.kind === "layout") return layouts.row(known.id);
     return known.kind === "tasks" || known.kind === "habits" ? there.place(known.kind === "habits", known.id) : files.row(known.id);
   });
   const ownCommand = (c: Command) => own.withOwn(commandRow(c));
@@ -215,7 +223,7 @@ function Commands({ onClose }: PromptProps) {
       })
       // With several tiles, "swap right" is about them, and not about the sidebars.
       .sort((a, b) => Number(b.fits) - Number(a.fits) || (query.trim() ? Number(b.isNear) - Number(a.isNear) : 0) || a.score - b.score);
-    const open: Suggestion[] = files.active ? [{ id: "this", title: nameOf(files.active), note: "Move, rename, delete…", icon: <FileText size={16} />, group: "This file", step: files.stepOf(files.active) }].map((s) => own.withOwn({ ...s, own: files.row(files.active!)?.own })) : [];
+    const open: Suggestion[] = files.active ? [{ id: "this", title: nameOf(files.active), note: "Move, rename, delete…", icon: <FileText size={16} />, group: "This file", preview: files.active, step: files.stepOf(files.active) }].map((s) => own.withOwn({ ...s, own: files.row(files.active!)?.own })) : [];
     if (!query.trim()) {
       if (!own.isOn) return [...open, ...commands.map((c) => c.item)];
       const favourites = own.favourites().map((s) => ({ ...s, group: "Favourites" }));
@@ -248,7 +256,12 @@ function Commands({ onClose }: PromptProps) {
 
     const others = commands.filter((c) => !c.fits).map((c) => c.item);
     const sum = sumOf(query);
-    const result: Suggestion[] = sum === null ? [] : [{ id: "do sum", title: sum, note: "Enter copies it", icon: <Calculator size={18} />, group: "Result", run: () => copyText(sum).then(() => ws.notice(`Copied ${sum}.`)) }];
+    const answer = sum === null ? answerTo(query) : { text: sum, note: "" };
+    const result: Suggestion[] = !answer ? [] : [{ id: "do sum", title: answer.text, note: [answer.note, "Enter copies it"].filter(Boolean).join(". "), icon: <Calculator size={18} />, group: "Result", run: () => copyText(answer.text).then(() => ws.notice(`Copied ${answer.text}.`)) }];
+    const last = undo.last();
+    const back: Suggestion[] = last && matchesWords(query, "undo take back") ? [{ id: "undo", title: "Undo", note: last.label, icon: <Undo2 size={18} />, group: "Result", run: last.run }] : [];
+    const toSave = layoutToSave(query);
+    const arranged = layouts.rows().filter((l) => matchesWords(query, `${l.title} layout`)).map(own.withOwn);
     const found = doing ? [] : there.find(text);
     const named = files
       .find(query)
@@ -261,9 +274,14 @@ function Commands({ onClose }: PromptProps) {
     return once([
       ...called.map((s) => ({ ...s, group: "Short name" })),
       ...result,
+      ...back,
+      ...(toSave ? layouts.saving(toSave) : []),
       ...files.shape(query),
+      ...files.room(query),
       ...before.map((s) => ({ ...s, group: "Chosen before" })),
+      ...arranged,
       ...good,
+      ...layouts.command().filter((s) => matchesWords(query, s.title)),
       ...chosen,
       ...(doing ? [] : there.places(text).map(own.withOwn)),
       ...named,
@@ -313,8 +331,16 @@ function Commands({ onClose }: PromptProps) {
         write(steps.at(-1)!.before);
         setSteps(steps.slice(0, -1));
       }}
+      onOlder={() => {
+        const at = own.typed.indexOf(query);
+        const older = query && at < 0 ? undefined : own.typed[at + 1];
+        if (older === undefined || step) return false;
+        write(older);
+        return true;
+      }}
       actionsOf={(s) => s.step?.items("", adding.read("")).named ?? []}
       onChosen={(s) => {
+        own.remember(steps[0]?.before ?? query);
         if (s.own) return own.use(s.own, query);
         const at = steps.findLast((one) => one.step.own);
         own.use(at?.step.own, at?.before ?? "");

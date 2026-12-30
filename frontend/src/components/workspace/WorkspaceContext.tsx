@@ -10,7 +10,7 @@ import type { VaultStore } from "@/lib/vault/VaultStore";
 import type { Section } from "./settingsSections";
 import type { Desks, Leaf } from "@/lib/tiles";
 import type { BoardFile } from "@/lib/board/file";
-import type { MenuItem } from "./ui";
+import type { MenuItem, NoticeAction } from "./ui";
 
 export type { Leaf };
 export type ViewMode = Leaf["mode"];
@@ -123,7 +123,7 @@ export interface Workspace {
   navigate: (id: string, delta: -1 | 1) => void;
   showSearch: (query: string) => void;
 
-  notice: (message: string) => void;
+  notice: (message: string, action?: NoticeAction) => void;
   /** To save a whiteboard, or a PDF with what is written on it, as a PDF. `getBoard` gives what is on the screen. */
   pdfItems: (path: string, getBoard?: () => BoardFile) => MenuItem[];
   showMenu: (event: { clientX: number; clientY: number }, items: MenuItem[], title?: string) => void;

@@ -1,19 +1,21 @@
 // What the command prompt knows about its user: favourites and short names, which are the same on all devices, and what was chosen on
 // this one, so that it comes first the next time.
 
+import type { Arrangement } from "@/lib/tiles";
 import { isSameOrInside } from "@/lib/vault/paths";
 
 /**
  * Commands and pages are the same in every vault; the rest belongs to one. As text: "command app:open-settings", "file <vault> Trips/Rome.md".
  * The id of a place of the tasks or the habits is in lib/tasks/places and habitPlaces.
  */
-export type Known = { kind: "command" | "page"; id: string } | { kind: "file" | "tasks" | "habits"; vault: string; id: string };
+export type Known = { kind: "command" | "page"; id: string } | { kind: InVault; vault: string; id: string };
+type InVault = "file" | "tasks" | "habits" | "layout";
 
 export const keyOf = (k: Known) => ("vault" in k ? `${k.kind} ${k.vault} ${k.id}` : `${k.kind} ${k.id}`);
 export function knownOf(key: string): Known | null {
-  const m = /^(?:(command|page)|(file|tasks|habits) (\S+)) ([^]+)$/.exec(key);
+  const m = /^(?:(command|page)|(file|tasks|habits|layout) (\S+)) ([^]+)$/.exec(key);
   if (!m) return null;
-  return m[1] ? { kind: m[1] as "command" | "page", id: m[4] } : { kind: m[2] as "file" | "tasks" | "habits", vault: m[3], id: m[4] };
+  return m[1] ? { kind: m[1] as "command" | "page", id: m[4] } : { kind: m[2] as InVault, vault: m[3], id: m[4] };
 }
 
 // ---------- favourites and short names ----------
@@ -23,6 +25,12 @@ export interface PromptOwn {
   favourites: string[];
   /** A few letters for each. */
   names: Record<string, string>;
+  /** Tiles that were kept with a name. */
+  layouts?: SavedLayout[];
+}
+export interface SavedLayout extends Arrangement {
+  vault: string;
+  name: string;
 }
 export const NOTHING: PromptOwn = { favourites: [], names: {} };
 const LONGEST_NAME = 20;
@@ -55,6 +63,20 @@ export const calledShort = (own: PromptOwn, text: string) => {
   const name = shortName(text);
   return name ? Object.keys(own.names).filter((k) => own.names[k] === name) : [];
 };
+
+const isLayout = (vault: string, name: string) => (l: SavedLayout) => l.vault === vault && l.name.toLowerCase() === name.toLowerCase();
+export const layoutsIn = (own: PromptOwn, vault: string) => (own.layouts ?? []).filter((l) => l.vault === vault);
+/** One with the same name is replaced. */
+export function withLayout(own: PromptOwn, layout: SavedLayout): PromptOwn {
+  const is = isLayout(layout.vault, layout.name);
+  const layouts = own.layouts ?? [];
+  return { ...own, layouts: layouts.some(is) ? layouts.map((l) => (is(l) ? layout : l)) : [...layouts, layout] };
+}
+/** With its place in the favourites and its short name. */
+export function withoutLayout(own: PromptOwn, { vault, name }: SavedLayout): PromptOwn {
+  const key = keyOf({ kind: "layout", vault, id: name });
+  return { ...withShortName(withFavourite(own, key, false), key, ""), layouts: own.layouts?.filter((l) => !isLayout(vault, name)(l)) };
+}
 
 // ---------- what was chosen ----------
 
@@ -115,8 +137,14 @@ const mapKeys = <T>(all: Record<string, T>, to: (key: string) => string) => Obje
 /** The same object when nothing of it was renamed. */
 export function ownAfterRename(own: PromptOwn, vault: string, from: string, to: string): PromptOwn {
   const next = follow(vault, from, to);
-  if ([...own.favourites, ...Object.keys(own.names)].every((k) => next(k) === k)) return own;
-  return { favourites: [...new Set(own.favourites.map(next))], names: mapKeys(own.names, next) };
+  const moved = (path: string | null) => (path !== null && isSameOrInside(path, from) ? to + path.slice(from.length) : path);
+  const isIn = (l: SavedLayout) => l.vault === vault && l.paths.some((p) => moved(p) !== p);
+  if ([...own.favourites, ...Object.keys(own.names)].every((k) => next(k) === k) && !own.layouts?.some(isIn)) return own;
+  return {
+    favourites: [...new Set(own.favourites.map(next))],
+    names: mapKeys(own.names, next),
+    ...(own.layouts && { layouts: own.layouts.map((l) => (isIn(l) ? { ...l, paths: l.paths.map(moved) } : l)) }),
+  };
 }
 export function usedAfterRename(used: Used, vault: string, from: string, to: string): Used {
   const next = follow(vault, from, to);
@@ -125,21 +153,29 @@ export function usedAfterRename(used: Used, vault: string, from: string, to: str
 
 // ---------- kept in the browser ----------
 
-const STORAGE_KEY = "notesvault.promptUsed";
-
 /** Whoever used this browser before chose other things. */
-export function readUsed(user: string): Used {
-  try {
-    const found = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as { user?: string; used?: Used };
-    return found.user === user ? (found.used ?? {}) : {};
-  } catch {
-    return {};
-  }
+function keptFor<T>(storageKey: string, empty: T) {
+  return {
+    read: (user: string): T => {
+      try {
+        const found = JSON.parse(localStorage.getItem(storageKey) ?? "{}") as { user?: string; used?: T };
+        return found.user === user ? (found.used ?? empty) : empty;
+      } catch {
+        return empty;
+      }
+    },
+    write: (user: string, used: T) => {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({ user, used }));
+      } catch {
+        /* no more room: it only learns nothing new */
+      }
+    },
+  };
 }
-export function writeUsed(user: string, used: Used) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ user, used }));
-  } catch {
-    /* no more room: it only learns nothing new */
-  }
-}
+export const usedStore = keptFor<Used>("notesvault.promptUsed", {});
+
+/** What was typed before, the last one first. */
+export const typedStore = keptFor<string[]>("notesvault.promptTyped", []);
+const MOST_BEFORE = 50;
+export const withTyped = (all: string[], text: string) => (text.trim() ? [text.trim(), ...all.filter((t) => t !== text.trim())].slice(0, MOST_BEFORE) : all);
