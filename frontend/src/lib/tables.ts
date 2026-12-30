@@ -1,6 +1,7 @@
 // Tables in Markdown: finding them, and changing their cells, rows and columns.
 
 import { readNumber } from "@/lib/formulas";
+import { readTableName } from "@/lib/tableNames";
 
 export type Align = "left" | "center" | "right" | null;
 
@@ -8,12 +9,16 @@ export interface Table {
   /** The first row is the head. All rows have the same number of cells, as the text they show: "|" and line breaks are themselves. */
   rows: string[][];
   align: Align[];
+  /** From the line above it. */
+  name?: string;
 }
 
 export interface TableLines {
   /** The first line, and the one after the last, counted from 0. */
   from: number;
   to: number;
+  /** From the line above it, which is not one of these. */
+  name?: string;
 }
 
 const DELIMITER = /^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
@@ -49,6 +54,7 @@ export function findTables(lines: Iterable<string>): TableLines[] {
   const tables: TableLines[] = [];
   let fence: string | null = null;
   let before = "";
+  let above = "";
   let open: TableLines | null = null;
   let n = 0;
   for (const line of lines) {
@@ -60,9 +66,10 @@ export function findTables(lines: Iterable<string>): TableLines[] {
         if (mark?.startsWith(fence) && !line.trim().slice(mark.length).trim()) fence = null;
       } else if (mark) fence = mark;
       else if (line.includes("|") && DELIMITER.test(line) && before.includes("|") && !OTHER_BLOCK.test(before) && cellPlaces(before).length === cellPlaces(line).length) {
-        tables.push((open = { from: n - 1, to: n + 1 }));
+        tables.push((open = { from: n - 1, to: n + 1, name: readTableName(above) }));
       }
     }
+    above = before;
     before = line;
     n++;
   }

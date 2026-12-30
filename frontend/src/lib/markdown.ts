@@ -1,8 +1,9 @@
 import DOMPurify from "dompurify";
-import { Marked, type Tokens } from "marked";
+import { Marked, type Token, type Tokens } from "marked";
 import { api } from "@/lib/api";
 import { isOn } from "@/lib/features";
-import { calculate, type Result } from "@/lib/formulas";
+import { calculateAll, type Result } from "@/lib/formulas";
+import { readTableName } from "@/lib/tableNames";
 import { type Field, fieldClass, fieldsIn, shownValue } from "@/lib/tasks/fields";
 import { parseLinktext, slugifyHeading } from "@/lib/vault/metadata";
 import { isImage, isMarkdown, isSound, stem } from "@/lib/vault/paths";
@@ -33,15 +34,19 @@ interface WikiToken extends Tokens.Generic {
   target: string;
 }
 
-/** The cells of a table with a formula show their result. */
-function showResults(table: Tokens.Table) {
-  const rows = [table.header, ...table.rows];
-  const results = calculate({ align: table.align, rows: rows.map((r) => r.map((cell) => cell.text)) });
-  for (const [at, result] of results) {
-    const [row, column] = at.split(",").map(Number);
-    const cell = rows[row][column];
-    cell.tokens = [{ type: "result", raw: cell.text, result }];
-  }
+/** The cells of tables with a formula show their result. */
+function showResults(tokens: Token[]) {
+  // Tables in quotes and lists are not counted: see findTables.
+  const found = tokens.flatMap((token, i) => (token.type === "table" ? [{ table: token as Tokens.Table, above: tokens[i - 1]?.type === "html" ? tokens[i - 1].raw : "" }] : []));
+  const cells = found.map(({ table }) => [table.header, ...table.rows]);
+  const results = calculateAll(found.map(({ table, above }, i) => ({ align: table.align, rows: cells[i].map((r) => r.map((cell) => cell.text)), name: readTableName(above.trimEnd().split("\n").at(-1)!) })));
+  results.forEach((ofTable, i) => {
+    for (const [at, result] of ofTable) {
+      const [row, column] = at.split(",").map(Number);
+      const cell = cells[i][row][column];
+      cell.tokens = [{ type: "result", raw: cell.text, result }];
+    }
+  });
 }
 
 /** No field is longer, and a long text is not looked through again for each. */
@@ -58,8 +63,11 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
   const marked = new Marked({ gfm: true, breaks: false });
 
   marked.use({
-    walkTokens: (token) => {
-      if (token.type === "table" && isOn("formulas")) showResults(token as Tokens.Table);
+    hooks: {
+      processAllTokens(tokens) {
+        if (isOn("formulas")) showResults(tokens);
+        return tokens;
+      },
     },
     extensions: [
       {

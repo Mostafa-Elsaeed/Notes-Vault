@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { calculate, columnLetter, columnWord, fillColumn, followCells, followName, isFormula, readNumber, writingAt } from "./formulas";
+import { calculate, calculateAll, columnLetter, columnWord, fillColumn, followCells, followName, followTables, isFormula, readNumber, writingAt } from "./formulas";
+import { alone } from "./tableNames";
 import { parseTable, type Table } from "./tables";
+
+/** For a table that is the only one of its note. */
+const followOwn = (table: Table, moves: Parameters<typeof followCells>[1]) => followCells(alone(table), moves)[0];
+const followOwnName = (table: Table, column: number, before: string) => followName(alone(table), column, before)[0];
+const fillOwn = (table: Table, row: number, column: number) => fillColumn(alone(table), row, column);
 
 const HEAD = "Card | Limit | Remaining | Used | Status";
 const tableOf = (...rows: string[]): Table => parseTable([rows[0], rows[0].split("|").map(() => "---").join("|"), ...rows.slice(1)].map((r) => `|${r}|`).join("\n"));
@@ -87,18 +93,18 @@ describe("changing a table", () => {
   const formulas = (table: Table) => table.rows.slice(1).map((r) => r.at(-1));
   const table = tableOf("a | b | r", "1 | 2 | =A2+B3", "3 | 4 | =sum(A2:A3)", "5 | 6 | =a&\"A2\"");
   it("lets cells go along with rows and columns", () => {
-    expect(formulas(followCells(table, { row: (r) => (r > 1 ? r + 1 : r) }))).toEqual(["=A2+B4", "=sum(A2:A4)", '=a&"A2"']);
-    expect(formulas(followCells(table, { row: (r) => (r === 2 ? null : r > 2 ? r - 1 : r) }))).toEqual(["=A2+#gone", "=sum(A2:A2)", '=a&"A2"']);
-    expect(formulas(followCells(table, { column: (c) => c + 1 }))).toEqual(["=B2+C3", "=sum(B2:B3)", '=a&"A2"']);
-    expect(calculate(followCells(table, { row: (r) => (r === 2 ? null : r) })).get("1,2")!.text).toBe("A cell that it used was deleted");
+    expect(formulas(followOwn(table, { row: (r) => (r > 1 ? r + 1 : r) }))).toEqual(["=A2+B4", "=sum(A2:A4)", '=a&"A2"']);
+    expect(formulas(followOwn(table, { row: (r) => (r === 2 ? null : r > 2 ? r - 1 : r) }))).toEqual(["=A2+#gone", "=sum(A2:A2)", '=a&"A2"']);
+    expect(formulas(followOwn(table, { column: (c) => c + 1 }))).toEqual(["=B2+C3", "=sum(B2:B3)", '=a&"A2"']);
+    expect(calculate(followOwn(table, { row: (r) => (r === 2 ? null : r) })).get("1,2")!.text).toBe("A cell that it used was deleted");
   });
   it("lets names go along with the head", () => {
     const now = { ...table, rows: [["First one", "b", "r"], ...table.rows.slice(1)] };
-    expect(formulas(followName(now, 0, "a"))).toEqual(["=A2+B3", "=sum(A2:A3)", '=[First one]&"A2"']);
-    expect(followName({ ...table, rows: [["", "b", "r"], ...table.rows.slice(1)] }, 0, "a").rows[3][2]).toBe('=a&"A2"');
+    expect(formulas(followOwnName(now, 0, "a"))).toEqual(["=A2+B3", "=sum(A2:A3)", '=[First one]&"A2"']);
+    expect(followOwnName({ ...table, rows: [["", "b", "r"], ...table.rows.slice(1)] }, 0, "a").rows[3][2]).toBe('=a&"A2"');
   });
   it("puts a formula into the whole column, but not over what is written there", () => {
-    const next = fillColumn(tableOf("a | b", "1 | =A2*2", "2 | ", "3 | own", "4 | =1", "5 | =sum(b)"), 1, 1);
+    const next = fillOwn(tableOf("a | b", "1 | =A2*2", "2 | ", "3 | own", "4 | =1", "5 | =sum(b)"), 1, 1);
     expect(formulas(next)).toEqual(["=A2*2", "=A3*2", "own", "=A5*2", "=sum(b)"]);
   });
   it("writes the name of a column as it is needed", () => {
@@ -114,4 +120,37 @@ it("knows what is being written", () => {
   expect(writingAt("=sum(")).toEqual({ word: "", wantsValue: true });
   expect(writingAt("=2")).toEqual({ word: "", wantsValue: false });
   for (const text of ["Limit", "==x", '=if(a="Hi']) expect(writingAt(text), text).toBeNull();
+});
+
+describe("formulas about other tables", () => {
+  const cards: Table = { ...tableOf("Card | Limit", "A | 26,000", "B | 39,000", "Total | =sum(Limit)"), name: "Credit cards" };
+  const other = (...formulas: string[]) => tableOf("x | y", ...formulas.map((f) => ` | ${f}`));
+  const shownIn = (formula: string) => calculateAll([cards, other(formula)])[1].get("1,1")!.text;
+  it("use their cells and columns", () => {
+    expect(shownIn("=Credit cards!B4")).toBe("65,000");
+    expect(shownIn("=[credit cards]!B4 - 5,000".replace(",", ""))).toBe("60,000");
+    expect(shownIn("=Table1!B2*2")).toBe("52,000");
+    expect(shownIn("=sum(Table1!Limit)")).toBe("65,000");
+    expect(shownIn("=max([Credit cards]!B2:B3)")).toBe("39,000");
+    expect(shownIn("=if(Table1!B2 != 3, 1, 2)")).toBe("1");
+  });
+  it("tell what is wrong", () => {
+    expect(shownIn("=Cars!B4")).toBe("There is no table “Cars” in this note");
+    expect(shownIn("=Table1!B9")).toBe("There is no cell [Credit cards]!B9");
+    expect(shownIn("=Table1!Limit")).toContain("whole column");
+    expect(shownIn("=Table1!")).toContain("Which cell?");
+    expect(calculateAll([tableOf("a", "=Table2!A2"), tableOf("a", "=Table1!A2")])[0].get("1,0")!.text).toBe("This cell needs its own result");
+  });
+  it("go along when tables are added, named or deleted", () => {
+    const [plain, before] = [{ ...cards, name: undefined }, other("=Table1!B4", "=sum(Table1!Limit)")];
+    const formulas = (all: Table[]) => all.at(-1)!.rows.slice(1).map((r) => r[1]);
+    expect(formulas(followTables([plain, before], [other("1"), plain, before], (at) => at + 1))).toEqual(["=Table2!B4", "=sum(Table2!Limit)"]);
+    expect(formulas(followTables([plain, before], [cards, before], (at) => at))).toEqual(["=[Credit cards]!B4", "=sum([Credit cards]!Limit)"]);
+    expect(formulas(followTables([plain, before], [before], (at) => (at ? 0 : null)))).toEqual(["=#gone", "=sum(#gone)"]);
+  });
+  it("follow the name of a column, and fill a column", () => {
+    const renamed = { ...cards, rows: [["Card", "Most"], ...cards.rows.slice(1)] };
+    expect(followName({ tables: [renamed, other("=sum(Table1!Limit)")], at: 0 }, 1, "Limit").map((t) => t.rows.at(-1)![1])).toEqual(["=sum(Most)", "=sum(Table1!Most)"]);
+    expect(fillColumn({ tables: [cards, other("=Table1!B2+Table1!B4", "")], at: 1 }, 1, 1).rows[2][1]).toBe("=Table1!B3+Table1!B4");
+  });
 });

@@ -1174,10 +1174,59 @@ kbd {
    They can be pressed and moved. */
 .cm-table {
   --names: 18px;
+  --name: 0px;
+}
+/* Its own name, which formulas in other tables use. */
+.cm-table:has(> .cm-table-name) {
+  --name: 24px;
+}
+.cm-table-name {
+  height: var(--name);
+}
+.cm-table-name :is(button, input) {
+  max-width: 100%;
+  height: 22px;
+  padding: 0 6px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font: 500 12px/20px var(--font-interface);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  box-shadow: none;
+}
+.cm-table-name button {
+  margin-left: -7px;
+  cursor: pointer;
+}
+.cm-table-name button:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+.cm-table-name input {
+  width: 220px;
+  color: var(--text-normal);
+  background: var(--background-secondary);
+  border-color: var(--interactive-accent);
+}
+.cm-table-name input[aria-invalid="true"] {
+  border-color: var(--text-error);
 }
 @media (pointer: coarse) {
   .cm-table {
     --names: 24px;
+  }
+  .cm-table:has(> .cm-table-name) {
+    --name: 34px;
+  }
+  .cm-table-name :is(button, input) {
+    height: 32px;
+    font-size: 14px;
+  }
+  .cm-table-name input {
+    font-size: 16px;
   }
 }
 .cm-table.has-names .cm-table-scroll {
@@ -1185,10 +1234,10 @@ kbd {
   padding: var(--names) 0 0 21px;
 }
 .cm-table.has-names > [data-action="menu"] {
-  top: calc(6px + var(--names));
+  top: calc(6px + var(--name) + var(--names));
 }
 .cm-table.has-names > [data-action="column"] {
-  top: calc(40px + var(--names));
+  top: calc(40px + var(--name) + var(--names));
 }
 .has-names :is([data-letter], [data-number]) {
   position: relative;

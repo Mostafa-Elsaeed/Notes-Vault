@@ -247,6 +247,7 @@ What is still to come is in [future-features.md](future-features.md).
   - `26,000`, `24.081,70`, `$5`, `15%` and Arabic digits are understood, and results are written the same way as the numbers they come from.
   - Typing `=` shows the columns and functions. Where a value is missing, a press on another cell puts it in. *Use this formula in the whole column* in the menu of a cell fills the empty cells of its column.
   - Sorting goes by the results, and rows with totals, or called "Total", stay below. Cells go along when rows and columns are added, moved, sorted or deleted, and names when the head of a column is changed. A mistake says what is wrong in the cell.
+  - **From one table into another** of the same note: `=Cards!C5` or `=sum(Cards!Limit)`. Press a cell of the other table while writing, or choose the table from the list. A table gets its name by a press on the one above it, or in the menu of a cell (*Name this table*); without one it is `Table1`, `Table2` and so on. Formulas go along when a table gets another name, or when tables are added above. The name is a comment above the table (`<!-- table: Cards -->`), which other apps do not show.
   - Other apps, such as Obsidian, show the formula itself.
 - Bold, links, tags and pictures in cells look as in the rest of the note, and show their Markdown while the cell is written in.
 - *Edit as text* shows the Markdown of the table. So does a search that finds something in it. Tables in lists and quotes stay text in the editor.

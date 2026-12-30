@@ -1,5 +1,6 @@
 // Formulas in the cells of tables: "=Limit-Remaining", "=B2-C2" or "=sum(Limit)". The note keeps the formula; what is shown is worked out.
 
+import { type Among, alone, findByName, TABLE_WORD, tableWord, withOwn } from "@/lib/tableNames";
 import type { Table } from "@/lib/tables";
 
 /** What a cell with a formula shows. */
@@ -109,8 +110,9 @@ function compare(a: Value, b: Value): number {
 type Token = { from: number; to: number } & (
   | { kind: "number"; value: Num }
   | { kind: "text"; value: string }
-  | { kind: "column"; column: number }
-  | { kind: "cell"; row: number; column: number }
+  // With `table` in another table of the note, and with `prefix` as it is written there: "Cards!".
+  | { kind: "column"; column: number; table?: number; prefix?: string }
+  | { kind: "cell"; row: number; column: number; table?: number; prefix?: string }
   | { kind: "function"; name: string }
   | { kind: "sign"; sign: string }
   | { kind: "unknown"; message: string }
@@ -177,13 +179,27 @@ const FUNCTION_NAMES = new Set([...FUNCTIONS.map((f) => f.name), ...Object.keys(
 /** The names of the columns, in small letters; one that is there twice means the first. */
 const namesOf = (table: Table) => table.rows[0].map(nameOf);
 
-function tokens(formula: string, names: string[]): Token[] {
+/** A column by its name, or a cell, at the start of a text. */
+function placeAt(text: string, names: string[]): { length: number; token: { kind: "column"; column: number } | { kind: "cell"; row: number; column: number } | { kind: "unknown"; message: string } } | null {
+  const inBrackets = /^\[([^\]]*)\]/.exec(text);
+  if (inBrackets) {
+    const column = names.indexOf(nameOf(inBrackets[1]));
+    return { length: inBrackets[0].length, token: column >= 0 ? { kind: "column", column } : { kind: "unknown", message: `There is no column “${inBrackets[1].trim()}”` } };
+  }
+  const lower = text.toLowerCase();
+  // The longest, so that "Total cost" is not "Total". Names with other signs need their brackets.
+  const column = names.reduce((best, name, at) => {
+    const fits = /^[\p{L}_][\p{L}\p{M}\p{N}_ ]*$/u.test(name) && lower.startsWith(name) && !/^[\p{L}\p{M}\p{N}_]/u.test(lower.slice(name.length));
+    return fits && name.length > (names[best]?.length ?? 0) ? at : best;
+  }, -1);
+  if (column >= 0) return { length: names[column].length, token: { kind: "column", column } };
+  const cell = /^([A-Za-z]{1,2})([1-9]\d{0,4})(?![\p{L}\p{M}\p{N}_])/u.exec(text);
+  return cell && { length: cell[0].length, token: { kind: "cell", row: Number(cell[2]) - 1, column: columnOf(cell[1]) } };
+}
+
+function tokens(formula: string, { tables, at: own }: Among): Token[] {
   const list: Token[] = [];
-  // The longest first, so that "Total cost" is not "Total". Names with other signs need their brackets.
-  const spoken = names
-    .map((name, column) => ({ name, column }))
-    .filter(({ name, column }) => /^[\p{L}_][\p{L}\p{M}\p{N}_ ]*$/u.test(name) && names.indexOf(name) === column)
-    .sort((a, b) => b.name.length - a.name.length);
+  const names = namesOf(tables[own]);
   let at = formula.indexOf("=") + 1;
   const add = (length: number, token: object) => {
     list.push({ from: at, to: at + length, ...token } as Token);
@@ -201,10 +217,13 @@ function tokens(formula: string, names: string[]): Token[] {
       add(text[0].length, { kind: "text", value: text[1] ?? text[2] });
       continue;
     }
-    const inBrackets = /^\[([^\]]*)\]/.exec(rest);
-    if (inBrackets) {
-      const column = names.indexOf(nameOf(inBrackets[1]));
-      add(inBrackets[0].length, column >= 0 ? { kind: "column", column } : { kind: "unknown", message: `There is no column “${inBrackets[1].trim()}”` });
+    const other = TABLE_WORD.exec(rest);
+    if (other) {
+      const [prefix, inBrackets, word] = other;
+      const table = findByName(tables, inBrackets ?? word);
+      const place = table >= 0 ? placeAt(rest.slice(prefix.length), namesOf(tables[table])) : null;
+      if (place) add(prefix.length + place.length, { ...place.token, table, prefix });
+      else add(prefix.length, { kind: "unknown", message: table < 0 ? `There is no table “${inBrackets ?? word}” in this note` : `Which cell? Such as ${prefix}C5` });
       continue;
     }
     const digits = /^(?:\d+\.?\d*|\.\d+)(?![\p{L}_])/u.exec(rest)?.[0];
@@ -213,19 +232,23 @@ function tokens(formula: string, names: string[]): Token[] {
       continue;
     }
     const word = /^[\p{L}_][\p{L}\p{M}\p{N}_]*/u.exec(rest)?.[0];
+    const isCalled = !!word && /^\s*\(/.test(rest.slice(word.length));
+    if (word && isCalled && FUNCTION_NAMES.has(word.toLowerCase())) {
+      add(word.length, { kind: "function", name: OTHER_NAMES[word.toLowerCase()] ?? word.toLowerCase() });
+      continue;
+    }
+    const place = placeAt(rest, names);
+    if (place) {
+      // The end of "Cards!C2:C4" is in the other table, too.
+      const [start, colon] = list.slice(-2);
+      const isEnd = place.token.kind === "cell" && colon?.kind === "sign" && colon.sign === ":" && start.kind === "cell";
+      add(place.length, isEnd ? { ...place.token, table: start.table } : place.token);
+      continue;
+    }
     if (word) {
-      if (FUNCTION_NAMES.has(word.toLowerCase()) && /^\s*\(/.test(rest.slice(word.length))) {
-        add(word.length, { kind: "function", name: OTHER_NAMES[word.toLowerCase()] ?? word.toLowerCase() });
-        continue;
-      }
-      const lower = rest.toLowerCase();
-      const column = spoken.find(({ name }) => lower.startsWith(name) && !/^[\p{L}\p{M}\p{N}_]/u.test(lower.slice(name.length)));
-      const cell = /^([A-Za-z]{1,2})([1-9]\d{0,4})$/.exec(word);
-      if (column) add(column.name.length, { kind: "column", column: column.column });
-      else if (cell) add(word.length, { kind: "cell", row: Number(cell[2]) - 1, column: columnOf(cell[1]) });
-      else if (/^(true|yes)$/i.test(word)) add(word.length, { kind: "text", value: "Yes" });
+      if (/^(true|yes)$/i.test(word)) add(word.length, { kind: "text", value: "Yes" });
       else if (/^(false|no)$/i.test(word)) add(word.length, { kind: "text", value: "No" });
-      else add(word.length, { kind: "unknown", message: /^\s*\(/.test(rest.slice(word.length)) ? `“${word}” is not something that can be worked out` : `There is no column “${word}”` });
+      else add(word.length, { kind: "unknown", message: isCalled ? `“${word}” is not something that can be worked out` : `There is no column “${word}”` });
       continue;
     }
     const sign = /^(?:<=|>=|<>|!=|==|[-+*/^%&=<>(),;:×÷−])/.exec(rest)?.[0];
@@ -236,6 +259,13 @@ function tokens(formula: string, names: string[]): Token[] {
   return list;
 }
 
+/** A cell, with the number of its table. */
+interface Spot {
+  table: number;
+  row: number;
+  column: number;
+}
+
 interface Parsed {
   work: Work;
   /** The columns it adds up: it is no part of their totals. */
@@ -243,9 +273,9 @@ interface Parsed {
 }
 
 /** Turns a formula into what works it out. `cell` gives the value of another cell. */
-function parse(formula: string, names: string[], own: { row: number; column: number }, columnCells: (column: number) => Value[], cell: (row: number, column: number) => Value, size: { rows: number; columns: number }): Parsed {
+function parse(formula: string, tables: Table[], own: Spot, columnCells: (table: number, column: number) => Value[], cell: (spot: Spot) => Value): Parsed {
   if (formula.length > LONGEST) throw new Mistake("This is too long");
-  const list = tokens(formula, names);
+  const list = tokens(formula, { tables, at: own.table });
   const totals = new Set<number>();
   let i = 0;
   const isSign = (...signs: string[]) => {
@@ -264,8 +294,11 @@ function parse(formula: string, names: string[], own: { row: number; column: num
     const t = list[i];
     return t.kind === "unknown" ? t.message : `“${formula.slice(t.from, t.to)}” does not belong here`;
   };
-  const checked = (row: number, column: number) => {
-    if (row >= size.rows || column >= size.columns) throw new Mistake(`There is no cell ${cellName(row, column)}`);
+  /** Where a cell is, when there is one. */
+  const spotOf = ({ row, column, table = own.table }: { row: number; column: number; table?: number }): Spot => {
+    const isThere = row < tables[table].rows.length && column < tables[table].align.length;
+    if (!isThere) throw new Mistake(`There is no cell ${table === own.table ? "" : tableWord(tables, table)}${cellName(row, column)}`);
+    return { table, row, column };
   };
 
   /** Two values with a sign between them, from the left. */
@@ -326,11 +359,13 @@ function parse(formula: string, names: string[], own: { row: number; column: num
       case "text":
         return () => t.value;
       case "column":
-        return () => cell(own.row, t.column);
-      case "cell":
-        checked(t.row, t.column);
+        if (t.table !== undefined && t.table !== own.table) throw new Mistake(`${formula.slice(t.from, t.to)} is a whole column: use sum() around it, or one cell`);
+        return () => cell({ ...own, column: t.column });
+      case "cell": {
+        const spot = spotOf(t);
         if (isSign(":")) throw new Mistake("Cells from … to … need sum() or another function around them");
-        return () => cell(t.row, t.column);
+        return () => cell(spot);
+      }
       case "function":
         i++;
         return call(t.name);
@@ -374,16 +409,17 @@ function parse(formula: string, names: string[], own: { row: number; column: num
     const ends = (after: Token | undefined) => !after || (after.kind === "sign" && (after.sign === "," || after.sign === ")"));
     if (t?.kind === "column" && ends(next)) {
       i++;
-      totals.add(t.column);
-      return () => columnCells(t.column);
+      const table = t.table ?? own.table;
+      if (table === own.table) totals.add(t.column);
+      return () => columnCells(table, t.column);
     }
-    if (t?.kind === "cell" && next?.kind === "sign" && next.sign === ":" && end?.kind === "cell") {
+    if (t?.kind === "cell" && next?.kind === "sign" && next.sign === ":" && end?.kind === "cell" && t.table === end.table) {
       i += 3;
-      checked(t.row, t.column);
-      checked(end.row, end.column);
+      const { table } = spotOf(t);
+      spotOf(end);
       const [top, bottom] = [Math.min(t.row, end.row), Math.max(t.row, end.row)];
       const [left, right] = [Math.min(t.column, end.column), Math.max(t.column, end.column)];
-      return () => Array.from({ length: (bottom - top + 1) * (right - left + 1) }, (_, k) => cell(top + Math.floor(k / (right - left + 1)), left + (k % (right - left + 1))));
+      return () => Array.from({ length: (bottom - top + 1) * (right - left + 1) }, (_, k) => cell({ table, row: top + Math.floor(k / (right - left + 1)), column: left + (k % (right - left + 1)) }));
     }
     return listed(comparison());
   };
@@ -393,18 +429,20 @@ function parse(formula: string, names: string[], own: { row: number; column: num
   return { work, totals };
 }
 
-// ---------- a whole table ----------
+// ---------- whole tables ----------
 
 const keyOf = (row: number, column: number) => `${row},${column}`;
 
 /** What the cells with a formula show, by "row,column". The head has none. */
-export function calculate(table: Table): Map<string, Result> {
-  const results = new Map<string, Result>();
-  const { rows } = table;
-  const formulas = rows.flatMap((r, row) => (row ? r.flatMap((text, column) => (isFormula(text) ? [{ text, row, column }] : [])) : []));
+export const calculate = (table: Table): Map<string, Result> => calculateAll([table])[0];
+
+/** The same for all tables of a note, whose formulas can use each other's cells. */
+export function calculateAll(tables: Table[]): Map<string, Result>[] {
+  const results = tables.map(() => new Map<string, Result>());
+  const formulas = tables.flatMap(({ rows }, table) => rows.flatMap((r, row) => (row ? r.flatMap((text, column) => (isFormula(text) ? [{ text, spot: { table, row, column } }] : [])) : [])));
   if (!formulas.length) return results;
 
-  const names = namesOf(table);
+  const nameOfSpot = ({ table, row, column }: Spot) => `${table}!${keyOf(row, column)}`;
   const parsed = new Map<string, Parsed | Mistake>();
   const values = new Map<string, Value | Mistake>();
   const open = new Set<string>();
@@ -419,11 +457,11 @@ export function calculate(table: Table): Map<string, Result> {
     }
   };
 
-  const valueOf = (row: number, column: number): Value => {
-    const key = keyOf(row, column);
+  const valueOf = (spot: Spot): Value => {
+    const key = nameOfSpot(spot);
     const formula = parsed.get(key);
     if (!formula) {
-      const text = plain(rows[row][column]);
+      const text = plain(tables[spot.table].rows[spot.row][spot.column]);
       return text ? (readNumber(text) ?? text) : null;
     }
     if (formula instanceof Mistake) throw formula;
@@ -437,36 +475,37 @@ export function calculate(table: Table): Map<string, Result> {
     if (value instanceof Mistake) throw value;
     return value;
   };
-  const columnCells = (own: { row: number; column: number }) => (column: number) =>
-    rows.flatMap((_, row) => {
-      if (!row || (row === own.row && column === own.column)) return [];
-      const other = parsed.get(keyOf(row, column));
-      return other && !(other instanceof Mistake) && other.totals.has(column) ? [] : [valueOf(row, column)];
+  const columnCells = (own: string) => (table: number, column: number) =>
+    tables[table].rows.flatMap((_, row) => {
+      const key = nameOfSpot({ table, row, column });
+      if (!row || key === own) return [];
+      const other = parsed.get(key);
+      return other && !(other instanceof Mistake) && other.totals.has(column) ? [] : [valueOf({ table, row, column })];
     });
 
-  const size = { rows: rows.length, columns: table.align.length };
-  for (const { text, row, column } of formulas) parsed.set(keyOf(row, column), attempt(() => parse(text, names, { row, column }, columnCells({ row, column }), valueOf, size)));
-  for (const { row, column } of formulas) {
-    const shown = attempt(() => show(valueOf(row, column)));
-    results.set(keyOf(row, column), shown instanceof Mistake ? { text: shown.message, isError: true } : { text: shown, isError: false });
+  for (const { text, spot } of formulas) parsed.set(nameOfSpot(spot), attempt(() => parse(text, tables, spot, columnCells(nameOfSpot(spot)), valueOf)));
+  for (const { spot } of formulas) {
+    const shown = attempt(() => show(valueOf(spot)));
+    results[spot.table].set(keyOf(spot.row, spot.column), shown instanceof Mistake ? { text: shown.message, isError: true } : { text: shown, isError: false });
   }
   return results;
 }
 
 /** The table as it is shown, such as to sort by the results. */
-export function shownRows(table: Table): string[][] {
-  const results = calculate(table);
-  return results.size ? table.rows.map((r, row) => r.map((text, column) => results.get(keyOf(row, column))?.text ?? text)) : table.rows;
+export function shownRows({ tables, at }: Among): string[][] {
+  const results = calculateAll(tables)[at];
+  return tables[at].rows.map((r, row) => r.map((text, column) => results.get(keyOf(row, column))?.text ?? text));
 }
 
 // ---------- formulas that go along with a change ----------
 
 /** Writes the formulas of a table again, with other texts for some of their parts. */
-function rewriteParts(table: Table, names: string[], change: (token: Token, all: Token[], at: number, own: { row: number; column: number }) => string | null): Table {
+function rewriteParts(among: Among, change: (token: Token, all: Token[], at: number, own: { row: number; column: number }) => string | null): Table {
+  const table = among.tables[among.at];
   const rows = table.rows.map((r, row) =>
     r.map((text, column) => {
       if (!row || !isFormula(text)) return text;
-      const all = tokens(text, names);
+      const all = tokens(text, among);
       return all.reduceRight((now, token, at) => {
         const next = change(token, all, at, { row, column });
         return next === null ? now : now.slice(0, token.from) + next + now.slice(token.to);
@@ -480,21 +519,23 @@ function rewriteParts(table: Table, names: string[], change: (token: Token, all:
 export type Move = (at: number) => number | null;
 const STAY: Move = (at) => at;
 
-/** "B2" goes along when rows or columns are added, moved or deleted. Do this before the change. */
-export function followCells(table: Table, { row = STAY, column = STAY }: { row?: Move; column?: Move }): Table {
-  const sizes = { row: table.rows.length, column: table.align.length };
+/** "B2" goes along when rows or columns are added, moved or deleted, in all tables of the note. Do this before the change. */
+export function followCells({ tables, at: changed }: Among, { row = STAY, column = STAY }: { row?: Move; column?: Move }): Table[] {
+  const sizes = { row: tables[changed].rows.length, column: tables[changed].align.length };
   // The end of "B2:B4" that was deleted is the next cell that is still in between.
   const nearest = (move: Move, from: number, by: 1 | -1, size: number) => {
     for (let at = from; at >= 0 && at < size; at += by) if (move(at) !== null) return move(at);
     return null;
   };
-  return rewriteParts(table, namesOf(table), (token, all, at) => {
-    if (token.kind !== "cell" || token.row >= sizes.row || token.column >= sizes.column) return null;
-    const isColon = (t?: Token) => t?.kind === "sign" && t.sign === ":";
-    const by = isColon(all[at + 1]) ? 1 : isColon(all[at - 1]) ? -1 : 0;
-    const to = by ? { row: nearest(row, token.row, by, sizes.row), column: nearest(column, token.column, by, sizes.column) } : { row: row(token.row), column: column(token.column) };
-    return to.row === null || to.column === null ? "#gone" : cellName(to.row, to.column);
-  });
+  return tables.map((_, own) =>
+    rewriteParts({ tables, at: own }, (token, all, at) => {
+      if (token.kind !== "cell" || (token.table ?? own) !== changed || token.row >= sizes.row || token.column >= sizes.column) return null;
+      const isColon = (t?: Token) => t?.kind === "sign" && t.sign === ":";
+      const by = isColon(all[at + 1]) ? 1 : isColon(all[at - 1]) ? -1 : 0;
+      const to = by ? { row: nearest(row, token.row, by, sizes.row), column: nearest(column, token.column, by, sizes.column) } : { row: row(token.row), column: column(token.column) };
+      return to.row === null || to.column === null ? "#gone" : `${token.prefix ?? ""}${cellName(to.row, to.column)}`;
+    }),
+  );
 }
 
 /** How a column is called in a formula. Its letter, when its name is empty or another column has it. */
@@ -505,31 +546,65 @@ export function columnWord(table: Table, column: number, row: number): string {
   return /^[\p{L}_][\p{L}\p{M}\p{N}_]*$/u.test(name) && !FUNCTION_NAMES.has(name.toLowerCase()) && !/^(true|false|yes|no)$/i.test(name) ? name : `[${name}]`;
 }
 
-/** Formulas use the new name of a column. `before` is its old one. */
-export function followName(table: Table, column: number, before: string): Table {
-  const old = table.rows[0].map((text, i) => nameOf(i === column ? before : text));
-  if (!old[column] || old.indexOf(old[column]) !== column || namesOf(table).indexOf(nameOf(table.rows[0][column])) !== column || !nameOf(table.rows[0][column])) return table;
-  return rewriteParts(table, old, (token) => (token.kind === "column" && token.column === column ? columnWord(table, column, 0) : null));
+/** Formulas use the new name of a column, in all tables of the note. `before` is its old one. */
+export function followName({ tables, at: changed }: Among, column: number, before: string): Table[] {
+  const table = tables[changed];
+  const old = { ...table, rows: [table.rows[0].map((text, i) => (i === column ? before : text)), ...table.rows.slice(1)] };
+  const [was, is] = [namesOf(old), namesOf(table)];
+  if (!was[column] || was.indexOf(was[column]) !== column || !is[column] || is.indexOf(is[column]) !== column) return tables;
+  const all = withOwn({ tables, at: changed }, old);
+  return tables.map((own, at) => {
+    const next = rewriteParts({ tables: all, at }, (token) =>
+      token.kind === "column" && token.column === column && (token.table ?? at) === changed ? `${token.prefix ?? ""}${columnWord(table, column, 0)}` : null,
+    );
+    return at === changed ? { ...next, rows: [own.rows[0], ...next.rows.slice(1)] } : next;
+  });
+}
+
+/**
+ * Formulas go on using the same tables after some were added, deleted, moved or named. `place` tells where each of the tables
+ * before is now, or null when it was deleted.
+ */
+export function followTables(before: Table[], tables: Table[], place: (at: number) => number | null): Table[] {
+  return tables.map((table, at) => {
+    const own = before.findIndex((_, i) => place(i) === at);
+    // A new one, whose formulas are about something else.
+    if (own < 0) return table;
+    return rewriteParts({ tables: withOwn({ tables: before, at: own }, table), at: own }, (token) => {
+      if ((token.kind !== "cell" && token.kind !== "column") || !token.prefix || token.table === undefined) return null;
+      const now = place(token.table);
+      if (now === null) return "#gone";
+      const isRight = findByName(tables, TABLE_WORD.exec(token.prefix)!.slice(1).find(Boolean)!) === now && tableWord(before, token.table) === tableWord(tables, now);
+      if (isRight) return null;
+      const cell = token.kind === "cell" ? cellName(token.row, token.column) : columnWord(tables[now], token.column, 0);
+      return `${tableWord(tables, now)}${cell}`;
+    });
+  });
 }
 
 /** Whether a formula adds up the column that it is in. */
-const isTotal = (text: string, column: number, names: string[]) =>
-  isFormula(text) && tokens(text, names).some((t, i, all) => t.kind === "column" && t.column === column && all[i - 2]?.kind === "function" && all[i + 1]?.kind === "sign");
+const isTotal = (text: string, column: number, among: Among) =>
+  isFormula(text) &&
+  tokens(text, among).some((t, i, all) => t.kind === "column" && !t.prefix && t.column === column && all[i - 2]?.kind === "function" && all[i + 1]?.kind === "sign");
 const TOTAL_NAME = /^(?:(?:grand |sub)?total|sum|الإجمالي|المجموع)$/i;
 /** The rows with totals of what is above them, or that are called "Total". */
 export function totalRows(table: Table): Set<number> {
-  const names = namesOf(table);
-  return new Set(table.rows.flatMap((r, row) => (row && (TOTAL_NAME.test(plain(r[0]).replace(/:$/, "")) || r.some((text, column) => isTotal(text, column, names))) ? [row] : [])));
+  return new Set(table.rows.flatMap((r, row) => (row && (TOTAL_NAME.test(plain(r[0]).replace(/:$/, "")) || r.some((text, column) => isTotal(text, column, alone(table)))) ? [row] : [])));
 }
 
 /** Puts the formula of a cell into the other rows of its column. Only where nothing else is written, and not over a total. */
-export function fillColumn(table: Table, row: number, column: number): Table {
+export function fillColumn(among: Among, row: number, column: number): Table {
+  const { tables, at: own } = among;
+  const table = tables[own];
   const formula = table.rows[row][column];
-  const names = namesOf(table);
-  const filled = { ...table, rows: table.rows.map((r, at) => (at && (!r[column] || (isFormula(r[column]) && !isTotal(r[column], column, names))) ? r.map((text, c) => (c === column ? formula : text)) : r)) };
-  // "B2" in row 2 is "B3" in row 3.
-  return rewriteParts(filled, names, (token, _all, _at, own) =>
-    token.kind === "cell" && own.column === column && filled.rows[own.row][column] === formula ? cellName(Math.max(0, token.row + own.row - row), token.column) : null,
+  const isFree = (text: string) => !text || (isFormula(text) && !isTotal(text, column, among));
+  const filled = { ...table, rows: table.rows.map((r, at) => (at && isFree(r[column]) ? r.map((text, c) => (c === column ? formula : text)) : r)) };
+  // "B2" in row 2 is "B3" in row 3. The total of another table stays the same for all.
+  const stays = (token: { table?: number; row: number }) => token.table !== undefined && token.table !== own && totalRows(tables[token.table]).has(token.row);
+  return rewriteParts({ tables: withOwn(among, filled), at: own }, (token, _all, _at, cell) =>
+    token.kind === "cell" && cell.column === column && filled.rows[cell.row][column] === formula && !stays(token)
+      ? `${token.prefix ?? ""}${cellName(Math.max(0, token.row + cell.row - row), token.column)}`
+      : null,
   );
 }
 
@@ -540,5 +615,5 @@ export function writingAt(formula: string): { word: string; wantsValue: boolean 
   if (quotes % 2) return null;
   const word = /(?:\[[^\]]*|[\p{L}_][\p{L}\p{M}\p{N}_ ]*)$/u.exec(formula)?.[0] ?? "";
   const before = formula.slice(0, formula.length - word.length).trimEnd();
-  return { word, wantsValue: /[-+*/^&=<>(,;:×÷−]$/.test(before) };
+  return { word, wantsValue: /[-+*/^&=<>(,;:!×÷−]$/.test(before) };
 }

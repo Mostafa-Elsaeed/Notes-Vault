@@ -1,9 +1,15 @@
 import { expect, it } from "vitest";
 import { calculate } from "./formulas";
-import { addColumn, addRow, moveColumn, moveRow, removeColumn, removeRow, sortBy } from "./tableChanges";
+import * as changes from "./tableChanges";
+import { alone } from "./tableNames";
 import { parseTable, type Table } from "./tables";
 
 const table = parseTable("| n | x | twice |\n| - | - | - |\n| a | 3 | =B2*2 |\n| b | 1 | =B3*2 |\n| c | 2 | =B4*2 |");
+/** The changes, for a table that is the only one of its note. */
+const only = <T extends unknown[]>(work: (among: ReturnType<typeof alone>, ...rest: T) => Table[]) => (t: Table, ...rest: T) => work(alone(t), ...rest)[0];
+const [addRow, addColumn, removeRow, removeColumn] = [changes.addRow, changes.addColumn, changes.removeRow, changes.removeColumn].map(only);
+const [moveRow, moveColumn] = [changes.moveRow, changes.moveColumn].map(only);
+const sortBy = only(changes.sortBy);
 const results = (t: Table) => t.rows.slice(1).map((r, i) => `${r[0]}${[...calculate(t)].find(([at]) => at.startsWith(`${i + 1},`))?.[1].text ?? ""}`);
 
 it("keeps every formula with its cells", () => {
@@ -27,4 +33,15 @@ it("sorts by the results", () => {
     expect(sortBy(withTotal, 1, down).rows[4][0]).toBe("all");
     expect(sortBy(named, 0, down).rows[4][0]).toBe("**Total**");
   }
+});
+
+it("keeps the formulas of other tables with its cells", () => {
+  const cards = { ...parseTable("| Card | Limit |\n| - | - |\n| a | 5 |\n| b | 7 |\n| Total | =sum(Limit) |"), name: "Cards" };
+  const plan = parseTable("| x |\n| - |\n| =Cards!B4 |\n| =sum(Cards!B2:B3) |\n| =B4 |");
+  const among = { tables: [cards, plan], at: 0 };
+  const formulas = (all: Table[]) => all[1].rows.slice(1).map((r) => r[0]);
+  expect(formulas(changes.addRow(among, 1))).toEqual(["=Cards!B5", "=sum(Cards!B3:B4)", "=B4"]);
+  expect(formulas(changes.moveColumn(among, 1, 0))).toEqual(["=Cards!A4", "=sum(Cards!A2:A3)", "=B4"]);
+  expect(formulas(changes.removeRow(among, 3))).toEqual(["=#gone", "=sum(Cards!B2:B3)", "=B4"]);
+  expect(formulas(changes.sortBy(among, 1, true))).toEqual(["=Cards!B4", "=sum(Cards!B3:B2)", "=B4"]);
 });
