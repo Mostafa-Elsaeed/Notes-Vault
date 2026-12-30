@@ -11,9 +11,9 @@ import { clockOf, type FocusTask, leftOf, longer, pause, resume, startTimer, sto
 import { findTask, focusTaskOf, writeWork } from "@/lib/focus/work";
 import { backAgain } from "@/lib/tasks/finish";
 import { writeSpent } from "@/lib/tasks/spent";
-import { allTasks, byDay, idOf, isWhole, type TaskItem } from "@/lib/tasks/vault";
+import { allTasks, byDay, idOf, isWhole, type TaskItem, placeOf } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
-import { useTasksFolder, useVaultSnapshot } from "./hooks";
+import { useTaskFolders, useVaultSnapshot } from "./hooks";
 import { openTask } from "./TaskDialogs";
 import { useTemplateFolder } from "./TemplateDialogs";
 import { useTaskItems } from "./useTaskItems";
@@ -80,7 +80,7 @@ function WorkKeeper() {
   const { vault } = ws;
   const { worked } = useFocus();
   useVaultSnapshot(vault);
-  useTasksFolder(vault);
+  useTaskFolders(vault);
   const templates = useTemplateFolder(vault);
   const latest = useRef({ ws, templates });
   useEffect(() => {
@@ -237,7 +237,7 @@ function FocusQuestion({ item }: { item: TaskItem | null }) {
           {item ? (
             <p dir="auto">{item.title}</p>
           ) : (
-            <Select aria-label="Task" value={idOf(task.path, task.index)} options={open.map((i) => ({ value: idOf(i.path, i.index), label: i.title, note: i.list ?? stem(i.path) }))} onChange={setChosen} />
+            <Select aria-label="Task" value={idOf(task.path, task.index)} options={open.map((i) => ({ value: idOf(i.path, i.index), label: i.title, note: placeOf(i) }))} onChange={setChosen} />
           )}
           {choice("Minutes", LENGTHS, minutes, (n) => setLengths((l) => ({ ...l, minutes: n })))}
           <label className="focus-choice">

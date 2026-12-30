@@ -3,6 +3,7 @@
 import { addDays, dayLabel, isoDay } from "@/lib/days";
 import { key } from "@/lib/vault/paths";
 import type { Preset } from "./board";
+import { isHabitList, listName } from "./lists";
 import { byDay, byFinish, groupTasks, idOf, type TaskItem, wholeTasks } from "./vault";
 
 // Not names of lists: those cannot have a slash at the start. A tag has its "#".
@@ -66,7 +67,8 @@ export function placesOf(items: TaskItem[], lists: string[], now = new Date()): 
   const place = (id: string, name: string): Place => ({ id, name, open: open.filter((i) => belongs(i, id, now)).length });
   const tags = new Map<string, string>();
   for (const tag of open.flatMap((i) => i.tags)) if (!tags.has(key(tag))) tags.set(key(tag), tag);
-  const named = lists.map((list) => ({ ...place(list, list), ...emojiOf(list) }));
+  // Lists of habits are only here while habits have no page, beside lists of tasks with the same names.
+  const named = lists.map((list) => ({ ...place(list, ""), ...(isHabitList(list) ? { name: `Habits: ${listName(list)}` } : emojiOf(list)) }));
   return {
     days: [place(ALL, "All tasks"), place(TODAY, "Today"), place(WEEK, "Next 7 days")],
     lists: [...named, place(LISTS, "All lists")],

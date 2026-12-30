@@ -3,6 +3,7 @@
 import { isoDay } from "@/lib/days";
 import { key } from "@/lib/vault/paths";
 import type { HabitDays } from "./habits";
+import { isHabitList } from "./lists";
 import { isByClock, isDayOf, lastDay } from "./repeat";
 import type { TaskItem } from "./vault";
 
@@ -22,9 +23,9 @@ export function routineOf(time: string | null, repeat: string | null): Routine |
   return time < "12:00" ? "morning" : time < "17:00" ? "afternoon" : "evening";
 }
 
-/** @param place A routine, "#" with an area, or {@link ALL_HABITS}. */
-export const isAt = ({ task, tags }: TaskItem, place: string) =>
-  place === ALL_HABITS || (place.startsWith("#") ? tags.some((t) => key(t) === key(place.slice(1))) : routineOf(task.time, task.repeat) === place);
+/** @param place A routine, a list, "#" with an area, or {@link ALL_HABITS}. */
+export const isAt = ({ task, tags, list }: TaskItem, place: string) =>
+  place === ALL_HABITS || (isHabitList(place) ? key(list!) === key(place) : place.startsWith("#") ? tags.some((t) => key(t) === key(place.slice(1))) : routineOf(task.time, task.repeat) === place);
 
 /** Each tag once, as it is written first. */
 export function areasOf(habits: TaskItem[]): string[] {

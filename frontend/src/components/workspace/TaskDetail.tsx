@@ -8,8 +8,7 @@ import { useFeature } from "@/lib/features";
 import { askForFocus } from "@/lib/focus/store";
 import { PRIORITIES } from "@/lib/tasks/board";
 import { TaskDraft } from "@/lib/tasks/draft";
-import { isWhole, type TaskItem } from "@/lib/tasks/vault";
-import { stem } from "@/lib/vault/paths";
+import { isWhole, type TaskItem, placeOf } from "@/lib/tasks/vault";
 import { Chip } from "./TaskAdd";
 import { deleteTask, openTask } from "./TaskDialogs";
 import { DoneButton, HERE, TaskFields } from "./TaskFields";
@@ -61,7 +60,7 @@ export function TaskDetail({ item, isGone, parts, lookOf, actions, extra, onMove
       <header>
         <button className="task-from" title={`Open ${item.path}`} onClick={() => openTask(ws, item)}>
           {item.list === null ? <FileText size={14} /> : <ListMark look={lookOf(item.list)} size={13} />}
-          {item.list ?? stem(item.path)}
+          {placeOf(item)}
         </button>
         <span />
         {task.priority && (

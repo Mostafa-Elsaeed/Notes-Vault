@@ -7,7 +7,7 @@ import { Select } from "@/components/ui/Select";
 import { useScreen } from "@/lib/screen";
 import { setFingerprint, useFingerprint } from "@/lib/androidApp";
 import { api } from "@/lib/api";
-import { type FeatureId, isOn, useFeature, useFeatures } from "@/lib/features";
+import { type FeatureId, hasTasks, isOn, useFeature, useFeatures } from "@/lib/features";
 import { signOut } from "@/lib/signOut";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { saveFromServer } from "@/lib/vault/VaultStore";
@@ -45,7 +45,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
   // On phones, plain "open settings" starts at the list of sections; a link to a section opens it directly.
   const [listOpen, setListOpen] = useState(initial === "editor");
   const features = useFeatures();
-  const needs: Partial<Record<Section, FeatureId>> = { tools: "arrangeTools", tasks: "tasks", reminders: "reminders", shortcuts: "shortcuts", icons: "ownIcons", github: "github", shares: "sharing", ai: "ai", apps: "mcp", plugins: "plugins" };
+  const needs: Partial<Record<Section, FeatureId>> = { tools: "arrangeTools", reminders: "reminders", shortcuts: "shortcuts", icons: "ownIcons", github: "github", shares: "sharing", ai: "ai", apps: "mcp", plugins: "plugins" };
   const allSections: SectionInfo[] = [
     { id: "editor", label: "Editor" },
     { id: "appearance", label: "Appearance" },
@@ -53,7 +53,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
     { id: "shortcuts", label: "Keyboard shortcuts" },
     { id: "symbols", label: "Symbols" },
     { id: "tools", label: "Tools and panels" },
-    { id: "tasks", label: "Tasks" },
+    { id: "tasks", label: "Tasks and habits" },
     { id: "reminders", label: "Reminders" },
     { id: "vaults", label: "Vaults" },
     { id: "github", label: "GitHub sync" },
@@ -63,7 +63,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
     { id: "plugins", label: "Community plugins" },
     { id: "account", label: "Account" },
   ];
-  const sections = allSections.filter((s) => !needs[s.id] || isOn(needs[s.id]!, features));
+  const sections = allSections.filter((s) => (s.id === "tasks" ? hasTasks(features) : !needs[s.id] || isOn(needs[s.id]!, features)));
   const adminSections: SectionInfo[] = ws.isAdmin
     ? [
         { id: "admin-overview", label: "Overview" },

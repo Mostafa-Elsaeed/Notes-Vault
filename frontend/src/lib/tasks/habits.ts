@@ -1,25 +1,20 @@
-// Habits are tasks that repeat, each with its own note in the list "Habits". The note keeps the days on which it was done: see doneDays.ts.
+// Habits are tasks that repeat, each with its own note in a list of the habits: see lists.ts. The note keeps the days on which it was done: see doneDays.ts.
 
 import { addDays, isoDay } from "@/lib/days";
-import { key } from "@/lib/vault/paths";
 import { doneCounts, writeDoneDays } from "./doneDays";
 import { changeNoteText, type NoteOf, openParts } from "./finish";
 import { withDue } from "./format";
+import { isHabitList } from "./lists";
 import { parseQuick, type Quick } from "./quick";
 import { dateOfMoment, firstDay, firstMoment, isByClock, lastDay, MORNING, nextDay, nextMoment, readRepeat, repeatLabel, WEEKDAYS } from "./repeat";
 import type { NewTask, TaskItem } from "./vault";
 
-export const HABIT_LIST = "Habits";
-
-export const isHabit = ({ index, list, task }: TaskItem) => index < 0 && list !== null && key(list) === key(HABIT_LIST) && task.repeat !== null;
+export const isHabit = ({ index, list, task }: TaskItem) => index < 0 && isHabitList(list) && task.repeat !== null;
 /** The tasks without the habits, and the habits. The parts in the note of a habit stay with it. */
 export function apart(items: TaskItem[]): { tasks: TaskItem[]; habits: TaskItem[] } {
   const paths = new Set(items.filter(isHabit).map((item) => item.path));
   return { tasks: items.filter((item) => !paths.has(item.path)), habits: items.filter((item) => paths.has(item.path)) };
 }
-/** The list of the habits is one of the tasks, too, only while something else is in it. */
-export const listsWithout = (lists: string[], tasks: TaskItem[]) =>
-  lists.filter((list) => key(list) !== key(HABIT_LIST) || tasks.some((t) => t.list !== null && key(t.list) === key(list)));
 /** It is for today, or was missed, and is not done yet. */
 export const isWaiting = ({ task }: Pick<TaskItem, "task">, now = new Date()) =>
   !!task.due && (task.repeat && isByClock(task.repeat) ? dateOfMoment(task.due, task.time ?? MORNING) <= now : task.due <= isoDay(now));

@@ -3,12 +3,15 @@
 import { editNote, readSettings } from "@/lib/vault/edit";
 import { key } from "@/lib/vault/paths";
 import { isoDay } from "@/lib/days";
+import { isOn } from "@/lib/features";
 import { doneDays } from "./doneDays";
 import { isWaiting } from "./habits";
 import { type Status, tasksOf } from "./lines";
 import { noteOfLine, syncList } from "./listFile";
 import { TASK_SETTINGS } from "./settings";
-import { listFile, otherNotes, setStatus, type TaskItem, type Where, wholeNotes, writeListIn } from "./vault";
+import { listFile } from "./lists";
+import { moveOldHabits } from "./oldHabits";
+import { otherNotes, setStatus, type TaskItem, type Where, wholeNotes, writeListIn } from "./vault";
 
 export class ListKeeper {
   /** The status that a note and its line had when they were the same. */
@@ -27,6 +30,7 @@ export class ListKeeper {
     const { vault } = this.where;
     // Not in the usual folder when the vault has chosen another one.
     if (vault.cachedRead(TASK_SETTINGS) === undefined) await readSettings(vault, TASK_SETTINGS);
+    if (isOn("habits")) await moveOldHabits(this.where);
     const lists = new Map<string, { name: string; notes: TaskItem[] }>();
     for (const item of wholeNotes(vault)) {
       const name = item.list!;
