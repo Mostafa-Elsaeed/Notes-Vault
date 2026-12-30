@@ -1,6 +1,6 @@
 // Changes to the rows and columns of a table, with which the cells in its formulas go along: "=B2-C2" stays about the same cells.
 
-import { followCells, type Move, shownRows } from "@/lib/formulas";
+import { followCells, type Move, shownRows, totalRows } from "@/lib/formulas";
 import * as tables from "@/lib/tables";
 import type { Table } from "@/lib/tables";
 
@@ -19,9 +19,11 @@ export const removeColumn = (table: Table, at: number) => tables.removeColumn(fo
 export const moveRow = (table: Table, from: number, to: number) => tables.moveRow(followCells(table, { row: moved(from, to) }), from, to);
 export const moveColumn = (table: Table, from: number, to: number) => tables.moveColumn(followCells(table, { column: moved(from, to) }), from, to);
 
-/** By what the cells show, not by their formulas. */
+/** By what the cells show, not by their formulas. Totals stay below. */
 export function sortBy(table: Table, at: number, down: boolean): Table {
-  const order = tables.sortedRows(shownRows(table), at, down);
+  const totals = totalRows(table);
+  const sorted = tables.sortedRows(shownRows(table), at, down);
+  const order = [...sorted.filter((n) => !totals.has(n)), ...sorted.filter((n) => totals.has(n))];
   const next = followCells(table, { row: (n) => order.indexOf(n) });
   return { ...next, rows: order.map((n) => next.rows[n]) };
 }

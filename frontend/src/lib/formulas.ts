@@ -512,12 +512,20 @@ export function followName(table: Table, column: number, before: string): Table 
   return rewriteParts(table, old, (token) => (token.kind === "column" && token.column === column ? columnWord(table, column, 0) : null));
 }
 
+/** Whether a formula adds up the column that it is in. */
+const isTotal = (text: string, column: number, names: string[]) =>
+  isFormula(text) && tokens(text, names).some((t, i, all) => t.kind === "column" && t.column === column && all[i - 2]?.kind === "function" && all[i + 1]?.kind === "sign");
+/** The rows with totals of what is above them. */
+export function totalRows(table: Table): Set<number> {
+  const names = namesOf(table);
+  return new Set(table.rows.flatMap((r, row) => (row && r.some((text, column) => isTotal(text, column, names)) ? [row] : [])));
+}
+
 /** Puts the formula of a cell into the other rows of its column. Only where nothing else is written, and not over a total. */
 export function fillColumn(table: Table, row: number, column: number): Table {
   const formula = table.rows[row][column];
   const names = namesOf(table);
-  const isTotal = (text: string) => tokens(text, names).some((t, i, all) => t.kind === "column" && t.column === column && all[i - 2]?.kind === "function");
-  const filled = { ...table, rows: table.rows.map((r, at) => (at && (!r[column] || (isFormula(r[column]) && !isTotal(r[column]))) ? r.map((text, c) => (c === column ? formula : text)) : r)) };
+  const filled = { ...table, rows: table.rows.map((r, at) => (at && (!r[column] || (isFormula(r[column]) && !isTotal(r[column], column, names))) ? r.map((text, c) => (c === column ? formula : text)) : r)) };
   // "B2" in row 2 is "B3" in row 3.
   return rewriteParts(filled, names, (token, _all, _at, own) =>
     token.kind === "cell" && own.column === column && filled.rows[own.row][column] === formula ? cellName(Math.max(0, token.row + own.row - row), token.column) : null,

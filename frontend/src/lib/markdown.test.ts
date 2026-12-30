@@ -93,7 +93,7 @@ describe("an AI's answer", () => {
 
 it("shows the results of formulas in tables", () => {
   const vault = { getFirstLinkpathDest: () => undefined, cachedRead: () => undefined };
-  const html = renderMarkdown('| a | b | c |\n| - | - | - |\n| 26,000 | 24,081.70 | =a-b |\n| 1 | 2 | =a/0 |\n| x | "<img src=y>" | =b |', "", vault);
+  const html = renderMarkdown('| a | b | c |\n| - | - | - |\n| 26,000 | 24,081.70 | =a-b |\n| 1 | 2 | =a/0 |\n| x | 1 | ="<img src=y>" |', "", vault);
   expect(html).toContain('<span class="cell-result" title="=a-b">1,918.30</span>');
   expect(html).toContain("Dividing by 0 is not possible");
   const el = document.createElement("div");

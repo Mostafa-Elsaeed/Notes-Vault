@@ -21,4 +21,6 @@ it("keeps every formula with its cells", () => {
 it("sorts by the results", () => {
   expect(results(sortBy(table, 2, false))).toEqual(["b2", "c4", "a6"]);
   expect(results(sortBy(table, 2, true))).toEqual(["a6", "c4", "b2"]);
+  const withTotal = { ...table, rows: [...table.rows, ["all", "=sum(x)", ""]] };
+  for (const down of [true, false]) expect(sortBy(withTotal, 1, down).rows[4][0]).toBe("all");
 });
