@@ -6,9 +6,8 @@ import { ArrowLeft, ArrowRight, Pencil, Trash2 } from "@/components/ui/appIcons"
 import { type MouseEvent, useState } from "react";
 import type { MenuItem } from "./ui";
 import type { Column } from "@/lib/tasks/board";
-import { colourOf } from "@/lib/tasks/colours";
 import { isOwnStatus, type Status, statusIn } from "@/lib/tasks/lines";
-import { changeStatuses, dropStatus, lookOfStatus, moveStatus, problemWith, putStatus, type StatusLook, withUsed } from "@/lib/tasks/statuses";
+import { changeStatuses, dropStatus, freeColour, lookOfStatus, moveStatus, problemWith, putStatus, type StatusLook, withUsed } from "@/lib/tasks/statuses";
 import { replaceStatus, withStatus } from "@/lib/tasks/vault";
 import { Dot } from "./Dot";
 import { Colours, EditLine } from "./EditLine";
@@ -79,8 +78,7 @@ function StatusForm({ status, all, onSave, onClose }: StatusFormProps) {
   const [was] = useState(() => (status === null ? null : lookOfStatus(status, all)));
   const [name, setName] = useState(was?.label ?? "");
   const [picked, setPicked] = useState<StatusLook["colour"] | null>(null);
-  // A new one has the colour of its name until one is chosen.
-  const colour = picked ?? was?.colour ?? colourOf(name.trim(), {});
+  const colour = picked ?? was?.colour ?? freeColour(all);
   const save = async () => {
     const isSame = name.trim() === (was?.label ?? "");
     if (isSame && (!was || colour === was.colour)) return null;

@@ -54,6 +54,9 @@ export const statusesOf = (vault: Pick<VaultStore, "cachedRead">) => readStatuse
 export const withUsed = (all: StatusLook[], used: Iterable<Status>): StatusLook[] =>
   [...used].reduce((found, status) => (found.some((s) => isSame(s.value, status)) ? found : withNew(found, ownLook(status))), all);
 
+/** One that no other status has, as long as there are any. */
+export const freeColour = (all: StatusLook[]): Colour => COLOURS.find((c) => !all.some((s) => s.colour === c)) ?? COLOURS[all.length % COLOURS.length];
+
 /** What is wrong with a name, or null. @param before The one it has until now. */
 export function problemWith(name: string, all: StatusLook[], before?: Status): string | null {
   const status = statusIn(name);

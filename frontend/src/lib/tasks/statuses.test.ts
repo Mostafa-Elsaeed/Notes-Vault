@@ -5,7 +5,7 @@ import { fieldsIn, writeField } from "./fields";
 import { ListKeeper } from "./keeper";
 import { headOf } from "./note";
 import { parseQuick } from "./quick";
-import { changeStatuses, dropStatus, lookOfStatus, moveStatus, problemWith, putStatus, readStatuses, STATUSES, statusesOf } from "./statuses";
+import { changeStatuses, dropStatus, freeColour, lookOfStatus, moveStatus, problemWith, putStatus, readStatuses, STATUSES, statusesOf } from "./statuses";
 import { suggest, symbolAt } from "./suggest";
 import { convertSymbols } from "./symbols";
 import { vaultOf } from "./testVault";
@@ -33,6 +33,11 @@ describe("the statuses of a vault", () => {
     expect(names(putStatus(more, { value: "Review", label: "Review", colour: "red" }, "Waiting"))).toEqual(["todo", "doing", "Review", "done"]);
     expect(names(dropStatus(more, "waiting"))).toEqual(["todo", "doing", "done"]);
     expect(names(dropStatus(more, "doing"))).toEqual(names(more));
+  });
+
+  it("get a colour that is still free", () => {
+    expect(freeColour(STATUSES)).toBe("purple");
+    expect(freeColour(readStatuses(written({ name: "Waiting", colour: "purple" })))).toBe("yellow");
   });
 
   it("have a name that no other one has", () => {
