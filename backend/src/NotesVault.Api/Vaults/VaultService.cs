@@ -140,7 +140,7 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 	}
 
 	public async Task<FileContentDto> WriteTextAsync(Guid userId, Guid vaultId, string? rawPath, string? content,
-		int? expectedVersion, CancellationToken ct = default, bool keepRevision = false)
+		int? expectedVersion, CancellationToken ct = default, bool keepRevision = false, long? modified = null)
 	{
 		await GetVaultAsync(userId, vaultId, ct);
 		var path = VaultPath.Normalize(rawPath);
@@ -148,13 +148,9 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 		await EnsureMayWriteAsync(vaultId, path, LockedFolder.IsEncrypted(content), ct);
 
 		var entry = await FindEntryAsync(vaultId, path, ct);
+		EnsureVersion(entry, path, expectedVersion);
 		if (entry is null)
 		{
-			if (expectedVersion is > 0)
-			{
-				throw new VaultException(VaultError.Conflict, $"'{path}' was deleted by another client.");
-			}
-
 			await EnsureFoldersAsync(vaultId, path, ct);
 			entry = NewEntry(vaultId, path, EntryKind.File);
 			db.Entries.Add(entry);
@@ -162,12 +158,6 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 		else
 		{
 			EnsureIsFile(entry);
-			if (expectedVersion is not null && expectedVersion != entry.Version)
-			{
-				throw new VaultException(VaultError.Conflict,
-					$"'{entry.Path}' was changed by another client (version {entry.Version}, you had {expectedVersion}).");
-			}
-
 			if (entry.Content == content && entry.BinaryContent is null)
 			{
 				return ToContentDto(entry);
@@ -180,19 +170,20 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 		entry.Content = content;
 		entry.BinaryContent = null;
 		entry.Size = Encoding.UTF8.GetByteCount(content);
-		entry.ModifiedAt = Now;
+		entry.ModifiedAt = ModifiedAt(entry, modified);
 		await SaveAsync(ct);
 		return ToContentDto(entry);
 	}
 
 	public async Task<EntryStatDto> WriteBinaryAsync(Guid userId, Guid vaultId, string? rawPath, byte[] bytes,
-		CancellationToken ct = default)
+		CancellationToken ct = default, int? expectedVersion = null, long? modified = null)
 	{
 		await GetVaultAsync(userId, vaultId, ct);
 		var path = VaultPath.Normalize(rawPath);
 		await EnsureMayWriteAsync(vaultId, path, LockedFolder.IsEncrypted(bytes), ct);
 
 		var entry = await FindEntryAsync(vaultId, path, ct);
+		EnsureVersion(entry, path, expectedVersion);
 		if (entry is null)
 		{
 			await EnsureFoldersAsync(vaultId, path, ct);
@@ -208,9 +199,40 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 		entry.Content = null;
 		entry.BinaryContent = bytes;
 		entry.Size = bytes.LongLength;
-		entry.ModifiedAt = Now;
+		entry.ModifiedAt = ModifiedAt(entry, modified);
 		await SaveAsync(ct);
 		return ToStatDto(entry);
+	}
+
+	/// <summary>Somebody else can have written since the app has read the file.</summary>
+	private static void EnsureVersion(VaultEntry? entry, string path, int? expected)
+	{
+		if (entry is null)
+		{
+			if (expected is > 0)
+			{
+				throw new VaultException(VaultError.Conflict, $"'{path}' was deleted by another client.");
+			}
+
+			return;
+		}
+
+		EnsureIsFile(entry);
+		if (expected is not null && expected != entry.Version)
+		{
+			throw new VaultException(VaultError.Conflict, $"'{entry.Path}' was changed by another client (version {entry.Version}, you had {expected}).");
+		}
+	}
+
+	/// <summary>A file that is imported keeps its date. One that was there gets the time of the change, as always.</summary>
+	private DateTime ModifiedAt(VaultEntry entry, long? modified)
+	{
+		if (modified is not { } ms || db.Entry(entry).State != EntityState.Added || ms < 0 || ms > new DateTimeOffset(Now).ToUnixTimeMilliseconds())
+		{
+			return Now;
+		}
+
+		return DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime;
 	}
 
 	public async Task<EntryStatDto> CreateFolderAsync(Guid userId, Guid vaultId, string? rawPath, CancellationToken ct = default)

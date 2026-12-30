@@ -34,7 +34,8 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | --- | --- | --- | --- |
 | Accounts, setup, admin | `Auth/`, `Admin/` | `components/auth/`, `components/Home`, `ws/AdminSettings` | ASP.NET Core Identity |
 | Demo accounts (`demo`) | `Demo/` (its vault in `Demo/Sample/`) | `auth/DemoButton`, `components/DemoBanner`, `lib/visitor` | `NotInDemo()` on every feature that costs money or reaches others |
-| Files, folders, search, download as a zip (`export`) | `Vaults/VaultService`, `Vaults/VaultExport` | `lib/vault/VaultStore`, `ws/FileExplorer`, `ws/Sidebars` | |
+| Files, folders, search | `Vaults/VaultService` | `lib/vault/VaultStore`, `ws/FileExplorer`, `ws/Sidebars` | |
+| Export and import of vaults (`export`) | `Vaults/VaultExport` (the import uses the usual routes for files) | `lib/import/` (`zip` reads the file, `plan` compares, `run` writes), `ws/useImport`, `ws/VaultBackup` | |
 | Version history (`history`) | `Vaults/VaultService` | `ws/TimeTravel`, `lib/diff` | |
 | Editor, reading view | | `components/editor/`, `ws/NoteView`, `lib/markdown` | CodeMirror, marked |
 | Code recognition (`codeDetection`) | | `editor/codeFormat`, `editor/codeFence`, `lib/code/` | |

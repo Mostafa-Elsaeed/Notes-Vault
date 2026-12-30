@@ -13,7 +13,8 @@ public record EntryStatDto(string Path, string Kind, long Size, long Ctime, long
 public record FileContentDto(string Path, string Content, long Size, long Ctime, long Mtime, int Version);
 
 /// <param name="KeepRevision">Always keep the overwritten text as a version (used when restoring an older one).</param>
-public record WriteFileRequest(string Path, string Content, int? ExpectedVersion, bool KeepRevision = false);
+/// <param name="Modified">When a new file was last changed, for one that is imported.</param>
+public record WriteFileRequest(string Path, string Content, int? ExpectedVersion, bool KeepRevision = false, long? Modified = null);
 
 public record FolderRequest(string Path);
 
