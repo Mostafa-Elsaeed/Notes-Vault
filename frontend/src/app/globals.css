@@ -1084,7 +1084,8 @@ kbd {
   height: 34px;
   padding: 5px 10px;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  /* Words and numbers stay whole: a table that is too wide scrolls. */
+  overflow-wrap: break-word;
   text-align: start;
   border: 1px solid var(--background-modifier-border);
   outline: none;
@@ -1098,6 +1099,7 @@ kbd {
   box-shadow: inset 0 0 0 2px var(--interactive-accent);
 }
 .cm-table a {
+  overflow-wrap: anywhere;
   color: var(--text-accent);
   cursor: pointer;
 }
@@ -1144,6 +1146,109 @@ kbd {
   bottom: 2px;
   left: 0;
   height: 20px;
+}
+/* The letters of the columns and the numbers of the rows are in the margin, so that the table stays in line with the text. */
+.cm-table.has-names .cm-table-scroll {
+  margin-left: -20px;
+  padding: 16px 0 0 20px;
+}
+.cm-table.has-names > [data-action="menu"] {
+  top: 22px;
+}
+.cm-table.has-names > [data-action="column"] {
+  top: 56px;
+}
+.has-names :is([data-letter], [data-number]) {
+  position: relative;
+}
+.has-names [data-letter]::before,
+.has-names [data-number]::after {
+  position: absolute;
+  color: var(--text-faint);
+  font: 500 10px/14px var(--font-interface);
+  text-align: center;
+  opacity: 0.65;
+  pointer-events: none;
+}
+.has-names [data-letter]::before {
+  content: attr(data-letter);
+  top: -16px;
+  right: 0;
+  left: 0;
+}
+.has-names [data-number]::after {
+  content: attr(data-number);
+  top: calc(50% - 7px);
+  left: -21px;
+  width: 19px;
+}
+.has-names:is(:hover, :focus-within) [data-letter]::before,
+.has-names:is(:hover, :focus-within) [data-number]::after {
+  color: var(--text-muted);
+  opacity: 1;
+}
+.has-names [data-letter][data-here]:not([data-number])::before,
+.has-names [data-number][data-here]:not([data-letter])::after,
+.has-names[data-here~="column"]:focus-within [data-letter][data-number]::before,
+.has-names[data-here~="row"]:focus-within [data-letter][data-number]::after {
+  color: var(--interactive-accent);
+  font-weight: 700;
+}
+.cell-result {
+  font-variant-numeric: tabular-nums;
+}
+.cell-mistake {
+  display: inline-block;
+  min-width: 110px;
+  color: var(--text-error);
+  font-size: 0.8em;
+}
+.cell-mistake::before {
+  content: "⚠ ";
+}
+.formula-help {
+  position: absolute;
+  z-index: 5;
+  width: max-content;
+  min-width: 180px;
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: 232px;
+  padding: 4px;
+  overflow-y: auto;
+  background: var(--menu-background, var(--background-secondary));
+  border: 1px solid var(--menu-border, var(--background-modifier-border));
+  border-radius: var(--radius-m, 8px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+  cursor: default;
+}
+.formula-help [role="option"] {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 8px;
+  font-size: var(--font-ui-small);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.formula-help [role="option"]:is(:hover, [aria-selected="true"]) {
+  background: var(--background-modifier-hover);
+}
+.formula-help [aria-selected="true"] {
+  box-shadow: inset 2px 0 0 var(--interactive-accent);
+}
+.formula-help span {
+  flex: none;
+}
+.formula-help small {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  text-align: end;
+}
+@media (pointer: coarse) {
+  .formula-help [role="option"] {
+    padding: 10px;
+  }
 }
 .cm-line.cm-callout {
   padding-right: 16px !important;

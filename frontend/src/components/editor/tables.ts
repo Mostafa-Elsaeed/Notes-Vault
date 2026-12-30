@@ -4,8 +4,12 @@
 import { redo, undo } from "@codemirror/commands";
 import { EditorState, type Extension, Prec, type Range, StateField, Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, WidgetType } from "@codemirror/view";
+import { isOn } from "@/lib/features";
+import { calculate, cellName, columnLetter, columnWord, fillColumn, followName, isFormula, type Result, writingAt } from "@/lib/formulas";
+import * as changes from "@/lib/tableChanges";
 import * as tables from "@/lib/tables";
 import type { Table } from "@/lib/tables";
+import { formulaHelp } from "./formulaHelp";
 
 export interface TableMenuItem {
   title?: string;
@@ -39,6 +43,21 @@ interface Target {
 
 const cellIn = (dom: Element, { row, column }: Target) => dom.querySelector<HTMLElement>(`[data-cell="${row},${column}"]`);
 const readCell = (cell: HTMLElement) => cell.innerText.replace(/\n$/, "");
+/** What each shown table has in it now: its text cannot be asked for while the editor is changing. */
+const latest = new WeakMap<HTMLElement, Table>();
+const resultsOf = (table: Table) => (isOn("formulas") ? calculate(table) : new Map<string, Result>());
+
+/** The result of a formula, or the text with its links and bold words. */
+function showCell(cell: HTMLElement, text: string, result: Result | undefined, options: TableOptions) {
+  cell.title = result ? text : "";
+  delete cell.dataset.raw;
+  cell.dataset.result = result?.text ?? "";
+  if (!result) return void (cell.innerHTML = options.render(text));
+  const span = document.createElement("span");
+  span.className = result.isError ? "cell-mistake" : "cell-result";
+  span.textContent = result.text;
+  cell.replaceChildren(span);
+}
 
 function putCursor(cell: HTMLElement, atStart = false) {
   cell.focus();
@@ -83,15 +102,20 @@ class TableWidget extends WidgetType {
   updateDOM(dom: HTMLElement, view: EditorView) {
     if (!dom.classList.contains("cm-table")) return false;
     const { rows, align } = this.table;
+    const results = resultsOf(this.table);
+    latest.set(dom, this.table);
     if (dom.dataset.size !== `${rows.length},${align.length}`) this.fill(dom, view);
-    else rows.forEach((r, row) => r.forEach((text, column) => this.fillCell(cellIn(dom, { row, column })!, text, column)));
+    else rows.forEach((r, row) => r.forEach((text, column) => this.fillCell(cellIn(dom, { row, column })!, text, column, results.get(`${row},${column}`))));
     return true;
   }
 
   private fill(dom: HTMLElement, view: EditorView) {
     const { rows, align } = this.table;
     dom.dataset.size = `${rows.length},${align.length}`;
+    const results = resultsOf(this.table);
+    latest.set(dom, this.table);
     const table = document.createElement("table");
+    dom.classList.toggle("has-names", isOn("formulas") && !view.state.readOnly);
     rows.forEach((r, row) => {
       const line = table.insertRow();
       r.forEach((text, column) => {
@@ -100,8 +124,10 @@ class TableWidget extends WidgetType {
         cell.dir = "auto";
         cell.tabIndex = 0;
         if (!view.state.readOnly) cell.contentEditable = "plaintext-only";
-        cell.setAttribute("aria-label", `${row ? `Row ${row}` : "Head"}, column ${column + 1}`);
-        this.fillCell(cell, text, column);
+        cell.setAttribute("aria-label", `${cellName(row, column)}${row ? "" : ", head"}`);
+        if (!row) cell.dataset.letter = columnLetter(column);
+        if (!column) cell.dataset.number = String(row + 1);
+        this.fillCell(cell, text, column, results.get(`${row},${column}`));
         line.append(cell);
       });
     });
@@ -120,17 +146,14 @@ class TableWidget extends WidgetType {
     dom.replaceChildren(scroll, ...(view.state.readOnly ? [] : [button("Table options", "⋮", "menu"), button("Add a column", "+", "column"), button("Add a row", "+", "row")]));
   }
 
-  private fillCell(cell: HTMLElement, text: string, column: number) {
+  private fillCell(cell: HTMLElement, text: string, column: number, result?: Result) {
     cell.style.textAlign = this.table.align[column] ?? "";
     if (cell === document.activeElement) {
       if (readCell(cell).trim() !== text) {
         cell.textContent = text;
         putCursor(cell);
       }
-    } else if (cell.dataset.text !== text || cell.dataset.raw) {
-      cell.innerHTML = this.options.render(text);
-      delete cell.dataset.raw;
-    }
+    } else if (cell.dataset.text !== text || cell.dataset.raw || (cell.dataset.result ?? "") !== (result?.text ?? "") || !!cell.title !== !!result) showCell(cell, text, result, this.options);
     cell.dataset.text = text;
   }
 }
@@ -191,28 +214,32 @@ function leave(view: EditorView, place: Place, below: boolean) {
   view.focus();
 }
 
-function menuItems(view: EditorView, place: Place, table: Table, { row, column }: Target): TableMenuItem[] {
+function menuItems(view: EditorView, place: Place, table: Table, { row, column }: Target, startFormula: () => void): TableMenuItem[] {
   const { rows, align } = table;
   const to = (next: Table, target: Target) => () => rewrite(view, place, next, target);
   const alignment = (["left", "center", "right"] as const).filter((a) => (align[column] ?? "left") !== a);
+  const text = rows[row][column];
+  const hasFormula = !!row && isOn("formulas") && isFormula(text);
   return [
-    ...(row ? [{ title: "Add row above", onClick: to(tables.addRow(table, row), { row, column }) }] : []),
-    { title: "Add row below", onClick: to(tables.addRow(table, row + 1), { row: row + 1, column }) },
-    { title: "Add column before", onClick: to(tables.addColumn(table, column), { row, column }) },
-    { title: "Add column after", onClick: to(tables.addColumn(table, column + 1), { row, column: column + 1 }) },
+    ...(row && !text && isOn("formulas") ? [{ title: "Write a formula", onClick: startFormula }, { separator: true }] : []),
+    ...(hasFormula && rows.length > 2 ? [{ title: "Use this formula in the whole column", onClick: to(fillColumn(table, row, column), { row, column }) }, { separator: true }] : []),
+    ...(row ? [{ title: "Add row above", onClick: to(changes.addRow(table, row), { row, column }) }] : []),
+    { title: "Add row below", onClick: to(changes.addRow(table, row + 1), { row: row + 1, column }) },
+    { title: "Add column before", onClick: to(changes.addColumn(table, column), { row, column }) },
+    { title: "Add column after", onClick: to(changes.addColumn(table, column + 1), { row, column: column + 1 }) },
     { separator: true },
-    ...(row > 1 ? [{ title: "Move row up", onClick: to(tables.moveRow(table, row, row - 1), { row: row - 1, column }) }] : []),
-    ...(row && row < rows.length - 1 ? [{ title: "Move row down", onClick: to(tables.moveRow(table, row, row + 1), { row: row + 1, column }) }] : []),
-    ...(column ? [{ title: "Move column back", onClick: to(tables.moveColumn(table, column, column - 1), { row, column: column - 1 }) }] : []),
-    ...(column < align.length - 1 ? [{ title: "Move column on", onClick: to(tables.moveColumn(table, column, column + 1), { row, column: column + 1 }) }] : []),
+    ...(row > 1 ? [{ title: "Move row up", onClick: to(changes.moveRow(table, row, row - 1), { row: row - 1, column }) }] : []),
+    ...(row && row < rows.length - 1 ? [{ title: "Move row down", onClick: to(changes.moveRow(table, row, row + 1), { row: row + 1, column }) }] : []),
+    ...(column ? [{ title: "Move column back", onClick: to(changes.moveColumn(table, column, column - 1), { row, column: column - 1 }) }] : []),
+    ...(column < align.length - 1 ? [{ title: "Move column on", onClick: to(changes.moveColumn(table, column, column + 1), { row, column: column + 1 }) }] : []),
     { separator: true },
-    { title: "Sort A to Z", onClick: to(tables.sortBy(table, column, false), { row: 0, column }) },
-    { title: "Sort Z to A", onClick: to(tables.sortBy(table, column, true), { row: 0, column }) },
+    { title: "Sort A to Z", onClick: to(changes.sortBy(table, column, false), { row: 0, column }) },
+    { title: "Sort Z to A", onClick: to(changes.sortBy(table, column, true), { row: 0, column }) },
     ...alignment.map((a) => ({ title: `Align ${a}`, onClick: to(tables.alignColumn(table, column, a), { row, column }) })),
     { separator: true },
     { title: "Edit as text", onClick: () => (view.dispatch({ selection: { anchor: place.from + 1 } }), view.focus()) },
-    ...(row ? [{ title: "Delete row", danger: true, onClick: to(tables.removeRow(table, row), { row: Math.min(row, rows.length - 2), column }) }] : []),
-    ...(align.length > 1 ? [{ title: "Delete column", danger: true, onClick: to(tables.removeColumn(table, column), { row, column: Math.max(0, column - 1) }) }] : []),
+    ...(row ? [{ title: "Delete row", danger: true, onClick: to(changes.removeRow(table, row), { row: Math.min(row, rows.length - 2), column }) }] : []),
+    ...(align.length > 1 ? [{ title: "Delete column", danger: true, onClick: to(changes.removeColumn(table, column), { row, column: Math.max(0, column - 1) }) }] : []),
     { title: "Delete table", danger: true, onClick: () => rewrite(view, place, null) },
   ];
 }
@@ -246,12 +273,78 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
   /** The one that was used last: buttons take the focus away. */
   let last: Target = { row: 0, column: 0 };
   const now = () => {
+    if (!dom.isConnected) return undefined;
     const place = placeOf(view, dom);
     return place && { place, table: tables.parseTable(view.state.sliceDoc(place.from, place.to)) };
   };
   const openMenu = (at: { clientX: number; clientY: number }, target: Target) => {
     const here = now();
-    if (here && !view.state.readOnly) options.showMenu(at, menuItems(view, here.place, here.table, target), "Table");
+    if (here && !view.state.readOnly) options.showMenu(at, menuItems(view, here.place, here.table, target, () => startFormula(target)), isOn("formulas") ? `Cell ${cellName(target.row, target.column)}` : "Table");
+  };
+
+  // ----- formulas -----
+  const beforeCursor = (cell: HTMLElement) => {
+    const selection = window.getSelection();
+    if (!selection?.rangeCount || !selection.isCollapsed || !cell.contains(selection.anchorNode)) return null;
+    const range = selection.getRangeAt(0).cloneRange();
+    range.setStart(cell, 0);
+    return range.toString();
+  };
+  const active = () => (dom.contains(document.activeElement) ? document.activeElement!.closest<HTMLElement>("[data-cell]") : null);
+  /** Writes into the cell with the cursor, in place of the word before it. */
+  const put = (word: string, text: string) => {
+    const cell = active();
+    const before = cell && beforeCursor(cell);
+    const here = now();
+    if (!cell || before === null || !here) return;
+    const kept = before.slice(0, before.length - word.length) + text;
+    cell.textContent = kept + readCell(cell).slice(before.length);
+    window.getSelection()?.collapse(cell.firstChild, kept.length);
+    save(cell, here.place);
+    suggest(cell);
+  };
+  const help = formulaHelp(dom, put);
+  function suggest(cell: HTMLElement) {
+    const { row, column } = targetOf(cell);
+    const before = row && isOn("formulas") ? beforeCursor(cell) : null;
+    const here = before === null ? null : now();
+    if (here) help.update(cell, here.table, row, column, before!);
+    else help.close();
+  }
+  function startFormula(target: Target) {
+    const cell = cellIn(dom, target);
+    if (!cell) return;
+    putCursor(cell);
+    put("", "=");
+  }
+  /** As in other spreadsheets: where a value is missing in a formula, a press on another cell puts that one in. */
+  const takeCell = (cell: HTMLElement) => {
+    const from = active();
+    if (!from || from === cell || !isOn("formulas") || !targetOf(from).row) return false;
+    const writing = writingAt(beforeCursor(from) ?? "");
+    const here = now();
+    if (!here || !writing?.wantsValue || writing.word) return false;
+    const [own, other] = [targetOf(from), targetOf(cell)];
+    put("", other.row === 0 || (other.row === own.row && other.column !== own.column) ? columnWord(here.table, other.column, own.row) : cellName(other.row, other.column));
+    return true;
+  };
+  /** The name of a column when the cursor came to it. */
+  let nameBefore = "";
+  const keepNames = (column: number, before: string) => {
+    const here = now();
+    if (!here || !isOn("formulas") || here.table.rows[0][column] === before) return;
+    const next = followName(here.table, column, before);
+    if (next.rows.some((r, i) => r.some((text, c) => text !== here.table.rows[i][c]))) rewrite(view, here.place, next);
+  };
+  /** Its letter and its number stand out. */
+  const markNames = (cell: HTMLElement | null) => {
+    for (const el of dom.querySelectorAll("[data-here]")) el.removeAttribute("data-here");
+    if (!cell) return;
+    const { row, column } = targetOf(cell);
+    cellIn(dom, { row: 0, column })?.setAttribute("data-here", "");
+    cellIn(dom, { row, column: 0 })?.setAttribute("data-here", "");
+    // The first cell of the table has both.
+    dom.dataset.here = `${row ? "" : "row "}${column ? "" : "column"}`;
   };
 
   /** The Markdown of a cell, to write in it. False when it looks like that already, and the cursor can stay. */
@@ -267,13 +360,20 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     const cell = cellOf(e);
     if (!cell) return;
     last = targetOf(cell);
+    if (!last.row) nameBefore = cell.dataset.text ?? "";
+    markNames(cell);
     if (showText(cell)) putCursor(cell);
   });
   dom.addEventListener("focusout", (e) => {
     const cell = cellOf(e);
+    help.close();
+    markNames(null);
     if (!cell?.isConnected) return;
-    delete cell.dataset.raw;
-    cell.innerHTML = options.render(cell.dataset.text ?? "");
+    const { row, column } = targetOf(cell);
+    const table = latest.get(dom);
+    showCell(cell, cell.dataset.text ?? "", table && resultsOf(table).get(`${row},${column}`), options);
+    // After the focus has moved, which this could disturb.
+    if (!row) setTimeout(keepNames, 0, column, nameBefore);
     view.requestMeasure();
   });
   dom.addEventListener("input", (e) => {
@@ -281,11 +381,14 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     const here = now();
     if (!cell || !here || (e as InputEvent).isComposing) return;
     save(cell, here.place);
+    suggest(cell);
   });
   dom.addEventListener("compositionend", (e) => {
     const cell = cellOf(e);
     const here = now();
-    if (cell && here) save(cell, here.place);
+    if (!cell || !here) return;
+    save(cell, here.place);
+    suggest(cell);
   });
   function save(cell: HTMLElement, { from, to }: Place) {
     const { row, column } = targetOf(cell);
@@ -335,6 +438,7 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
       return;
     }
     if (e.altKey) return;
+    if (!e.shiftKey && help.onKey(e.key)) return done();
     if (e.key === "Tab") {
       const next = row * columns + column + (e.shiftKey ? -1 : 1);
       if (next < 0) return done(), leave(view, place, false);
@@ -370,6 +474,7 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     if (target.closest("button")) return e.preventDefault();
     const link = target.closest<HTMLElement>("a");
     const cell = cellOf(e);
+    if (!link && cell && e.button === 0 && !view.state.readOnly && takeCell(cell)) return e.preventDefault();
     // The browser would look for the place of the cursor in the text that was there before.
     if (!link && cell && e.button === 0 && cell !== document.activeElement && !view.state.readOnly && showText(cell)) {
       e.preventDefault();

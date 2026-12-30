@@ -1,5 +1,7 @@
 // Tables in Markdown: finding them, and changing their cells, rows and columns.
 
+import { readNumber } from "@/lib/formulas";
+
 export type Align = "left" | "center" | "right" | null;
 
 export interface Table {
@@ -117,10 +119,16 @@ export const removeColumn = ({ rows, align }: Table, at: number): Table => ({ al
 export const moveRow = ({ rows, align }: Table, from: number, to: number): Table => ({ align, rows: moved(rows, from, to) });
 export const moveColumn = ({ rows, align }: Table, from: number, to: number): Table => ({ align: moved(align, from, to), rows: rows.map((r) => moved(r, from, to)) });
 export const alignColumn = ({ rows, align }: Table, at: number, to: Align): Table => ({ rows, align: align.map((a, i) => (i === at ? to : a)) });
-export const sortBy = ({ rows: [head, ...body], align }: Table, at: number, down: boolean): Table => {
-  const order = (a: string[], b: string[]) => Number(!a[at]) - Number(!b[at]) || a[at].localeCompare(b[at], undefined, { numeric: true, sensitivity: "base" }) * (down ? -1 : 1);
-  return { align, rows: [head, ...[...body].sort(order)] };
-};
+/** The rows in their new order, by their numbers. The head stays where it is, and empty cells come last. */
+export function sortedRows(rows: string[][], at: number, down: boolean): number[] {
+  const compare = (a: string, b: string) => {
+    const [x, y] = [readNumber(a), readNumber(b)];
+    return x && y ? x.n - y.n : a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  };
+  const order = (a: string, b: string) => Number(!a) - Number(!b) || compare(a, b) * (down ? -1 : 1);
+  const body = rows.map((_, i) => i).slice(1);
+  return [0, ...body.sort((a, b) => order(rows[a][at], rows[b][at]))];
+}
 
 export const emptyTable = (rows: number, columns: number): Table => ({ align: Array<Align>(columns).fill(null), rows: Array.from({ length: rows }, () => Array<string>(columns).fill("")) });
 
