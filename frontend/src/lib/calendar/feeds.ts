@@ -47,10 +47,14 @@ function loadMonth(name: string, from: Date, to: Date) {
 /** Changes a calendar, and shows everything anew. */
 export async function changeCalendars(work: () => Promise<unknown>) {
   await work();
-  changes++;
-  loading.clear();
-  months.set({});
-  await loadCalendars();
+  try {
+    await loadCalendars();
+  } finally {
+    // Only now: a view that is open loads its month again at once, and has to know the new list for that.
+    changes++;
+    loading.clear();
+    months.set({});
+  }
 }
 
 /** The list of the calendars, null until it is known. */
