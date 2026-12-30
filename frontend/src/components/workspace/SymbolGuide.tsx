@@ -3,7 +3,7 @@
 // Settings → Symbols: what can be written in notes and tasks. Only to look things up.
 
 import { useMemo } from "react";
-import { useFeature } from "@/lib/features";
+import { useHasTasks } from "@/lib/features";
 import { renderMarkdown } from "@/lib/markdown";
 import { useScreen } from "@/lib/screen";
 import { type GuideEntry, MARKDOWN_GUIDE, TASK_GUIDE } from "@/lib/symbolGuide";
@@ -48,7 +48,7 @@ function Rendered({ source }: { source: string }) {
 }
 
 export function SymbolGuide() {
-  const tasksOn = useFeature("tasks");
+  const tasksOn = useHasTasks();
   const phone = useScreen() === "phone";
   return (
     <div className={`symbol-guide${phone ? " is-phone" : ""}`}>

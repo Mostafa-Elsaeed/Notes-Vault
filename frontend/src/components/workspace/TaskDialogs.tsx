@@ -4,7 +4,7 @@
 
 import { ListTodo } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useFeature } from "@/lib/features";
+import { useFeature, useHasTasks } from "@/lib/features";
 import { createStore } from "@/lib/store";
 import type { Preset } from "@/lib/tasks/board";
 import { plain, type Task, writeTask } from "@/lib/tasks/format";
@@ -26,9 +26,8 @@ const dialog = createStore<Request | null>(null);
 const close = () => dialog.set(null);
 export const askForTask = (preset?: Preset) => dialog.set({ kind: "add", preset });
 export const editTask = (item: TaskItem) => dialog.set({ kind: "edit", item });
-/** @param place See places.ts. */
-export function openTasks(ws: Pick<Workspace, "openFile">, kind?: TasksKind, place?: string) {
-  setTasksLook({ ...(kind && { kind }), ...(place && { place }) });
+export function openTasks(ws: Pick<Workspace, "openFile">, kind?: TasksKind) {
+  if (kind) setTasksLook({ kind });
   ws.openFile(TASKS_TAB);
 }
 
@@ -44,7 +43,7 @@ export function TasksRibbonButton() {
 
 export function TaskDialogs() {
   const request = dialog.use();
-  const on = useFeature("tasks");
+  const on = useHasTasks();
   const focusOn = useFeature("focus");
   if (!on) return null;
   return (

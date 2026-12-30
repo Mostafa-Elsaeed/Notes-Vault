@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseTask } from "./format";
-import { changeHabitDay, habitDays, habitLabel, lastWeeks, newHabit, repeatOn } from "./habits";
+import { apart, changeHabitDay, habitDays, habitLabel, lastWeeks, listsWithout, newHabit, repeatOn } from "./habits";
 import { remindersOf } from "./reminders";
 import type { TaskItem } from "./vault";
 
@@ -98,4 +98,15 @@ describe("a habit for more than once a day", () => {
     const fast = at("1s");
     expect(fast.slice(2).every((t, i) => t - fast[i + 1] > 0.99)).toBe(true);
   });
+});
+
+it("keeps habits apart from tasks, with the parts in their notes", () => {
+  const of = (path: string, list: string | null, index: number, text: string) => ({ path, list, index, task: parseTask(text) }) as TaskItem;
+  const read = of("Tasks/Habits/Read.md", "Habits", -1, "Read, @Repeat:every day");
+  const part = of("Tasks/Habits/Read.md", "Habits", 0, "ten pages");
+  const once = of("Tasks/Habits/Buy a book.md", "Habits", -1, "Buy a book");
+  const bins = of("Tasks/Home/Bins.md", "Home", -1, "Bins, @Repeat:every week");
+  expect(apart([read, part, once, bins])).toEqual({ tasks: [once, bins], habits: [read, part] });
+  expect(listsWithout(["Inbox", "Habits", "Home"], [bins])).toEqual(["Inbox", "Home"]);
+  expect(listsWithout(["Inbox", "Habits", "Home"], [once])).toEqual(["Inbox", "Habits", "Home"]);
 });
