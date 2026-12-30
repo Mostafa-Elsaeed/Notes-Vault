@@ -31,7 +31,10 @@ export function EditLine({ label, of, name, fixed, onName, look, startsOpen, chi
   const isOver = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   // It can be wider than what was there before.
-  useEffect(() => form.current?.scrollIntoView({ block: "nearest", inline: "nearest" }), []);
+  useEffect(() => {
+    // Not returned: newer browsers give a promise, which React would take for its cleanup.
+    form.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, []);
   const close = () => {
     isOver.current = true;
     onClose();
