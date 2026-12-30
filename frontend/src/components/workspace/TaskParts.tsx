@@ -28,6 +28,8 @@ export interface TaskShown {
   lookOf: LookOf;
   /** All are in the same note, whose name does not have to be there each time. */
   inOneNote: boolean;
+  /** The place of a task says its status already. */
+  hasStatusPlace?: boolean;
 }
 
 function TaskBox({ item, actions }: { item: TaskItem; actions: TaskActions }) {
@@ -57,13 +59,13 @@ function MoreButton({ item, actions }: { item: TaskItem; actions: TaskActions })
   );
 }
 
-function TaskMarks({ item, onTag, inOneNote, lookOf }: Pick<TaskShown, "onTag" | "inOneNote" | "lookOf"> & { item: TaskItem }) {
+function TaskMarks({ item, onTag, inOneNote, hasStatusPlace, lookOf }: Pick<TaskShown, "onTag" | "inOneNote" | "hasStatusPlace" | "lookOf"> & { item: TaskItem }) {
   const ws = useWorkspace();
   const focusOn = useFeature("focus");
   const { due, time, priority, remind, repeat, spent } = item.task;
   return (
     <span className="task-marks">
-      {isOwnStatus(item.status) && <StatusChip status={item.status} />}
+      {!hasStatusPlace && isOwnStatus(item.status) && <StatusChip status={item.status} />}
       {priority && !item.done && <Flag size={14} className={`task-flag is-${priority}`} role="img" aria-label={`${priority} priority`} />}
       {due && (
         <Chip className={!item.done && due < isoDay(new Date()) ? "is-late" : ""}>

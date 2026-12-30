@@ -26,7 +26,7 @@ interface BoardProps extends TaskShown {
 /** The board by status, whose columns are the statuses of the vault. */
 export function StatusBoard(props: BoardProps) {
   const editing = useStatusEditor(props.columns);
-  return <TaskBoard {...props} editing={editing} />;
+  return <TaskBoard {...props} hasStatusPlace editing={editing} />;
 }
 
 /** The tasks in columns. Moving a card to another one changes the task. */
