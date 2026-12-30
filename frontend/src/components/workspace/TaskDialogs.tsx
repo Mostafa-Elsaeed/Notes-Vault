@@ -113,7 +113,12 @@ function EditTask({ item }: { item: TaskItem }) {
       >
         <input className="modal-input" dir="auto" aria-label="Text" autoFocus value={task.body} onChange={(e) => set({ body: e.target.value })} />
         <TaskFields item={item} task={task} status={status} list={list} onTask={set} onStatus={setNewStatus} onList={setList} />
-        {details && <textarea className="modal-input task-edit-details" dir="auto" aria-label="Details" placeholder="Details" rows={6} value={details.now} onChange={(e) => setDetails({ ...details, now: e.target.value })} />}
+        {details && (
+          <label className="task-edit-details">
+            Description
+            <textarea className="modal-input" dir="auto" aria-label="Description" placeholder="Write a description, notes or links…" rows={6} value={details.now} onChange={(e) => setDetails({ ...details, now: e.target.value })} />
+          </label>
+        )}
         <div className="modal-button-container">
           <button type="submit" className="mod-cta" disabled={busy || !task.body.trim()}>
             Save

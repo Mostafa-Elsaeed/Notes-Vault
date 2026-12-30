@@ -132,7 +132,7 @@ export function ReminderSettings() {
       )}
       <h3>When they come</h3>
       <p className="setting-item-description">
-        A task with a time reminds you at that time. Write <kbd>^10m</kbd>, <kbd>^1h30m</kbd> or <kbd>^1mo2d</kbd> in a new task for a reminder before it. A task with only a day reminds you when you ask for it, at 9 in the morning. Tasks in locked folders do not remind you:
+        A task with a time reminds you at that time. Write <kbd>^10m</kbd>, <kbd>^1h30m</kbd> or <kbd>^1mo2d</kbd> in a new task for a reminder before it, or <kbd>^every:15m</kbd> for one every 15 minutes until it is done, until 22:00 each day. A task with only a day reminds you when you ask for it, at 9 in the morning. Tasks in locked folders do not remind you:
         the server cannot read them.
       </p>
     </>

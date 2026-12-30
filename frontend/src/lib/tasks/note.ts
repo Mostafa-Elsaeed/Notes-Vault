@@ -67,7 +67,7 @@ function understand(line: string, now: Date): Understood | null {
   const doing = take(DOING);
   const todo = take(TODO);
   const level = LEVELS.find(([words]) => take(words));
-  const quick = parseQuick([rest, every, writeFields({ day: values.day, time: values.time, repeat: values.repeat })].join(" "), now);
+  const quick = parseQuick([rest, every, writeFields({ day: values.day, time: values.time, remind: values.remind, repeat: values.repeat })].join(" "), now);
   if (quick.title.replace(SMALL_WORDS, " ").replace(/[\s,.;:&!–-]+/g, "")) return null;
   const isSure = !!(isNamed || done || doing || todo || level || quick.priority || quick.remind !== null || REMIND.test(line));
   // Whoever asks for a reminder on a day wants one, and with a time there is one anyway.

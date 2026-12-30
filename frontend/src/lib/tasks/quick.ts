@@ -1,7 +1,7 @@
 // Understands a task as it is typed: "Call Omar tomorrow 5pm ^10m !high #work ~Clients". A day or time can have an "@" before it.
 
 import { addDays, addMonths, dateOf, isoDay, pad } from "@/lib/days";
-import { EARLY, EARLY_WORDS, readEarly } from "./early";
+import { againOf, EARLY, EARLY_WORDS, readEarly } from "./early";
 import { endWithComma, type FieldKind, fieldsIn } from "./fields";
 import { type Priority, TAG } from "./format";
 import type { Status } from "./lines";
@@ -12,7 +12,7 @@ export interface Quick {
   due: string | null;
   time: string | null;
   priority: Priority;
-  /** How long before: "^10m" or "^1h10m", or in words. */
+  /** How long before: "^10m" or "^1h10m", or again and again: "^every:15m". Also in words. */
   remind: string | null;
   /** "Every monday", also with an "@": see repeat.ts. */
   repeat: string | null;
@@ -30,8 +30,8 @@ export interface Mark {
   to: number;
 }
 
-/** "^15m", "^1h10m" or "^1y3mo2d", or in words: "remind me 1 hour and 10 minutes before". */
-const REMIND = new RegExp(String.raw`(?:^|\s)\^(${EARLY})(?=\s|$)|(?:,\s*|\band )?\bremind(?: me)? (${EARLY_WORDS}) (?:before|earlier)\b`, "i");
+/** "^15m", "^1h10m" or "^1y3mo2d", or in words: "remind me 1 hour and 10 minutes before" and "remind me every 15 minutes". */
+const REMIND = new RegExp(String.raw`(?:^|\s)\^(${EARLY})(?=\s|$)|(?:,\s*|\band )?\bremind(?: me)? (?:(${EARLY_WORDS}) (?:before|earlier)|(every ${EARLY_WORDS}))\b`, "i");
 /** Also with its name, before a word: "@Date:tomorrow". */
 const AT = /(?:^|\s)(@(?:(?:Date|Day|Time|Repeat):\s?)?)$/i;
 const REPEAT = new RegExp(String.raw`(@|\b)(${EVERY})(?: starting(?= ))?(?!\S*\w)`, "i");
@@ -188,6 +188,14 @@ export function parseQuick(input: string, now = new Date(), { skipDate = false, 
     due = dateOf(first.due);
     time = first.time;
   }
+  const remind = named.remind ?? (isEarly ? readEarly(early[1] ?? early[2] ?? early[3]) : null);
+  const again = againOf(remind);
+  // Without a day, it begins now.
+  if (again && !due && !time) {
+    const first = firstMoment(again, null, now);
+    due = dateOf(first.due);
+    time = first.time;
+  }
   // It needs a time to count from.
   if (repeat && isByClock(repeat)) time ??= MORNING;
   // Only a time: the next time that it is this late.
@@ -199,7 +207,7 @@ export function parseQuick(input: string, now = new Date(), { skipDate = false, 
     time,
     priority: (named.priority as Priority | undefined) ?? (priority ? PRIORITIES[priority[1].toLowerCase()] : null),
     repeat,
-    remind: named.remind ?? (isEarly ? readEarly(early[1] ?? early[2]) : null),
+    remind,
     status: (named.status ?? status?.[1].toLowerCase().replace(" ", "") ?? null) as Status | null,
     list: named.list ?? (list ? (list[1] ?? list[2]) : (said?.list ?? null)),
     marks: marks.sort((a, b) => a.from - b.from),

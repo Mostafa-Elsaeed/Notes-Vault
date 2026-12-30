@@ -4543,16 +4543,30 @@ body.is-dragging-card * {
   font-size: 1.2em !important;
   font-weight: 600 !important;
 }
-.task-detail-notes {
+.task-detail-notes,
+.task-edit-details {
+  display: flex;
   flex: none;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+}
+.task-detail .task-detail-notes textarea {
   field-sizing: content;
-  min-height: 32px;
+  min-height: 92px;
   max-height: 40vh;
-  margin-bottom: 4px;
-  padding: 2px 0;
-  color: var(--text-muted) !important;
-  font-size: var(--font-ui-small) !important;
-  border-radius: 0;
+  padding: 9px 10px;
+  font-size: var(--font-ui-small);
+  font-weight: 400;
+  background: var(--background-modifier-form-field);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+}
+.task-detail .task-detail-notes textarea:focus {
+  border-color: var(--interactive-accent);
 }
 .task-detail .task-edit-fields {
   grid-template-columns: 1fr;
@@ -4946,7 +4960,7 @@ body.is-dragging-card * {
   color: var(--text-accent);
   border-color: color-mix(in srgb, currentColor 45%, transparent);
 }
-.task-edit-details {
+.task-edit-details textarea {
   width: 100%;
   height: auto;
   padding: 9px;

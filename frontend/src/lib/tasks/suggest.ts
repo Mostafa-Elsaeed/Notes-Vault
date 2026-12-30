@@ -1,8 +1,8 @@
 // What can follow a symbol in the field for a new task: "@" a day or time, "^" a reminder, "!" a priority, "%" a status, "~" a list, "#" a tag.
 
 import { dayLabel, isoDay } from "@/lib/days";
-import { AT_ITS_TIME, beforeLabel, endings, readEarly } from "./early";
-import { endings as lengthEndings } from "./length";
+import { againOf, AT_ITS_TIME, beforeLabel, endings, readEarly } from "./early";
+import { endings as lengthEndings, lengthParts, sayLength } from "./length";
 import { type Mark, parseQuick, type Quick } from "./quick";
 import { readRepeat, repeatLabel } from "./repeat";
 
@@ -36,6 +36,8 @@ const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const TIMES = ["9:00", "12:00", "15:00", "18:00", "21:00"];
 export const REMINDERS = ["0m", "5m", "10m", "15m", "20m", "30m", "1h", "2h", "1d", "2d", "1w", "1mo"];
+/** For those that come again and again until the task is done. */
+export const AGAIN = ["5m", "10m", "15m", "30m", "1h", "2h"];
 const PRIORITIES = [
   { word: "high", kind: "priority" as const },
   { word: "medium", kind: "priority" as const },
@@ -89,8 +91,9 @@ function matching<T extends { word: string }>(options: T[], query: string): T[] 
   return [...starts, ...has((w) => [...w].some((_, i) => i > 0 && /[\s/_-]/.test(w[i - 1]) && w.startsWith(typed, i))).filter((o) => !starts.includes(o))];
 }
 
+const againLabel = (length: string) => `Every ${sayLength(lengthParts(length)).replace(/^1 (?=[a-z]+$)/, "")} until done`;
 /** Without a time, a reminder comes in the morning. */
-export const remindLabel = (early: string, hasTime: boolean) => (early !== AT_ITS_TIME ? beforeLabel(early) : hasTime ? "At its time" : "On the day");
+export const remindLabel = (early: string, hasTime: boolean) => (againOf(early) ? againLabel(againOf(early)!) : early !== AT_ITS_TIME ? beforeLabel(early) : hasTime ? "At its time" : "On the day");
 
 const MOST = 12;
 
@@ -122,8 +125,14 @@ export function suggest({ symbol, from, query: typed }: Typed, { quick, lists, t
   if (symbol === "%") return matching(STATUSES, query).map(({ word, title }) => ({ kind: "status", title, insert: `%${word}` }));
   if (symbol === "!") return matching(PRIORITIES, query).map(({ word, kind }) => ({ kind, title: capital(word), insert: `!${word}` }));
   if (symbol === "^") {
-    const typed = query.trim();
-    const words = [...new Set([...REMINDERS.filter((r) => r.startsWith(typed)), ...(endings(typed) ?? [])])];
+    const again = /^every(?:[:\s]\s?(.*))?$/i.exec(typed);
+    if (again) {
+      const length = (again[1] ?? "").trim();
+      const words = [...new Set([...AGAIN.filter((l) => l.startsWith(length)), ...(endings(length) ?? [])])];
+      return matching(words.map((word) => ({ word })), length).map(({ word }) => ({ kind: "remind", title: remindLabel(readEarly(`every ${word}`), true), note: `^every:${word}`, insert: `^every:${word}` }));
+    }
+    const early = query.trim();
+    const words = [...new Set([...REMINDERS.filter((r) => r.startsWith(early)), ...(endings(early) ?? []), ...["every:15m", "every:30m", "every:1h"].filter((r) => r.startsWith(early.toLowerCase()))])];
     return matching(words.map((word) => ({ word })), query).map(({ word }) => ({ kind: "remind", title: remindLabel(readEarly(word), !!quick.time), note: `^${word}`, insert: `^${word}` }));
   }
   if (symbol === "~") {

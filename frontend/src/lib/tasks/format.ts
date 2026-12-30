@@ -16,7 +16,7 @@ export interface Task {
   inText: boolean;
   time: string | null;
   priority: Priority;
-  /** How long before its time, or in the morning when it has none. Null for the usual: at its time, and not at all without one. */
+  /** How long before its time, or in the morning when it has none, or again and again from then on: see early.ts. Null for the usual: at its time, and not at all without one. */
   remind: string | null;
   /** When it comes back once it is done: see repeat.ts. */
   repeat: string | null;

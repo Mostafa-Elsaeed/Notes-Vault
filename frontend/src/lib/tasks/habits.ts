@@ -1,6 +1,7 @@
 // Habits are tasks that repeat, each with its own note in a list of the habits: see lists.ts. The note keeps the days on which it was done: see doneDays.ts.
 
 import { addDays, isoDay } from "@/lib/days";
+import { againOf } from "./early";
 import { doneCounts, writeDoneDays } from "./doneDays";
 import { changeNoteText, type NoteOf, openParts } from "./finish";
 import { withDue } from "./format";
@@ -90,7 +91,9 @@ export const habitLabel = (repeat: string) => repeatLabel(repeat).replace(/^Ever
 /** @param repeat For when nothing is said, like the time. */
 export function habitOf(quick: Quick, repeat: string, chosenTime: string | null, now = new Date()): NewTask & { repeat: string } {
   const rule = quick.repeat ?? repeat;
-  const said = quick.time ?? chosenTime;
+  // A reminder that begins now does not say when the habit is for on other days.
+  const isSaid = !againOf(quick.remind) || quick.repeat !== null || quick.marks.some((m) => m.kind === "time");
+  const said = (isSaid ? quick.time : null) ?? chosenTime;
   // One for the whole day is for today, too, when its time is over.
   const { due, time } = isByClock(rule) ? firstMoment(rule, said, now) : { due: firstDay(rule, null, now), time: said };
   return { body: quick.title, repeat: rule, due, time, remind: quick.remind, priority: quick.priority, finished: null };
