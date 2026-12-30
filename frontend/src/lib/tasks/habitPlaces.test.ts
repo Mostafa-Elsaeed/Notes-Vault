@@ -1,13 +1,13 @@
 import { expect, it } from "vitest";
 import { parseTask } from "./format";
-import { areasOf, byTime, isAt, levelOf, routineOf, scoreOf } from "./habitPlaces";
+import { areasOf, byTime, isAt, levelOf, timeOf, scoreOf } from "./habitPlaces";
 import type { TaskItem } from "./vault";
 
 const habit = (title: string, time: string | null, tags: string[] = [], repeat = "every day") => ({ title, tags, task: { ...parseTask(title), time, repeat } }) as TaskItem;
 
 it("puts a habit into the part of the day it is for", () => {
-  expect(["06:30", "11:59", "12:00", "17:00", null].map((time) => routineOf(time, "every day"))).toEqual(["morning", "morning", "afternoon", "evening", "any"]);
-  expect(routineOf("08:00", "45m")).toBe("any");
+  expect(["06:30", "11:59", "12:00", "17:00", null].map((time) => timeOf(time, "every day"))).toEqual(["morning", "morning", "afternoon", "evening", "any"]);
+  expect(timeOf("08:00", "45m")).toBe("any");
 });
 
 it("finds habits by routine and area, in the order of the day", () => {

@@ -12,7 +12,7 @@ import { type Task, withDue } from "@/lib/tasks/format";
 import type { Status } from "@/lib/tasks/lines";
 import { firstMoment, isByClock, MORNING } from "@/lib/tasks/repeat";
 import { AGAIN, REMINDERS, remindLabel } from "@/lib/tasks/suggest";
-import { habitList, INBOX, isHabitList, listName } from "@/lib/tasks/lists";
+import { habitList, INBOX, isHabitList, listLabel } from "@/lib/tasks/lists";
 import { isWhole, type TaskItem } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { RepeatSelect } from "./RepeatSelect";
@@ -50,6 +50,8 @@ export function TaskFields({ item, task, status, list, onTask, onStatus, onList 
   const lists = useLists(isHabitList(list));
   const statuses = useStatuses();
   const habitsOn = useFeature("habits");
+  /** It is done on days, and has no status. */
+  const isHabitItem = isHabitList(list) && isWhole(item) && !!task.repeat;
   const canBeHabit = habitsOn && isWhole(item) && !!task.repeat && !isHabitList(list);
   const { askText, notice } = useWorkspace();
   /** Without a day, it begins now. */
@@ -75,10 +77,12 @@ export function TaskFields({ item, task, status, list, onTask, onStatus, onList 
   };
   return (
     <div className="task-edit-fields">
-      <div>
-        Status
-        <Select aria-label="Status" value={status} options={statusesFor(item, statuses).map(({ value, label, colour }) => ({ value, label, icon: <Dot colour={colour} /> }))} onChange={onStatus} />
-      </div>
+      {!isHabitItem && (
+        <div>
+          Status
+          <Select aria-label="Status" value={status} options={statusesFor(item, statuses).map(({ value, label, colour }) => ({ value, label, icon: <Dot colour={colour} /> }))} onChange={onStatus} />
+        </div>
+      )}
       <label>
         Day
         <input type="date" value={task.due ?? ""} onChange={(e) => onTask(withDue(task, e.target.value || null))} />
@@ -101,7 +105,7 @@ export function TaskFields({ item, task, status, list, onTask, onStatus, onList 
         <RepeatSelect
           value={task.repeat}
           // Without a rule, it would be no habit any more.
-          none={isHabitList(list) && task.repeat ? undefined : "Never"}
+          none={isHabitItem ? undefined : "Never"}
           onChange={setRepeat} />
       </div>
       <div>
@@ -109,11 +113,11 @@ export function TaskFields({ item, task, status, list, onTask, onStatus, onList 
         <Select aria-label="Priority" value={task.priority ?? "none"} options={PRIORITIES} onChange={(p) => onTask({ priority: priorityOf(p) })} />
       </div>
       <div>
-        List
+        {isHabitList(list) ? "Routine" : "List"}
         <Select
-          aria-label="List"
+          aria-label={isHabitList(list) ? "Routine" : "List"}
           value={list}
-          options={[...(item.list === null ? [{ value: HERE, label: stem(item.path), note: "The note it is in" }] : []), ...lists.map((l) => ({ value: l, label: listName(l) })), ...(canBeHabit ? [{ value: habitList(INBOX), label: "Habits", note: "Makes it a habit" }] : [])]}
+          options={[...(item.list === null ? [{ value: HERE, label: stem(item.path), note: "The note it is in" }] : []), ...lists.map((l) => ({ value: l, label: listLabel(l) })), ...(canBeHabit ? [{ value: habitList(INBOX), label: "Habits", note: "Makes it a habit" }] : [])]}
           onChange={onList}
         />
       </div>

@@ -13,7 +13,7 @@ import { parseTask, plain, type Task, tagsOf, withoutTags } from "./format";
 import { changeHead, detailsOf, headOf, noteFor, taskOf, withDetails } from "./note";
 import { linkedNote, linkTo, type Listed, syncList } from "./listFile";
 import { changeHabitDay } from "./habits";
-import { folderOf, habitList, INBOX, isHabitList, isList, listFile, listName, listOfFile, listOfNote, listPath, type ReadingOne } from "./lists";
+import { folderOf, habitList, INBOX, isHabitList, isList, listFile, listLabel, listName, listOfFile, listOfNote, listPath, type ReadingOne } from "./lists";
 import { type TaskFolders, taskFolders } from "./settings";
 import { takeFields } from "./fields";
 import { addPart as addPartLine, appendTask, boxOf, cutTask, isOwnStatus, type Status, tasksOf } from "./lines";
@@ -37,7 +37,7 @@ export interface TaskItem {
 /** The index of a task that is a note of its own. */
 export const WHOLE = -1;
 /** What says where it is: its list, or its note. */
-export const placeOf = ({ list, path }: Pick<TaskItem, "list" | "path">) => (list === null ? stem(path) : listName(list));
+export const placeOf = ({ list, path }: Pick<TaskItem, "list" | "path">) => (list === null ? stem(path) : listLabel(list));
 export const isWhole = (item: Pick<TaskItem, "index">) => item.index === WHOLE;
 
 type Reading = ReadingOne & Pick<VaultStore, "getMarkdownFiles" | "lockOf" | "getFileCache">;
@@ -224,7 +224,7 @@ async function showInList({ vault, saves }: Where, now: string | null, before?: 
 
 /** The note says in which list it is. A line of words does not. */
 export async function writeListIn({ vault, saves }: Where, path: string) {
-  const list = listName(listOfNote(vault, path)!);
+  const list = listOfNote(vault, path)!;
   const write = (source: string) => {
     const next = changeHead(source, stem(path), writtenAt(vault, path), (task, status) => ({ task, status }), list);
     return next === source ? null : next;
@@ -252,7 +252,7 @@ async function changeNote(where: Where, item: TaskItem, change: (task: Task) => 
   let next = name;
   const { vault, saves } = where;
   const found = await editNote(vault, saves, item.path, (source) => {
-    const changed = changeNoteText(source, { name, now: writtenAt(vault, item.path), list: listName(item.list!) }, change, status, now);
+    const changed = changeNoteText(source, { name, now: writtenAt(vault, item.path), list: item.list! }, change, status, now);
     next = changed?.name ?? name;
     return changed && changed.text;
   });
@@ -264,7 +264,7 @@ async function changeNote(where: Where, item: TaskItem, change: (task: Task) => 
 
 /** Marks a habit as done on a day, or not. */
 export async function setHabitDay({ vault, saves }: Where, item: TaskItem, day: string, isDone: boolean, now = new Date()) {
-  const found = await editNote(vault, saves, item.path, (source) => changeHabitDay(source, { name: stem(item.path), now: writtenAt(vault, item.path), list: listName(item.list!) }, day, isDone, now));
+  const found = await editNote(vault, saves, item.path, (source) => changeHabitDay(source, { name: stem(item.path), now: writtenAt(vault, item.path), list: item.list! }, day, isDone, now));
   if (!found) throw gone(item);
 }
 
@@ -304,7 +304,7 @@ export async function addToList({ vault, saves }: Where, list: string, block: st
 /** Adds a task as a note of its own. @returns Its path. */
 export async function addAsNote(where: Where, list: string, { status = "todo", ...task }: NewTask, details = "") {
   const { vault } = where;
-  const { name, text } = noteFor(task, status, details, listName(list));
+  const { name, text } = noteFor(task, status, details, list);
   const path = vault.getAvailablePath(folderOf(vault, list), name, "md");
   if (vault.lockOf(path) !== null) throw lockedList(path);
   await vault.create(path, text);

@@ -2,7 +2,7 @@
 
 // The field for a new task. A symbol brings suggestions, and what was understood is coloured in the text and shown below it.
 
-import { Bell, CalendarDays, Check, CirclePlus, Clock, CircleDot, Flag, List, Repeat, Tag, X } from "@/components/ui/appIcons";
+import { Bell, CalendarDays, CirclePlus, Clock, CircleDot, CornerDownLeft, Flag, List, Repeat, Tag, X } from "@/components/ui/appIcons";
 import { type ClipboardEvent, type FocusEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popup } from "@/components/ui/Popup";
 import { dayLabel } from "@/lib/days";
@@ -12,7 +12,7 @@ import { tagsOf } from "@/lib/tasks/format";
 import { type Mark, parseQuick, type Quick, taskLines } from "@/lib/tasks/quick";
 import { repeatLabel } from "@/lib/tasks/repeat";
 import { remindLabel, suggest, type Suggestion, type Symbol, symbolAt } from "@/lib/tasks/suggest";
-import { INBOX, listCalled, listName } from "@/lib/tasks/lists";
+import { habitList, INBOX, isHabitList, listCalled, listName } from "@/lib/tasks/lists";
 import { isOwnStatus } from "@/lib/tasks/lines";
 import { lookOfStatus } from "@/lib/tasks/statuses";
 import { addAsNote, listNames, type NewTask } from "@/lib/tasks/vault";
@@ -175,7 +175,7 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
     saving.current = saving.current.then(async () => {
       try {
         for (const t of tasks) await addAsNote(ws, t.list, t.task);
-        ws.notice(tasks.length > 1 ? `Added ${tasks.length} ${name}s.` : `Added to ${listName(tasks[0].list)}${tasks[0].task.due && !as ? ` (${dayLabel(tasks[0].task.due)})` : ""}.`);
+        ws.notice(tasks.length > 1 ? `Added ${tasks.length} ${name}s.` : `Added to ${tasks[0].list === habitList(INBOX) ? "your habits" : listName(tasks[0].list)}${tasks[0].task.due && !as ? ` (${dayLabel(tasks[0].task.due)})` : ""}.`);
         onAdded?.();
       } catch (error) {
         // To try again, unless the next one is being written already.
@@ -252,7 +252,7 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
           />
         </div>
         <button type="submit" className="mod-cta" disabled={!quick.title} aria-label={`Add ${name}`} title={`Add ${name} (Enter)`} onMouseDown={(e) => e.preventDefault()}>
-          {onLeave ? <Check size={16} /> : `Add ${name}`}
+          <CornerDownLeft size={onLeave ? 16 : 18} />
         </button>
       </div>
       {items.length > 0 && at && field && <Popup key={typed!.symbol} id={id} kind="suggest" at={field} near={at} first items={items} onPick={pick} onClose={close} />}
@@ -338,7 +338,7 @@ export function TaskChips({ due, time, remind, repeat, priority, list, isNewList
       {list && (
         <Chip icon={<List size={14} />} className="is-set">
           {listName(list)}
-          {isNewList && " (new list)"}
+          {isNewList && (isHabitList(list) ? " (new routine)" : " (new list)")}
           {cross("Remove the list", "Remove the list", "list")}
         </Chip>
       )}

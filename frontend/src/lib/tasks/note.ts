@@ -8,6 +8,7 @@ import { AT_ITS_TIME } from "./early";
 import { plain, type Priority, TAG, tagsOf, type Task, withoutTags } from "./format";
 import { key } from "@/lib/vault/paths";
 import { type Status, tasksOf } from "./lines";
+import { isHabitList, listName } from "./lists";
 import { hasOnlyDoneDays } from "./doneDays";
 import { takeFields, writeFields } from "./fields";
 import { parseQuick } from "./quick";
@@ -118,8 +119,9 @@ export function headOf(source: string, now: Date): (Head & { line: string }) | n
   return { status, due, time, priority, remind, repeat, finished, ...(spent && { spent }), list, tags, line };
 }
 
+/** A habit is done on days, so its status says nothing. @param head Its list can be one of the habits. */
 export const writeHead = ({ status, due, time, priority, remind, repeat, finished, spent, list, tags }: Head): string =>
-  [writeFields({ status, day: due, time, priority, remind, repeat, done: finished, spent, list }), ...tags.map((t) => `#${t}`)].join(" ");
+  [writeFields({ status: isHabitList(list) && status === "todo" ? null : status, day: due, time, priority, remind, repeat, done: finished, spent, list: list && listName(list) }), ...tags.map((t) => `#${t}`)].join(" ");
 
 /** The task that a note with this name is. */
 export const taskOf = (name: string, { due, time, priority, remind, repeat, finished, spent, tags }: Omit<Head, "list">): Task => ({
@@ -163,7 +165,7 @@ export function changeHead(source: string, name: string, now: Date, change: (tas
   if (!head) return null;
   const next = change(taskOf(name, head), head.status);
   const is = headFor(next.task, next.status, head.list);
-  const isSame = JSON.stringify({ ...is, line: head.line }) === JSON.stringify(head) && (!list || !head.list || key(list) === key(head.list));
+  const isSame = JSON.stringify({ ...is, line: head.line }) === JSON.stringify(head) && (!list || !head.list || key(listName(list)) === key(head.list));
   return isSame ? source : withLine(source, writeHead({ ...is, list: list ?? head.list }));
 }
 /** With another first line. */

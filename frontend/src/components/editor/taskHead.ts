@@ -5,6 +5,7 @@ import { startCompletion } from "@codemirror/autocomplete";
 import { EditorState, type Extension, StateField, Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import { editsBetween } from "@/lib/merge";
+import { habitList, isHabitList, listName } from "@/lib/tasks/lists";
 import { settleNote } from "@/lib/tasks/finish";
 import type { Status } from "@/lib/tasks/lines";
 import { headOf, hiddenDays, partsOf, startOf } from "@/lib/tasks/note";
@@ -142,8 +143,8 @@ export const taskHead = (note: () => TaskNote | null | undefined): Extension =>
         const is = headOf(source, now);
         if (!is) return;
         this.typed = null;
-        const wanted = typed && is.list && key(is.list) !== key(of.list) ? is.list : null;
-        const next = settleNote(source, { name: of.name, now, list: wanted ?? of.list, was: typed ? typed.was : undefined });
+        const wanted = typed && is.list && key(is.list) !== key(listName(of.list)) ? is.list : null;
+        const next = settleNote(source, { name: of.name, now, list: wanted ? (isHabitList(of.list) ? habitList(wanted) : wanted) : of.list, was: typed ? typed.was : undefined });
         if (next !== null && next !== source) {
           view.dispatch({ changes: editsBetween(source, next), annotations: Transaction.addToHistory.of(!!typed) });
         }

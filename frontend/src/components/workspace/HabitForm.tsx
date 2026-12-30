@@ -6,9 +6,9 @@ import { Check } from "@/components/ui/appIcons";
 import { type FormEvent, useState } from "react";
 import { Select } from "@/components/ui/Select";
 import { firstWeekday } from "@/lib/days";
-import { ROUTINES, routineOf } from "@/lib/tasks/habitPlaces";
+import { TIMES, timeOf } from "@/lib/tasks/habitPlaces";
 import { habitLabel, lastWeeks, newHabit, repeatOn } from "@/lib/tasks/habits";
-import { habitList, INBOX, listCalled, listName } from "@/lib/tasks/lists";
+import { habitList, INBOX, listCalled, listLabel } from "@/lib/tasks/lists";
 import { parseQuick } from "@/lib/tasks/quick";
 import { isByClock } from "@/lib/tasks/repeat";
 import { AGAIN, remindLabel } from "@/lib/tasks/suggest";
@@ -103,7 +103,7 @@ export function HabitForm({ start, areas, lists, onClose }: HabitFormProps) {
           {!byClock && (
             <>
               {choice("Any time", !time, () => setTime(""))}
-              {ROUTINES.map((r) => choice(r.name, routineOf(time || null, null) === r.id, () => setTime(r.time)))}
+              {TIMES.map((r) => choice(r.name, timeOf(time || null, null) === r.id, () => setTime(r.time)))}
             </>
           )}
           <input type="time" aria-label="Time" title="It reminds you at this time" value={time} onChange={(e) => setTime(e.target.value)} />
@@ -126,9 +126,9 @@ export function HabitForm({ start, areas, lists, onClose }: HabitFormProps) {
         <input type="text" dir="auto" aria-label="Another area" placeholder={areas.length ? "Another one" : "Such as Health"} value={otherArea} onChange={(e) => setOtherArea(e.target.value)} />
       </div>
       {lists.length > 1 && !said.list && (
-        <div className="habit-field" role="group" aria-label="List">
-          <span>List</span>
-          {lists.map((l) => choice(listName(l), l === list, () => setPickedList(l)))}
+        <div className="habit-field" role="group" aria-label="Routine">
+          <span>Routine</span>
+          {lists.map((l) => choice(listLabel(l), l === list, () => setPickedList(l)))}
         </div>
       )}
       <footer>

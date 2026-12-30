@@ -11,6 +11,8 @@ export const habitList = (name: string) => `${OF_HABITS}${name}`;
 export const isHabitList = (list: string | null) => !!list?.startsWith(OF_HABITS);
 /** As it is shown, and as it is written in the note of a task. */
 export const listName = (list: string) => (isHabitList(list) ? list.slice(OF_HABITS.length) : list);
+/** What it is called for the user. A habit that is in none of the routines is in the inbox. */
+export const listLabel = (list: string) => (key(list) === key(habitList(INBOX)) ? "No routine" : listName(list));
 /** The one of these with this name, or else a new one. */
 export const listCalled = (name: string, lists: string[], ofHabits = false) => lists.find((l) => key(listName(l)) === key(name)) ?? (ofHabits ? habitList(name) : name);
 

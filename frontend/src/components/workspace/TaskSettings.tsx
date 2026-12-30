@@ -105,7 +105,7 @@ export function TaskSettings() {
           description="Each list is a file in it, with a line for each task. Beside it is a folder with the same name, where each task is a note with its details. Another name moves the folder with all that is in it."
         />
       )}
-      {habitsOn && <FolderField of="habits" name="Folder for habits" description="The lists of your habits are kept in it in the same way: a file for each list, and a folder with a note for each habit. Another name moves it." />}
+      {habitsOn && <FolderField of="habits" name="Folder for habits" description="Your routines are kept in it: a file for each one, and a folder with a note for each of its habits. A habit in no routine is in the folder Inbox. Another name moves it." />}
     </>
   );
 }

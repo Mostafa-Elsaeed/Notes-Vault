@@ -8,6 +8,7 @@ import { addDays, isoDay } from "@/lib/days";
 import { isOn } from "@/lib/features";
 import { askForFocus } from "@/lib/focus/store";
 import { PRIORITIES, priorityOf, statusesFor } from "@/lib/tasks/board";
+import { isHabit } from "@/lib/tasks/habits";
 import { backAgain } from "@/lib/tasks/finish";
 import { withDue } from "@/lib/tasks/format";
 import type { Status } from "@/lib/tasks/lines";
@@ -74,7 +75,7 @@ export function useTaskActions(open = editTask): TaskActions {
         ...(isOn("focus") && !item.done ? [{ title: "Focus on it", icon: <Timer size={16} />, onClick: () => askForFocus(item) }] : []),
         ...(isWhole(item) ? [] : [{ title: "Make it a note", icon: <FilePlus size={16} />, onClick: () => void run(item, () => makeNote(ws, item)) }]),
         { separator: true },
-        ...statusesFor(item, statuses).filter((s) => s.value !== item.status).map(({ value, label, colour }) => ({ title: label, icon: STATUS_ICONS[value] ?? <Dot colour={colour} />, onClick: () => setTo(item, value) })),
+        ...(isHabit(item) ? [] : statusesFor(item, statuses)).filter((s) => s.value !== item.status).map(({ value, label, colour }) => ({ title: label, icon: STATUS_ICONS[value] ?? <Dot colour={colour} />, onClick: () => setTo(item, value) })),
         { separator: true },
         day("Today", isoDay(now)),
         day("Tomorrow", isoDay(addDays(now, 1))),
