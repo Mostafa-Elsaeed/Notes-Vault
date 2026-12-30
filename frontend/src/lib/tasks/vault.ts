@@ -8,8 +8,8 @@ import { mergeTexts } from "@/lib/merge";
 import { isSameOrInside, key, parentOf, stem } from "@/lib/vault/paths";
 import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
-import { changeNoteText, changeTaskLine, finishedOn } from "./finish";
-import { parseTask, plain, type Task, tagsOf, withoutTags } from "./format";
+import { again, changeNoteText, changeTaskLine, comesBack, finishedOn } from "./finish";
+import { parseTask, plain, type Task, tagsOf, withoutTags, writeTask } from "./format";
 import { changeHead, detailsOf, headOf, noteFor, taskOf, withDetails } from "./note";
 import { linkedNote, linkTo, type Listed, syncList } from "./listFile";
 import { changeHabitDay } from "./habits";
@@ -327,6 +327,15 @@ export async function moveToList(where: Where, item: TaskItem, list: string) {
   await addToList(where, list, await blockOf(where, item));
   await removeTask(where, item);
   return null;
+}
+
+/** Changes a task and its place at once. Only what was changed is written: a task keeps the way it was written by hand. */
+export async function saveTask(where: Where, item: TaskItem, to: { task: Task; status?: Status; list?: string }, now = new Date()) {
+  const { status = item.status, list = item.list } = to;
+  const task = status === item.status ? to.task : finishedOn(to.task, status, now);
+  const isChanged = status !== item.status || JSON.stringify(task) !== JSON.stringify(item.task);
+  const path = isChanged ? await changeTask(where, item, () => task, status, now) : item.path;
+  if (list !== null && list !== item.list) await moveToList(where, { ...item, path, text: isChanged ? writeTask(comesBack(task, item.status, status) ? again(task, now) : task) : item.text }, list);
 }
 
 /** A list is a note, a folder with notes, or both. */

@@ -124,6 +124,16 @@ export function showBeside<L extends Desk>(l: L, from: string, leaf: Leaf): L {
   return { ...base, leaves, tiles: put(base.tiles!, other.id, leaf.id), zoomed: false };
 }
 
+/** Shows these tabs, new ones among them, in columns from left to right, each with its tiles from top to bottom. All others stay behind them. */
+export function layOut<L extends Desk>(l: L, columns: Leaf[][]): L {
+  const nest = (parts: Tiles[], dir: Direction): Tiles => (parts.length === 1 ? parts[0] : { dir, share: 1 / parts.length, a: parts[0], b: nest(parts.slice(1), dir) });
+  const all = columns.flat();
+  if (!all.length) return l;
+  const leaves = [...l.leaves, ...all.filter((x) => !l.leaves.some((y) => y.id === x.id))];
+  const activeId = all.some((x) => x.id === l.activeId) ? l.activeId : all[0].id;
+  return settle({ ...l, leaves, activeId, tiles: nest(columns.filter((c) => c.length).map((c) => nest(c.map((x) => x.id), "column")), "row"), tileId: activeId, zoomed: false });
+}
+
 /** Closes a tab. Its tile goes with it, and the closest one gets the room. */
 export function closeTab<L extends Desk>(l: L, id: string, blank: () => Leaf): L {
   const index = l.leaves.findIndex((x) => x.id === id);

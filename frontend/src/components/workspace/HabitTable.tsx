@@ -9,7 +9,7 @@ import { addDays, dayLabel, firstWeekday, isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
 import { askForFocus } from "@/lib/focus/store";
 import { levelOf, scoreOf } from "@/lib/tasks/habitPlaces";
-import { type HabitDays, habitLabel, isWaiting, lastWeeks } from "@/lib/tasks/habits";
+import { type HabitDays, habitLabel, isDoneToday, isWaiting, lastWeeks } from "@/lib/tasks/habits";
 import { detailsOf } from "@/lib/tasks/note";
 import { isByClock, isDayOf } from "@/lib/tasks/repeat";
 import { idOf, setHabitDay, type TaskItem } from "@/lib/tasks/vault";
@@ -38,7 +38,7 @@ function useToday({ item, repeat, days }: HabitRow, actions: TaskActions) {
   const today = isoDay(new Date());
   const byClock = isByClock(repeat);
   const times = days.counts.get(today) ?? 0;
-  const isDone = times > 0 && !(byClock && isWaiting(item));
+  const isDone = isDoneToday(item, days);
   const set = (day: string, done: boolean) => void actions.run(item, () => setHabitDay(ws, item, day, done));
   return { byClock, times, isDone, set, tick: () => set(today, byClock || !isDone), less: () => set(today, false) };
 }

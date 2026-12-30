@@ -3013,6 +3013,37 @@ select.dropdown {
   line-height: 34px;
   border: none;
 }
+.prompt-input-container {
+  display: flex;
+  align-items: center;
+}
+.prompt-input-container .task-add-field {
+  flex: 1;
+  min-width: 0;
+}
+.prompt-within {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  max-width: 45%;
+  height: 28px;
+  padding: 0 10px 0 6px;
+  border: none;
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+}
+.prompt-within span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suggestion-step {
+  flex: none;
+  margin-inline-start: 6px;
+}
 .prompt-group {
   padding: 8px 12px 4px;
   color: var(--text-faint);

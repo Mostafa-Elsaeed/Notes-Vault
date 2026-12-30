@@ -49,13 +49,13 @@ export function entryActions({ vault, notice, askConfirm, renameTo, askChoice }:
       const folder = await askChoice(title, parentOf(entries[0].path), options, "Move");
       return folder !== null && moveInto(paths, folder);
     },
-    deleteEntries: async (paths) => {
+    deleteEntries: async (paths, isSure) => {
       const entries = existing(paths);
       if (!entries.length) return false;
       const named = entries.map((e) => (e.kind === "folder" ? `the folder ${quoted(e.path)} and everything in it` : quoted(e.path)));
       const what = named.length <= NAMES ? named.join(", ") : `${named.slice(0, NAMES).join(", ")} and ${named.length - NAMES} more`;
       const title = entries.length === 1 ? "Delete file" : `Delete ${entries.length} items`;
-      if (!(await askConfirm(title, `Are you sure you want to delete ${what}? This cannot be undone.`))) return false;
+      if (!isSure && !(await askConfirm(title, `Are you sure you want to delete ${what}? This cannot be undone.`))) return false;
       let deleted = 0;
       try {
         for (const { path } of entries) {

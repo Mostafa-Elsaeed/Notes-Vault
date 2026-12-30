@@ -2,6 +2,7 @@
 
 import { createStore } from "@/lib/store";
 import type { BoardBy } from "./board";
+import { ALL_HABITS } from "./habitPlaces";
 import { ALL } from "./places";
 
 export type TasksKind = "list" | "board" | "matrix" | "calendar";
@@ -33,3 +34,8 @@ export function setTasksLook(change: Partial<Look>) {
   store.set(next);
   localStorage.setItem(KEY, JSON.stringify(next));
 }
+
+/** What the page for habits shows: see habitPlaces.ts. */
+const habitsPlace = createStore<string>(ALL_HABITS);
+export const useHabitsPlace = habitsPlace.use;
+export const setHabitsPlace = habitsPlace.set;

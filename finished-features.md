@@ -65,6 +65,13 @@ What is still to come is in [future-features.md](future-features.md).
 - **Smart command prompt** (Alt + P): it does what is typed, with the keyboard and without another window, and shows before what Enter will do.
   - A task: `Buy milk tomorrow 6pm`, or with the symbols of tasks, `Fix door @tomorrow !high ~Home`. Enter or Tab completes a symbol that is not finished, Enter adds, Ctrl + Enter adds and goes on with another one.
   - The first word can say what it is: `task`, `habit Read every day 9pm`, `note Idea for a boat`, `today Met Omar` (a line in today's note) or `search Omar`.
+  - Tasks and habits that are there: type a word of one and press Enter, and the prompt shows what can be done with it: tick it, open it, set its status, day or priority, move it, delete it.
+    Or write the change: `@friday !high ~Work`, `every monday 7am`, or another text. `done` lists what can be ticked, and `delete milk` finds what to delete; it asks in the prompt, too.
+  - Files: Enter opens one, Tab shows the rest (in a new tab, in a tile on the right or below, move, copy, delete, or write a new name). `rename …` and `move …` are for the open file.
+  - Tiles: `Ant | Rome, Tasks` puts Ant on the left and Rome above Tasks on the right. `3 columns`, `two rows`, `grid` and `main` arrange the open tabs. `swap right`, `bigger` and the like are commands,
+    and with Ctrl + Enter the prompt stays open to go on.
+  - Places: a list, day or tag of the tasks, a routine or time of the habits, a section of the settings, another vault.
+  - Escape, Shift + Tab, or Backspace in an empty field goes one step back.
   - Commands by the starts of their words (`tasks board`), files and pages by name, and sums (`12*3+4`), whose result Enter copies.
 - **Hidden folders:** a folder with a dot in front of its name is not in the list of files, the quick switcher or the suggestions for links. *Settings → Hidden folders* hides the
   folders for tasks, habits and templates that way (`.tasks`, `.habits`, `.templates`), and so does the menu of the folder; their pages, search, calendar and reminders go on as before. The eye

@@ -38,7 +38,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Version history (`history`) | `Vaults/VaultService` | `ws/TimeTravel`, `lib/diff` | |
 | Editor, reading view | | `components/editor/`, `ws/NoteView`, `lib/markdown` | CodeMirror, marked |
 | Code recognition (`codeDetection`) | | `editor/codeFormat`, `editor/codeFence`, `lib/code/` | |
-| Tabs, split (`split`), tiles and workspaces (`tiling`), commands (`pullDown`) | | `ws/Workspace`, `ws/Panes`, `lib/tiles`, `ws/tiling`, `ws/Prompt` (`lib/prompt` says what the text means), `ws/usePullDown` | |
+| Tabs, split (`split`), tiles and workspaces (`tiling`), commands (`pullDown`) | | `ws/Workspace`, `ws/Panes`, `lib/tiles`, `ws/tiling`, `ws/Prompt` (`lib/prompt` says what the text means; `ws/PromptBox` is the window, `ws/promptTasks` and `ws/promptFiles` what can be done with tasks, habits, files and tiles), `ws/usePullDown` | |
 | Order of icons and panels (`arrangeTools`) | | `lib/tools`, `ws/tools`, `ws/ToolSettings`, `ws/Sidebars`, `ws/useCardDrag` | Settings of the device |
 | Commands and their keys (`shortcuts`) | | `lib/shortcuts`, `ws/useShortcuts`, `ws/commands`, `ws/ShortcutSettings`, `ws/CheatSheet`, `lib/holdKey`, `editor/markdownFormat` | Settings of the device |
 | Calendar (`calendar`), notes of days and months | | `lib/calendar/`, `lib/periodNotes`, `lib/days`, `ws/Calendar`, `ui/Month` | Properties, tasks, voice notes |

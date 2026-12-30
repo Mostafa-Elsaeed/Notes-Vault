@@ -21,7 +21,7 @@ import { startOrPause } from "./FocusTimer";
 import { openHabits } from "./HabitsPage";
 import { askForTask, openTasks } from "./TaskDialogs";
 import { choosePeriodTemplate, insertTemplate, newFromTemplate, openTemplates, saveAsTemplate } from "./TemplateDialogs";
-import type { Section } from "./SettingsModal";
+import { ADMIN_SECTIONS, sectionsOf } from "./settingsSections";
 import { focusOpened } from "./tiling";
 import type { Command, Layout, Panel, ViewMode, Workspace } from "./WorkspaceContext";
 
@@ -29,19 +29,6 @@ import type { Command, Layout, Panel, ViewMode, Workspace } from "./WorkspaceCon
 const writing = () => !!document.activeElement?.closest(".workspace-leaf .cm-content");
 
 export const swapLayout = (l: Layout): Layout => ({ ...l, leftTab: l.rightTab, rightTab: l.leftTab, leftOpen: l.rightOpen, rightOpen: l.leftOpen, leftWidth: l.rightWidth, rightWidth: l.leftWidth });
-
-const PAGES: [Section, string][] = [
-  ["shortcuts", "Keyboard shortcuts"],
-  ["appearance", "Appearance"],
-  ["icons", "Icons"],
-  ["reminders", "Reminders"],
-  ["vaults", "Vaults"],
-  ["shares", "Shared notes"],
-  ["ai", "AI"],
-  ["apps", "Connected AI apps"],
-  ["plugins", "Community plugins"],
-  ["account", "Account"],
-];
 
 /** The workspace with these commands added, before those of plugins. */
 export function useMoreCommands(ws: Workspace, showPanel: (l: Layout, panel: Panel) => Layout): Workspace {
@@ -191,12 +178,14 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
         ws.setLayout(swapLayout);
       },
     },
-    ...PAGES.map(([section, name]) => ({
-      id: `settings:${section}`,
-      name: `Settings: ${name}`,
-      keys: section === "shortcuts" ? ["Alt+Shift+,"] : undefined,
-      available: () => section !== "shortcuts" || isOn("shortcuts"),
-      run: () => ws.openSettings(section),
+    { id: "view:inline-title", name: "Toggle the title above a note", run: () => updateSettings({ showInlineTitle: !getSettings().showInlineTitle }) },
+    { id: "app:cheat-sheet", name: "Toggle the list of shortcuts while Alt is held", run: () => updateSettings({ cheatSheet: !getSettings().cheatSheet }) },
+    ...[...sectionsOf(), ...(ws.isAdmin ? ADMIN_SECTIONS : [])].map(({ id, label }) => ({
+      id: `settings:${id}`,
+      name: `${id.startsWith("admin-") ? "Server settings" : "Settings"}: ${label}`,
+      keys: id === "shortcuts" ? ["Alt+Shift+,"] : undefined,
+      available: () => id.startsWith("admin-") || sectionsOf().some((s) => s.id === id),
+      run: () => ws.openSettings(id),
     })),
     ...ws.vaults
       .filter((v) => v.id !== ws.vault.id)
