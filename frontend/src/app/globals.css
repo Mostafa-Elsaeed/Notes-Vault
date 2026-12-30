@@ -1274,6 +1274,12 @@ kbd {
     background: var(--background-modifier-hover);
   }
 }
+.cm-table-scroll:focus {
+  outline: none;
+}
+.cm-table [data-selected] {
+  background: color-mix(in srgb, var(--interactive-accent) 24%, var(--background-primary));
+}
 .cm-table [data-moving] {
   background: var(--background-modifier-hover);
   opacity: 0.45;

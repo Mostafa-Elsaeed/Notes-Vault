@@ -11,6 +11,7 @@ import * as changes from "@/lib/tableChanges";
 import { type Among, cleanName, isFreeName, tableNameLine, tableTitle, tableWord, withOwn } from "@/lib/tableNames";
 import * as tables from "@/lib/tables";
 import type { Table } from "@/lib/tables";
+import { type Axis, CellSelection, copiedLine } from "./cellSelection";
 import { formulaHelp, isInTotal } from "./formulaHelp";
 
 export interface TableMenuItem {
@@ -24,6 +25,7 @@ export interface TableOptions {
   /** The text of a cell as HTML that is safe to show. */
   render: (markdown: string) => string;
   openLink: (linktext: string, newLeaf: boolean) => void;
+  notice?: (message: string) => void;
   showMenu: (at: { clientX: number; clientY: number }, items: TableMenuItem[], title: string) => void;
 }
 
@@ -55,8 +57,6 @@ interface Target {
 
 const cellIn = (dom: Element, { row, column }: Target) => dom.querySelector<HTMLElement>(`[data-cell="${row},${column}"]`);
 const readCell = (cell: HTMLElement) => cell.innerText.replace(/\n$/, "");
-/** The sides of a table that can be moved. */
-type Axis = "row" | "column";
 let madeTables = 0;
 /** What the formulas of each shown table give now: the editor cannot be asked while it is changing. */
 const latest = new WeakMap<HTMLElement, Map<string, Result>>();
@@ -177,6 +177,7 @@ class TableWidget extends WidgetType {
     });
     const scroll = document.createElement("div");
     scroll.className = "cm-table-scroll";
+    scroll.tabIndex = -1;
     scroll.append(table);
     const button = (name: string, sign: string, action: string) => {
       const b = document.createElement("button");
@@ -247,7 +248,7 @@ function goTo(view: EditorView, place: Place, target: Target) {
 const isSameTable = (a: Table, b: Table) => a === b || tables.writeTable(a) === tables.writeTable(b);
 
 /** Writes the tables anew that are different now, and goes to a cell of this one. */
-function rewrite(view: EditorView, { at, tables: before }: Here, next: Table[], target?: Target) {
+function rewrite(view: EditorView, { at, tables: before }: Among, next: Table[], target?: Target) {
   const places = foundIn(view)?.places;
   if (!places) return;
   const changed = next.flatMap((table, i) => (isSameTable(table, before[i]) ? [] : [{ from: places[i].from, to: places[i].to, insert: tables.writeTable(table) }]));
@@ -357,6 +358,30 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     if (here && !view.state.readOnly) options.showMenu(at, menusFor(view, here, target, { startFormula: () => startFormula(target), rename }).all, isOn("formulas") ? `Cell ${cellName(target.row, target.column)}` : "Table");
   };
 
+  const active = () => (dom.contains(document.activeElement) ? document.activeElement!.closest<HTMLElement>("[data-cell]") : null);
+
+  // ----- several cells at once -----
+  const selection = new CellSelection({
+    dom,
+    now,
+    write: (among, next) => rewrite(view, among, next),
+    cellOf: (target) => {
+      const cell = target?.closest<HTMLElement>("[data-cell]");
+      return cell && dom.contains(cell) && !view.state.readOnly ? targetOf(cell) : null;
+    },
+    active: () => {
+      const cell = active();
+      return cell && targetOf(cell);
+    },
+    history: (step) => void (step === "undo" ? undo : redo)(view),
+    goTo: (target, all) => {
+      const cell = cellIn(dom, target);
+      if (!cell) return;
+      putCursor(cell);
+      if (all) window.getSelection()?.selectAllChildren(cell);
+    },
+  });
+
   // ----- the letters and numbers at the edges -----
   // They are drawn by the cells beside them (see globals.css), which so stay nothing but text.
   const edgeAt = (e: MouseEvent): { axis: Axis; cell: HTMLElement; target: Target } | null => {
@@ -370,8 +395,26 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     const here = now();
     if (!here) return;
     const name = axis === "row" ? `Row ${target.row + 1}` : `Column ${columnLetter(target.column)}`;
-    options.showMenu(at, menusFor(view, here, target)[axis], name);
+    selection.selectLine(axis, target);
+    const isRow = axis === "row";
+    const first = isRow ? { row: target.row, column: 0 } : { row: 0, column: target.column };
+    /** Next to this one, so that nothing is written over. */
+    const pasteNew = () => {
+      const now0 = now();
+      if (!now0) return;
+      rewrite(view, now0, isRow ? changes.addRow(now0, target.row + 1) : changes.addColumn(now0, target.column + 1));
+      run(selection.pasteAt(isRow ? { row: target.row + 1, column: 0 } : { row: 0, column: target.column + 1 }));
+    };
+    const clipboard: TableMenuItem[] = [
+      { title: "Copy", onClick: () => run(selection.copy()) },
+      { title: "Cut", onClick: () => run(selection.cutOut()) },
+      { title: "Paste here", onClick: () => run(selection.pasteAt(first)) },
+      ...(copiedLine(axis) ? [{ title: isRow ? "Paste as a new row" : "Paste as a new column", onClick: pasteNew }] : []),
+      { separator: true },
+    ];
+    options.showMenu(at, [...clipboard, ...menusFor(view, here, target)[axis]], name);
   };
+  const run = (work: Promise<void>) => void work.catch((error: Error) => options.notice?.(error.message));
   /** Tables have places of their own: a row does not go into another table. */
   const kind = `table-${++madeTables}`;
   const markLine = (axis: Axis, from: number, to: number | null) => {
@@ -419,7 +462,6 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     range.setStart(cell, 0);
     return range.toString();
   };
-  const active = () => (dom.contains(document.activeElement) ? document.activeElement!.closest<HTMLElement>("[data-cell]") : null);
   /** Writes into the cell with the cursor, in place of the word before it. */
   const put = (word: string, text: string) => {
     const cell = active();
@@ -619,7 +661,10 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
       }
       if (key === "a") {
         done();
-        window.getSelection()?.selectAllChildren(cell);
+        // Once for the text of the cell, and again for the whole table.
+        const all = readCell(cell).trim();
+        if (!all || window.getSelection()?.toString().trim() === all) selection.selectAll();
+        else window.getSelection()?.selectAllChildren(cell);
       }
       return;
     }
@@ -678,7 +723,11 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     const target = e.target as Element;
     if (target.closest("a")) e.preventDefault();
     const edge = view.state.readOnly ? null : edgeAt(e);
-    if (edge) return openEdge(e, edge.axis, edge.target);
+    if (edge) {
+      // With a finger there are no keys for what is selected, so its menu comes at once.
+      if ((e as PointerEvent).pointerType === "mouse") return selection.selectLine(edge.axis, edge.target, e.shiftKey);
+      return openEdge(e, edge.axis, edge.target);
+    }
     const action = target.closest<HTMLElement>("button")?.dataset.action;
     if (action === "name") return rename();
     const here = now();
