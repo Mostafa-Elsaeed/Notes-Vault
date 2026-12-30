@@ -1,7 +1,7 @@
-// The list below a cell in which a formula is written: the columns of the table, and what can be done with them.
+// The list below a cell in which a formula is written: the columns of the table, the other tables of the note, and what can be done with them.
 
-import { columnLetter, columnWord, FUNCTIONS, writingAt } from "@/lib/formulas";
-import type { Table } from "@/lib/tables";
+import { calculateAll, cellName, columnLetter, columnWord, FUNCTIONS, totalRows, writingAt } from "@/lib/formulas";
+import { type Among, findByName, tableTitle, tableWord } from "@/lib/tableNames";
 
 interface Choice {
   label: string;
@@ -13,26 +13,58 @@ interface Choice {
 const FIRST_FUNCTIONS = 5;
 const IN_TOTAL = /(?:^|[^\p{L}])(?:sum|total|avg|average|mean|min|max|count)\s*\([^()]*$/iu;
 
+/** Whether the end of a formula is inside sum( ) or another total, which can use a whole column. */
+export const isInTotal = (before: string) => IN_TOTAL.test(before);
+
+/** After "Cards!": the totals of that table, and its columns where a whole one can be used. */
+const IN_OTHER = /(?:\[([^\]]*)\]|([\p{L}\p{N}_][\p{L}\p{M}\p{N}_ ]*))!(\[?[\p{L}\p{M}\p{N}_ ]*)$/u;
+function choicesOfOther({ tables }: Among, before: string): { word: string; choices: Choice[]; isWhole: boolean } | null {
+  const found = IN_OTHER.exec(before);
+  const at = found ? findByName(tables, found[1] ?? found[2]) : -1;
+  if (!found || at < 0) return null;
+  const word = found[3];
+  const typed = word.replace(/^\[/, "").trimStart().toLowerCase();
+  const table = tables[at];
+  const results = calculateAll(tables)[at];
+  const columns = isInTotal(before.slice(0, found.index)) ? table.rows[0].flatMap((name, c) => (name ? [{ label: name, note: columnLetter(c), text: columnWord(table, c, 0) }] : [])) : [];
+  const totals = [...totalRows(table)].flatMap((row) =>
+    table.rows[row].flatMap((text, c) => {
+      const shown = results.get(`${row},${c}`);
+      const cell = cellName(row, c);
+      return shown && !shown.isError ? [{ label: `${table.rows[0][c] || columnLetter(c)}: ${shown.text}`, note: cell, text: cell }] : [];
+    }),
+  );
+  const all = [...columns, ...totals];
+  const isWhole = !typed || all.some((c) => c.text.toLowerCase() === typed);
+  const choices = all.filter(({ label, note, text }) => text.toLowerCase() !== typed && ( label.toLowerCase().startsWith(typed) || note.toLowerCase().startsWith(typed)));
+  return { word, choices, isWhole };
+}
+
 /** What fits to the text before the cursor. The first one is chosen as long as the word is not one already. */
-export function choicesFor(table: Table, row: number, column: number, before: string): { word: string; choices: Choice[]; isWhole: boolean } | null {
+export function choicesFor(among: Among, row: number, column: number, before: string): { word: string; choices: Choice[]; isWhole: boolean } | null {
+  const { tables, at } = among;
+  const table = tables[at];
   const writing = writingAt(before);
+  const other = writing && choicesOfOther(among, before);
+  if (other) return other;
   if (!writing || (!writing.word && !writing.wantsValue)) return null;
   const word = writing.word.replace(/^\[/, "").trimStart().toLowerCase();
   const fits = (name: string) => name.toLowerCase().split(" ").some((_, i, words) => words.slice(i).join(" ").startsWith(word));
   const isName = (name: string) => name.trim().toLowerCase() === word.trim();
   // A cell cannot use itself, but it can be the total of what is above it.
-  const inTotal = IN_TOTAL.test(before.slice(0, before.length - writing.word.length));
+  const inTotal = isInTotal(before.slice(0, before.length - writing.word.length));
   const columns = table.rows[0].flatMap((name, c) =>
     (c !== column || inTotal) && name && fits(name) && !isName(name) ? [{ label: name, note: columnLetter(c), text: columnWord(table, c, row) }] : [],
   );
   const functions = (word ? FUNCTIONS.filter((f) => f.name.startsWith(word)) : FUNCTIONS.slice(0, FIRST_FUNCTIONS)).map((f) => ({ label: `${f.name}( )`, note: f.note, text: `${f.name}(` }));
   if (inTotal) columns.sort((a, b) => Number(b.note === columnLetter(column)) - Number(a.note === columnLetter(column)));
-  return { word: writing.word, choices: [...columns, ...functions], isWhole: !word || table.rows[0].some(isName) };
+  const others = tables.flatMap((_, i) => (i !== at && fits(tableTitle(tables, i)) ? [{ label: tableTitle(tables, i), note: "Table", text: tableWord(tables, i) }] : []));
+  return { word: writing.word, choices: [...columns, ...others, ...functions], isWhole: !word || table.rows[0].some(isName) };
 }
 
 export interface FormulaHelp {
   /** Shows what fits to a cell, or nothing. */
-  update: (cell: HTMLElement, table: Table, row: number, column: number, before: string) => void;
+  update: (cell: HTMLElement, among: Among, row: number, column: number, before: string) => void;
   close: () => void;
   /** Whether the key was for the list. */
   onKey: (key: string) => boolean;
@@ -43,7 +75,7 @@ export function formulaHelp(dom: HTMLElement, put: (word: string, text: string) 
   const box = document.createElement("div");
   box.className = "formula-help";
   box.setAttribute("role", "listbox");
-  box.setAttribute("aria-label", "Columns and functions");
+  box.setAttribute("aria-label", "Columns, tables and functions");
   let shown: { word: string; choices: Choice[] } | null = null;
   let active = -1;
 
@@ -74,8 +106,8 @@ export function formulaHelp(dom: HTMLElement, put: (word: string, text: string) 
 
   return {
     close,
-    update(cell, table, row, column, before) {
-      const found = choicesFor(table, row, column, before);
+    update(cell, among, row, column, before) {
+      const found = choicesFor(among, row, column, before);
       if (!found?.choices.length) return close();
       shown = found;
       box.replaceChildren(

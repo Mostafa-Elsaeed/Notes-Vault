@@ -2,15 +2,16 @@
 // With the cursor inside its text, such as after a search, the text itself is shown.
 
 import { redo, undo } from "@codemirror/commands";
-import { EditorState, type Extension, Prec, type Range, StateField, Transaction } from "@codemirror/state";
+import { EditorState, type Extension, Prec, StateField, type Text, Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, WidgetType } from "@codemirror/view";
 import { dragCard } from "@/lib/cardDrag";
 import { isOn } from "@/lib/features";
-import { calculate, cellName, columnLetter, columnWord, fillColumn, followName, isFormula, type Result, writingAt } from "@/lib/formulas";
+import { calculateAll, cellName, columnLetter, columnWord, fillColumn, followName, followTables, isFormula, type Result, writingAt } from "@/lib/formulas";
 import * as changes from "@/lib/tableChanges";
+import { type Among, cleanName, isFreeName, tableNameLine, tableTitle, tableWord, withOwn } from "@/lib/tableNames";
 import * as tables from "@/lib/tables";
 import type { Table } from "@/lib/tables";
-import { formulaHelp } from "./formulaHelp";
+import { formulaHelp, isInTotal } from "./formulaHelp";
 
 export interface TableMenuItem {
   title?: string;
@@ -27,12 +28,22 @@ export interface TableOptions {
 }
 
 interface Place {
+  /** Where the line with its name begins; the same as `from` when it has none. */
+  start: number;
   from: number;
   to: number;
 }
 interface Found {
   places: Place[];
+  sources: string[];
+  tables: Table[];
+  results: Map<string, Result>[];
   shown: DecorationSet;
+}
+/** A table of the note as it is now. */
+interface Here extends Among {
+  place: Place;
+  table: Table;
 }
 
 /** A cell: its row and column, and whether the cursor goes to its start. */
@@ -47,9 +58,10 @@ const readCell = (cell: HTMLElement) => cell.innerText.replace(/\n$/, "");
 /** The sides of a table that can be moved. */
 type Axis = "row" | "column";
 let madeTables = 0;
-/** What each shown table has in it now: its text cannot be asked for while the editor is changing. */
-const latest = new WeakMap<HTMLElement, Table>();
-const resultsOf = (table: Table) => (isOn("formulas") ? calculate(table) : new Map<string, Result>());
+/** What the formulas of each shown table give now: the editor cannot be asked while it is changing. */
+const latest = new WeakMap<HTMLElement, Map<string, Result>>();
+/** Puts a cell into the formula that is being written in some table of an editor. */
+const takers = new WeakMap<EditorView, (table: number, target: Target) => boolean>();
 
 /** The result of a formula, or the text with its links and bold words. */
 function showCell(cell: HTMLElement, text: string, result: Result | undefined, options: TableOptions) {
@@ -74,20 +86,46 @@ function putCursor(cell: HTMLElement, atStart = false) {
   cell.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
+/** A table that is alone needs no name, unless it was given one. */
+const titleOf = (all: Table[], at: number) => (all[at].name || (isOn("formulas") && all.length > 1) ? tableTitle(all, at) : "");
+/** The name above a table. While a new one is written there, it stays. */
+function showTitle(dom: HTMLElement, title: string) {
+  const line = dom.querySelector<HTMLElement>(".cm-table-name");
+  if (line?.querySelector("input")) return;
+  if (!title) return line?.remove();
+  if (line?.textContent === title) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.action = "name";
+  button.textContent = title;
+  button.dir = "auto";
+  button.title = "Name this table";
+  const next = document.createElement("div");
+  next.className = "cm-table-name";
+  next.append(button);
+  line?.remove();
+  dom.prepend(next);
+}
+
 class TableWidget extends WidgetType {
-  readonly table: Table;
+  /** The same text can show other results, when they come from another table. */
+  private readonly shownResults: string;
   constructor(
     readonly source: string,
+    readonly table: Table,
+    readonly results: Map<string, Result>,
+    /** Its name, or "" when it needs none. */
+    readonly title: string,
     readonly options: TableOptions,
   ) {
     super();
-    this.table = tables.parseTable(source);
+    this.shownResults = JSON.stringify([...results]);
   }
   eq(other: TableWidget) {
-    return other.source === this.source;
+    return other.source === this.source && other.title === this.title && other.shownResults === this.shownResults;
   }
   get estimatedHeight() {
-    return this.table.rows.length * 36 + 40;
+    return this.table.rows.length * 36 + (this.title ? 62 : 40);
   }
   /** Events in it are its own, and not the editor's. */
   ignoreEvent() {
@@ -106,8 +144,9 @@ class TableWidget extends WidgetType {
   updateDOM(dom: HTMLElement, view: EditorView) {
     if (!dom.classList.contains("cm-table")) return false;
     const { rows, align } = this.table;
-    const results = resultsOf(this.table);
-    latest.set(dom, this.table);
+    const { results } = this;
+    latest.set(dom, results);
+    showTitle(dom, this.title);
     if (dom.dataset.size !== `${rows.length},${align.length}`) this.fill(dom, view);
     else rows.forEach((r, row) => r.forEach((text, column) => this.fillCell(cellIn(dom, { row, column })!, text, column, results.get(`${row},${column}`))));
     return true;
@@ -116,8 +155,8 @@ class TableWidget extends WidgetType {
   private fill(dom: HTMLElement, view: EditorView) {
     const { rows, align } = this.table;
     dom.dataset.size = `${rows.length},${align.length}`;
-    const results = resultsOf(this.table);
-    latest.set(dom, this.table);
+    const { results } = this;
+    latest.set(dom, results);
     const table = document.createElement("table");
     dom.classList.toggle("has-names", !view.state.readOnly);
     rows.forEach((r, row) => {
@@ -149,6 +188,7 @@ class TableWidget extends WidgetType {
       return b;
     };
     dom.replaceChildren(scroll, ...(view.state.readOnly ? [] : [button("Table options", "⋮", "menu"), button("Add a column", "+", "column"), button("Add a row", "+", "row")]));
+    showTitle(dom, this.title);
   }
 
   private fillCell(cell: HTMLElement, text: string, column: number, result?: Result) {
@@ -163,20 +203,29 @@ class TableWidget extends WidgetType {
   }
 }
 
-function find(state: EditorState, options: TableOptions): Found {
+function find(state: EditorState, options: TableOptions, before?: Found): Found {
   const { doc, selection } = state;
-  const places: Place[] = [];
-  const shown: Range<Decoration>[] = [];
-  for (const lines of tables.findTables(doc.iterLines())) {
-    const from = doc.line(lines.from + 1).from;
-    const to = doc.line(lines.to).to;
-    places.push({ from, to });
-    const inside = (at: number) => at > from && at < to;
-    if (selection.ranges.some((r) => inside(r.from) || inside(r.to))) continue;
-    shown.push(Decoration.replace({ widget: new TableWidget(doc.sliceString(from, to), options), block: true }).range(from, to));
-  }
-  return { places, shown: Decoration.set(shown) };
+  const places = placesIn(doc);
+  const sources = places.map(({ start, to }) => doc.sliceString(start, to));
+  // Most changes are not in a table, and then everything in them is as it was.
+  const isSame = !!before && sources.length === before.sources.length && sources.every((source, i) => source === before.sources[i]);
+  const all = isSame ? before.tables : tablesAt(doc, places);
+  const results = isSame ? before.results : isOn("formulas") ? calculateAll(all) : all.map(() => new Map<string, Result>());
+  const shown = places.flatMap(({ start, to }, i) => {
+    const inside = (at: number) => at > start && at < to;
+    if (selection.ranges.some((r) => inside(r.from) || inside(r.to))) return [];
+    return [Decoration.replace({ widget: new TableWidget(sources[i], all[i], results[i], titleOf(all, i), options), block: true }).range(start, to)];
+  });
+  return { places, sources, tables: all, results, shown: Decoration.set(shown) };
 }
+type NamedPlace = Place & { name?: string };
+function placesIn(doc: Text): NamedPlace[] {
+  return tables.findTables(doc.iterLines()).map((lines) => {
+    const from = doc.line(lines.from + 1).from;
+    return { start: lines.name ? doc.line(lines.from).from : from, from, to: doc.line(lines.to).to, name: lines.name };
+  });
+}
+const tablesAt = (doc: Text, places: NamedPlace[]): Table[] => places.map(({ from, to, name }) => ({ ...tables.parseTable(doc.sliceString(from, to)), name }));
 
 /** Set when the extension is on, for the commands below. */
 const fields = new WeakMap<EditorView, StateField<Found>>();
@@ -184,7 +233,7 @@ const foundIn = (view: EditorView) => fields.get(view) && view.state.field(field
 
 const placeOf = (view: EditorView, dom: HTMLElement) => {
   const at = view.posAtDOM(dom);
-  return foundIn(view)?.places.find((p) => p.from <= at && at <= p.to);
+  return foundIn(view)?.places.find((p) => p.start <= at && at <= p.to);
 };
 const domOf = (view: EditorView, place: Place) => [...view.contentDOM.querySelectorAll<HTMLElement>(".cm-table")].find((d) => placeOf(view, d)?.from === place.from);
 
@@ -195,24 +244,32 @@ function goTo(view: EditorView, place: Place, target: Target) {
   return !!cell;
 }
 
-/** Writes the table anew, and goes to a cell of it. */
-function rewrite(view: EditorView, place: Place, table: Table | null, target?: Target) {
-  const { doc } = view.state;
-  if (table) {
-    view.dispatch({ changes: { from: place.from, to: place.to, insert: tables.writeTable(table) }, userEvent: "input.table" });
-    if (target) goTo(view, place, target);
-    return;
-  }
+const isSameTable = (a: Table, b: Table) => a === b || tables.writeTable(a) === tables.writeTable(b);
+
+/** Writes the tables anew that are different now, and goes to a cell of this one. */
+function rewrite(view: EditorView, { at, tables: before }: Here, next: Table[], target?: Target) {
+  const places = foundIn(view)?.places;
+  if (!places) return;
+  const changed = next.flatMap((table, i) => (isSameTable(table, before[i]) ? [] : [{ from: places[i].from, to: places[i].to, insert: tables.writeTable(table) }]));
+  if (changed.length) view.dispatch({ changes: changed, userEvent: "input.table" });
+  if (target) goTo(view, foundIn(view)!.places[at], target);
+}
+
+function deleteTable(view: EditorView, { start, to }: Place) {
   // The line it was on goes, too.
-  const to = Math.min(doc.length, place.to + 1);
-  view.dispatch({ changes: { from: place.from, to }, selection: { anchor: place.from }, userEvent: "delete.table" });
+  view.dispatch({ changes: { from: start, to: Math.min(view.state.doc.length, to + 1) }, selection: { anchor: start }, userEvent: "delete.table" });
   view.focus();
+}
+
+/** Writes the line above a table, or takes it away for an empty name. */
+function nameTable(view: EditorView, { start, from }: Place, name: string) {
+  view.dispatch({ changes: { from: start, to: from, insert: name && `${tableNameLine(name)}\n` }, userEvent: "input.table" });
 }
 
 /** Puts the cursor of the note above or below a table. There is always a line for it. */
 function leave(view: EditorView, place: Place, below: boolean) {
   const { doc } = view.state;
-  const line = below ? doc.lineAt(place.to) : doc.lineAt(place.from);
+  const line = below ? doc.lineAt(place.to) : doc.lineAt(place.start);
   if (below && line.number === doc.lines) view.dispatch({ changes: { from: place.to, insert: "\n" }, selection: { anchor: place.to + 1 }, userEvent: "input" });
   else if (!below && line.number === 1) view.dispatch({ changes: { from: 0, insert: "\n" }, selection: { anchor: 0 }, userEvent: "input" });
   else view.dispatch({ selection: { anchor: below ? line.to + 1 : line.from - 1 }, scrollIntoView: true });
@@ -220,32 +277,32 @@ function leave(view: EditorView, place: Place, below: boolean) {
 }
 
 /** What can be done with a table from one of its cells. */
-function menusFor(view: EditorView, place: Place, table: Table, { row, column }: Target, startFormula: () => void) {
-  const { rows, align } = table;
-  const to = (next: Table, target: Target) => () => rewrite(view, place, next, target);
+function menusFor(view: EditorView, here: Here, { row, column }: Target, on: { startFormula?: () => void; rename?: () => void } = {}) {
+  const { rows, align } = here.table;
+  const to = (next: Table[], target: Target) => () => rewrite(view, here, next, target);
   const alignment = (["left", "center", "right"] as const).filter((a) => (align[column] ?? "left") !== a);
   const text = rows[row][column];
   const canCalculate = !!row && isOn("formulas");
   const formula: TableMenuItem[] = [
-    ...(canCalculate && !text ? [{ title: "Write a formula", onClick: startFormula }] : []),
-    ...(canCalculate && isFormula(text) && rows.length > 2 ? [{ title: "Use this formula in the whole column", onClick: to(fillColumn(table, row, column), { row, column }) }] : []),
+    ...(canCalculate && !text ? [{ title: "Write a formula", onClick: on.startFormula }] : []),
+    ...(canCalculate && isFormula(text) && rows.length > 2 ? [{ title: "Use this formula in the whole column", onClick: to(withOwn(here, fillColumn(here, row, column)), { row, column }) }] : []),
   ];
   const ofRow: TableMenuItem[] = [
-    ...(row ? [{ title: "Add row above", onClick: to(changes.addRow(table, row), { row, column }) }] : []),
-    { title: "Add row below", onClick: to(changes.addRow(table, row + 1), { row: row + 1, column }) },
-    ...(row > 1 ? [{ title: "Move row up", onClick: to(changes.moveRow(table, row, row - 1), { row: row - 1, column }) }] : []),
-    ...(row && row < rows.length - 1 ? [{ title: "Move row down", onClick: to(changes.moveRow(table, row, row + 1), { row: row + 1, column }) }] : []),
-    ...(row ? [{ title: "Delete row", danger: true, onClick: to(changes.removeRow(table, row), { row: Math.min(row, rows.length - 2), column }) }] : []),
+    ...(row ? [{ title: "Add row above", onClick: to(changes.addRow(here, row), { row, column }) }] : []),
+    { title: "Add row below", onClick: to(changes.addRow(here, row + 1), { row: row + 1, column }) },
+    ...(row > 1 ? [{ title: "Move row up", onClick: to(changes.moveRow(here, row, row - 1), { row: row - 1, column }) }] : []),
+    ...(row && row < rows.length - 1 ? [{ title: "Move row down", onClick: to(changes.moveRow(here, row, row + 1), { row: row + 1, column }) }] : []),
+    ...(row ? [{ title: "Delete row", danger: true, onClick: to(changes.removeRow(here, row), { row: Math.min(row, rows.length - 2), column }) }] : []),
   ];
   const ofColumn: TableMenuItem[] = [
-    { title: "Add column before", onClick: to(changes.addColumn(table, column), { row, column }) },
-    { title: "Add column after", onClick: to(changes.addColumn(table, column + 1), { row, column: column + 1 }) },
-    ...(column ? [{ title: "Move column back", onClick: to(changes.moveColumn(table, column, column - 1), { row, column: column - 1 }) }] : []),
-    ...(column < align.length - 1 ? [{ title: "Move column on", onClick: to(changes.moveColumn(table, column, column + 1), { row, column: column + 1 }) }] : []),
-    { title: "Sort A to Z", onClick: to(changes.sortBy(table, column, false), { row: 0, column }) },
-    { title: "Sort Z to A", onClick: to(changes.sortBy(table, column, true), { row: 0, column }) },
-    ...alignment.map((a) => ({ title: `Align ${a}`, onClick: to(tables.alignColumn(table, column, a), { row, column }) })),
-    ...(align.length > 1 ? [{ title: "Delete column", danger: true, onClick: to(changes.removeColumn(table, column), { row, column: Math.max(0, column - 1) }) }] : []),
+    { title: "Add column before", onClick: to(changes.addColumn(here, column), { row, column }) },
+    { title: "Add column after", onClick: to(changes.addColumn(here, column + 1), { row, column: column + 1 }) },
+    ...(column ? [{ title: "Move column back", onClick: to(changes.moveColumn(here, column, column - 1), { row, column: column - 1 }) }] : []),
+    ...(column < align.length - 1 ? [{ title: "Move column on", onClick: to(changes.moveColumn(here, column, column + 1), { row, column: column + 1 }) }] : []),
+    { title: "Sort A to Z", onClick: to(changes.sortBy(here, column, false), { row: 0, column }) },
+    { title: "Sort Z to A", onClick: to(changes.sortBy(here, column, true), { row: 0, column }) },
+    ...alignment.map((a) => ({ title: `Align ${a}`, onClick: to(withOwn(here, tables.alignColumn(here.table, column, a)), { row, column }) })),
+    ...(align.length > 1 ? [{ title: "Delete column", danger: true, onClick: to(changes.removeColumn(here, column), { row, column: Math.max(0, column - 1) }) }] : []),
   ];
   const all: TableMenuItem[] = [
     ...(formula.length ? [...formula, { separator: true }] : []),
@@ -253,8 +310,9 @@ function menusFor(view: EditorView, place: Place, table: Table, { row, column }:
     { separator: true },
     ...ofColumn,
     { separator: true },
-    { title: "Edit as text", onClick: () => (view.dispatch({ selection: { anchor: place.from + 1 } }), view.focus()) },
-    { title: "Delete table", danger: true, onClick: () => rewrite(view, place, null) },
+    ...(on.rename ? [{ title: here.table.name ? "Rename table" : "Name this table", onClick: on.rename }] : []),
+    { title: "Edit as text", onClick: () => (view.dispatch({ selection: { anchor: here.place.from + 1 } }), view.focus()) },
+    { title: "Delete table", danger: true, onClick: () => deleteTable(view, here.place) },
   ];
   return { row: ofRow, column: ofColumn, all };
 }
@@ -287,14 +345,16 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
   };
   /** The one that was used last: buttons take the focus away. */
   let last: Target = { row: 0, column: 0 };
-  const now = () => {
-    if (!dom.isConnected) return undefined;
-    const place = placeOf(view, dom);
-    return place && { place, table: tables.parseTable(view.state.sliceDoc(place.from, place.to)) };
+  const now = (): Here | undefined => {
+    const found = dom.isConnected ? foundIn(view) : null;
+    const place = found && placeOf(view, dom);
+    if (!place) return undefined;
+    const at = found.places.indexOf(place);
+    return { place, at, tables: found.tables, table: found.tables[at] };
   };
   const openMenu = (at: { clientX: number; clientY: number }, target: Target) => {
     const here = now();
-    if (here && !view.state.readOnly) options.showMenu(at, menusFor(view, here.place, here.table, target, () => startFormula(target)).all, isOn("formulas") ? `Cell ${cellName(target.row, target.column)}` : "Table");
+    if (here && !view.state.readOnly) options.showMenu(at, menusFor(view, here, target, { startFormula: () => startFormula(target), rename }).all, isOn("formulas") ? `Cell ${cellName(target.row, target.column)}` : "Table");
   };
 
   // ----- the letters and numbers at the edges -----
@@ -310,7 +370,7 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     const here = now();
     if (!here) return;
     const name = axis === "row" ? `Row ${target.row + 1}` : `Column ${columnLetter(target.column)}`;
-    options.showMenu(at, menusFor(view, here.place, here.table, target, () => {})[axis], name);
+    options.showMenu(at, menusFor(view, here, target)[axis], name);
   };
   /** Tables have places of their own: a row does not go into another table. */
   const kind = `table-${++madeTables}`;
@@ -345,7 +405,7 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
         const here = now();
         // Held and let go again, without a move. The browser still sends a mouse press for it, which would close the menu.
         if (to === from) return void (at.touch && setTimeout(openEdge, 60, { clientX: at.x, clientY: at.y }, axis, target));
-        if (here) rewrite(view, here.place, (axis === "row" ? changes.moveRow : changes.moveColumn)(here.table, from, to));
+        if (here) rewrite(view, here, (axis === "row" ? changes.moveRow : changes.moveColumn)(here, from, to));
       },
       { kind, onOver: (dropped) => markLine(axis, from, dropped === null ? null : placeIn(dropped)) },
     );
@@ -377,7 +437,7 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     const { row, column } = targetOf(cell);
     const before = row && isOn("formulas") ? beforeCursor(cell) : null;
     const here = before === null ? null : now();
-    if (here) help.update(cell, here.table, row, column, before!);
+    if (here) help.update(cell, here, row, column, before!);
     else help.close();
   }
   function startFormula(target: Target) {
@@ -386,24 +446,81 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     putCursor(cell);
     put("", "=");
   }
-  /** As in other spreadsheets: where a value is missing in a formula, a press on another cell puts that one in. */
-  const takeCell = (cell: HTMLElement) => {
-    const from = active();
-    if (!from || from === cell || !isOn("formulas") || !targetOf(from).row) return false;
-    const writing = writingAt(beforeCursor(from) ?? "");
+  /** As in other spreadsheets: where a value is missing in a formula, a press on another cell puts that one in, also of another table. */
+  const takeCell = (table: number, { row, column }: Target) => {
+    const cell = active();
     const here = now();
-    if (!here || !writing?.wantsValue || writing.word) return false;
-    const [own, other] = [targetOf(from), targetOf(cell)];
-    put("", other.row === 0 || (other.row === own.row && other.column !== own.column) ? columnWord(here.table, other.column, own.row) : cellName(other.row, other.column));
+    if (!cell || !here || !isOn("formulas") || !targetOf(cell).row) return false;
+    const own = targetOf(cell);
+    const isOwn = table === here.at;
+    if (isOwn && row === own.row && column === own.column) return false;
+    const before = beforeCursor(cell) ?? "";
+    const writing = writingAt(before);
+    if (!writing?.wantsValue || writing.word) return false;
+    // "=Cards!" may be there already.
+    const started = /(?:\[[^\]]*\]|[\p{L}\p{N}_][\p{L}\p{M}\p{N}_ ]*)!$/u.exec(before)?.[0] ?? "";
+    const isColumn = isOwn ? row === 0 || (row === own.row && column !== own.column) : row === 0 && isInTotal(before.slice(0, before.length - started.length));
+    const word = isColumn ? columnWord(here.tables[table], column, isOwn ? own.row : 0) : cellName(row, column);
+    put(started, `${isOwn ? "" : tableWord(here.tables, table)}${word}`);
     return true;
+  };
+
+  // ----- its name -----
+  const rename = () => {
+    const here = now();
+    if (!here || view.state.readOnly) return;
+    const input = document.createElement("input");
+    input.value = here.table.name ?? "";
+    input.placeholder = "Name of this table";
+    input.setAttribute("aria-label", "Name of this table");
+    input.dir = "auto";
+    let line = dom.querySelector<HTMLElement>(".cm-table-name");
+    if (!line) {
+      line = document.createElement("div");
+      line.className = "cm-table-name";
+      dom.prepend(line);
+    }
+    line.replaceChildren(input);
+    let isDone = false;
+    const finish = (save: boolean) => {
+      if (isDone) return;
+      isDone = true;
+      const place = now();
+      const name = cleanName(input.value);
+      line.remove();
+      if (!place) return;
+      if (save && name !== (place.table.name ?? "") && isFreeName(place, name)) nameTable(view, place.place, name);
+      const found = foundIn(view);
+      const at = now()?.at;
+      if (found && at !== undefined) showTitle(dom, titleOf(found.tables, at));
+      view.requestMeasure();
+    };
+    input.addEventListener("input", () => {
+      const place = now();
+      const isFree = !place || isFreeName(place, cleanName(input.value));
+      input.setAttribute("aria-invalid", String(!isFree));
+      input.title = isFree ? "" : "Another table has this name";
+    });
+    input.addEventListener("blur", () => finish(true));
+    input.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
+      e.preventDefault();
+      if (e.key === "Enter" && input.getAttribute("aria-invalid") === "true") return;
+      finish(e.key === "Enter");
+      const cell = cellIn(dom, last);
+      if (cell) putCursor(cell);
+    });
+    view.requestMeasure();
+    // After the menu that it was chosen in, which gives the focus back.
+    setTimeout(() => (input.focus(), input.select()), 0);
   };
   /** The name of a column when the cursor came to it. */
   let nameBefore = "";
   const keepNames = (column: number, before: string) => {
     const here = now();
     if (!here || !isOn("formulas") || here.table.rows[0][column] === before) return;
-    const next = followName(here.table, column, before);
-    if (next.rows.some((r, i) => r.some((text, c) => text !== here.table.rows[i][c]))) rewrite(view, here.place, next);
+    rewrite(view, here, followName(here, column, before));
   };
   /** Its letter and its number stand out. */
   const markNames = (cell: HTMLElement | null) => {
@@ -429,6 +546,7 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     const cell = cellOf(e);
     if (!cell) return;
     last = targetOf(cell);
+    takers.set(view, takeCell);
     if (!last.row) nameBefore = cell.dataset.text ?? "";
     markNames(cell);
     if (showText(cell)) putCursor(cell);
@@ -439,8 +557,7 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     markNames(null);
     if (!cell?.isConnected) return;
     const { row, column } = targetOf(cell);
-    const table = latest.get(dom);
-    showCell(cell, cell.dataset.text ?? "", table && resultsOf(table).get(`${row},${column}`), options);
+    showCell(cell, cell.dataset.text ?? "", latest.get(dom)?.get(`${row},${column}`), options);
     // After the focus has moved, which this could disturb.
     if (!row) setTimeout(keepNames, 0, column, nameBefore);
     view.requestMeasure();
@@ -511,7 +628,7 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     if (e.key === "Tab") {
       const next = row * columns + column + (e.shiftKey ? -1 : 1);
       if (next < 0) return done(), leave(view, place, false);
-      if (next >= rows * columns) return done(), rewrite(view, place, tables.addRow(table, rows), { row: rows, column: 0 });
+      if (next >= rows * columns) return done(), rewrite(view, here, changes.addRow(here, rows), { row: rows, column: 0 });
       return go({ row: Math.floor(next / columns), column: next % columns });
     }
     if (e.key === "Enter" && !e.shiftKey) {
@@ -519,11 +636,11 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
       done();
       // Enter in an empty last row ends the table, as it ends a list.
       if (row && table.rows[row].every((c) => !c)) {
-        rewrite(view, place, tables.removeRow(table, row));
+        rewrite(view, here, changes.removeRow(here, row));
         const after = placeOf(view, dom);
         return after && leave(view, after, true);
       }
-      return rewrite(view, place, tables.addRow(table, rows), { row: rows, column });
+      return rewrite(view, here, changes.addRow(here, rows), { row: rows, column });
     }
     if (e.key === "Escape") return done(), leave(view, place, true);
     if (e.shiftKey) return;
@@ -543,7 +660,8 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     if (target.closest("button") || edgeAt(e)) return e.preventDefault();
     const link = target.closest<HTMLElement>("a");
     const cell = cellOf(e);
-    if (!link && cell && e.button === 0 && !view.state.readOnly && takeCell(cell)) return e.preventDefault();
+    const here = cell && now();
+    if (!link && here && e.button === 0 && !view.state.readOnly && takers.get(view)?.(here.at, targetOf(cell))) return e.preventDefault();
     // The browser would look for the place of the cursor in the text that was there before.
     if (!link && cell && e.button === 0 && cell !== document.activeElement && !view.state.readOnly && showText(cell)) {
       e.preventDefault();
@@ -562,11 +680,12 @@ function listen(dom: HTMLElement, view: EditorView, options: TableOptions) {
     const edge = view.state.readOnly ? null : edgeAt(e);
     if (edge) return openEdge(e, edge.axis, edge.target);
     const action = target.closest<HTMLElement>("button")?.dataset.action;
+    if (action === "name") return rename();
     const here = now();
     if (!action || !here) return;
     const [rows, columns] = [here.table.rows.length, here.table.align.length];
-    if (action === "row") return rewrite(view, here.place, tables.addRow(here.table, rows), { row: rows, column: 0 });
-    if (action === "column") return rewrite(view, here.place, tables.addColumn(here.table, columns), { row: 0, column: columns });
+    if (action === "row") return rewrite(view, here, changes.addRow(here, rows), { row: rows, column: 0 });
+    if (action === "column") return rewrite(view, here, changes.addColumn(here, columns), { row: 0, column: columns });
     const box = target.closest("button")!.getBoundingClientRect();
     openMenu({ clientX: box.left, clientY: box.bottom + 4 }, { row: Math.min(last.row, rows - 1), column: Math.min(last.column, columns - 1) });
   });
@@ -589,7 +708,7 @@ function enter(forward: boolean, by: "line" | "char" | "delete") {
     const { main } = selection;
     if (!main.empty || selection.ranges.length > 1) return false;
     const line = doc.lineAt(main.head);
-    const place = foundIn(view)?.places.find((p) => (forward ? p.from === line.to + 1 : p.to === line.from - 1));
+    const place = foundIn(view)?.places.find((p) => (forward ? p.start === line.to + 1 : p.to === line.from - 1));
     if (!place) return false;
     if (by === "line") {
       const next = view.moveVertically(main, forward);
@@ -597,11 +716,11 @@ function enter(forward: boolean, by: "line" | "char" | "delete") {
       if (next.head !== main.head && next.head >= line.from && next.head <= line.to) return false;
     } else if (main.head !== (forward ? line.to : line.from)) return false;
     // The last empty line between two tables stays: without it they would be one.
-    const isBetween = foundIn(view)?.places.some((p) => (forward ? p.to === line.from - 1 : p.from === line.to + 1));
+    const isBetween = foundIn(view)?.places.some((p) => (forward ? p.to === line.from - 1 : p.start === line.to + 1));
     if (by === "delete" && !line.length && !isBetween) {
       view.dispatch({ changes: forward ? { from: line.from, to: line.to + 1 } : { from: line.from - 1, to: line.to }, userEvent: "delete" });
     }
-    const now = foundIn(view)?.places.find((p) => (forward ? p.from >= Math.min(place.from, main.head) : p.from === place.from));
+    const now = foundIn(view)?.places.find((p) => (forward ? p.start >= Math.min(place.start, main.head) : p.start === place.start));
     if (!now) return false;
     const rows = tables.parseTable(view.state.sliceDoc(now.from, now.to)).rows;
     return goTo(view, now, forward ? { row: 0, column: 0, atStart: true } : { row: rows.length - 1, column: by === "line" ? 0 : rows[0].length - 1 });
@@ -628,6 +747,31 @@ const keepApart = (field: StateField<Found>) =>
     return { changes: { from: at, insert: `\n${text}` }, selection: { anchor: anchor + 1, head: head + 1 }, effects: tr.effects, scrollIntoView: tr.scrollIntoView, userEvent };
   });
 
+/** Formulas about other tables go on using the same ones, when tables are added, deleted, moved or named. */
+const keepReferences = (field: StateField<Found>) =>
+  EditorState.transactionFilter.of((tr) => {
+    // Undoing brings back the formulas, too.
+    if (!tr.docChanged || !["input", "delete", "move"].some((event) => tr.isUserEvent(event))) return tr;
+    const before = tr.startState.field(field);
+    if (!before.tables.some(({ rows }) => rows.some((r) => r.some((text) => isFormula(text) && text.includes("!"))))) return tr;
+    const places = placesIn(tr.newDoc);
+    const now = before.places.map(({ from, to }) => {
+      const [start, end] = [tr.changes.mapPos(from, 1), tr.changes.mapPos(to, -1)];
+      return start >= end ? null : places.findIndex((p) => p.from <= end && p.to >= start);
+    });
+    const isInserted = ({ from, to }: Place) => {
+      let isIn = false;
+      tr.changes.iterChangedRanges((_a, _b, start, end) => void (isIn ||= start <= from && end >= to));
+      return isIn;
+    };
+    // One that is being typed or repaired as text is not a table for a moment. What is meant is not certain then.
+    if (now.includes(-1) || places.some((p, i) => !now.includes(i) && !isInserted(p))) return tr;
+    const tablesNow = tablesAt(tr.newDoc, places);
+    const next = followTables(before.tables, tablesNow, (at) => now[at]);
+    const changes = next.flatMap((table, i) => (isSameTable(table, tablesNow[i]) ? [] : [{ from: places[i].from, to: places[i].to, insert: tables.writeTable(table) }]));
+    return changes.length ? [tr, { changes, sequential: true }] : tr;
+  });
+
 /** Tells the styles how much is empty on the right of the text, up to the edge of the pane. */
 const freeSpace = ViewPlugin.define((view) => {
   const pane = view.dom.closest(".markdown-source-view-container");
@@ -646,13 +790,14 @@ const freeSpace = ViewPlugin.define((view) => {
 export function tableEditing(options: TableOptions): Extension {
   const field = StateField.define<Found>({
     create: (state) => find(state, options),
-    update: (value, tr) => (tr.docChanged || tr.selection ? find(tr.state, options) : value),
+    update: (value, tr) => (tr.docChanged || tr.selection ? find(tr.state, options, value) : value),
     provide: (f) => [EditorView.decorations.from(f, (v) => v.shown), EditorView.atomicRanges.of((view) => view.state.field(f, false)?.shown ?? Decoration.none)],
   });
   return [
     field,
     freeSpace,
     keepApart(field),
+    keepReferences(field),
     EditorView.updateListener.of(({ view }) => void fields.set(view, field)),
     Prec.high(
       keymap.of([
