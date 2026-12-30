@@ -12,7 +12,7 @@ import { type Mark, parseQuick, type Quick, taskLines } from "@/lib/tasks/quick"
 import { repeatLabel } from "@/lib/tasks/repeat";
 import { remindLabel, suggest, type Suggestion, type Symbol, symbolAt } from "@/lib/tasks/suggest";
 import { setTasksLook, useTasksLook } from "@/lib/tasks/look";
-import { addAsNote, addToList, INBOX, listNames, taskBlock } from "@/lib/tasks/vault";
+import { addAsNote, addToList, INBOX, listNames, type NewTask, taskBlock } from "@/lib/tasks/vault";
 import { key, validateName } from "@/lib/vault/paths";
 import { useTasksFolder, useVaultSnapshot } from "./hooks";
 import { useWorkspace } from "./WorkspaceContext";
@@ -46,9 +46,20 @@ const BUTTONS: { symbol: Symbol; name: string; kind: Mark["kind"]; only?: "day" 
   { symbol: "#", name: "Tag", kind: "tag" },
 ];
 
-const withTag = (title: string, tag?: string) => (!title || !tag || tagsOf(title).some((t) => key(t) === key(tag)) ? title : `${title} #${tag}`);
+export const withTag = (title: string, tag?: string) => (!title || !tag || tagsOf(title).some((t) => key(t) === key(tag)) ? title : `${title} #${tag}`);
+
+/** Something else than a task that is written the same way. */
+export interface AddKind {
+  /** What it is called: "habit". */
+  name: string;
+  example: string;
+  /** The buttons that make sense for it, by their names, with what they are called there. */
+  buttons: Record<string, string>;
+  read: (quick: Quick) => { list: string; task: NewTask };
+}
 
 interface TaskAddProps {
+  as?: AddKind;
   /** What it gets when nothing else is written. */
   preset?: Preset;
   autoFocus?: boolean;
@@ -57,13 +68,14 @@ interface TaskAddProps {
   onLeave?: () => void;
 }
 
-export function TaskAdd({ preset = {}, autoFocus, onAdded, onLeave }: TaskAddProps) {
+export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAddProps) {
   const ws = useWorkspace();
   const { vault } = ws;
   const snapshot = useVaultSnapshot(vault);
   const lists = useLists();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
   const tags = useMemo(() => vault.getTags().map(([tag]) => tag.replace(/^#/, "")), [vault, snapshot]);
+  const name = as?.name ?? "task";
   const id = useId();
   const [field, setField] = useState<HTMLInputElement | null>(null);
   const [at, setAt] = useState<HTMLElement | null>(null);
@@ -88,10 +100,10 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded, onLeave }: TaskAddPro
   const close = useCallback(() => setTyping(false), []);
 
   /** What a task will be: written, or else from the place it is added at. */
-  const resolve = (q: Quick) => ({
+  const resolve = as?.read ?? ((q: Quick) => ({
     list: (q.list && (lists.find((l) => key(l) === key(q.list!)) ?? q.list)) || (preset.list ?? INBOX),
     task: { body: withTag(q.title, preset.tag), due: q.due ?? preset.day ?? null, time: q.time, remind: q.remind, repeat: q.repeat, priority: q.priority ?? preset.priority ?? null, finished: null, status: q.status ?? preset.status },
-  });
+  }));
   const { list, task } = resolve(quick);
   const status = STATUSES.find((s) => s.value === task.status && s.value !== "todo");
 
@@ -140,11 +152,12 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded, onLeave }: TaskAddPro
     saving.current = saving.current.then(async () => {
       try {
         const [first] = tasks;
-        if (asNote && tasks.length === 1) await addAsNote(ws, first.list, first.task);
+        if (as) for (const t of tasks) await addAsNote(ws, t.list, t.task);
+        else if (asNote && tasks.length === 1) await addAsNote(ws, first.list, first.task);
         else for (const name of new Set(tasks.map((t) => t.list))) {
           await addToList(ws, name, tasks.filter((t) => t.list === name).map((t) => taskBlock(t.task)).join("\n"));
         }
-        ws.notice(tasks.length > 1 ? `Added ${tasks.length} tasks.` : `Added to ${first.list}${first.task.due ? ` (${dayLabel(first.task.due)})` : ""}.`);
+        ws.notice(tasks.length > 1 ? `Added ${tasks.length} ${name}s.` : `Added to ${first.list}${first.task.due && !as ? ` (${dayLabel(first.task.due)})` : ""}.`);
         onAdded?.();
       } catch (error) {
         // To try again, unless the next one is being written already.
@@ -169,7 +182,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded, onLeave }: TaskAddPro
     if (lines.length < 2) return;
     e.preventDefault();
     const names = lines.slice(0, 5).map((l) => `"${l}"`).join(", ");
-    if (await ws.askConfirm(`Add ${lines.length} tasks`, `Make a task of each line: ${names}${lines.length > 5 ? ", …" : ""}?`, "Add")) add(lines.map((l) => parseQuick(l, new Date(), { lists })));
+    if (await ws.askConfirm(`Add ${lines.length} ${name}s`, `Make a ${name} of each line: ${names}${lines.length > 5 ? ", …" : ""}?`, "Add")) add(lines.map((l) => parseQuick(l, new Date(), { lists })));
   };
 
   const written = (kind: Mark["kind"]) => quick.marks.some((m) => m.kind === kind);
@@ -196,8 +209,8 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded, onLeave }: TaskAddPro
             ref={setField}
             autoFocus={autoFocus}
             dir="auto"
-            aria-label="New task"
-            placeholder={onLeave ? "Add a task" : "Add a task, such as Call Omar @today 6pm"}
+            aria-label={`New ${name}`}
+            placeholder={onLeave ? `Add a ${name}` : `Add a ${name}, such as ${as?.example ?? "Call Omar @today 6pm"}`}
             enterKeyHint="done"
             autoComplete="off"
             role="combobox"
@@ -216,8 +229,8 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded, onLeave }: TaskAddPro
             onBlur={close}
           />
         </div>
-        <button type="submit" className="mod-cta" disabled={!quick.title} aria-label="Add task" title="Add task (Enter)" onMouseDown={(e) => e.preventDefault()}>
-          {onLeave ? <Check size={16} /> : "Add task"}
+        <button type="submit" className="mod-cta" disabled={!quick.title} aria-label={`Add ${name}`} title={`Add ${name} (Enter)`} onMouseDown={(e) => e.preventDefault()}>
+          {onLeave ? <Check size={16} /> : `Add ${name}`}
         </button>
       </div>
       {items.length > 0 && at && field && <Popup key={typed!.symbol} id={id} kind="suggest" at={field} near={at} first items={items} onPick={pick} onClose={close} />}
@@ -225,19 +238,21 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded, onLeave }: TaskAddPro
         {status && <Chip className="is-set">{status.label}</Chip>}
         <TaskChips
           {...task}
+          // The first day of a habit goes without saying.
+          due={as && task.remind === null ? null : task.due}
           list={written("list") || preset.list ? list : null}
           isNewList={!lists.includes(list)}
           tags={tagsOf(quick.title || !preset.tag ? task.body : `#${preset.tag}`)}
           written={written}
           onRemove={remove}
         />
-        {BUTTONS.filter((b) => b.kind === "tag" || !written(b.kind)).map(({ symbol, name, kind, only, more }) => (
+        {BUTTONS.filter((b) => !as || b.name in as.buttons).filter((b) => b.kind === "tag" || !written(b.kind)).map(({ symbol, name, kind, only, more }) => (
           // The field keeps the focus, and with it the keyboard on the screen.
           <button key={name} type="button" className="task-add-symbol" title={`${name}: type ${symbol}${more ?? ""}`} onMouseDown={(e) => e.preventDefault()} onClick={() => putSymbol(symbol, only, more)}>
-            {onLeave ? ICONS[kind] : <kbd aria-hidden="true">{symbol}</kbd>} <span>{name}</span>
+            {onLeave ? ICONS[kind] : <kbd aria-hidden="true">{symbol}</kbd>} <span>{as?.buttons[name] ?? name}</span>
           </button>
         ))}
-        <button
+        {!as && <button
           type="button"
           className="task-add-symbol task-add-note"
           aria-pressed={asNote}
@@ -246,7 +261,7 @@ export function TaskAdd({ preset = {}, autoFocus, onAdded, onLeave }: TaskAddPro
           onClick={() => setTasksLook({ asNote: !asNote })}
         >
           <FileText size={14} /> <span>Own note</span>
-        </button>
+        </button>}
       </div>
     </form>
   );

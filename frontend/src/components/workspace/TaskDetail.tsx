@@ -3,7 +3,7 @@
 // A task beside the list. There is no button to save: what is changed is written after a moment, and when the field is left.
 
 import { FilePlus, FileText, Flag, MoreHorizontal, Plus, Timer, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFeature } from "@/lib/features";
 import { askForFocus } from "@/lib/focus/store";
 import { PRIORITIES } from "@/lib/tasks/board";
@@ -28,11 +28,13 @@ interface TaskDetailProps {
   parts: TaskItem[];
   lookOf: LookOf;
   actions: TaskActions;
+  /** Below its text. It has its own button for what is done. */
+  extra?: ReactNode;
   onMoved: (item: TaskItem | null) => void;
   onClose: () => void;
 }
 
-export function TaskDetail({ item, isGone, parts, lookOf, actions, onMoved, onClose }: TaskDetailProps) {
+export function TaskDetail({ item, isGone, parts, lookOf, actions, extra, onMoved, onClose }: TaskDetailProps) {
   const ws = useWorkspace();
   const focusOn = useFeature("focus");
   const [draft] = useState(() => new TaskDraft(ws, item, (error) => ws.notice(error.message), onMoved));
@@ -88,6 +90,7 @@ export function TaskDetail({ item, isGone, parts, lookOf, actions, onMoved, onCl
           e.currentTarget.blur();
         }}
       />
+      {extra}
       {isWhole(item) ? (
         <textarea
           className="task-detail-notes"
@@ -149,7 +152,7 @@ export function TaskDetail({ item, isGone, parts, lookOf, actions, onMoved, onCl
         <input dir="auto" aria-label="New subtask" placeholder="Add a subtask" enterKeyHint="done" value={newPart} onChange={(e) => setNewPart(e.target.value)} />
       </form>
       <footer>
-        <DoneButton status={status} onStatus={(s) => draft.change({ status: s }, "now")} />
+        {!extra && <DoneButton status={status} onStatus={(s) => draft.change({ status: s }, "now")} />}
         {focusOn && status !== "done" && (
           <button title="Work on it for a chosen time" onClick={() => void draft.save().then(() => askForFocus(item))}>
             <Timer size={16} /> {task.spent ? `Focus (${task.spent})` : "Focus"}

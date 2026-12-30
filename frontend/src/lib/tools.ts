@@ -26,7 +26,7 @@ export const sideOf = (bar: Bar): Side => (bar === "left" || bar === "leftBar" ?
 export const opposite = (bar: Bar): Bar => (isEdge(bar) ? `${otherSide(sideOf(bar))}Bar` : otherSide(sideOf(bar)));
 
 export const defaultOrder = (chat: ChatPlace = "right"): ToolOrder => ({
-  leftBar: ["switcher", "note", "board", "calendar", "tasks", "templates", "voice", "commands", "clip", "github", "peers", "suggestions"],
+  leftBar: ["switcher", "note", "board", "calendar", "tasks", "habits", "templates", "voice", "commands", "clip", "github", "peers", "suggestions"],
   rightBar: [],
   left: ["files", "search", "tags", ...(chat === "left" ? ["chat"] : [])],
   right: ["backlinks", "outgoing", "outline", ...(chat === "left" ? [] : ["chat"])],

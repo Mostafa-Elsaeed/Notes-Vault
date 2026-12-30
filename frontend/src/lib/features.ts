@@ -10,9 +10,9 @@ export const FEATURE_GROUPS = [
     features: [
       { id: "calendar", name: "Calendar", description: "A small calendar with the daily notes, the dates in notes and the tasks of each day, opened with a button at the side." },
       { id: "tasks", name: "Tasks", description: "A page with the tasks of all notes, as a list, a board or a calendar, and a quick way to add one. When off, tasks are still boxes in the notes." },
-      { id: "habits", name: "Habits", description: "A page for what is done every day or on some days, with one tap and streaks. Needs tasks. When off, habits are still tasks that repeat." },
-      { id: "focus", name: "Focus timer", description: "Work on a task or a habit for a chosen time, with a break after it. The time is added to the task in its note. Needs tasks. When off, the times stay in the notes." },
-      { id: "reminders", name: "Reminders", description: "Notifications at the time of a task, on the devices that want them. Browsers get them through the service of their maker (Google, Mozilla, Apple), encrypted; the Android app fetches them itself." },
+      { id: "habits", name: "Habits", description: "A page for what is done every day or on some days, with one tap and streaks. It works without the page for tasks, too. When off, habits are tasks that repeat." },
+      { id: "focus", name: "Focus timer", description: "Work on a task or a habit for a chosen time, with a break after it. The time is added to the task in its note. Needs tasks or habits. When off, the times stay in the notes." },
+      { id: "reminders", name: "Reminders", description: "Notifications at the time of a task or a habit, on the devices that want them. Browsers get them through the service of their maker (Google, Mozilla, Apple), encrypted; the Android app fetches them itself." },
       { id: "folderIcons", name: "Icons of folders", description: "Every folder in the list of files can have an icon. When off, they are hidden there; the chosen ones are kept." },
       { id: "templates", name: "Templates", description: "Notes that new notes start with, also for daily notes and from the calendar. When off, they are notes like all others." },
       { id: "tables", name: "Tables while writing", description: "Tables in the editor are real tables: write in the cells, and add or move rows and columns. When off, they are text there; the reading view shows them always." },
@@ -87,7 +87,11 @@ export function setFeatures(next: FeatureStates = {}) {
 export const isOn = (id: FeatureId, all: FeatureStates = states) =>
   all[id] !== false && ((id !== "chat" && id !== "handwritingSearch") || all.ai !== false);
 
+/** Habits are written like tasks, so what both need is there for either. */
+export const hasTasks = (all?: FeatureStates) => isOn("tasks", all) || isOn("habits", all);
+
 export const useFeature = (id: FeatureId) => useSyncExternalStore(subscribe, () => isOn(id), () => true);
+export const useHasTasks = () => useSyncExternalStore(subscribe, () => hasTasks(), () => true);
 export const useFeatures = () => useSyncExternalStore(subscribe, () => states, () => states);
 
 export const refreshFeatures = async () => setFeatures((await api.auth.me()).features);

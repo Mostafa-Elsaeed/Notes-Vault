@@ -7,7 +7,7 @@ import { insertLink, setHeading, toggleList, toggleMark, toggleQuote, toggleTask
 import type { EditorView } from "@codemirror/view";
 import { isBoard } from "@/lib/board/file";
 import { isPdf } from "@/lib/cite/place";
-import { isOn } from "@/lib/features";
+import { hasTasks, isOn } from "@/lib/features";
 import { editorViews } from "@/lib/plugins/editors";
 import { insertTable } from "@/components/editor/tables";
 import { getSettings, updateSettings } from "@/lib/settings";
@@ -15,8 +15,8 @@ import { currentOrder, saveOrder, swapSides } from "@/lib/tools";
 import { isMarkdown, parentOf, stem } from "@/lib/vault/paths";
 import { toggleCalendar } from "@/lib/calendar/open";
 import { openDailyNote } from "./Calendar";
-import { HABITS } from "@/lib/tasks/places";
 import { startOrPause } from "./FocusTimer";
+import { openHabits } from "./HabitsPage";
 import { askForTask, openTasks } from "./TaskDialogs";
 import { chooseDailyTemplate, insertTemplate, newFromTemplate, openTemplates, saveAsTemplate } from "./TemplateDialogs";
 import type { Section } from "./SettingsModal";
@@ -116,9 +116,10 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     { id: "tasks:board", name: "Tasks: Show as a board", run: () => openTasks(ws, "board"), available: () => isOn("tasks") },
     { id: "tasks:matrix", name: "Tasks: Show as a matrix", run: () => openTasks(ws, "matrix"), available: () => isOn("tasks") },
     { id: "tasks:calendar", name: "Tasks: Show as a calendar", run: () => openTasks(ws, "calendar"), available: () => isOn("tasks") },
-    { id: "tasks:habits", name: "Tasks: Show the habits", keys: ["Alt+Shift+H"], run: () => openTasks(ws, undefined, HABITS), available: () => isOn("tasks") && isOn("habits") },
+    // Its id is from when it was a part of the tasks: the keys that someone chose for it stay.
+    { id: "tasks:habits", name: "Habits: Show all habits", keys: ["Alt+Shift+H"], run: () => openHabits(ws), available: () => isOn("habits") },
     { id: "tasks:add", name: "Tasks: New task", keys: ["Alt+A"], run: () => askForTask(), available: () => isOn("tasks") },
-    { id: "tasks:focus", name: "Tasks: Focus timer, start or pause", keys: ["Alt+Shift+P"], run: () => startOrPause(ws), available: () => isOn("tasks") && isOn("focus") },
+    { id: "tasks:focus", name: "Focus timer: Start or pause", keys: ["Alt+Shift+P"], run: () => startOrPause(ws), available: () => hasTasks() && isOn("focus") },
     { id: "templates:new", name: "Templates: New note from a template", keys: ["Alt+Shift+N"], run: () => newFromTemplate(), available: () => isOn("templates") },
     { id: "templates:insert", name: "Templates: Insert a template into this note", keys: ["Alt+Shift+I"], run: insertTemplate, available: () => isOn("templates") && canWrite() },
     { id: "templates:open", name: "Templates: Show all templates", keys: ["Alt+Shift+M"], run: () => openTemplates(ws), available: () => isOn("templates") },

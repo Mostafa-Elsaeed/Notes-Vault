@@ -5,13 +5,21 @@ import { key } from "@/lib/vault/paths";
 import { doneCounts, writeDoneDays } from "./doneDays";
 import { changeNoteText, type NoteOf, openParts } from "./finish";
 import { withDue } from "./format";
-import { parseQuick } from "./quick";
+import { parseQuick, type Quick } from "./quick";
 import { dateOfMoment, firstDay, firstMoment, isByClock, lastDay, MORNING, nextDay, nextMoment, readRepeat, repeatLabel, WEEKDAYS } from "./repeat";
 import type { NewTask, TaskItem } from "./vault";
 
 export const HABIT_LIST = "Habits";
 
 export const isHabit = ({ index, list, task }: TaskItem) => index < 0 && list !== null && key(list) === key(HABIT_LIST) && task.repeat !== null;
+/** The tasks without the habits, and the habits. The parts in the note of a habit stay with it. */
+export function apart(items: TaskItem[]): { tasks: TaskItem[]; habits: TaskItem[] } {
+  const paths = new Set(items.filter(isHabit).map((item) => item.path));
+  return { tasks: items.filter((item) => !paths.has(item.path)), habits: items.filter((item) => paths.has(item.path)) };
+}
+/** The list of the habits is one of the tasks, too, only while something else is in it. */
+export const listsWithout = (lists: string[], tasks: TaskItem[]) =>
+  lists.filter((list) => key(list) !== key(HABIT_LIST) || tasks.some((t) => t.list !== null && key(t.list) === key(list)));
 /** It is for today, or was missed, and is not done yet. */
 export const isWaiting = ({ task }: Pick<TaskItem, "task">, now = new Date()) =>
   !!task.due && (task.repeat && isByClock(task.repeat) ? dateOfMoment(task.due, task.time ?? MORNING) <= now : task.due <= isoDay(now));
@@ -84,13 +92,18 @@ export function repeatOn(weekdays: number[]): string | null {
 /** Short enough for a phone: "Mon, Thu" and not "Every week on Monday, Thursday". */
 export const habitLabel = (repeat: string) => repeatLabel(repeat).replace(/^Every week on (.*?)( when done)?$/, (_, days: string, whenDone = "") => days.replace(/(\p{L}{3})\p{L}+/gu, "$1") + whenDone);
 
-/** What was written, such as "Run every monday at 7am", or else the rule and the time that were chosen. Null without a name. */
-export function newHabit(text: string, chosen: string | null, chosenTime: string | null, now = new Date()): NewTask | null {
-  const quick = parseQuick(text, now);
-  const repeat = quick.repeat ?? chosen;
-  if (!quick.title || !repeat) return null;
+/** @param repeat For when nothing is said, like the time. */
+export function habitOf(quick: Quick, repeat: string, chosenTime: string | null, now = new Date()): NewTask & { repeat: string } {
+  const rule = quick.repeat ?? repeat;
   const said = quick.time ?? chosenTime;
   // One for the whole day is for today, too, when its time is over.
-  const { due, time } = isByClock(repeat) ? firstMoment(repeat, said, now) : { due: firstDay(repeat, null, now), time: said };
-  return { body: quick.title, repeat, due, time, remind: quick.remind, priority: quick.priority, finished: null };
+  const { due, time } = isByClock(rule) ? firstMoment(rule, said, now) : { due: firstDay(rule, null, now), time: said };
+  return { body: quick.title, repeat: rule, due, time, remind: quick.remind, priority: quick.priority, finished: null };
+}
+
+/** What was written, such as "Run every monday at 7am", or else the rule and the time that were chosen. Null without a name. */
+export function newHabit(text: string, chosen: string | null, chosenTime: string | null, now = new Date()) {
+  const quick = parseQuick(text, now);
+  const repeat = quick.repeat ?? chosen;
+  return quick.title && repeat ? habitOf(quick, repeat, chosenTime, now) : null;
 }

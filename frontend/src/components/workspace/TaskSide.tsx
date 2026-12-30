@@ -2,17 +2,16 @@
 
 // The places at the side of the page with tasks: days, lists and tags.
 
-import { CalendarDays, CalendarRange, CircleCheck, Files, Flame, Hash, Inbox, Layers, Pencil, Plus } from "lucide-react";
+import { CalendarDays, CalendarRange, CircleCheck, Files, Hash, Inbox, Layers, Pencil, Plus } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import type { Option } from "@/components/ui/Select";
-import { ALL, DONE, HABITS, LISTS, type Place, type Places, TODAY, WEEK } from "@/lib/tasks/places";
+import { ALL, DONE, LISTS, type Place, type Places, TODAY, WEEK } from "@/lib/tasks/places";
 import { INBOX } from "@/lib/tasks/vault";
 import { ListMark, type LookOf } from "./TaskList";
 
 const ICONS: Record<string, ReactNode> = {
   [TODAY]: <CalendarDays size={16} />,
   [WEEK]: <CalendarRange size={16} />,
-  [HABITS]: <Flame size={16} />,
   [ALL]: <Files size={16} />,
   [LISTS]: <Layers size={16} />,
   [INBOX]: <Inbox size={16} />,
@@ -31,6 +30,25 @@ export const placeName = ({ id, name }: Place) => (id.startsWith("#") ? name.sli
 export const placeOptions = ({ days, lists, tags, done }: Places, lookOf: LookOf): Option<string>[] =>
   [...days, ...lists, ...tags, done].map((p) => ({ value: p.id, label: placeName(p), icon: iconOf(p, lookOf), hint: p.open || undefined }));
 
+interface PlaceButtonProps {
+  place: Pick<Place, "id" | "open">;
+  name: string;
+  icon: ReactNode;
+  isHere: boolean;
+  onClick: () => void;
+  onMenu?: (at: React.MouseEvent) => void;
+}
+/** One line at the side, also of the page with the habits. */
+export const PlaceButton = ({ place: { id, open }, name, icon, isHere, onClick, onMenu }: PlaceButtonProps) => (
+  <button className={`task-place is-${id.startsWith("/") ? id.slice(1) : "other"}`} aria-current={isHere || undefined} onClick={onClick} onContextMenu={onMenu}>
+    {icon}
+    <span className="task-place-name" dir="auto">
+      {name}
+    </span>
+    {open > 0 && <span className="task-place-open">{open}</span>}
+  </button>
+);
+
 interface TaskSideProps {
   places: Places;
   place: string;
@@ -46,13 +64,7 @@ interface TaskSideProps {
 
 export function TaskSide({ places, place, lookOf, onPlace, editing, onEdit, editor, onListMenu }: TaskSideProps) {
   const button = (p: Place, onMenu?: (at: React.MouseEvent) => void) => (
-    <button key={p.id} className={`task-place is-${p.id.startsWith("/") ? p.id.slice(1) : "other"}`} aria-current={p.id === place || undefined} onClick={() => onPlace(p.id)} onContextMenu={onMenu}>
-      {iconOf(p, lookOf)}
-      <span className="task-place-name" dir="auto">
-        {placeName(p)}
-      </span>
-      {p.open > 0 && <span className="task-place-open">{p.open}</span>}
-    </button>
+    <PlaceButton key={p.id} place={p} name={placeName(p)} icon={iconOf(p, lookOf)} isHere={p.id === place} onClick={() => onPlace(p.id)} onMenu={onMenu} />
   );
   return (
     <nav className="tasks-side" aria-label="Places">

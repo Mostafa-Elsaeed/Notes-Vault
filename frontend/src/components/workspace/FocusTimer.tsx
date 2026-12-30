@@ -16,6 +16,7 @@ import { stem } from "@/lib/vault/paths";
 import { useTasksFolder, useVaultSnapshot } from "./hooks";
 import { openTask } from "./TaskDialogs";
 import { useTemplateFolder } from "./TemplateDialogs";
+import { useTaskItems } from "./useTaskItems";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
 
 const LENGTHS = [15, 25, 45, 60];
@@ -187,18 +188,15 @@ function FocusPanel({ timer }: { timer: Timer }) {
 
 function FocusQuestion({ item }: { item: TaskItem | null }) {
   const { vault } = useWorkspace();
-  const snapshot = useVaultSnapshot(vault);
-  const templates = useTemplateFolder(vault);
-  const folder = useTasksFolder(vault);
+  const { all } = useTaskItems();
   const [{ minutes, rest, sound }, setLengths] = useState(readLengths);
   const open = useMemo(
     () =>
-      allTasks(vault, templates)
+      all
         .filter((i) => !i.done)
         .sort(byDay)
         .slice(0, MOST_CHOICES),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the notes of the vault
-    [vault, templates, folder, snapshot],
+    [all],
   );
   const [chosen, setChosen] = useState<string | null>(null);
   const task = item ?? open.find((i) => idOf(i.path, i.index) === chosen) ?? open[0];
@@ -233,7 +231,7 @@ function FocusQuestion({ item }: { item: TaskItem | null }) {
         </button>
       </header>
       {!task ? (
-        <p>There is no open task yet. Add one first.</p>
+        <p>There is no open task or habit yet. Add one first.</p>
       ) : (
         <>
           {item ? (

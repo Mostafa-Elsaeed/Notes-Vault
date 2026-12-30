@@ -21,7 +21,7 @@ import { editorViews } from "@/lib/plugins/editors";
 import { Component } from "@/lib/plugins/obsidian";
 import { useAiStatus } from "@/lib/ai";
 import { useCodeColors } from "@/lib/code/useCodeColors";
-import { type FeatureId, isOn, useFeature, useFeatures } from "@/lib/features";
+import { type FeatureId, isOn, useFeature, useFeatures, useHasTasks } from "@/lib/features";
 import { shareAround, useShares } from "@/lib/shares";
 import { useSettings } from "@/lib/settings";
 import { basename, extension, isImage, isMarkdown, isSound, join, key, parentOf, stem, validateName } from "@/lib/vault/paths";
@@ -33,12 +33,13 @@ import { LockedView } from "./FolderLock";
 import { PageView } from "./PageView";
 import { PdfView } from "./PdfView";
 import { pluginMenuItems } from "./plugins";
+import { HabitsPage } from "./HabitsPage";
 import { TasksView } from "./TasksView";
 import { TemplateBar, useTemplateSample } from "./TemplateBar";
 import { saveAsTemplate, useTemplates } from "./TemplateDialogs";
 import { fillTemplate } from "@/lib/templates";
 import { TemplatesView } from "./TemplatesView";
-import { TASKS_TAB, TEMPLATES_TAB } from "@/lib/viewTab";
+import { HABITS_TAB, TASKS_TAB, TEMPLATES_TAB } from "@/lib/viewTab";
 import { TileActions } from "./tiling";
 import { useKeyHint } from "./useShortcuts";
 import { TimeTravel } from "./TimeTravel";
@@ -61,6 +62,15 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
       <div className="workspace-leaf-content" data-type="tasks">
         <ViewHeader leaf={leaf} title="Tasks" />
         {isOn("tasks", features) ? <TasksView /> : <TurnedOff what="The page with all tasks is" safe="The tasks are safe in the notes." />}
+      </div>
+    );
+  }
+
+  if (path === HABITS_TAB) {
+    return (
+      <div className="workspace-leaf-content" data-type="habits">
+        <ViewHeader leaf={leaf} title="Habits" />
+        {isOn("habits", features) ? <HabitsPage /> : <TurnedOff what="The page with the habits is" safe="The habits are safe in their notes." />}
       </div>
     );
   }
@@ -301,9 +311,10 @@ function MarkdownLeaf({
 
   const sample = useTemplateSample(path);
   const tasksOn = useFeature("tasks");
+  const hasTasks = useHasTasks();
   // The folder is known a moment after the note, and can be changed.
   useTasksFolder(vault);
-  const canBeTask = tasksOn && !sample && vault.lockOf(path) === null && isList(vault, path);
+  const canBeTask = hasTasks && !sample && vault.lockOf(path) === null && isList(vault, path);
   const templatesOn = useFeature("templates");
   const { templates, settings: templateFormats } = useTemplates();
   const html = useMemo(() => {

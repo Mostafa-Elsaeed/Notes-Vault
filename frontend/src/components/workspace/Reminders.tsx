@@ -12,10 +12,9 @@ import { focusReminders } from "@/lib/focus/timer";
 import { addressOf, takeWanted } from "@/lib/opened";
 import { type PushState, sendTest, startPush, turnOff, turnOn, usePushState } from "@/lib/push";
 import { remindersOf } from "@/lib/tasks/reminders";
-import { allTasks, type TaskItem } from "@/lib/tasks/vault";
-import { useTasksFolder, useVaultSnapshot } from "./hooks";
-import { useTemplateFolder } from "./TemplateDialogs";
+import type { TaskItem } from "@/lib/tasks/vault";
 import { Setting, Toggle } from "./ui";
+import { useTaskItems } from "./useTaskItems";
 import { useWorkspace } from "./WorkspaceContext";
 
 const WAIT_MS = 1500;
@@ -26,9 +25,7 @@ const AGAIN_MS = 10 * 60 * 1000;
 export function ReminderKeeper() {
   const ws = useWorkspace();
   const { vault, email } = ws;
-  const snapshot = useVaultSnapshot(vault);
-  const templates = useTemplateFolder(vault);
-  const folder = useTasksFolder(vault);
+  const { all } = useTaskItems();
   const focusOn = useFeature("focus");
   const { timer: focus } = useFocus();
   const sent = useRef<string | null>(null);
@@ -40,7 +37,7 @@ export function ReminderKeeper() {
   useEffect(() => {
     if (!vault.loaded) return;
     const send = () => {
-      const items = remindersOf(allTasks(vault, templates), new Date(), focusOn ? focusReminders(focus, vault.id) : []);
+      const items = remindersOf(all, new Date(), focusOn ? focusReminders(focus, vault.id) : []);
       const text = JSON.stringify(items);
       if (text === sent.current) return;
       sent.current = text;
@@ -56,7 +53,7 @@ export function ReminderKeeper() {
       clearTimeout(timer);
       clearInterval(again);
     };
-  }, [vault, templates, folder, snapshot, focus, focusOn]);
+  }, [vault, all, focus, focusOn]);
 
   useEffect(() => startPush(email), [email]);
 
@@ -144,8 +141,8 @@ export function ReminderSettings() {
 
 const LATER = "notesvault.reminders.later";
 
-/** On the page with tasks, as long as one of them would remind and this device does not show it. */
-export function ReminderHint({ items }: { items: TaskItem[] }) {
+/** On the pages with tasks and habits, as long as one of them would remind and this device does not show it. */
+export function ReminderHint({ items, what = "tasks" }: { items: TaskItem[]; what?: string }) {
   const { email } = useWorkspace();
   const state = usePushState();
   const { busy, run } = useRun();
@@ -154,7 +151,7 @@ export function ReminderHint({ items }: { items: TaskItem[] }) {
   return (
     <div className="reminder-hint" role="note">
       <Bell size={16} />
-      <span>Get a notification at the time of your tasks?</span>
+      <span>Get a notification at the time of your {what}?</span>
       <button className="mod-cta" disabled={busy} onClick={() => void run(() => turnOn(email))}>
         Turn on
       </button>
