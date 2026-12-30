@@ -995,6 +995,8 @@ kbd {
 }
 .markdown-source-view .cm-editor {
   flex: 1;
+  /* Something wide in a note does not make its lines longer. */
+  min-width: 0;
   font-family: var(--font-text);
   font-size: var(--font-text-size);
   line-height: var(--line-height-normal);
@@ -1010,6 +1012,7 @@ kbd {
   overflow: visible;
 }
 .markdown-source-view .cm-content {
+  min-width: 0;
   padding: 0 32px 50vh;
   caret-color: var(--text-normal);
 }
@@ -1087,7 +1090,8 @@ kbd {
 .cm-table {
   position: relative;
   width: fit-content;
-  max-width: 100%;
+  /* A wide one goes on into the empty space beside the text: see freeSpace in tables.ts. */
+  max-width: calc(100% + var(--free-space, 0px));
   padding: 6px 26px 26px 0;
 }
 .cm-table-scroll {
@@ -1102,7 +1106,8 @@ kbd {
   height: 34px;
   padding: 5px 10px;
   white-space: pre-wrap;
-  /* Words and numbers stay whole: a table that is too wide scrolls. */
+  /* Words and numbers stay whole: a table that is too wide scrolls. The editor itself breaks them, in two ways. */
+  word-break: normal;
   overflow-wrap: break-word;
   text-align: start;
   border: 1px solid var(--background-modifier-border);
@@ -1557,6 +1562,7 @@ li[data-task="/"] > .task-list-item-checkbox {
   border-radius: var(--radius-s);
 }
 .markdown-rendered table {
+  word-break: normal;
   border-collapse: collapse;
   margin: 1em 0;
 }

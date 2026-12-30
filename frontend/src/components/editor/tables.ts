@@ -3,7 +3,7 @@
 
 import { redo, undo } from "@codemirror/commands";
 import { EditorState, type Extension, Prec, type Range, StateField, Transaction } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, keymap, WidgetType } from "@codemirror/view";
+import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, WidgetType } from "@codemirror/view";
 import { dragCard } from "@/lib/cardDrag";
 import { isOn } from "@/lib/features";
 import { calculate, cellName, columnLetter, columnWord, fillColumn, followName, isFormula, type Result, writingAt } from "@/lib/formulas";
@@ -596,7 +596,9 @@ function enter(forward: boolean, by: "line" | "char" | "delete") {
       // The line can be so long that it goes on below.
       if (next.head !== main.head && next.head >= line.from && next.head <= line.to) return false;
     } else if (main.head !== (forward ? line.to : line.from)) return false;
-    if (by === "delete" && !line.length) {
+    // The last empty line between two tables stays: without it they would be one.
+    const isBetween = foundIn(view)?.places.some((p) => (forward ? p.to === line.from - 1 : p.from === line.to + 1));
+    if (by === "delete" && !line.length && !isBetween) {
       view.dispatch({ changes: forward ? { from: line.from, to: line.to + 1 } : { from: line.from - 1, to: line.to }, userEvent: "delete" });
     }
     const now = foundIn(view)?.places.find((p) => (forward ? p.from >= Math.min(place.from, main.head) : p.from === place.from));
@@ -626,6 +628,21 @@ const keepApart = (field: StateField<Found>) =>
     return { changes: { from: at, insert: `\n${text}` }, selection: { anchor: anchor + 1, head: head + 1 }, effects: tr.effects, scrollIntoView: tr.scrollIntoView, userEvent };
   });
 
+/** Tells the styles how much is empty on the right of the text, up to the edge of the pane. */
+const freeSpace = ViewPlugin.define((view) => {
+  const pane = view.dom.closest(".markdown-source-view-container");
+  const measure = () =>
+    view.requestMeasure({
+      key: "free-space",
+      read: () => (pane ? pane.getBoundingClientRect().left + pane.clientWidth - view.dom.getBoundingClientRect().right : 0),
+      write: (space) => view.dom.style.setProperty("--free-space", `${Math.max(0, Math.floor(space))}px`),
+    });
+  // The pane can change without the editor, whose lines have a longest length.
+  const sizes = new ResizeObserver(measure);
+  if (pane) sizes.observe(pane);
+  return { destroy: () => sizes.disconnect() };
+});
+
 export function tableEditing(options: TableOptions): Extension {
   const field = StateField.define<Found>({
     create: (state) => find(state, options),
@@ -634,6 +651,7 @@ export function tableEditing(options: TableOptions): Extension {
   });
   return [
     field,
+    freeSpace,
     keepApart(field),
     EditorView.updateListener.of(({ view }) => void fields.set(view, field)),
     Prec.high(
