@@ -2,9 +2,9 @@ using System.ComponentModel;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
-using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using NotesVault.Api.Vaults;
+using static NotesVault.Api.Mcp.McpTool;
 
 namespace NotesVault.Api.Mcp;
 
@@ -17,7 +17,6 @@ public class VaultTools(VaultService vaults, SuggestionService suggestions)
 	private const int MaxHits = 50;
 
 	private const string PathHelp = "Path of the note in the vault, for example \"Projects/Trip.md\".";
-	private const string ReasonHelp = "One sentence that tells the user why, shown with the suggestion.";
 
 	[McpServerTool(Name = "search_notes", Title = "Search notes", ReadOnly = true, OpenWorld = false)]
 	[Description("Finds notes whose name or text contains the given text (case-insensitive, matched as one phrase, so prefer a single word or a short phrase). Returns paths with a snippet.")]
@@ -101,25 +100,8 @@ public class VaultTools(VaultService vaults, SuggestionService suggestions)
 	private Task<string> SuggestAsync(ClaimsPrincipal user, string path, bool isNew, string? oldText, string newText, string? reason,
 		CancellationToken ct) => RunAsync(async () =>
 	{
-		var saved = await suggestions.SuggestAsync(UserId(user), VaultId(user), Guid.Parse(user.FindFirstValue(McpKeyHandler.KeyClaim)!),
+		var saved = await suggestions.SuggestAsync(UserId(user), VaultId(user), KeyId(user),
 			path, isNew, oldText, newText, reason, ct);
 		return $"Suggested for {saved}. It waits for the user to accept or reject it in Quanta.";
 	});
-
-	private static Guid UserId(ClaimsPrincipal user) => VaultEndpoints.UserId(user);
-
-	private static Guid VaultId(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(McpKeyHandler.VaultClaim)!);
-
-	/// <summary>Only messages of an McpException reach the app.</summary>
-	private static async Task<string> RunAsync(Func<Task<string>> action)
-	{
-		try
-		{
-			return await action();
-		}
-		catch (VaultException e)
-		{
-			throw new McpException(e.Message);
-		}
-	}
 }

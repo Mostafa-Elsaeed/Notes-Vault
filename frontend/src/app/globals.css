@@ -2917,6 +2917,83 @@ select.dropdown {
 .chat-hint {
   color: var(--text-faint);
 }
+.connect-steps {
+  margin: 8px 0;
+  padding-inline-start: 20px;
+}
+.connect-steps li {
+  margin-bottom: 8px;
+}
+.connect-steps textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  resize: none;
+  white-space: pre;
+  overflow-x: auto;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-normal);
+  background: var(--background-modifier-form-field);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--input-radius);
+}
+/* What an AI proposes to do. */
+.chat-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+}
+.chat-actions-row {
+  display: flex;
+  gap: 8px;
+}
+.proposed {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+}
+.proposed.is-off .proposed-body,
+.proposed.is-off .proposed-icon {
+  opacity: 0.55;
+}
+.proposed-icon {
+  display: flex;
+  padding-top: 1px;
+  color: var(--text-accent);
+}
+.proposed-body {
+  flex: 1;
+  min-width: 0;
+}
+.proposed-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.proposed-title {
+  font-weight: 500;
+  user-select: text;
+}
+.proposed .prompt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.proposed summary {
+  margin-top: 4px;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.chat-answer .proposed input {
+  pointer-events: auto;
+}
 .chat-composer {
   padding: 8px 12px 12px;
   border-top: 1px solid var(--background-modifier-border);

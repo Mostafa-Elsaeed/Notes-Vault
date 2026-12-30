@@ -180,6 +180,17 @@ export interface AiChatRequest {
   notes: { path: string; text: string; modified: string }[];
   openNote: string | null;
   today: string;
+  /** What the AI may propose to do; null for answers only. */
+  agent: AgentKnows | null;
+}
+
+/** What is there already, for an AI that can do things. Without tasks or habits in this app, they are null. */
+export interface AgentKnows {
+  tasks: string[] | null;
+  habits: string[] | null;
+  lists: string[];
+  routines: string[];
+  folders: string[];
 }
 
 /** An AI app's access to one vault. */
@@ -201,6 +212,8 @@ export interface Suggestion {
   reason: string | null;
   app: string;
   createdAt: number;
+  /** Something for the browser to do, such as a new task: see lib/agent/actions.ts. Null for a change of a note. `path` is its title then. */
+  action: string | null;
 }
 
 export interface SuggestionReview {

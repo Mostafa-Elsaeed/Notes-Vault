@@ -284,7 +284,6 @@ export const SECTION_ICONS = {
   github: section("settings:github", Lucide.GitBranch, "GitHub sync"),
   shares: section("settings:shares", Lucide.Globe, "Shared notes"),
   ai: section("settings:ai", Lucide.Sparkles, "AI"),
-  apps: section("settings:apps", Lucide.Bot, "Connected AI apps"),
   plugins: section("settings:plugins", Lucide.Puzzle, "Community plugins"),
   account: section("settings:account", Lucide.UserRound, "Account"),
   "admin-overview": section("settings:admin-overview", Lucide.LayoutDashboard, "Overview"),

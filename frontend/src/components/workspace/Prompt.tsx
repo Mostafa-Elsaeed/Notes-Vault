@@ -1,6 +1,6 @@
 "use client";
 
-import { Calculator, CalendarDays, CirclePlus, CornerDownLeft, FilePlus, FileText, Flame, Keyboard, Search, Terminal, Undo2 } from "@/components/ui/appIcons";
+import { Calculator, CalendarDays, CirclePlus, CornerDownLeft, FilePlus, FileText, Flame, Keyboard, Search, Sparkles, Terminal, Undo2 } from "@/components/ui/appIcons";
 import { useState } from "react";
 import { useFeatures, isOn } from "@/lib/features";
 import { type Doing, fuzzyScore, hasSymbol, isFinished, layoutToSave, matchesWords, readPrompt, sumOf, wordsOf } from "@/lib/prompt";
@@ -23,6 +23,7 @@ import { usePromptLayouts } from "./promptLayouts";
 import { usePromptOwn } from "./promptOwn";
 import { usePromptTasks } from "./promptTasks";
 import { ICONS, TaskChips } from "./TaskAdd";
+import { useAgent } from "./useAgent";
 import { type AddKind, habitKind, useQuickAdd } from "./useQuickAdd";
 import { useKeyHint } from "./useShortcuts";
 import { useUndo } from "./useUndo";
@@ -76,6 +77,8 @@ function useMaking() {
   const features = useFeatures();
   const tasks = useQuickAdd();
   const habits = useQuickAdd(HABIT);
+  const agent = useAgent();
+  const chat = ws.commands.find((c) => c.id === "ai:chat" && c.available?.());
 
   const add = (as: AddKind | undefined, q: Quick): Suggestion => {
     const by = as ? habits : tasks;
@@ -131,6 +134,18 @@ function useMaking() {
             const note = await ensurePeriodNote(vault, "day", new Date());
             await editNote(vault, saves, note, (now) => append(now, text));
             ws.notice("Written in today's note.");
+          },
+        },
+      }),
+      ...(chat && {
+        ask: {
+          id: "do ask",
+          title: text,
+          icon: <Sparkles size={18} />,
+          group: agent.isOn ? "Ask the AI, or let it do this" : "Ask the AI",
+          run: () => {
+            chat.run();
+            void agent.ask(text);
           },
         },
       }),
@@ -249,7 +264,7 @@ function Commands({ onClose }: PromptProps) {
 
     const made = making(rest, doing);
     const chosen = doing && made[doing] ? [made[doing]] : [];
-    const more = (["task", "habit", "note", "today", "search"] as const).flatMap((d) => (made[d] && d !== doing ? [made[d]] : []));
+    const more = (["task", "habit", "note", "today", "search", "ask"] as const).flatMap((d) => (made[d] && d !== doing ? [made[d]] : []));
     const isAdd = (s: Suggestion) => s.id === "do task" || s.id === "do habit";
     // A symbol, or the start of one, is never in a command.
     if (symbols || typed) return [...(chosen.length ? chosen : more.filter(isAdd)), ...completions, ...(typed ? [] : more.filter((a) => !isAdd(a)))];

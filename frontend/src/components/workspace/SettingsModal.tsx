@@ -7,7 +7,7 @@ import { Select } from "@/components/ui/Select";
 import { useScreen } from "@/lib/screen";
 import { setFingerprint, useFingerprint } from "@/lib/androidApp";
 import { api } from "@/lib/api";
-import { useFeature, useFeatures } from "@/lib/features";
+import { isOn, useFeature, useFeatures } from "@/lib/features";
 import { signOut } from "@/lib/signOut";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { KeptFiles } from "./KeptFiles";
@@ -79,8 +79,8 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
       {section.startsWith("plugin:") && <PluginSettingTabView id={section.slice("plugin:".length)} />}
       {section === "github" && <GitHubSettings />}
       {section === "shares" && <SharedNotesSettings />}
-      {section === "ai" && <AiSettings />}
-      {section === "apps" && <ConnectedAppsSettings />}
+      {section === "ai" && isOn("ai", features) && <AiSettings />}
+      {section === "ai" && isOn("mcp", features) && <ConnectedAppsSettings />}
       {section === "account" && <AccountSettings />}
       {section === "admin-overview" && <AdminOverview />}
       {section === "admin-users" && <AdminUsers />}

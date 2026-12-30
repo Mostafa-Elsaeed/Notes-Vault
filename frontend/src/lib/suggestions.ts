@@ -8,7 +8,7 @@ import { api, type Suggestion } from "@/lib/api";
 const lists = new Map<string, Suggestion[]>();
 const listeners = new Set<() => void>();
 const NONE: Suggestion[] = [];
-const POLL_MS = 60_000;
+const POLL_MS = 15_000;
 
 const subscribe = (fn: () => void) => {
   listeners.add(fn);
@@ -32,7 +32,7 @@ export function useSuggestions(vaultId: string) {
   );
 }
 
-/** Looks for new suggestions with the vault, when the window gets the focus, and every minute while it is visible. */
+/** Looks for new suggestions with the vault, when the window gets the focus, and every few seconds while it is visible. */
 export function useSuggestionLoader(vaultId: string, onNew: (suggestions: Suggestion[]) => void) {
   useEffect(() => {
     const load = () => {

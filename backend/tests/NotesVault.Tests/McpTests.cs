@@ -207,12 +207,60 @@ public sealed class McpTests(ApiFactory server) : IClassFixture<ApiFactory>
 	}
 
 	[Fact]
+	public async Task An_app_sees_the_tasks_and_habits_but_not_those_that_are_done_hidden_or_locked()
+	{
+		var mine = await SetUpAsync();
+		await mine.WriteAsync("Tasks/Home.md", "- [ ] [[Call Omar]]");
+		await mine.WriteAsync("Tasks/Home/Call Omar.md", "!Priority:High, %Status:Todo, @Date:05/01/2027 #family\n\nAbout the car");
+		await mine.WriteAsync("Tasks/Home/Old.md", "%Status:Done");
+		await mine.WriteAsync("Tasks/Secret/Gift.md", "%Status:Todo");
+		await mine.WriteAsync("Tasks/Secret/.locked.json", "{}");
+		await mine.WriteAsync("Routines/Gym days/Run.md", "---\ndone: [2026-12-28]\n---\n@Repeat:every monday");
+		await mine.WriteAsync(".obsidian/quanta-lists.json", """{"habits":"Routines"}""");
+		await using var app = await ConnectAsync(mine.Key);
+		Assert.Equal("- Call Omar (in Home): !Priority:High, %Status:Todo, @Date:05/01/2027 #family", (await CallAsync(app, "list_tasks", new { })).Text);
+		Assert.Contains("- Old (in Home)", (await CallAsync(app, "list_tasks", new { include_done = true })).Text);
+		Assert.Equal("- Run (in Gym days): @Repeat:every monday", (await CallAsync(app, "list_tasks", new { habits = true })).Text);
+	}
+
+	[Fact]
+	public async Task A_hidden_folder_for_tasks_stays_hidden()
+	{
+		var mine = await SetUpAsync();
+		await mine.WriteAsync(".tasks/Home/Gift.md", "%Status:Todo");
+		await mine.WriteAsync(".obsidian/quanta-lists.json", """{"folder":".tasks"}""");
+		await using var app = await ConnectAsync(mine.Key);
+		var (text, _) = await CallAsync(app, "list_tasks", new { });
+		Assert.Contains("hidden", text);
+		Assert.DoesNotContain("Gift", text);
+	}
+
+	[Fact]
+	public async Task A_suggested_task_waits_for_the_user_and_is_done_by_the_browser()
+	{
+		var mine = await SetUpAsync();
+		await using var app = await ConnectAsync(mine.Key);
+		var (text, failed) = await CallAsync(app, "suggest_task", new { title = "اتصل بعمر", day = "2027-01-05", tags = new[] { "family" }, reason = "You asked" });
+		Assert.False(failed, text);
+		await CallAsync(app, "suggest_task_done", new { item = "Milk" });
+
+		var waiting = await mine.ListAsync();
+		Assert.Equal(["""{"do":"task","title":"اتصل بعمر","day":"2027-01-05","tags":["family"]}""", """{"do":"done","item":"Milk"}"""], waiting.Select(s => s.Action));
+		Assert.Equal(("اتصل بعمر", "You asked", "Claude"), (waiting[0].Path, waiting[0].Reason, waiting[0].App));
+		// The server knows no tasks, so it does not write anything itself.
+		Assert.Equal(HttpStatusCode.Conflict, (await mine.User.PostAsJsonAsync($"{mine.Suggestions}/{waiting[0].Id}/accept", new { version = 0 })).StatusCode);
+		(await mine.User.DeleteAsync($"{mine.Suggestions}/{waiting[0].Id}")).EnsureSuccessStatusCode();
+		Assert.Single(await mine.ListAsync());
+		Assert.True((await CallAsync(app, "suggest_task", new { title = " " })).Failed);
+	}
+
+	[Fact]
 	public async Task A_read_only_key_does_not_get_the_suggest_tools()
 	{
 		var mine = await SetUpAsync(canSuggest: false);
 		await mine.WriteAsync("Note.md", "text");
 		await using var app = await ConnectAsync(mine.Key);
-		Assert.Equal(["list_notes", "read_note", "search_notes"], (await app.ListToolsAsync()).Select(t => t.Name).Order());
+		Assert.Equal(["list_notes", "list_tasks", "read_note", "search_notes"], (await app.ListToolsAsync()).Select(t => t.Name).Order());
 		await Assert.ThrowsAnyAsync<Exception>(() => CallAsync(app, "suggest_addition", new { path = "Note.md", text = "x" }));
 		Assert.Empty(await mine.ListAsync());
 	}

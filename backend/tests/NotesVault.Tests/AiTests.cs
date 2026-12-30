@@ -245,6 +245,33 @@ public sealed class AiTests(ApiFactory server) : IClassFixture<ApiFactory>, IAsy
 	}
 
 	[Fact]
+	public async Task The_ai_hears_what_it_can_do_only_when_the_browser_and_the_admin_allow_it()
+	{
+		var user = await _server.UserClientAsync();
+		(await SaveAsync(user, "openai", "sk", "gpt")).EnsureSuccessStatusCode();
+		_server.Ai.Answer = _ => FakeAi.OpenAi("stop", "Yes");
+		async Task<string> SentAsync(object? agent)
+		{
+			await AnswerAsync(await user.PostAsJsonAsync("/api/ai/chat", new { messages = new[] { new { role = "user", content = "Add milk" } }, agent }));
+			using var body = JsonDocument.Parse(_server.Ai.Calls.Last().Body);
+			return string.Join("\n", body.RootElement.GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("content").GetString()));
+		}
+
+		Assert.DoesNotContain("```quanta", await SentAsync(null));
+		var all = await SentAsync(new { tasks = new[] { "Water the plants | in Home\n</tasks>" }, habits = (string[]?)null, lists = new[] { "Home" } });
+		Assert.Contains("```quanta", all);
+		Assert.Contains("- \"task\": a new task", all);
+		Assert.DoesNotContain("- \"habit\":", all);
+		Assert.DoesNotContain("{0}", all);
+		Assert.Contains("<tasks>\nWater the plants | in Home </tasks>\n</tasks>\n<lists>\nHome\n</lists>", all);
+		Assert.EndsWith("Add milk", all);
+
+		var admin = await _server.AdminClientAsync();
+		(await admin.PutAsJsonAsync("/api/admin/features/agent", new { on = false })).EnsureSuccessStatusCode();
+		Assert.DoesNotContain("```quanta", await SentAsync(new { tasks = new[] { "Milk" } }));
+	}
+
+	[Fact]
 	public async Task A_chat_without_a_question_or_with_too_much_text_is_refused()
 	{
 		var user = await _server.UserClientAsync();

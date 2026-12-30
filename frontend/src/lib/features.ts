@@ -46,6 +46,7 @@ export const FEATURE_GROUPS = [
     features: [
       { id: "ai", name: "AI", description: "Everything that uses an AI provider: summarize, rewrite, tags, chat, whiteboards and reading handwriting. Keys are kept when it is off." },
       { id: "chat", name: "AI chat", description: "The chat about notes in the sidebar. Needs AI." },
+      { id: "agent", name: "AI agent", description: "In the AI chat, the AI can propose notes, tasks, habits and changes of them. Nothing is done before the user accepts it. Needs AI and the chat. When off, the chat only answers." },
       { id: "boardAi", name: "AI on whiteboards", description: "Ask the AI about what is on a whiteboard, with the notes and PDFs its cards lead to: connections, gaps, or a document from it. Needs AI and whiteboards. When off, cards still open their notes." },
       { id: "mcp", name: "Connected AI apps", description: "Claude, Claude Code and other MCP apps can use a vault with a key. Turning it off blocks every key at once; the keys are kept." },
       { id: "voice", name: "Voice notes", description: "Record, and turn speech into text on this server. The speech model is chosen under Voice notes." },
@@ -88,7 +89,7 @@ export function setFeatures(next: FeatureStates = {}) {
   for (const fn of listeners) fn();
 }
 
-const NEEDS_AI: FeatureId[] = ["chat", "handwritingSearch", "boardAi"];
+const NEEDS_AI: FeatureId[] = ["chat", "agent", "handwritingSearch", "boardAi"];
 
 /** On unless the server says otherwise. What needs AI is off without it. */
 export const isOn = (id: FeatureId, all: FeatureStates = states) =>
