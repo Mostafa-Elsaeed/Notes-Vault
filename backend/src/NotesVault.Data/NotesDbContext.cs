@@ -32,6 +32,7 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<PushDevice> PushDevices => Set<PushDevice>();
 	public DbSet<Reminder> Reminders => Set<Reminder>();
 	public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
+	public DbSet<CalendarFeed> CalendarFeeds => Set<CalendarFeed>();
 
 	/// <summary>
 	/// Set while applying changes received from a linked server: rows written are marked as coming from that link,
@@ -287,6 +288,16 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.ToTable("user_preferences");
 			e.HasKey(x => new { x.UserId, x.Name });
 			e.Property(x => x.Name).HasMaxLength(40);
+			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<CalendarFeed>(e =>
+		{
+			e.ToTable("calendar_feeds");
+			e.Property(x => x.Name).HasMaxLength(100);
+			e.Property(x => x.Color).HasMaxLength(20);
+			e.Property(x => x.Host).HasMaxLength(255);
+			e.HasIndex(x => x.UserId);
 			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
 		});
 

@@ -4451,6 +4451,9 @@ body.is-dragging-card * {
 .calendar-marks .is-late {
   background: var(--text-error);
 }
+.calendar-marks .is-event {
+  background: var(--color-green);
+}
 .calendar-marks .is-done {
   background: var(--text-faint);
 }
@@ -4514,6 +4517,62 @@ body.is-dragging-card * {
   display: block;
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
+}
+a.calendar-entry {
+  text-decoration: none;
+}
+.calendar-entry.is-event {
+  cursor: default;
+}
+.calendar-entry.is-event:hover {
+  background: none;
+}
+.calendar-entry.is-hint {
+  color: var(--text-muted);
+}
+.event-dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin: 4px 3px 0;
+  border-radius: 50%;
+}
+
+/* settings of other calendars */
+.other-calendar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.other-calendar-name {
+  flex: 1;
+  min-width: 0;
+}
+.other-calendar-name input {
+  width: 100%;
+}
+.other-calendar-name small {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+:is(.other-calendar, .other-calendar-new) .is-problem {
+  color: var(--text-error);
+}
+.other-calendar-new input[type="url"] {
+  width: min(340px, 100%);
+}
+.other-calendar-where details {
+  margin: 6px 0;
+}
+.other-calendar-where summary {
+  padding: 4px 0;
+  cursor: pointer;
 }
 .calendar-entry.is-late svg {
   color: var(--text-error);
@@ -6814,6 +6873,9 @@ button.habit-text {
   cursor: pointer;
   user-select: none;
   -webkit-touch-callout: none;
+}
+.task-event.is-other {
+  cursor: default;
 }
 .task-event:hover {
   background: color-mix(in srgb, var(--task-mark, var(--interactive-accent)) 24%, var(--background-primary));

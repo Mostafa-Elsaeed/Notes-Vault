@@ -2,10 +2,10 @@
 
 import { type FeatureId, type FeatureStates, hasTasks, isOn } from "@/lib/features";
 
-export type Section = "editor" | "appearance" | "icons" | "shortcuts" | "symbols" | "tools" | "files" | "tasks" | "reminders" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
+export type Section = "editor" | "appearance" | "icons" | "shortcuts" | "symbols" | "tools" | "files" | "tasks" | "reminders" | "calendars" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
 
 export type SectionInfo = { id: Section; label: string };
-const NEEDS: Partial<Record<Section, FeatureId>> = { tools: "arrangeTools", reminders: "reminders", shortcuts: "shortcuts", icons: "ownIcons", github: "github", shares: "sharing", ai: "ai", apps: "mcp", plugins: "plugins" };
+const NEEDS: Partial<Record<Section, FeatureId>> = { tools: "arrangeTools", reminders: "reminders", calendars: "calendars", shortcuts: "shortcuts", icons: "ownIcons", github: "github", shares: "sharing", ai: "ai", apps: "mcp", plugins: "plugins" };
 const SECTIONS: SectionInfo[] = [
   { id: "editor", label: "Editor" },
   { id: "appearance", label: "Appearance" },
@@ -16,6 +16,7 @@ const SECTIONS: SectionInfo[] = [
   { id: "files", label: "Hidden folders" },
   { id: "tasks", label: "Tasks and habits" },
   { id: "reminders", label: "Reminders" },
+  { id: "calendars", label: "Calendars" },
   { id: "vaults", label: "Vaults" },
   { id: "github", label: "GitHub sync" },
   { id: "shares", label: "Shared notes" },

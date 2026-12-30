@@ -169,6 +169,13 @@ What is still to come is in [future-features.md](future-features.md).
 - **Monthly note:** press the name of the month, or the line below its days, to open or create one note for the whole month, such as `2026-12`. The small
   button beside the line has the template and the folder of monthly notes; that of the daily note has the same. (Kept in `.obsidian/monthly-notes.json`.)
 - While its button is moved to another place or to the other side, the open calendar goes along.
+- **Google, Outlook and other calendars:** their events are on the days of the small calendar and of the tasks' calendar, each calendar in its
+  own colour. Add one in *Settings → Calendars* with its address in iCal format; the settings say where Google and Outlook show it. Events that
+  repeat, last several days or come from another time zone are on the right days. A press on one with a page or a video call opens that.
+  - Events are only shown: they are changed where they are from. Changes come within 10 minutes of the other calendar giving them out, which
+    Google and Outlook can take longer to do.
+  - Whoever has such an address can read the calendar, so the server keeps it encrypted, shows it to nobody and does not log it. The events
+    themselves are not stored.
 - Keyboard: arrows for days and weeks, Page Up and Page Down for months, Home and End for the week, Enter for the daily note, Escape to close.
 - Notes in locked folders are left out, as in the tag pane.
 

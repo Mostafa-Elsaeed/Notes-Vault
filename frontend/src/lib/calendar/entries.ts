@@ -61,12 +61,13 @@ export function entriesByDay(vault: Pick<VaultStore, "getMarkdownFiles" | "lockO
   return days;
 }
 
-export type Mark = "note" | "task" | "late" | "done";
+export type Mark = "note" | "task" | "late" | "done" | "event";
 
 /** The dots under a day, each kind once. */
-export function marksOf(entries: Entry[], hasDailyNote: boolean, isPast: boolean): Mark[] {
+export function marksOf(entries: Entry[], hasDailyNote: boolean, isPast: boolean, hasEvent = false): Mark[] {
   const marks = new Set<Mark>(hasDailyNote ? ["note"] : []);
   for (const e of entries) marks.add(e.kind === "note" ? "note" : e.done ? "done" : isPast ? "late" : "task");
+  if (hasEvent) marks.add("event");
   // What is done only shows when nothing else does.
   if (marks.size > 1) marks.delete("done");
   return [...marks];

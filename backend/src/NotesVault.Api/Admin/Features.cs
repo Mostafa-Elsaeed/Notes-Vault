@@ -30,13 +30,16 @@ public static class Features
 	public static readonly Feature Export = Named("export");
 	public static readonly Feature Reminders = Named("reminders") with { InDemo = false };
 
+	/// <summary>Calendars of Google, Outlook and others. The small calendar of the app itself is "calendar".</summary>
+	public static readonly Feature Calendars = Named("calendars") with { InDemo = false };
+
 	/// <summary>Lets everyone in who can reach the server, so the admin has to want it.</summary>
 	public static readonly Feature Demo = Named("demo") with { Default = false };
 
 	/// <summary>The rest is work of the app alone: the server only keeps the switch.</summary>
 	public static readonly IReadOnlyList<Feature> All =
 	[
-		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, HandwritingSearch, Live, History, Export, Reminders, Demo,
+		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, HandwritingSearch, Live, History, Export, Reminders, Calendars, Demo,
 		Named("whiteboards"), Named("pdfInk"), Named("pdfExport"), Named("lockedFolders"), Named("calendar"), Named("tasks"), Named("habits"), Named("focus"), Named("templates"), Named("folderIcons"), Named("tables"), Named("formulas"), Named("citing"),
 		Named("split"), Named("pullDown"), Named("codeDetection"), Named("arrangeTools"), Named("ownIcons"), Named("tiling"), Named("shortcuts"), Named("promptOwn"),
 	];

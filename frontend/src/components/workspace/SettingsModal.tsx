@@ -16,6 +16,7 @@ import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings"
 import { ConnectedAppsSettings } from "./ConnectedApps";
 import { IconSettings } from "./IconSettings";
 import { GitHubSettings, GitHubVaultPanel, VaultStatusRow } from "./GitHubSettings";
+import { CalendarSettings } from "./CalendarSettings";
 import { ReminderSettings } from "./Reminders";
 import { SymbolGuide } from "./SymbolGuide";
 import { FolderSettings } from "./FolderSettings";
@@ -65,6 +66,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
       {section === "tasks" && <TaskSettings />}
       {section === "symbols" && <SymbolGuide />}
       {section === "reminders" && <ReminderSettings />}
+      {section === "calendars" && <CalendarSettings />}
       {section === "vaults" && <VaultSettings initialVaultId={vaultId} />}
       {section === "plugins" && (
         <CommunityPluginSettings
