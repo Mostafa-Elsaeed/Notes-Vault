@@ -1,7 +1,7 @@
 // Templates to start with. What is between ‹ and › is only in the picture of the template, to show what it is for.
 
 export type TemplateColor = "purple" | "blue" | "cyan" | "green" | "orange" | "red" | "pink";
-export type ExampleIcon = "day" | "meeting" | "week" | "project" | "book" | "study" | "trip" | "recipe";
+export type ExampleIcon = "day" | "meeting" | "week" | "month" | "project" | "book" | "study" | "trip" | "recipe";
 
 export interface TemplateExample {
   name: string;
@@ -108,6 +108,35 @@ ${WEEK}
 **Went well:** ‹More time to write›
 
 **Next week:** ‹Fewer meetings›
+`,
+  ),
+  example(
+    "Month",
+    "month",
+    "cyan",
+    "What this month is for, important days, and a look back",
+    `# {{date:MMMM YYYY}}
+
+[[{{date-1:YYYY-MM}}|← Last month]] · [[{{date+31:YYYY-MM}}|Next month →]]
+
+> [!info] This month is for
+> ‹Moving to the new office›
+
+## Goals
+
+- [ ] ‹Finish the website›
+- [ ] ‹Read two books›
+
+## Important days
+
+| Day | What |
+| --- | --- |
+| ‹12› | ‹Launch› |
+| ‹24› | ‹Dinner with Sara› |
+
+## Looking back
+
+- ‹More walks, fewer meetings›
 `,
   ),
   example(

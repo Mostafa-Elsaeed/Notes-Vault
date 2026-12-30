@@ -4180,16 +4180,60 @@ body.is-dragging-card * {
   width: 100%;
 }
 
-.calendar-daily {
+.calendar-period {
   display: flex;
   align-items: center;
 }
-.calendar-daily .clickable-icon {
+.calendar-period .clickable-icon {
   flex: none;
+}
+.calendar-month {
+  flex: none;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.month-name {
+  max-width: 100%;
+  padding: 2px 8px;
+  overflow: hidden;
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.month-name:hover {
+  background: var(--background-modifier-hover);
+}
+/* It goes along with its button, and must not be in the way of where that is put. */
+.is-dragging-card .calendar-panel {
+  pointer-events: none;
+}
+.period-folder {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.period-folder input {
+  height: 34px;
+}
+.period-folder label {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
 }
 /* ---------- templates ---------- */
 .templates-view {
   container-type: inline-size;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   padding: 16px 16px 64px;
 }
 .templates-view > * {

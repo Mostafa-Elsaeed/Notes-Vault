@@ -1,21 +1,23 @@
 "use client";
 
-// Making notes from templates, making templates, and choosing the one for daily notes.
+// Making notes from templates, making templates, and choosing those for daily and monthly notes.
 
 import { useEffect, useMemo, useState } from "react";
 import { putTemplate } from "@/components/editor/templateCompletion";
 import { Select } from "@/components/ui/Select";
 import { closeCalendar } from "@/lib/calendar/open";
-import { DAILY_SETTINGS } from "@/lib/dailyNote";
 import { dateOf, dayLabel, isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
+import { type Period, PERIODS } from "@/lib/periodNotes";
 import { editorViews } from "@/lib/plugins/editors";
 import { createStore } from "@/lib/store";
 import {
-  dailyTemplate,
   fillTemplate,
   noteFromTemplate,
-  setDailyTemplate,
+  periodFolder,
+  periodTemplate,
+  setPeriodFolder,
+  setPeriodTemplate,
   type Template,
   TEMPLATE_SETTINGS,
   templatePath,
@@ -30,7 +32,7 @@ import { useVaultSettings, useVaultSnapshot } from "./hooks";
 import { Modal } from "./ui";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
 
-type Request = { kind: "note"; day: string; template?: string } | { kind: "insert" | "daily" };
+type Request = { kind: "note"; day: string; template?: string } | { kind: "insert" } | { kind: "period"; period: Period };
 const dialog = createStore<Request | null>(null);
 const close = () => dialog.set(null);
 export const newFromTemplate = (day = isoDay(new Date()), template?: string) => dialog.set({ kind: "note", day, template });
@@ -41,7 +43,7 @@ export const openTemplates = (ws: Pick<Workspace, "openFile">) => {
   closeCalendar();
   ws.openFile(TEMPLATES_TAB);
 };
-export const chooseDailyTemplate = () => dialog.set({ kind: "daily" });
+export const choosePeriodTemplate = (period: Period) => dialog.set({ kind: "period", period });
 
 /** Where templates are; null while they are turned off, when they are notes like all others. */
 export function useTemplateFolder(vault: VaultStore) {
@@ -59,21 +61,22 @@ export function TemplateDialogs() {
   const { vault, notice } = useWorkspace();
   const request = dialog.use();
   const on = useFeature("templates");
-  // Daily notes keep their template when it gets another name.
+  // Daily and monthly notes keep their template when it gets another name.
   useEffect(() => {
     const ref = vault.on("rename", (entry: { path: string }, before: string) => {
-      void readSettings(vault, DAILY_SETTINGS)
-        .then((text) => {
-          const daily = dailyTemplate(text);
-          return daily && key(daily) === key(before) ? setDailyTemplate(vault, entry.path) : undefined;
-        })
-        .catch((error) => notice((error as Error).message));
+      for (const period of Object.keys(PERIODS) as Period[])
+        void readSettings(vault, PERIODS[period].settings)
+          .then((text) => {
+            const used = periodTemplate(text);
+            return used && key(used) === key(before) ? setPeriodTemplate(vault, period, entry.path) : undefined;
+          })
+          .catch((error) => notice((error as Error).message));
     });
     return () => vault.offref(ref);
   }, [vault, notice]);
   if (!request || !on) return null;
   if (request.kind === "note") return <NewNote day={request.day} template={request.template} />;
-  return request.kind === "insert" ? <Insert /> : <Daily />;
+  return request.kind === "insert" ? <Insert /> : <PeriodNotes period={request.period} />;
 }
 
 export function useTemplates() {
@@ -83,9 +86,9 @@ export function useTemplates() {
   return { settings, templates: templatesIn(vault, settings.folder) };
 }
 
-/** The template that daily notes start with, when it is there. */
-export function useDailyTemplate(): string | null {
-  const now = dailyTemplate(useVaultSettings(useWorkspace().vault, DAILY_SETTINGS));
+/** The template that daily or monthly notes start with, when it is there. */
+export function usePeriodTemplate(period: Period): string | null {
+  const now = periodTemplate(useVaultSettings(useWorkspace().vault, PERIODS[period].settings));
   return useTemplates().templates.find((t) => now && key(t.path) === key(now))?.path ?? null;
 }
 
@@ -272,23 +275,50 @@ function Insert() {
 
 // ---------- templates ----------
 
-function Daily() {
+/** What new daily or monthly notes start with, and where they go. */
+function PeriodNotes({ period }: { period: Period }) {
   const ws = useWorkspace();
   const { vault } = ws;
+  const { word, settings } = PERIODS[period];
   const { templates } = useTemplates();
   const { busy, work } = useWork();
-  const value = useDailyTemplate() ?? "";
+  const value = usePeriodTemplate(period) ?? "";
+  const folder = periodFolder(useVaultSettings(vault, settings));
+  const [typed, setTyped] = useState<string | null>(null);
+  const wanted = (typed ?? folder).trim().replace(/^\/+|\/+$/g, "");
+  const saveFolder = async () => {
+    const problem = wanted && wanted.split("/").map(validateName).find(Boolean);
+    if (problem) throw new Error(problem);
+    await setPeriodFolder(vault, period, wanted);
+  };
   return (
-    <Modal title="Template for daily notes" onClose={close}>
-      <p className="modal-message">New daily notes start with it. Those that are there stay as they are.</p>
+    <Modal title={`Template for ${word} notes`} onClose={close}>
+      <p className="modal-message">New {word} notes start with it. Those that are there stay as they are.</p>
       <Select
         className="modal-input"
-        aria-label="Template for daily notes"
+        aria-label={`Template for ${word} notes`}
         value={value}
         disabled={busy}
         options={[{ value: "", label: "None", note: "An empty note" }, ...optionsOf(templates)]}
-        onChange={(path) => void work(() => setDailyTemplate(vault, path || null))}
+        onChange={(path) => void work(() => setPeriodTemplate(vault, period, path || null))}
       />
+      <form
+        className="period-folder"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void work(saveFolder);
+        }}
+      >
+        <label>
+          Folder for new {word} notes
+          <input type="text" dir="auto" placeholder="Top of the vault" value={typed ?? folder} onChange={(e) => setTyped(e.target.value)} />
+        </label>
+        {wanted !== folder && (
+          <button className="mod-cta" disabled={busy}>
+            Save
+          </button>
+        )}
+      </form>
       <div className="modal-button-container">
         <button onClick={() => openTemplates(ws)}>All templates</button>
         {value && <EditButton path={value} />}

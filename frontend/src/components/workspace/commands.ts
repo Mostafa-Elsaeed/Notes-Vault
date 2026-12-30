@@ -14,11 +14,11 @@ import { getSettings, updateSettings } from "@/lib/settings";
 import { currentOrder, saveOrder, swapSides } from "@/lib/tools";
 import { isMarkdown, parentOf, stem } from "@/lib/vault/paths";
 import { toggleCalendar } from "@/lib/calendar/open";
-import { openDailyNote } from "./Calendar";
+import { openPeriodNote } from "./Calendar";
 import { startOrPause } from "./FocusTimer";
 import { openHabits } from "./HabitsPage";
 import { askForTask, openTasks } from "./TaskDialogs";
-import { chooseDailyTemplate, insertTemplate, newFromTemplate, openTemplates, saveAsTemplate } from "./TemplateDialogs";
+import { choosePeriodTemplate, insertTemplate, newFromTemplate, openTemplates, saveAsTemplate } from "./TemplateDialogs";
 import type { Section } from "./SettingsModal";
 import type { Command, Layout, Panel, Workspace } from "./WorkspaceContext";
 
@@ -112,7 +112,8 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
       run: () => ws.setLayout((l) => ({ ...l, leaves: l.leaves.filter((x) => x.id === l.activeId), tiles: undefined })),
     },
     { id: "calendar:toggle", name: "Calendar: Open or close", keys: ["Alt+Shift+C"], run: toggleCalendar, available: () => isOn("calendar") },
-    { id: "calendar:today", name: "Calendar: Open today's daily note", run: () => void openDailyNote(ws, new Date()), available: () => isOn("calendar") },
+    { id: "calendar:today", name: "Calendar: Open today's daily note", run: () => void openPeriodNote(ws, "day", new Date()), available: () => isOn("calendar") },
+    { id: "calendar:month", name: "Calendar: Open this month's note", run: () => void openPeriodNote(ws, "month", new Date()), available: () => isOn("calendar") },
     { id: "tasks:open", name: "Tasks: Show all tasks", keys: ["Alt+Shift+T"], run: () => openTasks(ws), available: () => isOn("tasks") },
     { id: "tasks:board", name: "Tasks: Show as a board", run: () => openTasks(ws, "board"), available: () => isOn("tasks") },
     { id: "tasks:matrix", name: "Tasks: Show as a matrix", run: () => openTasks(ws, "matrix"), available: () => isOn("tasks") },
@@ -125,7 +126,8 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     { id: "templates:insert", name: "Templates: Insert a template into this note", keys: ["Alt+Shift+I"], run: insertTemplate, available: () => isOn("templates") && canWrite() },
     { id: "templates:open", name: "Templates: Show all templates", keys: ["Alt+Shift+M"], run: () => openTemplates(ws), available: () => isOn("templates") },
     { id: "templates:save", name: "Templates: Save this note as a template", run: () => void saveAsTemplate(ws, path()), available: () => isOn("templates") && isMarkdown(path()) && ws.vault.exists(path()) && ws.vault.lockOf(path()) === null },
-    { id: "templates:daily", name: "Templates: Choose the one for daily notes", run: chooseDailyTemplate, available: () => isOn("templates") },
+    { id: "templates:daily", name: "Templates: Choose the one for daily notes", run: () => choosePeriodTemplate("day"), available: () => isOn("templates") },
+    { id: "templates:monthly", name: "Templates: Choose the one for monthly notes", run: () => choosePeriodTemplate("month"), available: () => isOn("templates") },
     { id: "file-explorer:new-folder", name: "Create new folder", run: () => void ws.newFolder(parentOf(path())) },
     { id: "file:move", name: "Move current file to a folder", run: () => void ws.moveEntries([path()]), available: hasFile },
     { id: "file:copy", name: "Make a copy of the current file", run: () => void ws.copyEntry(path()), available: hasFile },

@@ -122,6 +122,9 @@ What is still to come is in [future-features.md](future-features.md).
 - A task counts for a day when its line has a date: `@Date:30/12/2026`, `📅 2026-12-30`, `due:: 2026-12-30`, or just `2026-12-30` in the text.
 - Below the month is the chosen day: open or create its **daily note**, open a note, or go to the line of a task. The daily note has the folder and
   date format from Obsidian's settings for daily notes.
+- **Monthly note:** press the name of the month, or the line below its days, to open or create one note for the whole month, such as `2026-12`. The small
+  button beside the line has the template and the folder of monthly notes; that of the daily note has the same. (Kept in `.obsidian/monthly-notes.json`.)
+- While its button is moved to another place or to the other side, the open calendar goes along.
 - Keyboard: arrows for days and weeks, Page Up and Page Down for months, Home and End for the week, Enter for the daily note, Escape to close.
 - Notes in locked folders are left out, as in the tag pane.
 
@@ -237,7 +240,7 @@ What is still to come is in [future-features.md](future-features.md).
 ## Templates
 
 - **The Templates page** (button in the left bar, or Alt+Shift+M) shows every template as a small picture of the note it makes. Each has a colour and an icon. Add one of eight examples with one tap
-  (daily note, meeting, week, project, book, study notes, trip, recipe); their pictures are filled in, to show what they are for, or *New template* for your own. From the menu of a card: use for daily notes, rename, copy, delete.
+  (daily note, meeting, week, month, project, book, study notes, trip, recipe); their pictures are filled in, to show what they are for, or *New template* for your own. From the menu of a card: use for daily or monthly notes, rename, copy, delete.
 - **Editing:** a template is a normal note in the folder `Templates`, with a toolbar above it. *Name*, *Date* and *Time* put in what is filled in later, and the list of dates
   shows how each will look. *Preview* shows the finished note, *For daily notes* turns it into the start of every new daily note, *Use* makes a note from it.
 - *Save as template…* in the menu of any note makes a template from it.
