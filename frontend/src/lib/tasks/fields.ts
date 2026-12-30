@@ -2,9 +2,10 @@
 // ^Reminder:1h30m, ~List:Home". It is the same in every note, and each has its own colour there.
 
 import { dateOf, isoDay, pad } from "@/lib/days";
-import { againOf, AT_ITS_TIME, EARLY, readEarly } from "./early";
+import { againOf, AT_ITS_TIME, beforeLabel, EARLY, readEarly } from "./early";
 import { isOwnStatus, statusIn } from "./lines";
-import { readRepeat, REPEAT_VALUE } from "./repeat";
+import { sayEvery } from "./length";
+import { readRepeat, REPEAT_VALUE, repeatLabel } from "./repeat";
 import { readSpent, SPENT } from "./spent";
 
 export type FieldKind = "priority" | "status" | "day" | "time" | "remind" | "repeat" | "done" | "spent" | "list";
@@ -117,8 +118,14 @@ export const writeFields = (values: Partial<Record<FieldKind, string | null | un
 /** For its colour: "is-priority is-high". */
 export const fieldClass = ({ kind, value }: Pick<Field, "kind" | "value">, base = "task-field") => `${base} is-${kind}${kind === "priority" || (kind === "status" && !isOwnStatus(value)) ? ` is-${value}` : ""}`;
 
-/** The value as it is shown: a list without its quotes. */
-export const shownValue = ({ kind, value }: Pick<Field, "kind" | "value">) => (kind === "list" || (kind === "status" && isOwnStatus(value)) ? value : kind === "status" && value === "todo" ? "To do" : capital(specOf(kind, value).write(value)));
+/** The value as it is shown: in words, and a list without its quotes. */
+export function shownValue({ kind, value }: Pick<Field, "kind" | "value">): string {
+  if (kind === "list" || (kind === "status" && isOwnStatus(value))) return value;
+  if (kind === "status" && value === "todo") return "To do";
+  if (kind === "repeat") return repeatLabel(value);
+  if (kind === "remind") return againOf(value) ? sayEvery(againOf(value)!) : value === AT_ITS_TIME ? "At its time" : beforeLabel(value);
+  return capital(specOf(kind, value).write(value));
+}
 /** What the app writes itself. */
 const OURS: FieldKind[] = ["done", "spent"];
 /** What can still be said about a task, and how that begins. */

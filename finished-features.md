@@ -147,7 +147,7 @@ What is still to come is in [future-features.md](future-features.md).
 - It understands English words, with or without `@`: today, tomorrow, friday, next friday, in 3 days, next week, 5 jan, 2027-01-05, 1/2/2027 (the day first), 17:00, 9am.
   A list with spaces is written `~"New house"`. Several lines that are pasted become several tasks.
 - **Tasks that repeat:** `@every monday`, or "every day at 9am", "every 2 weeks", "every month on the 5th", "every weekday"; `every 3 days when done` counts from the day it was done.
-  Or any **length of time**: `@Repeat:30m`, `@Repeat:1h30m`, up to `@Repeat:1y1mo1d1h1m1s` (`m` is a minute, `mo` a month), or in words, "every 30 minutes". Such a task comes back on
+  Or any **length of time**: `@Repeat:30m`, `@Repeat:1h30m`, up to `@Repeat:1y1mo1d1h1m1s` (`m` is a minute, `mo` a month), or in words, "every 30 minutes". What is written stays in the file, and everywhere it is shown in words: *Every day* for `@Repeat:1d`, *10 minutes before* for `^10m`. In a note a press on it shows the expression again; in the entry field it becomes a label below the text, and a press on that writes it again. Such a task comes back on
   the same day at its next time; what was missed in between is left out. Its reminder comes each time, at most once a minute.
   Without a day it starts on the first such day. The field *Repeat* of a task does the same. A repeating task that is ticked comes back on its next day, with its subtasks
   open and its reminder on the new day; days that were missed are left out. It works wherever it is ticked: on the page, in a list, in the editor or in the reading view.

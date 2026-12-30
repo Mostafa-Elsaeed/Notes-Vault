@@ -61,7 +61,7 @@ export const MARKDOWN_GUIDE: GuideGroup[] = [
 export const TASK_GUIDE: (GuideEntry & { kind: Mark["kind"] })[] = [
   { kind: "day", write: "@Date:30/12/2027", what: "The day. Or short: @today, tomorrow, friday, next week, in 3 days, 5 jan, 2027-01-05." },
   { kind: "time", write: "@Time:6:00pm", what: "The time. Or short: @6pm, @18:00, and with a day @tomorrow 6pm. With only a time, it is the next time it is that late." },
-  { kind: "repeat", write: "@Repeat:every monday", what: "Or short: @every monday. It comes back when it is done. Also every day, every 2 weeks, every month on the 5th, and every 3 days when done, which counts from the day it was done. Or any length of time: @Repeat:30m, @Repeat:1h30m, up to @Repeat:1y1mo1d1h1m1s. m is a minute, mo a month." },
+  { kind: "repeat", write: "@Repeat:every monday", what: "Or short: @every monday. It comes back when it is done. The note shows it in words, such as Every day for @Repeat:1d, and a press shows what is written. Also every day, every 2 weeks, every month on the 5th, and every 3 days when done, which counts from the day it was done. Or any length of time: @Repeat:30m, @Repeat:1h30m, up to @Repeat:1y1mo1d1h1m1s. m is a minute, mo a month." },
   { kind: "remind", write: "^Reminder:20m", what: "A reminder that long before the time. Or short: ^20m. m, h, d, w, mo and y, also together: ^1h10m, ^1d2h30m, ^1mo2d." },
   { kind: "remind", write: "^Every:15m", what: "A reminder again and again, from the time of the task until it is done: ^every:10m, ^every:1h30m. Not between 22:00 and the next morning, unless the task begins later." },
   { kind: "priority", write: "!Priority:High", what: "The priority. Or short: !high, !medium or !low. Also !1, !2 and !3." },

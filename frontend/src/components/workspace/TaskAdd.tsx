@@ -7,6 +7,7 @@ import { type ClipboardEvent, type FocusEvent, type ReactNode, useCallback, useE
 import { Popup } from "@/components/ui/Popup";
 import { dayLabel } from "@/lib/days";
 import { type Preset, PRIORITIES } from "@/lib/tasks/board";
+import { type ExpressionKind, type Expressions, takeExpression, withExpressions } from "@/lib/tasks/expressions";
 import { tagsOf } from "@/lib/tasks/format";
 import { type Mark, parseQuick, type Quick, taskLines } from "@/lib/tasks/quick";
 import { repeatLabel } from "@/lib/tasks/repeat";
@@ -87,6 +88,8 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
   const [field, setField] = useState<HTMLInputElement | null>(null);
   const [at, setAt] = useState<HTMLElement | null>(null);
   const [input, setInput] = useState("");
+  /** Expressions that are shown in words below the text, and not in it. */
+  const [taken, setTaken] = useState<Expressions>({});
   const [cursor, setCursor] = useState(0);
   /** The suggestions are only there while something is typed, and not when the field is entered again. */
   const [typing, setTyping] = useState(false);
@@ -101,7 +104,7 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
 
   const statuses = useStatuses();
   const own = useMemo(() => statuses.map((s) => s.value).filter(isOwnStatus), [statuses]);
-  const quick = useMemo(() => parseQuick(input, new Date(), { skipDate, lists: names, statuses: own }), [input, skipDate, names, own]);
+  const quick = useMemo(() => parseQuick(withExpressions(input, taken), new Date(), { skipDate, lists: names, statuses: own }), [input, taken, skipDate, names, own]);
   const typed = useMemo(() => (typing ? symbolAt(input, cursor) : null), [typing, input, cursor]);
   const found = useMemo(() => (typed ? suggest(typed, { quick, lists: names, tags, statuses, only: asked?.from === typed.from ? asked.only : undefined }) : []), [typed, quick, names, tags, statuses, asked]);
   const items = useMemo(() => found.map(({ kind, title, note }) => ({ title, hint: note, icon: ICONS[kind] })), [found]);
@@ -122,10 +125,19 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
     next.current = null;
   });
   const write = (text: string, to: number, isTyping: boolean) => {
-    next.current = to;
-    setInput(text);
-    setCursor(to);
+    const found = takeExpression(text, to);
+    if (found) setTaken((t) => ({ ...t, [found.kind]: found.written }));
+    next.current = found?.cursor ?? to;
+    setInput(found?.text ?? text);
+    setCursor(next.current);
     setTyping(isTyping);
+  };
+  const drop = (...kinds: Mark["kind"][]) => setTaken((t) => Object.fromEntries(Object.entries(t).filter(([kind]) => !kinds.includes(kind as ExpressionKind))));
+  /** It is written in the text again, to be changed. */
+  const giveBack = (kind: ExpressionKind) => {
+    const text = [input.trimEnd(), taken[kind]].filter(Boolean).join(" ");
+    drop(kind);
+    write(text, text.length, true);
   };
   const pick = (i: number) => {
     if (!typed) return;
@@ -144,7 +156,8 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
     const marks = quick.marks.filter((m) => kinds.includes(m.kind));
     // A word that only looks like a day belongs to the text.
     if (kinds.includes("day") && !marks.some((m) => input[m.from] === "@")) return setSkipDate(true);
-    const text = marks.reduceRight((t, m) => t.slice(0, m.from) + t.slice(m.to), input).replace(/\s+/g, " ");
+    drop(...kinds);
+    const text = marks.filter((m) => m.from < input.length).reduceRight((t, m) => t.slice(0, m.from) + t.slice(m.to), input).replace(/\s+/g, " ");
     write(text, text.length, false);
   };
 
@@ -154,7 +167,9 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
     const problem = tasks.flatMap((t) => listName(t.list).split("/")).map(validateName).find(Boolean);
     if (problem) return ws.notice(problem);
     const text = input;
+    const were = taken;
     setInput("");
+    setTaken({});
     setCursor(0);
     setSkipDate(false);
     saving.current = saving.current.then(async () => {
@@ -165,6 +180,7 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
       } catch (error) {
         // To try again, unless the next one is being written already.
         setInput((now) => now || text);
+        setTaken((now) => (Object.keys(now).length ? now : were));
         ws.notice((error as Error).message);
       }
     });
@@ -177,7 +193,7 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
     await saving.current;
     // React has to show that text first.
     await new Promise((done) => setTimeout(done));
-    if (form.current && !isInside() && !field?.value) onLeave();
+    if (form.current && !isInside() && !field?.value && !Object.keys(taken).length) onLeave();
   };
   /** Several lines are several tasks. */
   const paste = async (e: ClipboardEvent) => {
@@ -207,7 +223,7 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
       <div className="task-add-row">
         {!onLeave && <CirclePlus className="task-add-icon" size={20} aria-hidden="true" />}
         <div className="task-add-field">
-          <Coloured text={input} marks={quick.marks} at={typed?.from ?? null} setAt={setAt} field={field} />
+          <Coloured text={input} marks={quick.marks.filter((m) => m.from < input.length)} at={typed?.from ?? null} setAt={setAt} field={field} />
           <input
             ref={setField}
             autoFocus={autoFocus}
@@ -222,8 +238,11 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
             aria-controls={items.length > 0 ? id : undefined}
             value={input}
             onChange={(e) => {
+              const to = e.target.selectionStart ?? e.target.value.length;
+              // Only when something is written: taking out what is there must not hide more.
+              if (e.target.value.length > input.length && takeExpression(e.target.value, to)) return write(e.target.value, to, true);
               setInput(e.target.value);
-              setCursor(e.target.selectionStart ?? e.target.value.length);
+              setCursor(to);
               setTyping(true);
               if (!e.target.value) setSkipDate(false);
             }}
@@ -248,6 +267,8 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
           tags={tagsOf(quick.title || !preset.tag ? task.body : `#${preset.tag}`)}
           written={written}
           onRemove={remove}
+          taken={taken}
+          onEdit={giveBack}
         />
         {BUTTONS.filter((b) => !as || b.name in as.buttons).filter((b) => b.kind === "tag" || !written(b.kind)).map(({ symbol, name, kind, only, more }) => (
           // The field keeps the focus, and with it the keyboard on the screen.
@@ -266,10 +287,21 @@ interface TaskChipsProps extends Pick<Quick, "due" | "time" | "remind" | "repeat
   /** What was written itself, and can be taken out. */
   written?: (kind: Mark["kind"]) => boolean;
   onRemove?: (...kinds: Mark["kind"][]) => void;
+  /** What is only shown in words can be written again. */
+  taken?: Expressions;
+  onEdit?: (kind: ExpressionKind) => void;
 }
 
 /** What was understood of a task. */
-export function TaskChips({ due, time, remind, repeat, priority, list, isNewList, tags, written, onRemove }: TaskChipsProps) {
+export function TaskChips({ due, time, remind, repeat, priority, list, isNewList, tags, written, onRemove, taken, onEdit }: TaskChipsProps) {
+  const inWords = (kind: ExpressionKind, words: string) =>
+    taken?.[kind] ? (
+      <button type="button" className="task-chip-edit" title={`Change ${taken[kind]}`} onClick={() => onEdit?.(kind)}>
+        {words}
+      </button>
+    ) : (
+      words
+    );
   const cross = (label: string, title: string, ...kinds: Mark["kind"][]) => onRemove && written?.(kinds[0]) && <Cross label={label} title={title} onClick={() => onRemove(...kinds)} />;
   return (
     <>
@@ -285,15 +317,15 @@ export function TaskChips({ due, time, remind, repeat, priority, list, isNewList
           {cross("Remove the time", "Remove the time", "time")}
         </Chip>
       )}
-      {due && remind !== null && (
+      {(due || taken?.remind) && remind !== null && (
         <Chip icon={<Bell size={14} />} className="is-set">
-          {remindLabel(remind, !!time)}
+          {inWords("remind", remindLabel(remind, !!time))}
           {cross("Remove the reminder", "Remove the reminder", "remind")}
         </Chip>
       )}
       {repeat && (
         <Chip icon={<Repeat size={14} />} className="is-set">
-          {repeatLabel(repeat)}
+          {inWords("repeat", repeatLabel(repeat))}
           {cross("Do not repeat", "Do not repeat", "repeat")}
         </Chip>
       )}

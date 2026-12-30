@@ -51,6 +51,8 @@ export const writeLength = (parts: LengthPart[]) => parts.map((p) => p.n + p.sig
 /** "1 hour 10 minutes" */
 export const sayLength = (parts: LengthPart[]) => parts.map((p) => `${p.n} ${p.name}${p.n === 1 ? "" : "s"}`).join(" ");
 /** Only days and longer. */
+/** What comes after "every": "15 minutes", but "hour" and not "1 hour". */
+export const sayEvery = (text: string) => sayLength(lengthParts(text)).replace(/^1 (?=[a-z]+$)/, "");
 export const isInDays = (text: string) => lengthOf(text).seconds % DAY === 0;
 
 /** Counted by the calendar and the clock: a day later is the same time, also when the clocks change in between. @param n Less than 0 to go back. */

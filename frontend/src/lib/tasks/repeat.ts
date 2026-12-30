@@ -3,7 +3,7 @@
 // shorter than a day: "30m", "1y1mo1d1h1m1s". Tasks and habits use the same rules.
 
 import { addDays, addMonths, dateOf, isoDay, pad } from "@/lib/days";
-import { addLength, HOUR_OR_MINUTE, isInDays, lengthOf, lengthParts, LONG_UNIT, sayLength, SECOND, writeLength } from "./length";
+import { addLength, HOUR_OR_MINUTE, isInDays, lengthOf, lengthParts, LONG_UNIT, sayEvery, SECOND, writeLength } from "./length";
 
 /** For what has a day and no time. */
 export const MORNING = "09:00";
@@ -85,8 +85,7 @@ export function readRepeat(text: string): string | null {
 export function repeatLabel(repeat: string) {
   const rule = ruleOf(repeat);
   if (!rule?.length) return repeat[0].toUpperCase() + repeat.slice(1);
-  const said = sayLength(lengthParts(rule.length));
-  return `Every ${said.replace(/^1 (\w+)$/, "$1")}${rule.whenDone ? " when done" : ""}`;
+  return `Every ${sayEvery(rule.length)}${rule.whenDone ? " when done" : ""}`;
 }
 
 const inMonth = (year: number, month: number, date: number) => new Date(year, month, Math.min(date, new Date(year, month + 1, 0).getDate()));

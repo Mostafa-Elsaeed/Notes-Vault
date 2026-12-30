@@ -4953,13 +4953,6 @@ body.is-dragging-card * {
 .task-chip svg[role="img"] {
   margin-inline-start: 2px;
 }
-.task-add-note {
-  margin-inline-start: auto;
-}
-.task-add-note[aria-pressed="true"] {
-  color: var(--text-accent);
-  border-color: color-mix(in srgb, currentColor 45%, transparent);
-}
 .task-edit-details textarea {
   width: 100%;
   height: auto;
@@ -5038,6 +5031,19 @@ body.is-dragging-card * {
   color: var(--text-normal);
   background: color-mix(in srgb, var(--interactive-accent) 26%, transparent);
   border-radius: var(--radius-m);
+}
+.task-chip-edit {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 1px dotted currentColor;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
 }
 .task-chip .clickable-icon {
   width: 24px;
