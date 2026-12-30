@@ -48,6 +48,7 @@ What is still to come is in [future-features.md](future-features.md).
 ## Workspace (Obsidian-style)
 
 - An icon bar at each edge, file explorer, tabs with back/forward history, resizable left and right sidebars, status bar.
+- **Sidebars with the keyboard:** Alt+V opens or closes the left one, Alt+M the right one, and Alt+B both.
 - **Arrange the tabs:** drag a tab to another place; with a finger or pen, hold it first. With the keyboard, Alt+Shift+[ and ] move the open one. Its menu has *Move left* and *Move right*, too.
 - **Arrange the tools:** drag the icons of the two bars, and the panels of the two sidebars (files, search, tags, backlinks, outgoing links, outline,
   AI chat, views of plugins), to any place on either side; with a finger or pen, hold one first. Right-click one to move or hide it.
@@ -55,7 +56,7 @@ What is still to come is in [future-features.md](future-features.md).
   reset everything (with undo). Saved per device.
 - **Tiles and workspaces**, with the keyboard, in the manner of the window manager Hyprland. Alt + Enter opens a note in a new tile, which splits the
   active one. Alt with the arrows or H J K L goes to another tile, with Shift it swaps them. Alt + Q closes, F shows only one, S turns a split, = and -
-  change the size, 0 makes all the same, B hides the sidebars. Alt + 1 to 9 are workspaces with their own tabs and tiles; with Shift the tile goes along.
+  change the size, 0 makes all the same. Alt + 1 to 9 are workspaces with their own tabs and tiles; with Shift the tile goes along.
   Alt + / lists the keys, and everything is in the command palette. The lines between tiles can be dragged. With one tile, Alt + ←/→ still go back and
   forward. Saved per device and vault.
 - **Icons for folders:** "Icon…" in the menu of a folder opens 140 icons below it, which can be searched. An icon goes along when the folder is renamed or moved, and is the same on
@@ -75,7 +76,7 @@ What is still to come is in [future-features.md](future-features.md).
   keep are refused. Works in every keyboard language. Saved per device. Whiteboards and text editing also have fixed keys of their own.
 - **Cheat sheet:** hold Alt for half a second to see all shortcuts with their current keys, until you let go. Pale ones do nothing at that moment. Can be
   turned off in Settings → Keyboard shortcuts.
-- Commands for writing: bold (Ctrl+B), italic (Ctrl+I), strikethrough (Alt+Shift+X), highlight (Alt+M), code (Alt+C), link (Alt+U),
+- Commands for writing: bold (Ctrl+B), italic (Ctrl+I), strikethrough (Alt+Shift+X), highlight (Alt+Y), code (Alt+C), link (Alt+U),
   task (Alt+X), bullet list (Alt+.), numbered list (Alt+Shift+.), quote (Alt+'), headings
   (Ctrl+Alt+1 to 6). Also for tabs (Alt+N, Alt+T, Alt+W, Alt+[ and ], Alt+Shift+[ and ]), files, text size, vaults and the pages of the settings.
 

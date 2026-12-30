@@ -102,12 +102,6 @@ export function tilingCommands(at: {
     { id: "tiles:grow-outer", repeats: true, name: "Tiles: Make this group of tiles larger", keys: ["Alt+Shift+="], run: change((l) => grow(l, l.activeId, STEP, true)) },
     { id: "tiles:shrink-outer", repeats: true, name: "Tiles: Make this group of tiles smaller", keys: ["Alt+Shift+-"], run: change((l) => grow(l, l.activeId, -STEP, true)) },
     { id: "tiles:even", name: "Tiles: Give all tiles the same room", keys: ["Alt+0"], run: change(evenOut) },
-    {
-      id: "tiles:bars",
-      name: "Tiles: Hide or show both sidebars",
-      keys: ["Alt+B"],
-      run: change((l) => ({ ...l, leftOpen: !(l.leftOpen || l.rightOpen), rightOpen: !(l.leftOpen || l.rightOpen) })),
-    },
     { id: "tiles:help", name: "Tiles: Show the keyboard shortcuts", keys: ["Alt+/"], run: at.showHelp },
   ];
   for (let n = 1; n <= DESKS; n++) commands.push({ id: `tiles:desk-${n}`, name: `Workspace ${n}: Go to it`, keys: [`Alt+${n}`], run: change((l) => goToDesk(l, n, at.blank)) });
@@ -188,7 +182,9 @@ const HELP: [string, [string[], string][]][] = [
       [sides("go"), "Go to another tile"],
       [sides("move"), "Swap with another tile"],
       [["tiles:zoom"], "Show only this tile, or all"],
-      [["tiles:bars"], "Hide or show both sidebars"],
+      [["app:toggle-left-sidebar"], "Open or close the left sidebar"],
+      [["app:toggle-right-sidebar"], "Open or close the right sidebar"],
+      [["tiles:bars"], "Open or close both sidebars"],
     ],
   ],
   [
