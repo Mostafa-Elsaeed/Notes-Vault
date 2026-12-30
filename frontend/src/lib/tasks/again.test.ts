@@ -27,7 +27,7 @@ describe("a reminder that comes again and again", () => {
     expect(convertSymbols("Drink ^every:90m @10:35am", now)?.text).toBe(text);
     expect(writeTask(parseTask(text))).toBe(text);
     expect(parseTask(text).remind).toBe("every 1h30m");
-    expect(fieldsIn(text).map((f) => [f.name, shownValue(f)]).at(-1)).toEqual(["Every", "1h30m"]);
+    expect(fieldsIn(text).map((f) => [f.name, shownValue(f)]).at(-1)).toEqual(["Every", "1 hour 30 minutes"]);
     expect(writeTask(parseTask("Drink ⏰ 10:35 🔔 every 15m 📅 2026-12-30"))).toBe("Drink ⏰ 10:35 🔔 every 15m 📅 2026-12-30");
     const note = noteFor(parseTask(text), "todo", "", "Home").text;
     expect(note).toBe("%Status:Todo, @Date:30/12/2026, @Time:10:35am, ^Every:1h30m, ~List:Home\n");

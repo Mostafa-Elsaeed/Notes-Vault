@@ -397,7 +397,7 @@ function MarkdownLeaf({
   /** What the first line of a task's note has to know. */
   const taskNote = (): TaskNote => ({
     name: stem(path),
-    list: listName(listOfNote(vault, path)!),
+    list: listOfNote(vault, path)!,
     written: writtenAt(vault, path),
     moveTo: (list) =>
       void (async () => {
@@ -490,7 +490,7 @@ function MarkdownLeaf({
                   }))
                 }
                 detectCode={detectCode}
-                symbols={tasksOn && !sample ? { lists: () => listNames(vault, ofHabits()).map(listName), statuses: () => statusesOf(vault), tags: () => vault.getTags().map(([tag]) => tag.replace(/^#/, "")), toList } : undefined}
+                symbols={tasksOn && !sample ? { lists: () => listNames(vault, ofHabits()).map(listName), statuses: () => (ofHabits() ? [] : statusesOf(vault)), tags: () => vault.getTags().map(([tag]) => tag.replace(/^#/, "")), toList } : undefined}
                 task={canBeTask ? taskNote : undefined}
                 tables={tablesOn ? { render: (text) => renderInline(text, path, vault), showMenu: ws.showMenu } : undefined}
                 toTitle={() => focusTitle(leaf.id)}

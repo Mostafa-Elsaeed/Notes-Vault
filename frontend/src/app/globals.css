@@ -4953,13 +4953,6 @@ body.is-dragging-card * {
 .task-chip svg[role="img"] {
   margin-inline-start: 2px;
 }
-.task-add-note {
-  margin-inline-start: auto;
-}
-.task-add-note[aria-pressed="true"] {
-  color: var(--text-accent);
-  border-color: color-mix(in srgb, currentColor 45%, transparent);
-}
 .task-edit-details textarea {
   width: 100%;
   height: auto;
@@ -5038,6 +5031,19 @@ body.is-dragging-card * {
   color: var(--text-normal);
   background: color-mix(in srgb, var(--interactive-accent) 26%, transparent);
   border-radius: var(--radius-m);
+}
+.task-chip-edit {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 1px dotted currentColor;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
 }
 .task-chip .clickable-icon {
   width: 24px;
@@ -5593,6 +5599,26 @@ button.task-chip,
   flex: 1;
   color: var(--text-muted);
   font-size: var(--font-ui-small);
+}
+.habit-add-to {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--radius-l);
+}
+.habit-add-to h2 {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+}
+.habit-add-to .habit-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.habit-add-to .habit-ideas {
+  justify-content: flex-start;
 }
 .habit-ideas {
   display: flex;

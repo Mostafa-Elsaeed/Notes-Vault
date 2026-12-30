@@ -47,10 +47,11 @@ export const ListMark = ({ look: { colour, icon }, size = 16 }: { look: ListLook
     <Dot colour={colour} />
   );
 
-const NEW_LIST = "New list";
-function freeName(lists: string[]) {
+/** The lists of the habits are routines. */
+const wordFor = (ofHabits: boolean) => (ofHabits ? "routine" : "list");
+function freeName(lists: string[], word: string) {
   for (let nr = 1; ; nr++) {
-    const name = nr === 1 ? NEW_LIST : `${NEW_LIST} ${nr}`;
+    const name = nr === 1 ? `New ${word}` : `New ${word} ${nr}`;
     if (!lists.some((l) => key(listName(l)) === key(name))) return name;
   }
 }
@@ -68,7 +69,8 @@ interface ListEditorProps {
 function ListEditor({ list, ofHabits, lookOf, onSaved, onClose }: ListEditorProps) {
   const ws = useWorkspace();
   const lists = useLists(ofHabits);
-  const [was] = useState(() => emojiOf(list === null ? freeName(lists) : listName(list)));
+  const word = wordFor(ofHabits);
+  const [was] = useState(() => emojiOf(list === null ? freeName(lists, word) : listName(list)));
   const [name, setName] = useState(was.name);
   const [emoji, setEmoji] = useState(was.emoji);
   const [picked, setPicked] = useState<Colour | null>(null);
@@ -85,7 +87,7 @@ function ListEditor({ list, ofHabits, lookOf, onSaved, onClose }: ListEditorProp
     if (!text || (next === list && !picked && icon === wasIcon.current)) return null;
     const wrong = text.split("/").map(validateName).find(Boolean);
     if (wrong) return wrong;
-    if (key(next) !== key(list ?? "") && lists.some((l) => key(l) === key(next))) return `There is a list "${text}" already.`;
+    if (key(next) !== key(list ?? "") && lists.some((l) => key(l) === key(next))) return `There is a ${word} "${text}" already.`;
     if (list === null) await ws.vault.create(listPath(ws.vault, next), "");
     else if (list !== next) await renameList(ws, list, next);
     if (picked || (list !== null && list !== next)) await saveColour(ws.vault, next, colour, list ?? next);
@@ -95,8 +97,8 @@ function ListEditor({ list, ofHabits, lookOf, onSaved, onClose }: ListEditorProp
   };
   return (
     <EditLine
-      label={list === null ? "New list" : `Change ${listName(list)}`}
-      of="list"
+      label={list === null ? `New ${word}` : `Change ${listName(list)}`}
+      of={word}
       name={name}
       onName={setName}
       look={{ name: "Icon", title: "Choose an icon", mark: emoji ?? <ListMark look={{ colour, icon }} /> }}
@@ -120,6 +122,8 @@ export function useListEditor(lookOf: LookOf, onSaved: (list: string) => void, o
   const [editing, setEditing] = useState<{ list: string | null }>();
   const edit = (list: string | null) => setEditing({ list });
   return {
+    /** What they are called. */
+    word: wordFor(ofHabits),
     /** Null for a new one, undefined for none. */
     list: editing?.list,
     edit,
@@ -150,7 +154,7 @@ export const ListButtons = ({ list, editing }: { list: string | null; editing: L
         <Pencil size={18} />
       </button>
     )}
-    <button className="clickable-icon" aria-label="Add a list" title="Add a list" onClick={() => editing.edit(null)}>
+    <button className="clickable-icon" aria-label={`Add a ${editing.word}`} title={`Add a ${editing.word}`} onClick={() => editing.edit(null)}>
       <Plus size={18} />
     </button>
     {editing.editor}

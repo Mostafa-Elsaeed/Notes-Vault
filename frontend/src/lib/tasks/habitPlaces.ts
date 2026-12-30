@@ -1,4 +1,4 @@
-// The parts of the page with the habits: routines by the time of the day, areas by tag, and how well the last days went.
+// The parts of the page with the habits: the times of the day, areas by tag, and how well the last days went.
 
 import { isoDay } from "@/lib/days";
 import { key } from "@/lib/vault/paths";
@@ -8,24 +8,24 @@ import { isByClock, isDayOf, lastDay } from "./repeat";
 import type { TaskItem } from "./vault";
 
 /** With the time that a new habit gets there, when no other one is said. */
-export const ROUTINES = [
+export const TIMES = [
   { id: "morning", name: "Morning", time: "08:00" },
   { id: "afternoon", name: "Afternoon", time: "14:00" },
   { id: "evening", name: "Evening", time: "20:00" },
 ] as const;
-export type Routine = (typeof ROUTINES)[number]["id"];
+export type DayTime = (typeof TIMES)[number]["id"];
 export const ANY_TIME = "any";
 export const ALL_HABITS = "all";
 
 /** What comes back on the same day has no part of the day. */
-export function routineOf(time: string | null, repeat: string | null): Routine | typeof ANY_TIME {
+export function timeOf(time: string | null, repeat: string | null): DayTime | typeof ANY_TIME {
   if (!time || (repeat && isByClock(repeat))) return ANY_TIME;
   return time < "12:00" ? "morning" : time < "17:00" ? "afternoon" : "evening";
 }
 
-/** @param place A routine, a list, "#" with an area, or {@link ALL_HABITS}. */
+/** @param place A time of the day, a routine (which is a list of habits), "#" with an area, or {@link ALL_HABITS}. */
 export const isAt = ({ task, tags, list }: TaskItem, place: string) =>
-  place === ALL_HABITS || (isHabitList(place) ? key(list!) === key(place) : place.startsWith("#") ? tags.some((t) => key(t) === key(place.slice(1))) : routineOf(task.time, task.repeat) === place);
+  place === ALL_HABITS || (isHabitList(place) ? key(list!) === key(place) : place.startsWith("#") ? tags.some((t) => key(t) === key(place.slice(1))) : timeOf(task.time, task.repeat) === place);
 
 /** Each tag once, as it is written first. */
 export function areasOf(habits: TaskItem[]): string[] {

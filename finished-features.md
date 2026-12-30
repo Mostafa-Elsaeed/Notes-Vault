@@ -147,7 +147,7 @@ What is still to come is in [future-features.md](future-features.md).
 - It understands English words, with or without `@`: today, tomorrow, friday, next friday, in 3 days, next week, 5 jan, 2027-01-05, 1/2/2027 (the day first), 17:00, 9am.
   A list with spaces is written `~"New house"`. Several lines that are pasted become several tasks.
 - **Tasks that repeat:** `@every monday`, or "every day at 9am", "every 2 weeks", "every month on the 5th", "every weekday"; `every 3 days when done` counts from the day it was done.
-  Or any **length of time**: `@Repeat:30m`, `@Repeat:1h30m`, up to `@Repeat:1y1mo1d1h1m1s` (`m` is a minute, `mo` a month), or in words, "every 30 minutes". Such a task comes back on
+  Or any **length of time**: `@Repeat:30m`, `@Repeat:1h30m`, up to `@Repeat:1y1mo1d1h1m1s` (`m` is a minute, `mo` a month), or in words, "every 30 minutes". What is written stays in the file, and everywhere it is shown in words: *Every day* for `@Repeat:1d`, *10 minutes before* for `^10m`. In a note a press on it shows the expression again; in the entry field it becomes a label below the text, and a press on that writes it again. Such a task comes back on
   the same day at its next time; what was missed in between is left out. Its reminder comes each time, at most once a minute.
   Without a day it starts on the first such day. The field *Repeat* of a task does the same. A repeating task that is ticked comes back on its next day, with its subtasks
   open and its reminder on the new day; days that were missed are left out. It works wherever it is ticked: on the page, in a list, in the editor or in the reading view.
@@ -183,16 +183,18 @@ What is still to come is in [future-features.md](future-features.md).
 - **Habits** has its own icon and page (`Alt+Shift+H`), apart from the tasks, for what is done every day or on some days of the week.
 - Each habit is a line with the **last seven days**: one tap on a day says that it was done, another one takes that back. Today has a stronger border, days that a habit is not for a dashed one. At the end is its streak: how often it was
   done in a row. Days that it is not for do not break it, and neither does today while it can still be done.
-- At the side are **routines** (morning until noon, afternoon until 17:00, evening, or any time), worked out from the time of each habit, and **areas**, which are its tags: `#health`. Below them is how much of today is done. On narrow screens, a choice at the top has the same places.
-- A new one is **written like a task**, `Read every day 9pm #learning`, with the same symbols and suggestions; without a rule, it is for every day. Or **New habit** opens a form to choose its days, its time and its area. Added in a routine or an area, it gets the time or the tag of that place.
+- At the side are the **times of the day** (morning until noon, afternoon until 17:00, evening, or any time), worked out from the time of each habit, and **areas**, which are its tags: `#health`. Below them is how much of today is done. On narrow screens, a choice at the top has the same places.
+- A new one is **written like a task**, `Read every day 9pm #learning`, with the same symbols and suggestions; without a rule, it is for every day. Or **New habit** opens a form to choose its days, its time and its area. Added at a time of the day, in a routine or in an area, it gets what that place stands for.
 - A habit can be there **more than once a day**: "Drink water every 45 minutes", or a choice in *Repeat*, which is the same one that tasks have. Each tap counts once more and
   sets the next time; the minus takes one back. The note keeps the count (`done: [2026-12-29x3]`), and the streak still counts days.
 - A click on a habit shows how it went: its streak, the best one, how often it was done in all, the time of the focus timer, and a square for each day of the past months. With enough room it opens at the side, where all its fields and its notes can be changed.
 - *Consistency* shows the last 30 days of the habits on the page: the more of a day was done, the stronger its colour. A habit counts there from the first day it was done.
-- **Habits have their own folder**, `Habits` at first; *Settings → Tasks and habits* changes it. **Lists of habits** work like those of tasks and are kept in it: "My lists" at the side has a + for a new one,
-  `~Health` in a habit or a choice in the form puts it there, and each list has a file (`Habits/Health.md`) and a folder with its habits. Lists of tasks are not shown there, and can have the same names.
-  Habits from before, in `Tasks/Habits`, move to `Habits/Inbox` by themselves when the vault is opened; other notes there stay.
-- A habit is a task that repeats, with its own note in one of these lists (`Habits/Inbox/Read.md`); the days are in the properties of the note (`done: [2026-12-28, 2026-12-29]`). So it can also be ticked
+- **Routines** are groups of habits that you make yourself, such as "Gym days", with a name, a colour and an icon: the + beside *Routines* at the side makes one. On the page of a routine, a habit written above is
+  added to it, and those you have already are offered below, one press each. `~Gym` in a habit, a choice in the form or *Routine* in its details puts it there, too. A habit is in one routine or in none.
+- **Habits have their own folder**, `Habits` at first; *Settings → Tasks and habits* changes it. Each routine has a file there (`Habits/Gym days.md`) and a folder with its habits; those in no routine are in `Habits/Inbox`.
+  Lists of tasks are not shown there, and can have the same names. Habits from before, in `Tasks/Habits`, move to `Habits/Inbox` by themselves when the vault is opened; other notes there stay.
+- A habit has **no status**: it is done on days. One from before loses the `%Status:Todo` in its note with its next change.
+- A habit is a task that repeats, with its own note in one of these folders (`Habits/Inbox/Read.md`); the days are in the properties of the note (`done: [2026-12-28, 2026-12-29]`). So it can also be ticked
   in the note or on another device. Habits are not on the page with the tasks. A task that repeats becomes a habit when *Habits* is chosen as its list.
 - A habit that was missed is there again on its next day. Its reminders come on the next days, too, for two weeks after Quanta was last open.
 - Habits and tasks have a switch each, and work without the other. When *Habits* is off, they are tasks that repeat, on the page with the tasks.

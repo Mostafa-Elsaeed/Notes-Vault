@@ -5,7 +5,7 @@ import { isOwnStatus } from "./lines";
 import { type StatusLook, STATUSES } from "./statuses";
 import { dayLabel, isoDay } from "@/lib/days";
 import { againOf, AT_ITS_TIME, beforeLabel, endings, readEarly } from "./early";
-import { endings as lengthEndings, lengthParts, sayLength } from "./length";
+import { endings as lengthEndings, sayEvery } from "./length";
 import { type Mark, parseQuick, type Quick } from "./quick";
 import { readRepeat, repeatLabel } from "./repeat";
 
@@ -94,7 +94,7 @@ function matching<T extends { word: string }>(options: T[], query: string): T[] 
   return [...starts, ...has((w) => [...w].some((_, i) => i > 0 && /[\s/_-]/.test(w[i - 1]) && w.startsWith(typed, i))).filter((o) => !starts.includes(o))];
 }
 
-const againLabel = (length: string) => `Every ${sayLength(lengthParts(length)).replace(/^1 (?=[a-z]+$)/, "")} until done`;
+const againLabel = (length: string) => `Every ${sayEvery(length)} until done`;
 /** Without a time, a reminder comes in the morning. */
 export const remindLabel = (early: string, hasTime: boolean) => (againOf(early) ? againLabel(againOf(early)!) : early !== AT_ITS_TIME ? beforeLabel(early) : hasTime ? "At its time" : "On the day");
 

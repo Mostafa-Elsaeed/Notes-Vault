@@ -77,7 +77,7 @@ export const symbolCompletion = (options: () => TaskSymbols | undefined, canBeTa
     view.dispatch({ changes: { from: at, to, insert: start }, selection: { anchor: at + start.length }, userEvent: "input.complete" });
     startCompletion(view);
   };
-  return { from: pos, filter: false, options: [...missingFields(task.text).map(({ name, start }) => ({ label: name, apply: add(start) })), { label: "Tag", apply: add("#") }] };
+  return { from: pos, filter: false, options: [...missingFields(task.text).filter(({ kind }) => kind !== "status" || from.statuses.length > 0).map(({ name, start }) => ({ label: name, apply: add(start) })), { label: "Tag", apply: add("#") }] };
 };
 
 export const taskSymbols = (options: () => TaskSymbols | undefined, canBeTask: () => boolean): Extension =>

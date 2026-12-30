@@ -55,14 +55,18 @@ interface ListPlacesProps {
   lookOf: LookOf;
   onPlace: (id: string) => void;
   editing: ListEditing;
+  /** The lists of the habits are routines. */
+  title?: string;
+  /** What is said when there are none. */
+  hint?: string;
 }
 /** The lists, which can be added and changed right there. */
-export function ListPlaces({ lists, place, lookOf, onPlace, editing }: ListPlacesProps) {
+export function ListPlaces({ lists, place, lookOf, onPlace, editing, title = "My lists", hint }: ListPlacesProps) {
   return (
     <>
       <h2>
-        My lists
-        <button aria-label="Add a list" title="Add a list" onClick={() => editing.edit(null)}>
+        {title}
+        <button aria-label={`Add a ${editing.word}`} title={`Add a ${editing.word}`} onClick={() => editing.edit(null)}>
           <Plus size={16} />
         </button>
       </h2>
@@ -80,7 +84,7 @@ export function ListPlaces({ lists, place, lookOf, onPlace, editing }: ListPlace
           </div>
         );
       })}
-      {editing.list === null && editing.editor}
+      {editing.list === null ? editing.editor : !lists.length && hint && <p>{hint}</p>}
     </>
   );
 }

@@ -32,7 +32,7 @@ it("does not move a habit on once more when it was done today already", async ()
   const path = "Habits/Inbox/Read.md";
   const notes = { [path]: "---\ndone: [2026-12-29]\n---\n%Status:Todo, @Date:30/12/2026, @Repeat:every day, ~List:Inbox\n" };
   await work(notes, "Read", 25, true);
-  expect(notes[path]).toBe("---\ndone: [2026-12-29]\n---\n%Status:Todo, @Date:30/12/2026, @Repeat:every day, @Spent:25m, ~List:Inbox\n");
+  expect(notes[path]).toBe("---\ndone: [2026-12-29]\n---\n@Date:30/12/2026, @Repeat:every day, @Spent:25m, ~List:Inbox\n");
 });
 
 it("finds the task again after its line or its note was changed", () => {
