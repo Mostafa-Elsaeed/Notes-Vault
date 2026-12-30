@@ -78,4 +78,35 @@ public class ExportTests(ApiFactory factory) : IClassFixture<ApiFactory>
 		var names = new[] { "Notes", "notes", "a/b:c", "..", " Trips. " };
 		Assert.Equal(["Notes", "notes 2", "a-b-c", "Vault", "Trips"], names.Select(n => VaultExport.FolderName(n, taken)));
 	}
+
+	[Fact]
+	public async Task Some_vaults_can_be_chosen_and_the_file_says_that_it_is_from_here()
+	{
+		var client = await factory.UserClientAsync();
+		var a = await VaultAsync(client, "A");
+		var b = await VaultAsync(client, "B");
+		await VaultAsync(client, "C");
+		var answer = await client.GetAsync($"/api/vaults/export?vaultId={a}&vaultId={b}");
+		using var zip = new ZipArchive(await answer.Content.ReadAsStreamAsync());
+		Assert.Equal(["A/", "B/"], zip.Entries.Select(e => e.FullName).Order());
+		Assert.Equal(VaultExport.Comment, zip.Comment);
+	}
+
+	[Fact]
+	public async Task An_imported_file_keeps_its_date_and_does_not_replace_one_that_was_made_since()
+	{
+		var client = await factory.UserClientAsync();
+		var vault = await VaultAsync(client, "Dates");
+		const long then = 1_600_000_000_000;
+		var text = await client.PutAsJsonAsync($"/api/vaults/{vault}/files", new { path = "a.md", content = "a", expectedVersion = 0, modified = then });
+		Assert.Equal(then, (await text.Content.ReadFromJsonAsync<FileContentDto>())!.Mtime);
+		var picture = await client.PutAsync($"/api/vaults/{vault}/raw?path=a.png&expectedVersion=0&modified={then}", new ByteArrayContent([1, 0]));
+		Assert.Equal(then, (await picture.Content.ReadFromJsonAsync<EntryStatDto>())!.Mtime);
+
+		Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync($"/api/vaults/{vault}/files", new { path = "a.md", content = "b", expectedVersion = 0 })).StatusCode);
+		Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsync($"/api/vaults/{vault}/raw?path=a.png&expectedVersion=0", new ByteArrayContent([2, 0]))).StatusCode);
+		// Without a version, a picture is replaced as before, and an old date is only for new files.
+		var again = await client.PutAsync($"/api/vaults/{vault}/raw?path=a.png&modified={then}", new ByteArrayContent([3, 0]));
+		Assert.NotEqual(then, (await again.Content.ReadFromJsonAsync<EntryStatDto>())!.Mtime);
+	}
 }

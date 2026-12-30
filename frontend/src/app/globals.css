@@ -5842,7 +5842,8 @@ button.task-chip,
   color: var(--text-accent);
   font-variant-numeric: tabular-nums;
 }
-.habits-today progress {
+.habits-today progress,
+.import-progress progress {
   width: 100%;
   height: 8px;
   overflow: hidden;
@@ -5851,15 +5852,18 @@ button.task-chip,
   border: 0;
   border-radius: 999px;
 }
-.habits-today progress::-webkit-progress-bar {
+.habits-today progress::-webkit-progress-bar,
+.import-progress progress::-webkit-progress-bar {
   background: var(--background-modifier-border);
 }
-.habits-today progress::-webkit-progress-value {
+.habits-today progress::-webkit-progress-value,
+.import-progress progress::-webkit-progress-value {
   background: var(--interactive-accent);
   border-radius: 999px;
   transition: inline-size 0.2s;
 }
-.habits-today progress::-moz-progress-bar {
+.habits-today progress::-moz-progress-bar,
+.import-progress progress::-moz-progress-bar {
   background: var(--interactive-accent);
 }
 .habit-morning {
@@ -7631,4 +7635,66 @@ body:has(.focus-panel) .tasks-page {
   align-items: center;
   justify-content: center;
   gap: 6px;
+}
+
+/* ---------- Export and import of vaults ---------- */
+.export-vaults {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding-bottom: 12px;
+}
+.import-vault {
+  margin: 10px 0;
+  padding: 4px 14px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+}
+.import-vault > .setting-item:first-child {
+  border-top: 0;
+}
+.import-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 0 0 12px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.import-counts b {
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+.import-files {
+  max-height: 300px;
+  margin: 0 0 12px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.import-files li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+.import-files li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.import-more {
+  padding-bottom: 12px;
+}
+.import-more > summary {
+  padding: 4px 0;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.import-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
 }

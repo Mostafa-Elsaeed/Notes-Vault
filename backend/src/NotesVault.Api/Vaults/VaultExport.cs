@@ -16,20 +16,24 @@ public class VaultExport(NotesDbContext db, VaultService vaults)
 		".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".mp3", ".m4a", ".ogg", ".opus", ".webm", ".mp4", ".mov", ".zip", ".docx", ".xlsx", ".pptx", ".epub", ".woff2",
 	};
 
-	/// <param name="vaultId">Only this one; null for all of the user.</param>
-	public async Task<List<VaultDto>> ChooseAsync(Guid userId, Guid? vaultId, CancellationToken ct)
+	/// <summary>Says to an import that each folder at the top is a vault: see lib/import/plan.ts.</summary>
+	public const string Comment = "Quanta vaults";
+
+	/// <param name="vaultIds">Only these; none for all of the user.</param>
+	public async Task<List<VaultDto>> ChooseAsync(Guid userId, Guid[] vaultIds, CancellationToken ct)
 	{
-		if (vaultId is { } id)
+		foreach (var id in vaultIds)
 		{
 			await vaults.EnsureVaultAsync(userId, id, ct);
 		}
 
-		return (await vaults.ListVaultsAsync(userId, ct)).Where(v => vaultId is null || v.Id == vaultId).ToList();
+		return (await vaults.ListVaultsAsync(userId, ct)).Where(v => vaultIds.Length == 0 || vaultIds.Contains(v.Id)).ToList();
 	}
 
 	public async Task WriteAsync(List<VaultDto> chosen, Stream output, CancellationToken ct)
 	{
 		await using var zip = await ZipArchive.CreateAsync(output, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, ct);
+		zip.Comment = Comment;
 		var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		foreach (var vault in chosen)
 		{

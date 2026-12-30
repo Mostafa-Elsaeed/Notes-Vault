@@ -10,7 +10,6 @@ import { api } from "@/lib/api";
 import { useFeature, useFeatures } from "@/lib/features";
 import { signOut } from "@/lib/signOut";
 import { updateSettings, useSettings } from "@/lib/settings";
-import { saveFromServer } from "@/lib/vault/VaultStore";
 import { KeptFiles } from "./KeptFiles";
 import { AdminAiSettings, AiSettings } from "./Ai";
 import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
@@ -24,6 +23,7 @@ import { TaskSettings } from "./TaskSettings";
 import { SharedNotesSettings } from "./Sharing";
 import { PeerSettings } from "./PeerSettings";
 import { AdminVoiceSettings } from "./Voice";
+import { exportVaults, VaultBackup } from "./VaultBackup";
 import { Modal, Setting, Toggle } from "./ui";
 import { CommunityPluginSettings, PluginSettingTabView, usePluginHost } from "./plugins";
 import { ShortcutSettings } from "./ShortcutSettings";
@@ -259,16 +259,6 @@ function VaultSettings({ initialVaultId }: { initialVaultId?: string }) {
   };
 
   const exportOn = useFeature("export");
-  /** @param id Without it, all vaults. */
-  const downloadZip = async (id?: string) => {
-    try {
-      await ws.saves.flush();
-      saveFromServer(api.files.zipUrl(id));
-      ws.notice("Your zip file is being made. The download starts in a moment.");
-    } catch (e) {
-      ws.notice((e as Error).message);
-    }
-  };
 
   const remove = async () => {
     const ok = await ws.askConfirm(
@@ -311,11 +301,7 @@ function VaultSettings({ initialVaultId }: { initialVaultId?: string }) {
       <div className="setting-actions vault-list-actions">
         <button onClick={create}>New vault</button>
       </div>
-      {exportOn && (
-        <Setting name="Download all vaults" description="One zip file with a folder for each vault: all notes, folders and attachments. Locked folders stay encrypted in it.">
-          <button onClick={() => void downloadZip()}>Download all</button>
-        </Setting>
-      )}
+      {exportOn && <p className="setting-item-description">To export or import vaults, go to Account.</p>}
 
       <h3 className="vault-settings-title">{vault.name}</h3>
       <Setting name="Vault" description={current ? "This is the open vault." : "Open it to see and edit its notes."}>
@@ -329,8 +315,8 @@ function VaultSettings({ initialVaultId }: { initialVaultId?: string }) {
         <button onClick={rename}>Rename</button>
       </Setting>
       {exportOn && (
-        <Setting name="Download" description="Only this vault, as a zip file.">
-          <button onClick={() => void downloadZip(vault.id)}>Download vault</button>
+        <Setting name="Export" description="Only this vault, as a zip file.">
+          <button onClick={() => void exportVaults(ws, [vault.id])}>Export vault</button>
         </Setting>
       )}
 
@@ -375,6 +361,7 @@ function AccountSettings() {
           <Toggle label="Fingerprint" value={fingerprint === "on"} onChange={(on) => setFingerprint(on, ws.email)} />
         </Setting>
       )}
+      <VaultBackup />
     </>
   );
 }

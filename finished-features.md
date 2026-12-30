@@ -11,7 +11,15 @@ What is still to come is in [future-features.md](future-features.md).
 - "Keep me signed in on this device" can be switched off; the session then ends with the browser. A new password shows which rules it already meets.
 - The admin can close sign-ups.
 - Each user can have several vaults. Every query is limited to the signed-in owner, so another user's vault answers 404.
-- **Download as a zip:** *Settings → Vaults* downloads all vaults, or one, as a zip file: a folder for each vault, with all notes, folders, attachments and the settings in `.obsidian`.
+- **Export and import vaults:** *Settings → Account* saves all vaults, or some, as one zip file: a folder for each, with all notes, folders, attachments and the settings in `.obsidian`.
+  Locked folders stay encrypted. *Settings → Vaults* exports a single one.
+  - Import such a file, or the zip of an Obsidian vault. Each vault in it becomes a new one ("Notes 2" when the name is taken), goes into one that is there, or is left out.
+  - Before anything is written, you see how many files are new, the same and different. For those that are different: keep both (the imported one as "Name (imported)"), keep yours,
+    or take the imported one, for all or file by file. Of settings and the lists of tasks only one stays: yours, unless you choose the other.
+  - Nothing is deleted. A note that is replaced stays in the version history, and a picture, PDF or settings file as "Name (before import)".
+  - An import can be stopped, or lose its connection. Importing the same file again goes on with the rest, without second copies.
+  - A locked folder never gets files with another key: it is added next to the one that is there. Plugins stay out unless you switch them on, because they are programs.
+  - The zip is read on your device. New files keep their dates. Files over 50 MB, and those in a zip with a password, are listed as not imported.
   Obsidian can open these folders. The server sends the file while it is made, so its size does not matter. Locked folders are in it as they are stored: encrypted.
 - **Order of the vaults:** drag them in the menu with the vault's name (hold with a finger or pen), or press Shift+↑/↓. Saved in the account, so it is the
   same on every device and on linked servers. New vaults come last. Belongs to the switch "Arrange tools".

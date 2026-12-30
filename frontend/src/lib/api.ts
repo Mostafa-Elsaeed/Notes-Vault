@@ -598,16 +598,17 @@ export const api = {
   files: {
     list: (vaultId: string) => request<EntryStat[]>(`/api/vaults/${vaultId}/entries`),
     read: (vaultId: string, path: string) => request<FileContent>(`/api/vaults/${vaultId}/files?path=${q(path)}`),
-    write: (vaultId: string, path: string, content: string, expectedVersion?: number, keepRevision = false) =>
+    write: (vaultId: string, path: string, content: string, expectedVersion?: number, keepRevision = false, modified?: number) =>
       request<FileContent>(`/api/vaults/${vaultId}/files`, {
         method: "PUT",
-        body: json({ path, content, expectedVersion, keepRevision }),
+        body: json({ path, content, expectedVersion, keepRevision, modified }),
       }),
-    /** @param vaultId Without it, all vaults. */
-    zipUrl: (vaultId?: string) => `/api/vaults/export${vaultId ? `?vaultId=${vaultId}` : ""}`,
+    /** @param vaultIds Without one, all vaults. */
+    zipUrl: (...vaultIds: string[]) => `/api/vaults/export?${vaultIds.map((id) => `vaultId=${id}`).join("&")}`,
     rawUrl: (vaultId: string, path: string) => `/api/vaults/${vaultId}/raw?path=${q(path)}`,
-    writeRaw: (vaultId: string, path: string, data: Blob | ArrayBuffer) =>
-      request<EntryStat>(`/api/vaults/${vaultId}/raw?path=${q(path)}`, { method: "PUT", body: data }),
+    /** @param options `modified`: when a new file was last changed, for one that is imported. */
+    writeRaw: (vaultId: string, path: string, data: Blob | BufferSource, { expectedVersion, modified }: { expectedVersion?: number; modified?: number } = {}) =>
+      request<EntryStat>(`/api/vaults/${vaultId}/raw?path=${q(path)}${expectedVersion === undefined ? "" : `&expectedVersion=${expectedVersion}`}${modified === undefined ? "" : `&modified=${modified}`}`, { method: "PUT", body: data }),
     createFolder: (vaultId: string, path: string) =>
       request<EntryStat>(`/api/vaults/${vaultId}/folders`, { method: "POST", body: json({ path }) }),
     rename: (vaultId: string, from: string, to: string) =>
