@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseTask } from "./format";
 import { apart, changeHabitDay, habitDays, habitLabel, lastWeeks, newHabit, repeatOn } from "./habits";
+import { USUAL_CHOICES } from "./reminderChoices";
 import { remindersOf } from "./reminders";
 import type { TaskItem } from "./vault";
 
@@ -91,10 +92,10 @@ describe("a habit for more than once a day", () => {
     expect(newHabit("Stretch", "2h", "18:00", now)).toMatchObject({ due: "2026-12-29", time: "18:00" });
   });
   it("reminds each time, but not of every second, and leaves room for others", () => {
-    const at = (repeat: string, list = ":Inbox") => remindersOf([{ done: false, task: parseTask(`Drink @Date:29/12/2026, @Time:11:30am, @Repeat:${repeat}`), title: "Drink", path: "a.md", index: -1, list } as TaskItem], now).map((r) => (r.at - now.getTime()) / 60_000);
+    const at = (repeat: string, list = ":Inbox", choices = USUAL_CHOICES) => remindersOf([{ done: false, task: parseTask(`Drink @Date:29/12/2026, @Time:11:30am, @Repeat:${repeat}`), title: "Drink", path: "a.md", index: -1, list } as TaskItem], now, choices).map((r) => (r.at - now.getTime()) / 60_000);
     expect(at("45m").slice(0, 4)).toEqual([-30, 15, 60, 105]);
     expect(at("45m", "Home").slice(0, 2)).toEqual([-30, 15]);
-    expect(at("45m")).toHaveLength(100);
+    expect(at("45m", ":Inbox", { ...USUAL_CHOICES, sleep: { ...USUAL_CHOICES.sleep, on: false } })).toHaveLength(100);
     const fast = at("1s");
     expect(fast.slice(2).every((t, i) => t - fast[i + 1] > 0.99)).toBe(true);
   });

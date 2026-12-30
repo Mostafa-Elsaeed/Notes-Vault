@@ -5742,6 +5742,14 @@ button.task-chip,
   padding-inline-start: 32px;
 }
 /* ---------- habits ---------- */
+.sleep-times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  color: var(--text-muted);
+}
 .habits-today {
   display: grid;
   gap: 8px;

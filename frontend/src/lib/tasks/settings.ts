@@ -12,6 +12,8 @@ interface Written {
   colours?: Record<string, unknown>;
   /** In their order. */
   statuses?: unknown;
+  /** See reminderChoices.ts. */
+  reminders?: unknown;
 }
 export interface TaskFolders {
   tasks: string;

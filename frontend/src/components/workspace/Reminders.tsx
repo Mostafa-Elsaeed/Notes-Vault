@@ -3,7 +3,7 @@
 // Reminders of tasks: keeps the server's list up to date, opens the task from a notification, and the settings for this device.
 
 import { Bell, X } from "@/components/ui/appIcons";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { appReminders, tellAppReminders } from "@/lib/androidApp";
 import { api } from "@/lib/api";
 import { useFeature } from "@/lib/features";
@@ -11,8 +11,12 @@ import { useFocus } from "@/lib/focus/store";
 import { focusReminders } from "@/lib/focus/timer";
 import { addressOf, takeWanted } from "@/lib/opened";
 import { type PushState, sendTest, startPush, turnOff, turnOn, usePushState } from "@/lib/push";
+import { changeChoices, readChoices, type ReminderChoices, type Sleep } from "@/lib/tasks/reminderChoices";
 import { remindersOf } from "@/lib/tasks/reminders";
+import { TASK_SETTINGS } from "@/lib/tasks/settings";
 import type { TaskItem } from "@/lib/tasks/vault";
+import { readSettings } from "@/lib/vault/edit";
+import { useVaultSettings } from "./hooks";
 import { Setting, Toggle } from "./ui";
 import { useTaskItems } from "./useTaskItems";
 import { useWorkspace } from "./WorkspaceContext";
@@ -21,6 +25,12 @@ const WAIT_MS = 1500;
 /** What comes back every few minutes is only in the list for a while: see reminders.ts. */
 const AGAIN_MS = 10 * 60 * 1000;
 
+function useChoices(): ReminderChoices {
+  const { vault } = useWorkspace();
+  const text = useVaultSettings(vault, TASK_SETTINGS);
+  return useMemo(() => readChoices(text), [text]);
+}
+
 /** Works for the open vault. The server keeps the lists of the others as they were. */
 export function ReminderKeeper() {
   const ws = useWorkspace();
@@ -28,6 +38,7 @@ export function ReminderKeeper() {
   const { all } = useTaskItems();
   const focusOn = useFeature("focus");
   const { timer: focus } = useFocus();
+  const choices = useChoices();
   const sent = useRef<string | null>(null);
   const latest = useRef(ws);
   useEffect(() => {
@@ -36,8 +47,10 @@ export function ReminderKeeper() {
 
   useEffect(() => {
     if (!vault.loaded) return;
-    const send = () => {
-      const items = remindersOf(all, new Date(), focusOn ? focusReminders(focus, vault.id) : []);
+    const send = async () => {
+      // At the start, what the vault has chosen may not be there yet.
+      const chosen = readChoices(await readSettings(vault, TASK_SETTINGS));
+      const items = remindersOf(all, new Date(), chosen, focusOn ? focusReminders(focus, vault.id) : []);
       const text = JSON.stringify(items);
       if (text === sent.current) return;
       sent.current = text;
@@ -53,7 +66,7 @@ export function ReminderKeeper() {
       clearTimeout(timer);
       clearInterval(again);
     };
-  }, [vault, all, focus, focusOn]);
+  }, [vault, all, focus, focusOn, choices]);
 
   useEffect(() => startPush(email), [email]);
 
@@ -112,9 +125,13 @@ const WHY: Partial<Record<PushState, string>> = {
 };
 
 export function ReminderSettings() {
-  const { email } = useWorkspace();
+  const { email, vault } = useWorkspace();
   const state = usePushState();
   const { busy, run } = useRun();
+  const choices = useChoices();
+  const tasksOn = useFeature("tasks");
+  const habitsOn = useFeature("habits");
+  const choose = (patch: Partial<ReminderChoices>) => void run(() => changeChoices(vault, patch));
   if (!state) return null;
   const why = WHY[state];
   return (
@@ -130,12 +147,50 @@ export function ReminderSettings() {
           </button>
         </Setting>
       )}
+      <h3>What reminds you</h3>
+      <p className="setting-item-description">For this vault, on all your devices. It changes nothing for other people on this server.</p>
+      {tasksOn && (
+        <Setting name="Tasks" description="Notifications of tasks with a time or a reminder.">
+          <Toggle label="Reminders of tasks" value={choices.tasks} onChange={(tasks) => choose({ tasks })} />
+        </Setting>
+      )}
+      {habitsOn && (
+        <Setting name="Habits" description="Notifications of habits. When off, you can still tick them.">
+          <Toggle label="Reminders of habits" value={choices.habits} onChange={(habits) => choose({ habits })} />
+        </Setting>
+      )}
+      {habitsOn && choices.habits && (
+        <Setting name="Quiet while you sleep" description="Habits do not remind you in this time. What would have come waits until you are up. A habit with a time that you have chosen, such as a prayer at 5:00, still comes at that time.">
+          <SleepTimes key={`${choices.sleep.from} ${choices.sleep.to}`} sleep={choices.sleep} onChange={(sleep) => choose({ sleep })} />
+        </Setting>
+      )}
       <h3>When they come</h3>
       <p className="setting-item-description">
         A task with a time reminds you at that time. Write <kbd>^10m</kbd>, <kbd>^1h30m</kbd> or <kbd>^1mo2d</kbd> in a new task for a reminder before it, or <kbd>^every:15m</kbd> for one every 15 minutes until it is done, until 22:00 each day. A task with only a day reminds you when you ask for it, at 9 in the morning. Tasks in locked folders do not remind you:
         the server cannot read them.
       </p>
     </>
+  );
+}
+
+function SleepTimes({ sleep, onChange }: { sleep: Sleep; onChange: (sleep: Sleep) => void }) {
+  const [typed, setTyped] = useState(sleep);
+  // A time is saved once it is whole and one goes on: not after each number.
+  const save = () => typed.from && typed.to && (typed.from !== sleep.from || typed.to !== sleep.to) && onChange({ ...sleep, from: typed.from, to: typed.to });
+  const field = (of: "from" | "to", label: string) => (
+    <input type="time" aria-label={label} value={typed[of]} onChange={(e) => setTyped({ ...typed, [of]: e.target.value })} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} />
+  );
+  return (
+    <div className="sleep-times">
+      {sleep.on && (
+        <>
+          {field("from", "Asleep from")}
+          <span>to</span>
+          {field("to", "Asleep until")}
+        </>
+      )}
+      <Toggle label="Quiet while you sleep" value={sleep.on} onChange={(on) => onChange({ ...sleep, on })} />
+    </div>
   );
 }
 
@@ -146,8 +201,9 @@ export function ReminderHint({ items, what = "tasks" }: { items: TaskItem[]; wha
   const { email } = useWorkspace();
   const state = usePushState();
   const { busy, run } = useRun();
+  const choices = useChoices();
   const [isHidden, setHidden] = useState(() => !!localStorage.getItem(LATER));
-  if (state !== "off" || isHidden || !remindersOf(items).length) return null;
+  if (state !== "off" || isHidden || !remindersOf(items, new Date(), choices).length) return null;
   return (
     <div className="reminder-hint" role="note">
       <Bell size={16} />
