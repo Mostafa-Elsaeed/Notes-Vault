@@ -36,10 +36,8 @@ export function PrayerSettings() {
   const text = useVaultSettings(vault, TASK_SETTINGS);
   const saved = useMemo(() => readPrayers(text), [text]);
   const countries = useMemo(() => readCountries(), []);
-  /** Before the first time, nothing is written until the user has seen the times. */
-  const [draft, setDraft] = useState<PrayerChoices | null>(null);
   const [busy, setBusy] = useState(false);
-  const chosen = draft ?? (saved?.on ? saved : null);
+  const chosen = saved?.on ? saved : null;
 
   const run = async (work: () => Promise<unknown>) => {
     setBusy(true);
@@ -51,46 +49,33 @@ export function PrayerSettings() {
       setBusy(false);
     }
   };
-  const begin = () => {
+  const guess = (): PrayerChoices => {
     const { country, city } = placeOfZone(countries, deviceZone());
-    setDraft(saved ?? { on: false, country: country.code, city: city.name, lat: city.lat, lng: city.lng, zone: city.zone, ...usualFor(country.code) });
+    return { on: true, country: country.code, city: city.name, lat: city.lat, lng: city.lng, zone: city.zone, ...usualFor(country.code) };
   };
-  const change = (patch: Partial<PrayerChoices>) => {
-    const next = { ...chosen!, ...patch };
-    if (draft) setDraft(next);
-    // The times in the habits follow: see TaskKeeper.
-    else void run(() => changePrayers(vault, next));
-  };
+  // The times in the habits follow: see TaskKeeper.
+  const change = (patch: Partial<PrayerChoices>) => void run(() => changePrayers(vault, { ...chosen!, ...patch }));
   const start = () =>
     run(async () => {
-      const next = { ...draft!, on: true };
-      const added = await addPrayers({ vault, saves }, next);
+      const next = { ...(saved ?? guess()), on: true };
+      // First, so that the switch and the fields are there at once.
       await changePrayers(vault, next);
-      setDraft(null);
-      ws.notice(added ? "The prayers are on the habits page, with the times of today." : "The prayers that are there have the times of each day again.");
+      await addPrayers({ vault, saves }, next);
+      ws.notice("The five prayers are on your habits page. Check that the city below is yours.");
     });
-  const stop = () => {
-    if (draft) return setDraft(null);
-    void run(async () => {
+  const stop = () =>
+    run(async () => {
       await changePrayers(vault, { ...saved!, on: false });
       ws.notice("The prayers stay on the habits page, with the times of today. Delete them there if you do not want them.");
     });
-  };
 
   return (
     <>
-      <Setting name="Prayer times" description="Adds the five daily prayers as habits: Fajr, Dhuhr, Asr, Maghrib and Isha. Their times are worked out on this device for each day and your city, and they remind you like other habits.">
-        <Toggle label="Prayer times" value={!!chosen} onChange={(on) => !busy && (on ? begin() : stop())} />
+      <Setting name="Prayer times" description="Adds the five daily prayers as habits: Fajr, Dhuhr, Asr, Maghrib and Isha. Their times are worked out on this device for each day and your city, and they remind you like other habits. Choose your country and city below once it is on.">
+        <Toggle label="Prayer times" value={!!chosen} onChange={(on) => !busy && void (on ? start() : stop())} />
       </Setting>
       {chosen && (
         <PrayerPlace key={chosen.country} chosen={chosen} countries={countries} busy={busy} onChange={change} onLocate={() => void run(async () => change({ ...(await locate()), city: HERE, zone: deviceZone() }))} />
-      )}
-      {draft && (
-        <div className="setting-actions">
-          <button className="mod-cta" disabled={busy} onClick={() => void start()}>
-            Add the prayers to my habits
-          </button>
-        </div>
       )}
     </>
   );

@@ -59,10 +59,13 @@ export function readCountries(): Country[] {
 
 /** A guess from the clock of the device. */
 export function placeOfZone(countries: Country[], zone: string): { country: Country; city: City } {
-  for (const country of countries) {
-    const city = country.cities.find((c) => c.zone === zone);
-    if (city) return { country, city };
-  }
+  // Some browsers still say "Asia/Calcutta" for "Asia/Kolkata".
+  const sameName = (name: string) => new Intl.DateTimeFormat("en", { timeZone: name }).resolvedOptions().timeZone;
+  for (const isIt of [(c: City) => c.zone === zone, (c: City) => sameName(c.zone) === sameName(zone)])
+    for (const country of countries) {
+      const city = country.cities.find(isIt);
+      if (city) return { country, city };
+    }
   const country = countries.find((c) => c.code === "SA")!;
   return { country, city: country.cities.find((c) => c.name === "Mecca")! };
 }

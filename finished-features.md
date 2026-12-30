@@ -258,6 +258,7 @@ What is still to come is in [future-features.md](future-features.md).
   - The usual method of the country is chosen (Egypt, Umm al-Qura, Karachi, Turkey, Muslim World League and 12 others), and can be changed, as can the school for Asr. Minutes can be added
     or taken away for each prayer, to have those of the mosque.
   - Far north, Fajr and Isha stay within a seventh of the night from the day. Where the sun does not set or rise, the times of latitude 48 are taken. An Isha after midnight is shown as 23:59.
+  - Turning it on adds them at once. A habit that was there already, such as "Fajr" or "الفجر", becomes the prayer and keeps its days.
   - A prayer keeps its times when it gets another name or routine (`prayer: fajr` in its properties). Turning it off keeps the habits, with the last times.
 
 ## Focus timer
