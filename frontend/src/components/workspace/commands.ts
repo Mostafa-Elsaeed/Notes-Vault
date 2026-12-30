@@ -90,7 +90,7 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     write("bold", "Bold", (v) => toggleMark(v, "**"), ["Mod+B"]),
     write("italic", "Italic", (v) => toggleMark(v, "*"), ["Mod+I"]),
     write("strike", "Strikethrough", (v) => toggleMark(v, "~~"), ["Alt+Shift+X"]),
-    write("highlight", "Highlight", (v) => toggleMark(v, "=="), ["Alt+M"]),
+    write("highlight", "Highlight", (v) => toggleMark(v, "=="), ["Alt+Y"]),
     write("code", "Code within a line", (v) => toggleMark(v, "`"), ["Alt+C"]),
     write("link", "Link", insertLink, ["Alt+U"]),
     write("task", "Task, done or open", toggleTask, ["Alt+X"]),
@@ -108,6 +108,20 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
       whenText: "While writing in a note",
       available: () => isOn("tables") && inText(),
       run: () => editor() && insertTable(editor()!),
+    },
+
+    { id: "app:toggle-left-sidebar", name: "Sidebars: Open or close the left one", keys: ["Alt+V"], run: () => ws.setLayout((l) => ({ ...l, leftOpen: !l.leftOpen })) },
+    { id: "app:toggle-right-sidebar", name: "Sidebars: Open or close the right one", keys: ["Alt+M"], run: () => ws.setLayout((l) => ({ ...l, rightOpen: !l.rightOpen })) },
+    {
+      // Its id is from when it was a part of the tiles: the keys that someone chose for it stay.
+      id: "tiles:bars",
+      name: "Sidebars: Open or close both",
+      keys: ["Alt+B"],
+      run: () =>
+        ws.setLayout((l) => {
+          const open = !(l.leftOpen && l.rightOpen);
+          return { ...l, leftOpen: open, rightOpen: open };
+        }),
     },
 
     { id: "workspace:next-tab", name: "Next tab", keys: ["Alt+]"], repeats: true, run: () => step(1) },
