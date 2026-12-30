@@ -56,12 +56,7 @@ export function columnsOf(items: TaskItem[], by: BoardBy, lists: string[]): Colu
   if (by === "priority") {
     return PRIORITIES.map(({ value, label }) => ({ id: value, name: value === "none" ? "No priority" : label, items: open.filter((i) => (i.task.priority ?? "none") === value), preset: { priority: priorityOf(value) } }));
   }
-  const others = open.filter((i) => i.list === null);
-  return [
-    ...lists.map((name) => ({ id: name, name: listName(name), items: open.filter((i) => i.list !== null && key(i.list) === key(name)), preset: { list: name } })),
-    // No list can have this name.
-    ...(others.length ? [{ id: "/", name: "Other notes", items: others, preset: null }] : []),
-  ];
+  return lists.map((name) => ({ id: name, name: listName(name), items: open.filter((i) => i.list !== null && key(i.list) === key(name)), preset: { list: name } }));
 }
 
 /** A week later is not urgent, and the task is not forgotten. */

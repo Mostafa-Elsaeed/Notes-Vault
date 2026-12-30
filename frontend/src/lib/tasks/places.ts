@@ -10,7 +10,6 @@ import { byDay, byFinish, groupTasks, idOf, type TaskItem, wholeTasks } from "./
 export const ALL = "/all";
 export const TODAY = "/today";
 export const WEEK = "/week";
-export const LISTS = "/lists";
 export const DONE = "/done";
 
 export interface Place {
@@ -42,7 +41,6 @@ function belongs(item: TaskItem, place: string, now: Date): boolean {
   const today = isoDay(now);
   const { due, finished } = item.task;
   if (place === ALL) return true;
-  if (place === LISTS) return item.list !== null;
   if (place === DONE) return item.done;
   if (place === TODAY) return item.done ? finished === today : !!due && due <= today;
   if (place === WEEK) return !item.done && !!due && due <= isoDay(addDays(now, 6));
@@ -71,7 +69,7 @@ export function placesOf(items: TaskItem[], lists: string[], now = new Date()): 
   const named = lists.map((list) => ({ ...place(list, ""), ...(isHabitList(list) ? { name: `Habits: ${listName(list)}` } : emojiOf(list)) }));
   return {
     days: [place(ALL, "All tasks"), place(TODAY, "Today"), place(WEEK, "Next 7 days")],
-    lists: [...named, place(LISTS, "All lists")],
+    lists: named,
     tags: [...tags.values()].sort((a, b) => a.localeCompare(b)).map((tag) => place(`#${tag}`, `#${tag}`)),
     done: { id: DONE, name: "Done", open: 0 },
   };

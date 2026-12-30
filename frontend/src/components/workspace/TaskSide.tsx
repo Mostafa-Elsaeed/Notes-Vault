@@ -2,10 +2,10 @@
 
 // The places at the side of the page with tasks: days, lists and tags.
 
-import { CalendarDays, CalendarRange, CircleCheck, Files, Hash, Inbox, Layers, Pencil, Plus } from "@/components/ui/appIcons";
+import { CalendarDays, CalendarRange, CircleCheck, Files, Hash, Inbox, Pencil, Plus } from "@/components/ui/appIcons";
 import { Fragment, type ReactNode } from "react";
 import type { Option } from "@/components/ui/Select";
-import { ALL, DONE, LISTS, type Place, type Places, TODAY, WEEK } from "@/lib/tasks/places";
+import { ALL, DONE, type Place, type Places, TODAY, WEEK } from "@/lib/tasks/places";
 import { INBOX, listName } from "@/lib/tasks/lists";
 import { type ListEditing, ListMark, type LookOf } from "./TaskList";
 
@@ -13,7 +13,6 @@ const ICONS: Record<string, ReactNode> = {
   [TODAY]: <CalendarDays size={16} />,
   [WEEK]: <CalendarRange size={16} />,
   [ALL]: <Files size={16} />,
-  [LISTS]: <Layers size={16} />,
   [INBOX]: <Inbox size={16} />,
   [DONE]: <CircleCheck size={16} />,
 };
@@ -56,11 +55,9 @@ interface ListPlacesProps {
   lookOf: LookOf;
   onPlace: (id: string) => void;
   editing: ListEditing;
-  /** Below them. */
-  children?: ReactNode;
 }
 /** The lists, which can be added and changed right there. */
-export function ListPlaces({ lists, place, lookOf, onPlace, editing, children }: ListPlacesProps) {
+export function ListPlaces({ lists, place, lookOf, onPlace, editing }: ListPlacesProps) {
   return (
     <>
       <h2>
@@ -84,7 +81,6 @@ export function ListPlaces({ lists, place, lookOf, onPlace, editing, children }:
         );
       })}
       {editing.list === null && editing.editor}
-      {children}
     </>
   );
 }
@@ -104,9 +100,7 @@ export function TaskSide({ places, place, lookOf, onPlace, editing }: TaskSidePr
       <h2>Views</h2>
       {places.days.map(button)}
       {button(places.done)}
-      <ListPlaces lists={places.lists.filter((p) => p.id !== LISTS)} place={place} lookOf={lookOf} onPlace={onPlace} editing={editing}>
-        {places.lists.filter((p) => p.id === LISTS).map(button)}
-      </ListPlaces>
+      <ListPlaces lists={places.lists} place={place} lookOf={lookOf} onPlace={onPlace} editing={editing} />
       <h2>Tags</h2>
       {places.tags.length ? places.tags.map(button) : <p>Write #work in a task to give it a tag.</p>}
     </nav>
