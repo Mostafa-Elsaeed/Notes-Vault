@@ -20,6 +20,10 @@ export function apart(items: TaskItem[]): { tasks: TaskItem[]; habits: TaskItem[
 export const isWaiting = ({ task }: Pick<TaskItem, "task">, now = new Date()) =>
   !!task.due && (task.repeat && isByClock(task.repeat) ? dateOfMoment(task.due, task.time ?? MORNING) <= now : task.due <= isoDay(now));
 
+/** What comes back on the same day is done until its next time. */
+export const isDoneToday = (item: Pick<TaskItem, "task">, { counts }: Pick<HabitDays, "counts">, now = new Date()) =>
+  (counts.get(isoDay(now)) ?? 0) > 0 && !(isByClock(item.task.repeat!) && isWaiting(item, now));
+
 export interface HabitDays {
   done: ReadonlySet<string>;
   /** How often on each day: more than once only for what comes back on the same day. */

@@ -6,10 +6,9 @@ import { useEffect, useState } from "react";
 import { useFeature, useHasTasks } from "@/lib/features";
 import { createStore } from "@/lib/store";
 import type { Preset } from "@/lib/tasks/board";
-import { plain, type Task, writeTask } from "@/lib/tasks/format";
+import { plain, type Task } from "@/lib/tasks/format";
 import { setTasksLook, type TasksKind } from "@/lib/tasks/look";
-import { again, comesBack, finishedOn } from "@/lib/tasks/finish";
-import { changeTask, isWhole, makeNote, moveToList, readDetails, removeTask, type TaskItem, writeDetails } from "@/lib/tasks/vault";
+import { isWhole, makeNote, readDetails, removeTask, saveTask, type TaskItem, writeDetails } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { TASKS_TAB } from "@/lib/viewTab";
 import { FocusTimer } from "./FocusTimer";
@@ -81,13 +80,8 @@ function EditTask({ item }: { item: TaskItem }) {
   const save = () =>
     run(async () => {
       const written = { ...task, body: task.body.replace(/\s+/g, " ").trim() };
-      const at = new Date();
-      const next = status === item.status ? written : finishedOn(written, status, at);
-      // Only what was changed is written: a task keeps the way it was written by hand.
-      const isChanged = status !== item.status || JSON.stringify(task) !== JSON.stringify(item.task);
       if (details && details.now !== details.before) await writeDetails(ws, item.path, details.before, details.now);
-      const path = isChanged ? await changeTask(ws, item, () => next, status, at) : item.path;
-      if (list !== now) await moveToList(ws, { ...item, path, text: isChanged ? writeTask(comesBack(next, item.status, status) ? again(next, at) : next) : item.text }, list);
+      await saveTask(ws, item, { task: written, status, list: list === now ? undefined : list });
     });
 
   return (

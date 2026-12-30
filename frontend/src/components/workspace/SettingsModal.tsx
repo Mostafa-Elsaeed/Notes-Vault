@@ -7,7 +7,7 @@ import { Select } from "@/components/ui/Select";
 import { useScreen } from "@/lib/screen";
 import { setFingerprint, useFingerprint } from "@/lib/androidApp";
 import { api } from "@/lib/api";
-import { type FeatureId, hasTasks, isOn, useFeature, useFeatures } from "@/lib/features";
+import { useFeature, useFeatures } from "@/lib/features";
 import { signOut } from "@/lib/signOut";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { saveFromServer } from "@/lib/vault/VaultStore";
@@ -28,11 +28,9 @@ import { Modal, Setting, Toggle } from "./ui";
 import { CommunityPluginSettings, PluginSettingTabView, usePluginHost } from "./plugins";
 import { ShortcutSettings } from "./ShortcutSettings";
 import { ToolSettings } from "./ToolSettings";
+import { ADMIN_SECTIONS, type Section, type SectionInfo, sectionsOf } from "./settingsSections";
 import { useWorkspace } from "./WorkspaceContext";
 
-export type Section = "editor" | "appearance" | "icons" | "shortcuts" | "symbols" | "tools" | "files" | "tasks" | "reminders" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "apps" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
-
-type SectionInfo = { id: Section; label: string };
 function SectionIcon({ of }: { of: Section }) {
   // A plugin has none of its own.
   const Icon = Object.hasOwn(SECTION_ICONS, of) ? SECTION_ICONS[of as keyof typeof SECTION_ICONS] : Puzzle;
@@ -46,36 +44,8 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
   // On phones, plain "open settings" starts at the list of sections; a link to a section opens it directly.
   const [listOpen, setListOpen] = useState(initial === "editor");
   const features = useFeatures();
-  const needs: Partial<Record<Section, FeatureId>> = { tools: "arrangeTools", reminders: "reminders", shortcuts: "shortcuts", icons: "ownIcons", github: "github", shares: "sharing", ai: "ai", apps: "mcp", plugins: "plugins" };
-  const allSections: SectionInfo[] = [
-    { id: "editor", label: "Editor" },
-    { id: "appearance", label: "Appearance" },
-    { id: "icons", label: "Icons" },
-    { id: "shortcuts", label: "Keyboard shortcuts" },
-    { id: "symbols", label: "Symbols" },
-    { id: "tools", label: "Tools and panels" },
-    { id: "files", label: "Hidden folders" },
-    { id: "tasks", label: "Tasks and habits" },
-    { id: "reminders", label: "Reminders" },
-    { id: "vaults", label: "Vaults" },
-    { id: "github", label: "GitHub sync" },
-    { id: "shares", label: "Shared notes" },
-    { id: "ai", label: "AI" },
-    { id: "apps", label: "Connected AI apps" },
-    { id: "plugins", label: "Community plugins" },
-    { id: "account", label: "Account" },
-  ];
-  const sections = allSections.filter((s) => (s.id === "tasks" ? hasTasks(features) : !needs[s.id] || isOn(needs[s.id]!, features)));
-  const adminSections: SectionInfo[] = ws.isAdmin
-    ? [
-        { id: "admin-overview", label: "Overview" },
-        { id: "admin-users", label: "Users" },
-        { id: "admin-settings", label: "Server settings" },
-        { id: "admin-ai", label: "AI" },
-        { id: "admin-voice", label: "Voice notes" },
-        { id: "admin-servers", label: "Linked servers" },
-      ]
-    : [];
+  const sections = sectionsOf(features);
+  const adminSections = ws.isAdmin ? ADMIN_SECTIONS : [];
   // Plugins with options get their own section, as in Obsidian.
   const pluginHost = usePluginHost();
   const pluginSections: SectionInfo[] = pluginHost

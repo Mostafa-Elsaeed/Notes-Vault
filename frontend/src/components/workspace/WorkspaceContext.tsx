@@ -7,7 +7,7 @@ import type { Place } from "@/lib/cite/place";
 import type { PluginHost } from "@/lib/plugins/PluginHost";
 import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
-import type { Section } from "./SettingsModal";
+import type { Section } from "./settingsSections";
 import type { Desks, Leaf } from "@/lib/tiles";
 import type { BoardFile } from "@/lib/board/file";
 import type { MenuItem } from "./ui";
@@ -104,8 +104,8 @@ export interface Workspace {
   newFolder: (folder?: string) => Promise<void>;
   renameEntry: (path: string) => Promise<void>;
   renameTo: (path: string, newPath: string) => Promise<boolean>;
-  /** Asks first. True when all of them are gone. */
-  deleteEntries: (paths: string[]) => Promise<boolean>;
+  /** Asks first, unless the user has said yes already. True when all of them are gone. */
+  deleteEntries: (paths: string[], isSure?: boolean) => Promise<boolean>;
   /** Asks for a folder to move them to. True when all of them are there. */
   moveEntries: (paths: string[]) => Promise<boolean>;
   moveInto: (paths: string[], folder: string) => Promise<boolean>;

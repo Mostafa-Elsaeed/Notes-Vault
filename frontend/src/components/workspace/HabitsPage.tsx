@@ -12,6 +12,7 @@ import { useFeature } from "@/lib/features";
 import { ALL_HABITS, ANY_TIME, areasOf, byTime, isAt, TIMES } from "@/lib/tasks/habitPlaces";
 import { habitDays, isHabit, isWaiting } from "@/lib/tasks/habits";
 import { habitList, INBOX, isHabitList, listName } from "@/lib/tasks/lists";
+import { setHabitsPlace, useHabitsPlace } from "@/lib/tasks/look";
 import { emojiOf } from "@/lib/tasks/places";
 import { idOf, moveToList, placeOf, type TaskItem } from "@/lib/tasks/vault";
 import { HABITS_TAB } from "@/lib/viewTab";
@@ -65,7 +66,8 @@ export function HabitsPage() {
 
   const habits = useMemo(() => items.filter(isHabit).sort(byTime), [items]);
   const areas = areasOf(habits);
-  const [wanted, setPlace] = useState<string>(ALL_HABITS);
+  const wanted = useHabitsPlace();
+  const setPlace = setHabitsPlace;
   const [filter, setFilter] = useState("");
   /** The number makes a new form of each that is opened. */
   const [form, setForm] = useState<{ start: HabitStart; nr: number } | null>(null);
