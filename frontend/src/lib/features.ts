@@ -9,7 +9,7 @@ export const FEATURE_GROUPS = [
     title: "Notes",
     features: [
       { id: "calendar", name: "Calendar", description: "A small calendar with the daily notes, the dates in notes and the tasks of each day, opened with a button at the side." },
-      { id: "tasks", name: "Tasks", description: "A page with the tasks of all notes, as a list, a board or a calendar, and a quick way to add one. When off, tasks are still boxes in the notes." },
+      { id: "tasks", name: "Tasks", description: "A page with the tasks in the folder for tasks, as a list, a board or a calendar, and a quick way to add one. When off, they are still notes." },
       { id: "habits", name: "Habits", description: "A page for what is done every day or on some days, with one tap and streaks. It works without the page for tasks, too. When off, habits are tasks that repeat." },
       { id: "focus", name: "Focus timer", description: "Work on a task or a habit for a chosen time, with a break after it. The time is added to the task in its note. Needs tasks or habits. When off, the times stay in the notes." },
       { id: "reminders", name: "Reminders", description: "Notifications at the time of a task or a habit, on the devices that want them. Browsers get them through the service of their maker (Google, Mozilla, Apple), encrypted; the Android app fetches them itself." },

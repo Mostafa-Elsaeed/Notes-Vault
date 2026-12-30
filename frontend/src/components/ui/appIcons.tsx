@@ -210,7 +210,6 @@ export const Users = notes("users", Lucide.Users, "People");
 const tasks = group("Tasks, habits and calendar");
 export const ListTodo = tasks("list-todo", Lucide.ListTodo, "Tasks");
 export const List = tasks("list", Lucide.List, "List of tasks");
-export const Layers = tasks("layers", Lucide.Layers, "All lists");
 export const Inbox = tasks("inbox", Lucide.Inbox, "Inbox");
 export const CalendarDays = tasks("calendar-days", Lucide.CalendarDays, "Day");
 export const CalendarRange = tasks("calendar-range", Lucide.CalendarRange, "Week");

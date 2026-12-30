@@ -112,7 +112,7 @@ export function TasksView() {
       pane={pane}
     >
       <TaskAdd key={`add ${place}`} preset={preset} />
-      {remindersOn && <ReminderHint items={items} />}
+      {remindersOn && <ReminderHint items={all} />}
       {kind === "board" ? (
         <TaskBoard items={whole} columns={columnsOf(whole, by, list ? [list] : lists)} preset={preset} {...shown} />
       ) : kind === "matrix" ? (

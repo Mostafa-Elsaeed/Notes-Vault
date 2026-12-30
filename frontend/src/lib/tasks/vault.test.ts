@@ -132,7 +132,7 @@ describe("the board", () => {
     const { board } = start();
     expect(shown(board("status"))).toEqual([["To do", "four", "one"], ["Doing", "two"], ["Done", "three"]]);
     expect(shown(board("priority"))).toEqual([["High", "one"], ["Medium"], ["Low"], ["No priority", "four", "two"]]);
-    expect(shown(board("list"))).toEqual([["Inbox"], ["Home", "four"], ["Other notes", "one", "two"]]);
+    expect(shown(board("list"))).toEqual([["Inbox"], ["Home", "four"]]);
   });
 
   it("changes a task that is moved", async () => {
@@ -143,8 +143,6 @@ describe("the board", () => {
     expect(notes["a.md"]).not.toContain("✅");
     await moveToColumn(where, one, board("priority")[2]);
     expect(notes["a.md"]).toContain("- [ ] one 🔽\n");
-    await moveToColumn(where, whole[3], board("list")[2]);
-    expect(notes["Tasks/Home.md"]).toContain("four");
     await moveToColumn(where, whole[3], board("list")[0]);
     expect(notes["Tasks/Inbox.md"]).toBe("- [ ] four 📅 2026-12-30\n");
   });

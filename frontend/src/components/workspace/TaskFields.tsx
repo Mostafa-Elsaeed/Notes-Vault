@@ -95,7 +95,11 @@ export function TaskFields({ item, task, status, list, onTask, onStatus, onList 
       </div>
       <div>
         Repeat
-        <RepeatSelect value={task.repeat} none="Never" onChange={setRepeat} />
+        <RepeatSelect
+          value={task.repeat}
+          // Without a rule, it would be no habit any more.
+          none={isHabitList(list) && task.repeat ? undefined : "Never"}
+          onChange={setRepeat} />
       </div>
       <div>
         Priority

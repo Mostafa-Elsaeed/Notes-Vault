@@ -127,7 +127,7 @@ What is still to come is in [future-features.md](future-features.md).
 
 ## Tasks
 
-- A page with the **tasks of all notes** (list icon in the icon bar, or Alt+Shift+T) in four views, which each device remembers, and which can fill the screen:
+- A page with **all tasks in the folder for tasks** (list icon in the icon bar, or Alt+Shift+T) in four views, which each device remembers, and which can fill the screen:
   - **List**: Late, Today, Upcoming, No day and Done. Parts of a task are below it.
   - **Board**: columns for the status (To do, Doing, Done), the priority or the lists. Moving a card changes the task: its status, its priority, or the note it is in.
   - **Matrix**: the four fields of the Eisenhower matrix. Important is a high or medium priority; urgent is what is late, or for today or tomorrow. Moving a task to
@@ -152,7 +152,7 @@ What is still to come is in [future-features.md](future-features.md).
 - **Lists are files, and tasks are notes.** The folder for tasks (*Settings → Tasks and habits*, `Tasks` at first) has a file for each list, such as `Home.md`, with a line for each task: a box and its
   title, which is a link. The folder `Home` beside it has a note for each of these tasks, with all its details. Ticking the line ticks the task, and the other way round,
   also when it is done on another device or in another editor. Other text in the file of a list stays, and a line that is deleted there comes back: the task is still there.
-- Boxes in the note of a task are its subtasks. With *Own note* below the entry field turned off, new tasks are lines of the list without a note. *Make it a note* in the menu of
+- Boxes in the note of a task are its subtasks. Every new task is a note of its own; boxes that you write into the file of a list are tasks, too. Boxes in other notes are not on this page; they still remind you when they have a time, and `~Home` in one moves it to that list. *Make it a note* in the menu of
   such a line gives it one, with what is below it; a note that is no list keeps a link in its place.
 - **All about a task is text in its note**, in the first line: `!Priority:High, %Status:Todo, @Date:30/12/2027, @Time:12:00pm, ^Reminder:1h30m, ~List:Home #work`.
   Quanta shows each of these as a small label with its own colour, in the editor and in the reading view. A press on a label offers its other values, and the + after them adds what is not said yet.

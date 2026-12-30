@@ -9,7 +9,7 @@ import { isSameOrInside, key, parentOf, stem } from "@/lib/vault/paths";
 import type { SaveQueue } from "@/lib/vault/SaveQueue";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import { changeNoteText, changeTaskLine, finishedOn } from "./finish";
-import { parseTask, plain, type Task, tagsOf, withoutTags, writeTask } from "./format";
+import { parseTask, plain, type Task, tagsOf, withoutTags } from "./format";
 import { changeHead, detailsOf, headOf, noteFor, taskOf, withDetails } from "./note";
 import { linkedNote, linkTo, type Listed, syncList } from "./listFile";
 import { changeHabitDay } from "./habits";
@@ -365,6 +365,3 @@ export const writeDetails = ({ vault, saves }: Where, path: string, before: stri
   editNote(vault, saves, path, (source) => withDetails(source, mergeTexts(before, after, detailsOf(source)), writtenAt(vault, path)));
 
 export type NewTask = Pick<Task, "body" | "due" | "time" | "priority" | "remind" | "repeat" | "finished"> & { status?: Status };
-
-/** A new task as a line of a note. */
-export const taskBlock = ({ status = "todo", ...task }: NewTask) => `- ${boxOf(status)} ${writeTask({ inText: false, other: [], block: null, ...task })}`;

@@ -8,11 +8,11 @@ import { useWorkspace } from "./WorkspaceContext";
 const NONE = "none";
 const ANOTHER = "another";
 
-/** How often something comes back, for tasks and habits. @param none What it is called when no rule is chosen. */
-export function RepeatSelect({ value, none, onChange }: { value: string | null; none: string; onChange: (repeat: string | null) => void }) {
+/** How often something comes back, for tasks and habits. @param none What it is called when no rule is chosen. Nothing when there must be one. */
+export function RepeatSelect({ value, none, onChange }: { value: string | null; none?: string; onChange: (repeat: string | null) => void }) {
   const { askText, notice } = useWorkspace();
   const options: Option<string>[] = [
-    { value: NONE, label: none },
+    ...(none ? [{ value: NONE, label: none }] : []),
     ...[...new Set([...REPEATS, ...(value ? [value] : [])])].map((r) => ({ value: r, label: repeatLabel(r) })),
     { value: ANOTHER, label: "Another…" },
   ];

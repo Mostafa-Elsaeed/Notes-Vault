@@ -10,12 +10,10 @@ interface Look {
   by: BoardBy;
   /** What is shown: see places.ts. */
   place: string;
-  /** New tasks are notes of their own, and not lines of a list. */
-  asNote: boolean;
 }
 
 const KEY = "notesvault.tasks";
-const FIRST: Look = { kind: "list", by: "status", place: ALL, asNote: true };
+const FIRST: Look = { kind: "list", by: "status", place: ALL };
 
 function read(): Look {
   try {

@@ -2,7 +2,7 @@
 
 // The field for a new task. A symbol brings suggestions, and what was understood is coloured in the text and shown below it.
 
-import { Bell, CalendarDays, Check, CirclePlus, Clock, FileText, CircleDot, Flag, List, Repeat, Tag, X } from "@/components/ui/appIcons";
+import { Bell, CalendarDays, Check, CirclePlus, Clock, CircleDot, Flag, List, Repeat, Tag, X } from "@/components/ui/appIcons";
 import { type ClipboardEvent, type FocusEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popup } from "@/components/ui/Popup";
 import { dayLabel } from "@/lib/days";
@@ -11,9 +11,8 @@ import { tagsOf } from "@/lib/tasks/format";
 import { type Mark, parseQuick, type Quick, taskLines } from "@/lib/tasks/quick";
 import { repeatLabel } from "@/lib/tasks/repeat";
 import { remindLabel, suggest, type Suggestion, type Symbol, symbolAt } from "@/lib/tasks/suggest";
-import { setTasksLook, useTasksLook } from "@/lib/tasks/look";
 import { INBOX, listCalled, listName } from "@/lib/tasks/lists";
-import { addAsNote, addToList, listNames, type NewTask, taskBlock } from "@/lib/tasks/vault";
+import { addAsNote, listNames, type NewTask } from "@/lib/tasks/vault";
 import { key, validateName } from "@/lib/vault/paths";
 import { useTaskFolders, useVaultSnapshot } from "./hooks";
 import { useWorkspace } from "./WorkspaceContext";
@@ -92,7 +91,6 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
   /** One after the other. The field is free for the next task at once. */
   const saving = useRef<Promise<void>>(Promise.resolve());
   const form = useRef<HTMLFormElement>(null);
-  const { asNote } = useTasksLook();
   /** The button for a day or a time was used for the "@" at this place. */
   const [asked, setAsked] = useState<{ from: number; only?: "day" | "time" } | null>(null);
   /** Where the cursor has to be once the field has its new text. */
@@ -156,13 +154,8 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
     setSkipDate(false);
     saving.current = saving.current.then(async () => {
       try {
-        const [first] = tasks;
-        if (as) for (const t of tasks) await addAsNote(ws, t.list, t.task);
-        else if (asNote && tasks.length === 1) await addAsNote(ws, first.list, first.task);
-        else for (const name of new Set(tasks.map((t) => t.list))) {
-          await addToList(ws, name, tasks.filter((t) => t.list === name).map((t) => taskBlock(t.task)).join("\n"));
-        }
-        ws.notice(tasks.length > 1 ? `Added ${tasks.length} ${name}s.` : `Added to ${listName(first.list)}${first.task.due && !as ? ` (${dayLabel(first.task.due)})` : ""}.`);
+        for (const t of tasks) await addAsNote(ws, t.list, t.task);
+        ws.notice(tasks.length > 1 ? `Added ${tasks.length} ${name}s.` : `Added to ${listName(tasks[0].list)}${tasks[0].task.due && !as ? ` (${dayLabel(tasks[0].task.due)})` : ""}.`);
         onAdded?.();
       } catch (error) {
         // To try again, unless the next one is being written already.
@@ -257,16 +250,6 @@ export function TaskAdd({ as, preset = {}, autoFocus, onAdded, onLeave }: TaskAd
             {onLeave ? ICONS[kind] : <kbd aria-hidden="true">{symbol}</kbd>} <span>{as?.buttons[name] ?? name}</span>
           </button>
         ))}
-        {!as && <button
-          type="button"
-          className="task-add-symbol task-add-note"
-          aria-pressed={asNote}
-          title={asNote ? "A new task is a note of its own, with room for details" : "A new task is a line of its list"}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => setTasksLook({ asNote: !asNote })}
-        >
-          <FileText size={14} /> <span>Own note</span>
-        </button>}
       </div>
     </form>
   );
