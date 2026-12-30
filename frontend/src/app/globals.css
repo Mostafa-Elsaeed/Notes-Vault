@@ -6170,7 +6170,7 @@ button.habit-text {
   color: var(--text-on-accent);
   background: var(--interactive-accent);
 }
-/* The days get their own line, big enough for a finger. */
+/* The days get their own line. */
 @container (max-width: 600px) {
   .habit-row {
     grid-template-columns: minmax(0, 1fr) auto 32px 32px;
@@ -6185,11 +6185,24 @@ button.habit-text {
   .habit-row > .habit-days {
     grid-row: 2;
     grid-column: 1 / -1;
-    grid-template-columns: repeat(7, 1fr);
+    /* Not wider than the line, so that every box is below its day. */
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0;
   }
   .habit-row > .habit-days button {
-    width: 38px;
-    height: 38px;
+    position: relative;
+    width: 26px;
+    height: 26px;
+  }
+  .habit-days button svg {
+    width: 14px;
+    height: 14px;
+  }
+  /* A finger can also press beside a small box. */
+  .habit-days button::after {
+    position: absolute;
+    inset: -9px -7px;
+    content: "";
   }
   .habit-head {
     padding-block: 8px;
