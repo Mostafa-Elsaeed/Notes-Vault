@@ -56,7 +56,7 @@ it("shows results while reading, but not on a public page", () => {
   const text = inTable("=[Note1].Cards!B4");
   expect(renderMarkdown(text, "Here.md", vaultOf(files))).toContain(">13<");
   const page = renderMarkdown(text, "Here.md", publicVault({}, { files: [{ id: "n1", path: "Note1.md" } as never], links: { Note1: "n1" }, fileUrl: () => "" }));
-  expect(page).toContain("“Note1” is not a part of this page");
+  expect(page).toContain("From a note that is not on this page");
   expect(page).not.toContain("13");
 });
 

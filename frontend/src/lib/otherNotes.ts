@@ -37,7 +37,7 @@ export const notesOf = (vault: NoteSource): Notes => ({
   find: (name, from) => {
     const path = vault.getFirstLinkpathDest(name, from)?.path;
     const text = path && isMarkdown(path) ? vault.cachedRead(path) : undefined;
-    if (vault.readOnly && text === undefined) return `“${name}” is not a part of this page`;
+    if (vault.readOnly && text === undefined) return "From a note that is not on this page"; // its name is not for visitors
     if (!path || !isMarkdown(path)) return `There is no note “${name}”`;
     if (isKept(vault, path, from)) return `“${name}” is in a locked folder`;
     return text === undefined ? `“${name}” cannot be read now` : read(vault, path, text);
