@@ -1,9 +1,10 @@
 "use client";
 
-import { Calculator, CalendarDays, CirclePlus, FilePlus, FileText, Flame, Search, Terminal } from "@/components/ui/appIcons";
+import { Calculator, CalendarDays, CirclePlus, CornerDownLeft, FilePlus, FileText, Flame, Keyboard, Search, Terminal } from "@/components/ui/appIcons";
 import { useState } from "react";
 import { useFeatures, isOn } from "@/lib/features";
 import { type Doing, fuzzyScore, hasSymbol, isFinished, matchesWords, readPrompt, sumOf, wordsOf } from "@/lib/prompt";
+import { keyOf, knownOf } from "@/lib/promptOwn";
 import { useSettings } from "@/lib/settings";
 import { copyText } from "@/lib/shares";
 import { tagsOf } from "@/lib/tasks/format";
@@ -12,18 +13,29 @@ import { type Quick } from "@/lib/tasks/quick";
 import { suggest, symbolAt } from "@/lib/tasks/suggest";
 import { ensurePeriodNote } from "@/lib/templates";
 import { editNote } from "@/lib/vault/edit";
-import { stem, validateName } from "@/lib/vault/paths";
+import { isHidden, stem, validateName } from "@/lib/vault/paths";
 import { append } from "@/lib/voice/notes";
 import { PromptBox, type PromptProps, type Step, type Suggestion } from "./PromptBox";
 import { nameOf, usePromptFiles } from "./promptFiles";
+import { usePromptOwn } from "./promptOwn";
 import { usePromptTasks } from "./promptTasks";
 import { ICONS, TaskChips } from "./TaskAdd";
 import { type AddKind, habitKind, useQuickAdd } from "./useQuickAdd";
 import { useKeyHint } from "./useShortcuts";
-import { useWorkspace } from "./WorkspaceContext";
+import { type Command, useWorkspace } from "./WorkspaceContext";
 
 /** How many files the command prompt offers, below the commands. */
 const FILES = 6;
+/** How many of what was chosen for the same text are at the top. */
+const LEARNED = 3;
+/** How many of what was used last are in the empty prompt, and how many it has at least. */
+const LAST = 7;
+const AT_LEAST = 5;
+/** To begin with, as long as little was used. */
+const FIRST_COMMANDS = ["tasks:add", "file-explorer:new-file", "calendar:today", "switcher:open", "app:open-settings"];
+
+/** One thing is in the list only once, where it is first. */
+const once = (items: Suggestion[]) => items.filter((s, i) => items.findIndex((other) => other.id === s.id) === i);
 
 export function Prompt({ kind, onClose }: PromptProps & { kind: "switcher" | "commands" }) {
   return kind === "switcher" ? <Switcher onClose={onClose} /> : <Commands onClose={onClose} />;
@@ -34,12 +46,21 @@ function Switcher({ onClose }: PromptProps) {
   const ws = useWorkspace();
   const { showHidden } = useSettings();
   const [query, setQuery] = useState("");
-  const items: Suggestion[] = usePromptFiles().find(query);
+  const files = usePromptFiles();
+  const own = usePromptOwn((key) => {
+    const known = knownOf(key);
+    const isHere = known?.kind === "page" || (known?.kind === "file" && known.vault === ws.vault.id);
+    return isHere ? files.row(known.id) : null;
+  });
+  const { called, learned } = own.first(query);
+  // Here they are only opened, as the rest of the list.
+  const first = [...called, ...learned.slice(0, LEARNED)].map((s) => ({ ...s, icon: undefined, group: undefined, step: undefined }));
+  const items: Suggestion[] = once([...first, ...files.find(query)]);
   const name = query.trim();
   if (name && !ws.vault.getFiles(showHidden).some((f) => stem(f.path).toLowerCase() === name.toLowerCase())) {
     items.push({ id: "__create", title: name, note: "Enter to create", run: (newLeaf) => void ws.openLink(name, "", newLeaf) });
   }
-  return <PromptBox query={query} onQuery={setQuery} placeholder="Find or create a note..." items={items} verb="open" ctrl="to open in new tab" onClose={onClose} />;
+  return <PromptBox query={query} onQuery={setQuery} placeholder="Find or create a note..." items={items} verb="open" ctrl="to open in new tab" onChosen={(s) => own.use(s.own, query)} onClose={onClose} />;
 }
 
 const HABIT: AddKind = habitKind();
@@ -120,6 +141,7 @@ function Commands({ onClose }: PromptProps) {
   const ws = useWorkspace();
   const features = useFeatures();
   const { label } = useKeyHint();
+  const { showHidden } = useSettings();
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
   /** What is after a symbol is completed while it is typed, and not again once it has been. */
@@ -130,6 +152,35 @@ function Commands({ onClose }: PromptProps) {
   const files = usePromptFiles();
   const there = usePromptTasks();
   const step = steps.at(-1)?.step;
+
+  const available = ws.commands.filter((c) => !c.available || c.available());
+  const isTile = (c: Command) => c.id.startsWith("tiles:");
+  const commandRow = (c: Command): Suggestion => {
+    const stays = !!c.repeats || (isTile(c) && !["tiles:new", "tiles:help"].includes(c.id));
+    const run = () => c.run();
+    const step: Step = {
+      title: c.name,
+      placeholder: "Choose what to do",
+      items: () => ({
+        named: [
+          { id: "do", title: "Do it", icon: <CornerDownLeft size={16} />, run },
+          ...(stays ? [{ id: "stay", title: "Do it and stay here", icon: <CornerDownLeft size={16} />, press: "Mod+Enter", isChange: true, run }] : []),
+          ...(isOn("shortcuts", features) ? [{ id: "keys", title: "Choose the keys for it", icon: <Keyboard size={16} />, run: () => ws.openSettings("shortcuts") }] : []),
+        ],
+      }),
+    };
+    return { id: c.id, own: keyOf({ kind: "command", id: c.id }), title: c.name, icon: <Terminal size={16} />, keys: label(c.id), group: "Commands", stays, run, step };
+  };
+  const own = usePromptOwn((key) => {
+    const known = knownOf(key);
+    if (!known || ("vault" in known && known.vault !== ws.vault.id)) return null;
+    if (known.kind === "command") {
+      const command = available.find((c) => c.id === known.id);
+      return command ? commandRow(command) : null;
+    }
+    return known.kind === "tasks" || known.kind === "habits" ? there.place(known.kind === "habits", known.id) : files.row(known.id);
+  });
+  const ownCommand = (c: Command) => own.withOwn(commandRow(c));
 
   const { doing, rest, from } = step ? { doing: null, rest: query, from: 0 } : readPrompt(query);
   const isHabit = step ? step.writes === "habit" : doing === "habit" && isOn("habits", features);
@@ -153,20 +204,33 @@ function Commands({ onClose }: PromptProps) {
 
   const atRoot = (): Suggestion[] => {
     const text = rest.trim();
-    const commands = ws.commands
-      .filter((c) => !c.available || c.available())
+    const commands = available
       .flatMap((c) => {
         const score = fuzzyScore(query, c.name);
         const fits = matchesWords(query, `${c.name} ${wordsOf(c.id)}`);
-        const isTile = c.id.startsWith("tiles:");
-        const stays = !!c.repeats || (isTile && !["tiles:new", "tiles:help"].includes(c.id));
-        const item: Suggestion = { id: c.id, title: c.name, icon: <Terminal size={16} />, keys: label(c.id), group: "Commands", stays, run: () => c.run() };
-        return score === null && !fits ? [] : [{ score: score ?? 0, fits: fits || (score ?? 0) < 0, isNear: isTile && !!ws.layout.tiles, item }];
+        const item = ownCommand(c);
+        // What is used often is a little nearer.
+        const near = (score ?? 0) - Math.min(40, 10 * own.weight(item.own!));
+        return score === null && !fits ? [] : [{ score: near, fits: fits || (score ?? 0) < 0, isNear: isTile(c) && !!ws.layout.tiles, item }];
       })
       // With several tiles, "swap right" is about them, and not about the sidebars.
       .sort((a, b) => Number(b.fits) - Number(a.fits) || (query.trim() ? Number(b.isNear) - Number(a.isNear) : 0) || a.score - b.score);
-    const open: Suggestion[] = files.active ? [{ id: "this", title: nameOf(files.active), note: "Move, rename, delete…", icon: <FileText size={16} />, group: "This file", step: files.stepOf(files.active) }] : [];
-    if (!query.trim()) return [...open, ...commands.map((c) => c.item)];
+    const open: Suggestion[] = files.active ? [{ id: "this", title: nameOf(files.active), note: "Move, rename, delete…", icon: <FileText size={16} />, group: "This file", step: files.stepOf(files.active) }].map((s) => own.withOwn({ ...s, own: files.row(files.active!)?.own })) : [];
+    if (!query.trim()) {
+      if (!own.isOn) return [...open, ...commands.map((c) => c.item)];
+      const favourites = own.favourites().map((s) => ({ ...s, group: "Favourites" }));
+      const last = own.last().filter((s) => s.id !== files.active && (showHidden || !isHidden(s.id)) && !favourites.some((f) => f.id === s.id));
+      const more = FIRST_COMMANDS.flatMap((id) => available.find((c) => c.id === id) ?? []).map((c) => ({ ...ownCommand(c), group: "To begin with" }));
+      const known = once([...favourites, ...last.slice(0, LAST).map((s) => ({ ...s, group: "Used last" })), ...more]);
+      const shown = known.slice(0, Math.max(AT_LEAST, favourites.length + Math.min(LAST, last.length)));
+      const all: Step = { title: "All commands", placeholder: "Which command?", items: () => ({ named: available.map(ownCommand) }) };
+      return [
+        ...shown.slice(0, favourites.length),
+        ...open,
+        ...shown.slice(favourites.length),
+        { id: "all commands", title: "All commands", note: `${available.length} of them`, icon: <Terminal size={16} />, group: "Everything", step: all },
+      ];
+    }
     if (tiles) return [...(tiles.row ? [tiles.row] : []), ...completions];
 
     const good = commands.filter((c) => c.fits).map((c) => c.item);
@@ -190,9 +254,23 @@ function Commands({ onClose }: PromptProps) {
       .find(query)
       .filter((f) => f.score < 0 && !(found.length && there.paths.has(f.id)))
       .slice(0, FILES)
-      .map((f): Suggestion => ({ ...f, icon: <FileText size={16} />, group: "Open", step: files.stepOf(f.id) }));
+      .map((f): Suggestion => own.withOwn({ ...f, icon: <FileText size={16} />, group: "Open", step: files.stepOf(f.id) }));
     // A list or a routine has a file, too. Its page is what is meant.
-    return [...result, ...files.shape(query), ...good, ...chosen, ...(doing ? [] : there.places(text)), ...named, ...found, ...(doing ? [] : more), ...others];
+    const { called, learned } = doing ? { called: [], learned: [] } : own.first(query);
+    const before = learned.filter((s) => !there.paths.has(s.id)).slice(0, LEARNED);
+    return once([
+      ...called.map((s) => ({ ...s, group: "Short name" })),
+      ...result,
+      ...files.shape(query),
+      ...before.map((s) => ({ ...s, group: "Chosen before" })),
+      ...good,
+      ...chosen,
+      ...(doing ? [] : there.places(text).map(own.withOwn)),
+      ...named,
+      ...found,
+      ...(doing ? [] : more),
+      ...others,
+    ]);
   };
   const inStep = (at: Step): Suggestion[] => {
     const { first = [], named, last = [] } = at.items(query, quick);
@@ -234,6 +312,12 @@ function Commands({ onClose }: PromptProps) {
         if (!steps.length) return;
         write(steps.at(-1)!.before);
         setSteps(steps.slice(0, -1));
+      }}
+      actionsOf={(s) => s.step?.items("", adding.read("")).named ?? []}
+      onChosen={(s) => {
+        if (s.own) return own.use(s.own, query);
+        const at = steps.findLast((one) => one.step.own);
+        own.use(at?.step.own, at?.before ?? "");
       }}
       onDone={(s) => {
         // What was chosen can be gone or have another name now.

@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { Paper } from "@/lib/board/file";
 import type { FingerMode } from "@/lib/board/fingers";
 import type { OwnIcons } from "@/lib/ownIcons";
+import type { PromptOwn } from "@/lib/promptOwn";
 import type { Shortcuts } from "@/lib/shortcuts";
 import type { Theme } from "@/lib/theme";
 import type { ToolOrder } from "@/lib/tools";
@@ -54,6 +55,8 @@ export interface AppSettings {
   tools?: ToolOrder;
   /** Icons that the user has changed. */
   ownIcons?: OwnIcons;
+  /** Favourites and short names in the command prompt. */
+  prompt?: PromptOwn;
   /** Where clipped web pages go. */
   clipFolder: string;
   clipImages: boolean;

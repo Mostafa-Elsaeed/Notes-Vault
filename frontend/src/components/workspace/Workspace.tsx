@@ -58,6 +58,7 @@ import { usePullDown } from "./usePullDown";
 import { viewTitle } from "@/lib/viewTab";
 import { followRename, foldersInUse } from "@/lib/ownFolders";
 import { usePreferences } from "@/lib/preferences";
+import { usePromptFollow } from "./promptOwn";
 import { listOfNote } from "@/lib/tasks/lists";
 import { renameWithLinks } from "@/lib/vault/followLinks";
 import { getAiStatus, refreshAiStatus } from "@/lib/ai";
@@ -130,6 +131,7 @@ export function Workspace({
   useShareLoader(vault);
   useFeatureLoader();
   usePreferences(email);
+  usePromptFollow(vault, email);
   const features = useFeatures();
   const splitOn = isOn("split", features);
   const tilingOn = isOn("tiling", features);

@@ -4,6 +4,7 @@
 
 import { ChevronLeft, ChevronRight, CornerDownLeft } from "@/components/ui/appIcons";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { comboOf, keyLabel } from "@/lib/shortcuts";
 import type { Quick } from "@/lib/tasks/quick";
 import { Coloured } from "./TaskAdd";
 import { useWorkspace } from "./WorkspaceContext";
@@ -15,6 +16,12 @@ export interface Suggestion {
   icon?: ReactNode;
   /** The keys of a command. */
   keys?: string;
+  /** The keys that do it without going to it first, as in lib/shortcuts. */
+  press?: string;
+  /** What it is kept as in the favourites: see lib/promptOwn. */
+  own?: string;
+  /** Its short name. */
+  short?: string;
   /** Shown above the first one of a group. */
   group?: string;
   /** With Ctrl. For what is added, it means that another one follows. False: it could not be done, and the text stays. Without it, Enter goes to `step`. */
@@ -24,6 +31,8 @@ export interface Suggestion {
   /** Only completes what is typed. */
   complete?: string;
   isAdding?: boolean;
+  /** Only changes what the prompt shows, which stays open. */
+  isChange?: boolean;
   /** With Ctrl, the window stays open for something else. */
   stays?: boolean;
   /** Goes back instead. */
@@ -34,6 +43,8 @@ export interface Suggestion {
 export interface Step {
   title: string;
   placeholder: string;
+  /** What it is about, as in `Suggestion`. */
+  own?: string;
   /** What is written changes this task or habit. */
   writes?: "task" | "habit";
   /** What always goes with the text, such as what it would change, and what is chosen by its name. */
@@ -62,17 +73,27 @@ interface PromptBoxProps extends PromptProps {
   onBack?: () => void;
   /** After something was done with Ctrl. */
   onDone?: (s: Suggestion) => void;
+  /** Before it is done. */
+  onChosen?: (s: Suggestion) => void;
+  /** What can be done with one of the list, for its keys. */
+  actionsOf?: (s: Suggestion) => Suggestion[];
   ctrl?: string;
 }
 
-export function PromptBox({ query, onQuery, onCursor, placeholder, items, start = 0, marks, onComplete, verb, within, onStep, onBack, onDone, ctrl, onClose }: PromptBoxProps) {
+export function PromptBox({ query, onQuery, onCursor, placeholder, items, start = 0, marks, onComplete, verb, within, onStep, onBack, onDone, onChosen, actionsOf, ctrl, onClose }: PromptBoxProps) {
   const ws = useWorkspace();
   /** Chosen with the arrows or the mouse; what is typed next begins at the start again. */
-  const [moved, setMoved] = useState<number | null>(null);
+  const [moved, setMoved] = useState<{ id: string; index: number } | null>(null);
+  /** What was gone into, to be there again afterwards. */
+  const cameFrom = useRef<string[]>([]);
   const [field, setField] = useState<HTMLInputElement | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
-  const selected = Math.min(moved ?? start, items.length - 1);
+  // The list can change around the one that was chosen.
+  const found = moved ? items.findIndex((i) => i.id === moved.id) : -1;
+  const selected = found >= 0 ? found : Math.min(moved?.index ?? start, items.length - 1);
+  const select = (index: number) => items[index] && setMoved({ id: items[index].id, index });
+  const returnTo = (id: string | undefined) => setMoved(id === undefined ? null : { id, index: 0 });
 
   useEffect(() => {
     // With the heading above it.
@@ -81,27 +102,29 @@ export function PromptBox({ query, onQuery, onCursor, placeholder, items, start 
     else el?.scrollIntoView({ block: "nearest" });
   }, [selected, query]);
 
-  const goTo = (step: Step) => {
+  const goTo = (step: Step, from: Suggestion) => {
+    cameFrom.current.push(from.id);
     setMoved(null);
     onStep?.(step);
     field?.focus();
   };
   const goBack = () => {
-    setMoved(null);
+    returnTo(cameFrom.current.pop());
     onBack?.();
     field?.focus();
   };
   const choose = async (s: Suggestion | undefined, withCtrl: boolean) => {
     if (!s || busy.current) return;
     if (s.isBack) return goBack();
-    if (!s.run && s.step) return goTo(s.step);
+    if (!s.run && s.step) return goTo(s.step, s);
     if (s.complete !== undefined) {
       const to = onComplete!(s.complete);
       setMoved(null);
       // Once React has written the new text into it.
       return void requestAnimationFrame(() => (field?.focus(), field?.setSelectionRange(to, to)));
     }
-    if (!s.isAdding && !(withCtrl && s.stays)) {
+    if (!s.isChange) onChosen?.(s);
+    if (!s.isAdding && !s.isChange && !(withCtrl && s.stays)) {
       onClose();
       try {
         await s.run?.(withCtrl);
@@ -114,17 +137,22 @@ export function PromptBox({ query, onQuery, onCursor, placeholder, items, start 
     busy.current = true;
     try {
       if ((await s.run?.(withCtrl)) === false) return;
-      if (!withCtrl) return onClose();
+      if (!withCtrl && !s.isChange) return onClose();
       onDone?.(s);
       // A command such as "larger" can be given again.
       if (s.isAdding) setMoved(null);
+      else if (cameFrom.current.length) returnTo(cameFrom.current[0]);
+      cameFrom.current = [];
     } catch (error) {
       ws.notice((error as Error).message);
     } finally {
       busy.current = false;
     }
   };
-  const step = items[selected]?.step;
+  const at: Suggestion | undefined = items[selected];
+  const step = at?.step;
+  /** In a list of what can be done, those have the keys, unless there are things in it that have their own. */
+  const isThing = !within || !!at?.own;
   const completion = items[selected]?.complete !== undefined ? items[selected] : items.find((i) => i.complete !== undefined);
 
   return (
@@ -157,17 +185,30 @@ export function PromptBox({ query, onQuery, onCursor, placeholder, items, start 
               onKeyDown={(e) => {
                 // A word that is still being put together, such as in Japanese.
                 if (e.nativeEvent.isComposing) return;
+                const combo = comboOf(e.nativeEvent);
+                const pressed = combo && (combo !== "Mod+Enter" || (isThing && !at?.run)) ? (isThing && at ? (actionsOf?.(at) ?? []) : items).find((i) => i.press === combo) : undefined;
+                if (pressed) {
+                  e.preventDefault();
+                  if (!pressed.run && pressed.step) return goTo(pressed.step, isThing ? at! : pressed);
+                  return void choose(pressed, combo === "Mod+Enter");
+                }
+                if (combo === "Mod+K") {
+                  e.preventDefault();
+                  if (isThing && step) goTo(step, at!);
+                  else if (within) goBack();
+                  return;
+                }
                 if (e.key === "ArrowDown" || (e.key === "n" && e.ctrlKey)) {
                   e.preventDefault();
-                  setMoved(Math.min(selected + 1, items.length - 1));
+                  select(Math.min(selected + 1, items.length - 1));
                 } else if (e.key === "ArrowUp" || (e.key === "p" && e.ctrlKey)) {
                   e.preventDefault();
-                  setMoved(Math.max(selected - 1, 0));
+                  select(Math.max(selected - 1, 0));
                 } else if (e.key === "Tab") {
                   e.preventDefault();
                   if (e.shiftKey) goBack();
                   else if (completion) void choose(completion, false);
-                  else if (step) goTo(step);
+                  else if (step) goTo(step, at!);
                 } else if (e.key === "Enter") {
                   e.preventDefault();
                   void choose(items[selected], e.ctrlKey || e.metaKey);
@@ -189,7 +230,7 @@ export function PromptBox({ query, onQuery, onCursor, placeholder, items, start 
               {s.group && s.group !== items[i - 1]?.group && <div className="prompt-group">{s.group}</div>}
               <div
                 className={`suggestion-item${i === selected ? " is-selected" : ""}`}
-                onMouseMove={() => i !== selected && setMoved(i)}
+                onMouseMove={() => i !== selected && select(i)}
                 // The field keeps the focus, and with it the keyboard on the screen.
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={(e) => void choose(s, e.ctrlKey || e.metaKey)}
@@ -201,7 +242,8 @@ export function PromptBox({ query, onQuery, onCursor, placeholder, items, start 
                   </div>
                   {s.note && <div className="suggestion-note">{s.note}</div>}
                 </div>
-                {s.keys && <kbd className="suggestion-hotkey">{s.keys}</kbd>}
+                {s.short && <span className="prompt-short">{s.short}</span>}
+                {(s.keys || s.press) && <kbd className="suggestion-hotkey">{s.keys ?? keyLabel(s.press!)}</kbd>}
                 {s.step && (
                   <button
                     className="clickable-icon suggestion-step"
@@ -209,7 +251,7 @@ export function PromptBox({ query, onQuery, onCursor, placeholder, items, start 
                     aria-label={`What to do with ${s.title}`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      goTo(s.step!);
+                      goTo(s.step!, s);
                     }}
                   >
                     <ChevronRight size={16} />
@@ -236,7 +278,7 @@ export function PromptBox({ query, onQuery, onCursor, placeholder, items, start 
           )}
           {!completion && step && items[selected].run && (
             <span>
-              <kbd>tab</kbd> for more
+              <kbd>{keyLabel("Mod+K")}</kbd> for more
             </span>
           )}
           {ctrl && (
