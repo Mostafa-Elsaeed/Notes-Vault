@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DATES, dailyTemplate, ensureDailyNote, fillTemplate, matchTemplates, noteFromTemplate, onDay, setDailyTemplate, templateSettings, templatesIn } from "./templates";
+import { DATES, ensurePeriodNote, fillTemplate, matchTemplates, noteFromTemplate, onDay, periodFolder, periodTemplate, setPeriodFolder, setPeriodTemplate, templateSettings, templatesIn } from "./templates";
 import { EXAMPLES, lookOf } from "./templateExamples";
 
 const settings = templateSettings("{}");
@@ -62,29 +62,43 @@ describe("the template for daily notes", () => {
   it("is in the settings of Obsidian's daily notes, next to what else is there", async () => {
     const notes: Record<string, string> = { ".obsidian/daily-notes.json": '{"folder":"Diary"}' };
     const vault = vaultOf(notes);
-    await setDailyTemplate(vault, "Templates/Day.md");
+    await setPeriodTemplate(vault, "day", "Templates/Day.md");
     expect(JSON.parse(notes[".obsidian/daily-notes.json"])).toEqual({ folder: "Diary", template: "Templates/Day" });
-    expect(dailyTemplate(notes[".obsidian/daily-notes.json"])).toBe("Templates/Day.md");
-    await setDailyTemplate(vault, null);
+    expect(periodTemplate(notes[".obsidian/daily-notes.json"])).toBe("Templates/Day.md");
+    await setPeriodTemplate(vault, "day", null);
     expect(JSON.parse(notes[".obsidian/daily-notes.json"])).toEqual({ folder: "Diary" });
   });
 
   it("is used for a new daily note, and never for one that is there", async () => {
     const notes: Record<string, string> = { ".obsidian/daily-notes.json": '{"template":"Templates/Day"}', "Templates/Day.md": "# {{date:D MMMM}}", "2026-12-31.md": "mine" };
     const vault = vaultOf(notes);
-    expect(await ensureDailyNote(vault, day)).toBe("2026-12-30.md");
+    expect(await ensurePeriodNote(vault, "day", day)).toBe("2026-12-30.md");
     expect(notes["2026-12-30.md"]).toBe("# 30 December");
-    await ensureDailyNote(vault, new Date(2026, 11, 31));
+    await ensurePeriodNote(vault, "day", new Date(2026, 11, 31));
     expect(notes["2026-12-31.md"]).toBe("mine");
+  });
+
+  it("is another one for the notes of months, whose dates count from the first day", async () => {
+    const notes: Record<string, string> = { "Templates/Month.md": "# {{date:MMMM YYYY}} {{date}} {{title}}" };
+    const vault = vaultOf(notes);
+    await setPeriodTemplate(vault, "month", "Templates/Month.md");
+    await setPeriodFolder(vault, "month", "Months");
+    expect(JSON.parse(notes[".obsidian/monthly-notes.json"])).toEqual({ template: "Templates/Month", folder: "Months" });
+    expect(periodFolder(notes[".obsidian/monthly-notes.json"])).toBe("Months");
+    expect(await ensurePeriodNote(vault, "month", day)).toBe("Months/2026-12.md");
+    expect(notes["Months/2026-12.md"]).toBe("# December 2026 2026-12-01 2026-12");
+    expect(await ensurePeriodNote(vault, "day", day)).toBe("2026-12-30.md");
+    await setPeriodFolder(vault, "month", "");
+    expect(JSON.parse(notes[".obsidian/monthly-notes.json"])).toEqual({ template: "Templates/Month" });
   });
 
   it("is left out when it is gone or locked", async () => {
     const notes: Record<string, string> = { ".obsidian/daily-notes.json": '{"template":"Secret/Day"}', "Secret/Day.md": "secret" };
-    await ensureDailyNote(vaultOf(notes, "Secret"), day);
+    await ensurePeriodNote(vaultOf(notes, "Secret"), "day", day);
     expect(notes["2026-12-30.md"]).toBe("");
     delete notes["2026-12-30.md"];
     delete notes["Secret/Day.md"];
-    await ensureDailyNote(vaultOf(notes), day);
+    await ensurePeriodNote(vaultOf(notes), "day", day);
     expect(notes["2026-12-30.md"]).toBe("");
   });
 });

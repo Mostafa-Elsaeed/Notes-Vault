@@ -5,9 +5,9 @@
 import { CalendarDays, ChevronDown, Clock, Eye, FilePlus, LayoutTemplate, PencilLine, Type } from "@/components/ui/appIcons";
 import { useMemo } from "react";
 import { editorViews } from "@/lib/plugins/editors";
-import { DATES, fillTemplate, setDailyTemplate } from "@/lib/templates";
+import { DATES, fillTemplate, setPeriodTemplate } from "@/lib/templates";
 import { isSameOrInside, key, stem } from "@/lib/vault/paths";
-import { newFromTemplate, useDailyTemplate, useTemplateFolder, useTemplateSettings } from "./TemplateDialogs";
+import { newFromTemplate, usePeriodTemplate, useTemplateFolder, useTemplateSettings } from "./TemplateDialogs";
 import { type Leaf, useWorkspace } from "./WorkspaceContext";
 
 /** How a note from this template looks today; null when the note is not a template. */
@@ -21,7 +21,7 @@ export function useTemplateSample(path: string): ((text: string) => string) | nu
 
 export function TemplateBar({ leaf, path, sample }: { leaf: Leaf; path: string; sample: (text: string) => string }) {
   const ws = useWorkspace();
-  const daily = useDailyTemplate();
+  const daily = usePeriodTemplate("day");
   const isDaily = daily !== null && key(daily) === key(path);
   const writing = leaf.mode === "source";
 
@@ -69,7 +69,7 @@ export function TemplateBar({ leaf, path, sample }: { leaf: Leaf; path: string; 
         <button className="task-chip" onClick={() => ws.setMode(leaf.id, writing ? "preview" : "source")}>
           {writing ? <Eye size={14} /> : <PencilLine size={14} />} {writing ? "Preview" : "Edit"}
         </button>
-        <button className={`task-chip${isDaily ? " is-on" : ""}`} aria-pressed={isDaily} title="New daily notes start with this template" onClick={() => run(() => setDailyTemplate(ws.vault, isDaily ? null : path))}>
+        <button className={`task-chip${isDaily ? " is-on" : ""}`} aria-pressed={isDaily} title="New daily notes start with this template" onClick={() => run(() => setPeriodTemplate(ws.vault, "day", isDaily ? null : path))}>
           <CalendarDays size={14} /> For daily notes
         </button>
         <button

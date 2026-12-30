@@ -2,10 +2,10 @@
 // core plugin, so that templates from there work here.
 
 import moment from "moment";
-import { DAILY_SETTINGS, dailyNotes } from "@/lib/dailyNote";
 import { datesOf } from "@/lib/calendar/entries";
 import { isoDay } from "@/lib/days";
 import { isOn } from "@/lib/features";
+import { type Period, periodNotes, PERIODS } from "@/lib/periodNotes";
 import { setProperty } from "@/lib/properties";
 import { readSettings } from "@/lib/vault/edit";
 import { parseMetadata } from "@/lib/vault/metadata";
@@ -77,30 +77,40 @@ export function onDay(text: string, day: string) {
   return datesOf(parseMetadata(text)).has(day) ? text : setProperty(text, "date", day);
 }
 
-// ---------- daily notes ----------
+// ---------- notes of days and months ----------
 
-/** The template for daily notes: its path, or null. Obsidian leaves out ".md". */
-export function dailyTemplate(settings: string): string | null {
+/** The template in the settings of daily or monthly notes: its path, or null. Obsidian leaves out ".md". */
+export function periodTemplate(settings: string): string | null {
   const { template } = parseSettings(settings);
   if (typeof template !== "string" || !template.trim()) return null;
   const path = template.trim().replace(/^\/+/, "");
   return /\.md$/i.test(path) ? path : `${path}.md`;
 }
 
-export async function setDailyTemplate(vault: VaultStore, path: string | null) {
-  // Without a value, the name is left out of the file.
-  const settings = { ...parseSettings(await readSettings(vault, DAILY_SETTINGS)), template: path?.replace(/\.md$/i, "") };
-  const text = JSON.stringify(settings, null, 2);
-  if (vault.exists(DAILY_SETTINGS)) await vault.modify(DAILY_SETTINGS, text);
-  else await vault.create(DAILY_SETTINGS, text);
+/** Where new daily or monthly notes go; empty for the top of the vault. */
+export function periodFolder(settings: string): string {
+  const { folder } = parseSettings(settings);
+  return typeof folder === "string" ? folder.trim().replace(/^\/+|\/+$/g, "") : "";
 }
 
-/** Makes the daily note of a day from its template when there is none, and returns where it is. */
-export async function ensureDailyNote(vault: VaultStore, date: Date): Promise<string> {
-  const settings = await readSettings(vault, DAILY_SETTINGS);
-  const path = dailyNotes(vault, settings)(date);
+async function changePeriod(vault: VaultStore, period: Period, change: { template?: string; folder?: string }) {
+  const path = PERIODS[period].settings;
+  // What has no value is left out of the file.
+  const text = JSON.stringify({ ...parseSettings(await readSettings(vault, path)), ...change }, null, 2);
+  if (vault.exists(path)) await vault.modify(path, text);
+  else await vault.create(path, text);
+}
+export const setPeriodTemplate = (vault: VaultStore, period: Period, path: string | null) => changePeriod(vault, period, { template: path?.replace(/\.md$/i, "") });
+export const setPeriodFolder = (vault: VaultStore, period: Period, folder: string) => changePeriod(vault, period, { folder: folder || undefined });
+
+/** Makes the note of a day or a month from its template when there is none, and returns where it is. */
+export async function ensurePeriodNote(vault: VaultStore, period: Period, day: Date): Promise<string> {
+  const settings = await readSettings(vault, PERIODS[period].settings);
+  // The dates in the template of a month count from its first day.
+  const date = period === "month" ? new Date(day.getFullYear(), day.getMonth(), 1) : day;
+  const path = periodNotes(vault, settings, period)(date);
   if (vault.exists(path)) return path;
-  const wanted = isOn("templates") ? dailyTemplate(settings) : null;
+  const wanted = isOn("templates") ? periodTemplate(settings) : null;
   const template = wanted && vault.getMarkdownFiles().find((f) => key(f.path) === key(wanted))?.path;
   // What is locked must not get into a note that is not.
   const usable = template && vault.lockOf(template) === null;

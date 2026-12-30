@@ -12,8 +12,8 @@ import { type Backup, findBackups, holdBackup, readBackup, removeBackup } from "
 import { convertToWav, serverCanRead } from "@/lib/voice/convert";
 import { addJob, cancelJob, followJobs, refreshVoiceStatus, retryJob, useVoiceJobs, useVoiceStatus } from "@/lib/voice/jobs";
 import { refreshFeatures } from "@/lib/features";
-import { DAILY_SETTINGS, dailyNotes } from "@/lib/dailyNote";
-import { ensureDailyNote } from "@/lib/templates";
+import { periodNotes, PERIODS } from "@/lib/periodNotes";
+import { ensurePeriodNote } from "@/lib/templates";
 import { editNote, readSettings } from "@/lib/vault/edit";
 import { append, besideRecording, canHoldText, clock, recordingName, RECORDINGS, removePlaceholder, soundExtension, waitingLine } from "@/lib/voice/notes";
 import {
@@ -114,7 +114,7 @@ async function chooseNote(ws: Workspace, target: VoiceTarget, audio: string, ope
   const { vault } = ws;
   if (target === "open" && canHoldText(vault, open)) return open;
   if (target === "new") return besideRecording(audio);
-  return dailyNotes(vault, await readSettings(vault, DAILY_SETTINGS))(new Date());
+  return periodNotes(vault, await readSettings(vault, PERIODS.day.settings), "day")(new Date());
 }
 
 /** Saves the recording, marks its place in the note, and asks the server for the text. */
@@ -151,7 +151,7 @@ async function save(ws: Workspace, item: Pending, options: VoiceSettings, open: 
   const time = item.kind === "recording" ? ` ${clock(new Date(item.recording.startedAt))}` : `: ${stem(audio)}`;
   if (!vault.exists(note)) {
     if (options.target === "new") await vault.create(note, "");
-    else note = await ensureDailyNote(vault, new Date());
+    else note = await ensurePeriodNote(vault, "day", new Date());
   }
   await editNote(vault, saves, note, (text) => append(text, `## Recording${time}\n\n![[${vault.linkText(audio, note)}]]\n\n${waitingLine(id)}`));
   try {
