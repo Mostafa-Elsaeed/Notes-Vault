@@ -5285,9 +5285,12 @@ button.task-chip,
 .icon-settings-bar .tasks-filter {
   flex: 1;
   min-width: 0;
+  max-width: none;
 }
-.icon-settings-bar input {
+.icon-settings-bar input[type="search"] {
   width: 100%;
+  /* Room for the magnifier. */
+  padding-inline-start: 34px;
 }
 .icon-tiles {
   display: grid;
