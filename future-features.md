@@ -3,10 +3,7 @@
 Not built yet, in the suggested order. Each one gets its own milestone. When one is done, it moves to
 [finished-features.md](finished-features.md).
 
-1. **A command prompt as quick as Raycast's.** *(Size: medium. Asked for after reading Raycast's manual.)*
-   - It learns: what was chosen for the same letters, often and lately, comes first. An empty prompt shows favourites, then what was used last, and not all commands.
-   - Favourites (pin, and arrange with the keyboard) and aliases: a few letters of your own for a command, a file, a list or a layout.
-   - An action panel on Ctrl + K for everything that is selected, with a search and the key of each action, and a second action on Ctrl + Enter. Tab stays.
+1. **A command prompt as quick as Raycast's, part 2.** *(Size: medium. Part 1, with favourites, short names and actions on Ctrl + K, is finished.)*
    - Saved layouts of tiles: arrange once, "Save this layout as Work", and later type its name. Also left half, thirds and an exact size.
    - A preview of the selected note or task beside the list, on wide screens.
    - Undo in the message after something was ticked, moved, changed or deleted.

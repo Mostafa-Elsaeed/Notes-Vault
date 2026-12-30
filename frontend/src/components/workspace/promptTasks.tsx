@@ -7,6 +7,7 @@ import { addDays, isoDay } from "@/lib/days";
 import { isOn, useFeatures } from "@/lib/features";
 import { askForFocus } from "@/lib/focus/store";
 import { changedBy, hasSymbol, matchesWords } from "@/lib/prompt";
+import { keyOf } from "@/lib/promptOwn";
 import { PRIORITIES, priorityOf, statusesFor } from "@/lib/tasks/board";
 import { type Task, tagsOf, withDue } from "@/lib/tasks/format";
 import { ALL_HABITS, ANY_TIME, areasOf, TIMES } from "@/lib/tasks/habitPlaces";
@@ -57,11 +58,12 @@ export function usePromptTasks() {
   const change = (item: TaskItem, to: (task: Task) => Task) => actions.run(item, () => changeTask(ws, item, to));
 
   const tick = (item: TaskItem): Suggestion => {
+    const press = "Mod+Enter";
     if (isHabit(item)) {
       const isDone = doneToday(item);
-      return { id: "tick", title: isDone ? "Not done today" : "Done for today", icon: <CircleCheck size={16} />, stays: true, run: () => actions.run(item, () => setHabitDay(ws, item, isoDay(now), !isDone)) };
+      return { id: "tick", title: isDone ? "Not done today" : "Done for today", icon: <CircleCheck size={16} />, press, stays: true, run: () => actions.run(item, () => setHabitDay(ws, item, isoDay(now), !isDone)) };
     }
-    return { id: "tick", title: item.done ? "Not done yet" : "Mark as done", icon: item.done ? <CircleDashed size={16} /> : <CircleCheck size={16} />, stays: true, run: () => actions.tick(item) };
+    return { id: "tick", title: item.done ? "Not done yet" : "Mark as done", icon: item.done ? <CircleDashed size={16} /> : <CircleCheck size={16} />, press, stays: true, run: () => actions.tick(item) };
   };
 
   /** What was written about it, with a preview. */
@@ -112,7 +114,7 @@ export function usePromptTasks() {
         ({ value, label }): Suggestion => ({ id: `priority ${value}`, title: value === "none" ? "No priority" : `${label} priority`, icon: <Flag size={16} className={`task-flag is-${value}`} />, group: "Priority", stays: true, run: () => change(item, (t) => ({ ...t, priority: priorityOf(value) })) }),
       ),
       ...moves.map((l): Suggestion => ({ id: `move ${l}`, title: l === habitList(INBOX) ? "Move out of its routine" : `Move to ${listName(l)}`, icon: <FolderInput size={16} />, group: ofHabits ? "Routine" : "List", stays: true, run: () => actions.run(item, () => saveTask(ws, item, { task: item.task, list: l })) })),
-      { id: "delete", title: "Delete", icon: <Trash2 size={16} />, group: "Delete", step: deleteStep(item) },
+      { id: "delete", title: "Delete", icon: <Trash2 size={16} />, group: "Delete", press: "Mod+D", step: deleteStep(item) },
     ];
     return {
       title: item.title,
@@ -140,39 +142,48 @@ export function usePromptTasks() {
   const named = (items: TaskItem[], text: string) => items.filter((i) => !text.trim() || matchesWords(text, i.title));
   const open = [...tasks.filter((t) => !t.done), ...habitsNow.filter((h) => !doneToday(h))];
 
+  /** The lists, days and tags of the tasks, and the routines, times and areas of the habits. */
+  const places = () => {
+    const { days, lists, tags, done } = placesOf(tasks, own);
+    const task = isOn("tasks", features) ? [...days, ...lists, ...tags, done].map((p) => ({ id: p.id, name: p.id.startsWith("/") || p.id.startsWith("#") ? p.name : listName(p.id), ofHabits: false })) : [];
+    const habit = isOn("habits", features)
+      ? [
+          { id: ALL_HABITS, name: "All habits" },
+          ...TIMES.map(({ id, name }) => ({ id, name })),
+          { id: ANY_TIME, name: "Any time" },
+          ...routines.filter((l) => l !== habitList(INBOX)).map((l) => ({ id: l, name: listName(l) })),
+          ...areasOf(habitsNow).map((a) => ({ id: `#${a}`, name: `#${a}` })),
+        ].map((p) => ({ ...p, ofHabits: true }))
+      : [];
+    return [...task, ...habit];
+  };
+  const placeRow = (p: ReturnType<typeof places>[number]): Suggestion => ({
+    id: `place ${p.ofHabits} ${p.id}`,
+    own: keyOf({ kind: p.ofHabits ? "habits" : "tasks", vault: vault.id, id: p.id }),
+    title: p.name,
+    note: p.ofHabits ? "Habits" : "Tasks",
+    icon: p.ofHabits ? <Flame size={16} /> : <ListTodo size={16} />,
+    group: "Go to",
+    run: () => {
+      if (p.ofHabits) return setHabitsPlace(p.id), openHabits(ws);
+      setTasksLook({ place: p.id });
+      openTasks(ws);
+    },
+  });
+
   return {
     /** Tasks and habits by the words in them, those that are still open first. */
     find: (text: string) => named([...tasks.filter((t) => !t.done), ...habitsNow, ...tasks.filter((t) => t.done)], text).slice(0, MOST).map(row),
     toTick: (text: string): Suggestion[] => named(open, text).map((item) => ({ ...row(item), group: "Mark as done", isAdding: false, stays: true, run: tick(item).run })),
     toDelete: (text: string): Suggestion[] => (text.trim() ? named([...tasks, ...habitsNow], text).slice(0, MOST).map((item) => ({ ...row(item), group: "Delete", step: deleteStep(item) })) : []),
-    /** The lists, days and tags of the tasks, and the routines, times and areas of the habits. */
-    places: (text: string): Suggestion[] => {
-      const { days, lists, tags, done } = placesOf(tasks, own);
-      const task = isOn("tasks", features) ? [...days, ...lists, ...tags, done].map((p) => ({ id: p.id, name: p.id.startsWith("/") || p.id.startsWith("#") ? p.name : listName(p.id), ofHabits: false })) : [];
-      const habit = isOn("habits", features)
-        ? [
-            { id: ALL_HABITS, name: "All habits" },
-            ...TIMES.map(({ id, name }) => ({ id, name })),
-            { id: ANY_TIME, name: "Any time" },
-            ...routines.filter((l) => l !== habitList(INBOX)).map((l) => ({ id: l, name: listName(l) })),
-            ...areasOf(habitsNow).map((a) => ({ id: `#${a}`, name: `#${a}` })),
-          ].map((p) => ({ ...p, ofHabits: true }))
-        : [];
-      return [...task, ...habit]
+    places: (text: string): Suggestion[] =>
+      places()
         .filter((p) => matchesWords(text, `${p.name} go to ${p.ofHabits ? "habits routine" : "tasks list"}`) && matchesSome(text, p.name))
         .slice(0, MOST)
-        .map((p) => ({
-          id: `place ${p.ofHabits} ${p.id}`,
-          title: p.name,
-          note: p.ofHabits ? "Habits" : "Tasks",
-          icon: p.ofHabits ? <Flame size={16} /> : <ListTodo size={16} />,
-          group: "Go to",
-          run: () => {
-            if (p.ofHabits) return setHabitsPlace(p.id), openHabits(ws);
-            setTasksLook({ place: p.id });
-            openTasks(ws);
-          },
-        }));
+        .map(placeRow),
+    place: (ofHabits: boolean, id: string): Suggestion | null => {
+      const place = places().find((p) => p.ofHabits === ofHabits && p.id === id);
+      return place ? placeRow(place) : null;
     },
     /** Files that are shown as tasks already. */
     paths: new Set(all.filter((i) => i.index < 0).map((i) => i.path)),

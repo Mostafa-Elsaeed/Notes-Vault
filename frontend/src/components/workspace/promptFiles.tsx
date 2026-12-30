@@ -6,6 +6,7 @@ import { Columns2, Copy, FilePlus, FileText, FolderInput, Folder, Pencil, Trash2
 import { isBoard } from "@/lib/board/file";
 import { isOn, useFeatures } from "@/lib/features";
 import { fuzzyScore, matchesWords, shaped, shapeIn, type TileName, tilesIn } from "@/lib/prompt";
+import { keyOf } from "@/lib/promptOwn";
 import { useSettings } from "@/lib/settings";
 import { addTile, arrange, type Direction, layOut, type Leaf, newLeaf, shown, type Tiles } from "@/lib/tiles";
 import { basename, isMarkdown, isSameOrInside, join, parentOf, stem, validateName } from "@/lib/vault/paths";
@@ -39,6 +40,7 @@ export function usePromptFiles() {
   const features = useFeatures();
   const active = vault.getEntry(ws.activeLeaf.path ?? "")?.kind === "file" ? ws.activeLeaf.path : null;
 
+  const ownKey = (path: string) => keyOf(viewTitle(path) ? { kind: "page", id: path } : { kind: "file", vault: vault.id, id: path });
   /** Files and pages whose names fit, the best first; the last ones that were changed before something is typed. */
   const find = (query: string): (Suggestion & { score: number })[] => {
     const files = vault
@@ -49,10 +51,10 @@ export function usePromptFiles() {
       })
       .sort((a, b) => a.score - b.score || b.f.mtime - a.f.mtime)
       .slice(0, 50)
-      .map(({ f, score }) => ({ id: f.path, title: nameOf(f.path), note: parentOf(f.path), score, run: (inNewLeaf: boolean) => ws.openFile(f.path, { newLeaf: inNewLeaf }) }));
+      .map(({ f, score }) => ({ id: f.path, own: ownKey(f.path), title: nameOf(f.path), note: parentOf(f.path), score, run: (inNewLeaf: boolean) => ws.openFile(f.path, { newLeaf: inNewLeaf }) }));
     const views = viewsNow(features).flatMap(({ path, title }) => {
       const score = fuzzyScore(query, title);
-      return score === null ? [] : [{ id: path, title, note: "Page", score, run: (inNewLeaf: boolean) => ws.openFile(path, { newLeaf: inNewLeaf }) }];
+      return score === null ? [] : [{ id: path, own: ownKey(path), title, note: "Page", score, run: (inNewLeaf: boolean) => ws.openFile(path, { newLeaf: inNewLeaf }) }];
     });
     // The last notes come first; what was typed decides otherwise.
     return query.trim() ? [...views.filter((v) => v.score < 0), ...files] : [...files.slice(0, RECENT), ...views, ...files.slice(RECENT)];
@@ -73,7 +75,7 @@ export function usePromptFiles() {
       const extension = nameOf(path) === basename(path) ? "" : basename(path).slice(stem(path).length);
       return ws.renameTo(path, join(parentOf(path), name + extension));
     };
-    return [{ id: "rename", title: name, icon: <Pencil size={16} />, group: `Rename ${nameOf(path)} to`, isAdding: true, run }];
+    return [{ id: "new name", title: name, icon: <Pencil size={16} />, group: `Rename ${nameOf(path)} to`, isAdding: true, run }];
   };
   const deleteStep = (path: string) => askToDelete(nameOf(path), "This cannot be undone.", () => ws.deleteEntries([path], true));
 
@@ -87,22 +89,30 @@ export function usePromptFiles() {
     const isPage = viewTitle(path) !== null;
     const named: Suggestion[] = [
       ...(path === ws.activeLeaf.path ? [] : [{ id: "open", title: "Open", icon: <FileText size={16} />, run: () => ws.openFile(path) }]),
-      { id: "tab", title: "Open in a new tab", icon: <FilePlus size={16} />, run: () => ws.openFile(path, { newLeaf: true }) },
+      { id: "tab", title: "Open in a new tab", icon: <FilePlus size={16} />, press: "Mod+Enter", run: () => ws.openFile(path, { newLeaf: true }) },
       ...(isOn("tiling", features)
         ? [
-            { id: "right", title: "Open in a tile on the right", icon: <Columns2 size={16} />, run: () => openIn(path, "row") },
+            { id: "right", title: "Open in a tile on the right", icon: <Columns2 size={16} />, press: "Mod+Shift+Enter", run: () => openIn(path, "row") },
             { id: "below", title: "Open in a tile below", icon: <Columns2 size={16} className="is-turned" />, run: () => openIn(path, "column") },
           ]
         : []),
       ...(isPage
         ? []
         : [
-            { id: "move", title: "Move to a folder…", icon: <FolderInput size={16} />, step: { title: `Move ${nameOf(path)}`, placeholder: "To which folder?", items: () => ({ named: folders(path, "") }) } satisfies Step },
+            { id: "rename", title: "Rename…", icon: <Pencil size={16} />, press: "F2", step: { title: `Rename ${nameOf(path)}`, placeholder: "Its new name", items: (text) => ({ named: [], last: renamed(path, text) }) } satisfies Step },
+            { id: "move", title: "Move to a folder…", icon: <FolderInput size={16} />, press: "Mod+Shift+M", step: { title: `Move ${nameOf(path)}`, placeholder: "To which folder?", items: () => ({ named: folders(path, "") }) } satisfies Step },
             { id: "copy", title: "Make a copy", icon: <Copy size={16} />, stays: true, run: () => ws.copyEntry(path) },
-            { id: "delete", title: "Delete", icon: <Trash2 size={16} />, step: deleteStep(path) },
+            { id: "delete", title: "Delete", icon: <Trash2 size={16} />, press: "Mod+D", step: deleteStep(path) },
           ]),
     ];
     return { title: viewTitle(path) ?? nameOf(path), placeholder: isPage ? "Choose what to do" : "Choose what to do, or write a new name", items: (text) => ({ named, last: isPage ? [] : renamed(path, text) }) };
+  };
+
+  /** A file or a page that is there; null otherwise. */
+  const row = (path: string): Suggestion | null => {
+    const title = viewsNow(features).find((v) => v.path === path)?.title;
+    if (!title && vault.getEntry(path)?.kind !== "file") return null;
+    return { id: path, own: ownKey(path), title: title ?? nameOf(path), note: title ? "Page" : parentOf(path), icon: <FileText size={16} />, group: "Open", step: stepOf(path), run: (inNewLeaf) => ws.openFile(path, { newLeaf: inNewLeaf }) };
   };
 
   // ---------- tiles ----------
@@ -151,5 +161,5 @@ export function usePromptFiles() {
     return [tiles("tiles shape", all.map((l) => viewTitle(l.path) ?? (l.path ? nameOf(l.path) : "New tab")).join(" | "), shaped(all, wanted.shape))];
   };
 
-  return { active, find, stepOf, folders, renamed, named, shape, toDelete: (text: string): Suggestion[] => (text.trim() ? find(text).filter((f) => f.score < 0 && !viewTitle(f.id)).slice(0, 5).map((f) => ({ id: f.id, title: f.title, note: f.note, icon: <FileText size={16} />, group: "Delete", step: deleteStep(f.id) })) : []) };
+  return { active, find, row, stepOf, folders, renamed, named, shape, toDelete: (text: string): Suggestion[] => (text.trim() ? find(text).filter((f) => f.score < 0 && !viewTitle(f.id)).slice(0, 5).map((f) => ({ id: f.id, title: f.title, note: f.note, icon: <FileText size={16} />, group: "Delete", step: deleteStep(f.id) })) : []) };
 }

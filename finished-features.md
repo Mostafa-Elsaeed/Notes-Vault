@@ -81,6 +81,13 @@ What is still to come is in [future-features.md](future-features.md).
   - Places: a list, day or tag of the tasks, a routine or time of the habits, a section of the settings, another vault.
   - Escape, Shift + Tab, or Backspace in an empty field goes one step back.
   - Commands by the starts of their words (`tasks board`), files and pages by name, and sums (`12*3+4`), whose result Enter copies.
+- **The command prompt learns** (switch *Command prompt that learns*): what was chosen for the same letters, often and lately, comes first, also in the quick switcher. Each device learns by itself.
+  - Empty, it shows the favourites, the open file and what was used last. *All commands* is at the end.
+  - Ctrl + K (Cmd + K on a Mac, or the arrow at the end of a row) shows everything that can be done with what is selected, and typing searches in it. Many actions have keys that work without opening it:
+    Ctrl + Shift + F favourite, Ctrl + Shift + ↑/↓ arrange the favourites, Ctrl + Shift + S short name, Ctrl + Enter a new tab for a file, or tick a task or habit,
+    Ctrl + Shift + Enter a tile on the right, F2 rename, Ctrl + Shift + M move, Ctrl + D delete (it asks first).
+  - A short name is a word of your own, such as `td`, for a command, a file, a page, or a list or routine. Typing it puts that first.
+  - Favourites and short names are the same on all devices, and follow a file that is renamed or moved.
 - **Hidden folders:** a folder with a dot in front of its name is not in the list of files, the quick switcher or the suggestions for links. *Settings → Hidden folders* hides the
   folders for tasks, habits and templates that way (`.tasks`, `.habits`, `.templates`), and so does the menu of the folder; their pages, search, calendar and reminders go on as before. The eye
   above the files or Alt + Shift + V shows all hidden folders, on this device; Quanta's own `.obsidian` stays out. Obsidian, public pages and AI apps (MCP) do not see hidden folders.

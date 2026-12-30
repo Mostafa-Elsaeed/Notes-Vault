@@ -138,6 +138,7 @@ export const SquarePen = actions("square-pen", Lucide.SquarePen, "New chat");
 export const UserPlus = actions("user-plus", Lucide.UserPlus, "Add a user");
 export const Archive = actions("archive", Lucide.Archive, "Archive");
 export const CornerDownLeft = actions("corner-down-left", Lucide.CornerDownLeft, "Enter");
+export const Star = actions("star", Lucide.Star, "Favourite");
 export const GripVertical = actions("grip-vertical", Lucide.GripVertical, "Handle to drag");
 
 const view = group("View and movement");

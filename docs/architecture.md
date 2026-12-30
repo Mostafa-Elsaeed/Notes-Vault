@@ -39,7 +39,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Version history (`history`) | `Vaults/VaultService` | `ws/TimeTravel`, `lib/diff` | |
 | Editor, reading view | | `components/editor/`, `ws/NoteView`, `lib/markdown` | CodeMirror, marked |
 | Code recognition (`codeDetection`) | | `editor/codeFormat`, `editor/codeFence`, `lib/code/` | |
-| Tabs, split (`split`), tiles and workspaces (`tiling`), commands (`pullDown`) | | `ws/Workspace`, `ws/Panes`, `lib/tiles`, `ws/tiling`, `ws/Prompt` (`lib/prompt` says what the text means; `ws/PromptBox` is the window, `ws/promptTasks` and `ws/promptFiles` what can be done with tasks, habits, files and tiles), `ws/usePullDown` | |
+| Tabs, split (`split`), tiles and workspaces (`tiling`), commands (`pullDown`) | | `ws/Workspace`, `ws/Panes`, `lib/tiles`, `ws/tiling`, `ws/Prompt` (`lib/prompt` says what the text means; `ws/PromptBox` is the window, `ws/promptTasks` and `ws/promptFiles` what can be done with tasks, habits, files and tiles; `lib/promptOwn` and `ws/promptOwn` are its favourites, short names and what it learned, `promptOwn`), `ws/usePullDown` | |
 | Order of icons and panels (`arrangeTools`) | | `lib/tools`, `ws/tools`, `ws/ToolSettings`, `ws/Sidebars`, `ws/useCardDrag` | Settings of the device |
 | Commands and their keys (`shortcuts`) | | `lib/shortcuts`, `ws/useShortcuts`, `ws/commands`, `ws/ShortcutSettings`, `ws/CheatSheet`, `lib/holdKey`, `editor/markdownFormat` | Settings of the device |
 | Calendar (`calendar`), notes of days and months | | `lib/calendar/`, `lib/periodNotes`, `lib/days`, `ws/Calendar`, `ui/Month` | Properties, tasks, voice notes |
@@ -107,7 +107,7 @@ The direction is enforced by the sending server, not only by the receiving one.
 - `VaultStore`: files, note texts, links and tags of the open vault. React follows it with `useSyncExternalStore`; plugins with Obsidian's events.
 - `Workspace.tsx` owns tabs, panels and dialogs, and offers them as `useWorkspace()`.
 - Small stores as modules (`lib/features`, `lib/settings`, `lib/ai`, `lib/peerLinks` …): a value, listeners, and a `use…` hook. Follow this form for new shared state.
-- `localStorage` has settings per device and the layout per vault. Own icons, shortcuts and the order of the tools are also on the server (`user_preferences`), one row for each: `lib/preferences` keeps both the same, and what was changed without a network is sent later. Nothing that matters is stored only there.
+- `localStorage` has settings per device and the layout per vault. Own icons, shortcuts, the order of the tools and the favourites of the command prompt are also on the server (`user_preferences`), one row for each: `lib/preferences` keeps both the same, and what was changed without a network is sent later. Nothing that matters is stored only there.
 
 ## Boundaries
 

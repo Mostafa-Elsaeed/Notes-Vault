@@ -3044,6 +3044,15 @@ select.dropdown {
   flex: none;
   margin-inline-start: 6px;
 }
+.prompt-short {
+  flex: none;
+  margin-inline-start: 8px;
+  padding: 1px 7px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
 .prompt-group {
   padding: 8px 12px 4px;
   color: var(--text-faint);
@@ -3961,6 +3970,10 @@ select.dropdown {
   .prompt {
     margin-top: 10px;
     max-width: calc(100vw - 20px);
+  }
+  /* Without a keyboard, the names need the room. */
+  .prompt .suggestion-hotkey {
+    display: none;
   }
 
   /* Settings: full screen, list of sections, then one section with a back button. */
