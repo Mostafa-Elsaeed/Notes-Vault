@@ -1,6 +1,8 @@
 import DOMPurify from "dompurify";
 import { Marked, type Tokens } from "marked";
 import { api } from "@/lib/api";
+import { isOn } from "@/lib/features";
+import { calculate, type Result } from "@/lib/formulas";
 import { type Field, fieldClass, fieldsIn, shownValue } from "@/lib/tasks/fields";
 import { parseLinktext, slugifyHeading } from "@/lib/vault/metadata";
 import { isImage, isMarkdown, isSound, stem } from "@/lib/vault/paths";
@@ -31,6 +33,17 @@ interface WikiToken extends Tokens.Generic {
   target: string;
 }
 
+/** The cells of a table with a formula show their result. */
+function showResults(table: Tokens.Table) {
+  const rows = [table.header, ...table.rows];
+  const results = calculate({ align: table.align, rows: rows.map((r) => r.map((cell) => cell.text)) });
+  for (const [at, result] of results) {
+    const [row, column] = at.split(",").map(Number);
+    const cell = rows[row][column];
+    cell.tokens = [{ type: "result", raw: cell.text, result }];
+  }
+}
+
 /** No field is longer, and a long text is not looked through again for each. */
 const LONGEST_FIELD = 200;
 
@@ -45,7 +58,17 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
   const marked = new Marked({ gfm: true, breaks: false });
 
   marked.use({
+    walkTokens: (token) => {
+      if (token.type === "table" && isOn("formulas")) showResults(token as Tokens.Table);
+    },
     extensions: [
+      {
+        name: "result",
+        renderer(token) {
+          const { text, isError } = token.result as Result;
+          return `<span class="${isError ? "cell-mistake" : "cell-result"}" title="${escape(token.raw)}">${escape(text)}</span>`;
+        },
+      },
       {
         name: "wikilink",
         level: "inline",
