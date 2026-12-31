@@ -111,7 +111,7 @@ The database tables are created and upgraded automatically when the container st
 | `Database__Provider` | `Sqlite` | `Sqlite` or `Postgres` |
 | `ConnectionStrings__Notes` | `Data Source=/data/notes.db` | Connection string for the chosen provider |
 | `Auth__AllowRegistration` | `true` | `false` stops new sign-ups |
-| `Auth__SecureCookie` | `false` | `true` marks the login cookie HTTPS-only; use it behind an HTTPS reverse proxy |
+| `Auth__SecureCookie` | `false` | `true` always marks the login cookie HTTPS-only. Quanta also does it by itself when the browser came with HTTPS, so this is for making sure |
 | `Database__MigrateOnStartup` | `true` | Create and upgrade the database schema at startup |
 | `GitHub__Enabled` | `true` | Default for the admin's "GitHub sync" switch |
 | `Plugins__Enabled` | `true` | Default for the admin's "Community plugins" switch (installing plugins) |

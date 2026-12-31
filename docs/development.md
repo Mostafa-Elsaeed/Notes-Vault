@@ -49,7 +49,7 @@ Configuration uses the normal ASP.NET Core sources (`appsettings.json`, environm
 | `ConnectionStrings:Notes` | `ConnectionStrings__Notes` | e.g. `Data Source=/data/notes.db` or `Host=db;Database=notes;Username=notes;Password=...` |
 | `Database:MigrateOnStartup` | `Database__MigrateOnStartup` | `true` (default): apply migrations at startup |
 | `Auth:AllowRegistration` | `Auth__AllowRegistration` | `false` to close sign-ups once your accounts exist |
-| `Auth:SecureCookie` | `Auth__SecureCookie` | `true` behind HTTPS: always mark the login cookie Secure |
+| `Auth:SecureCookie` | `Auth__SecureCookie` | `true`: always mark the login cookie Secure. Without it, only when the browser came with HTTPS (`BrowserSafety`) |
 | `Features:Demo` | `Features__Demo` | demo accounts (`false`); default for the admin's switch |
 | `DataProtection:KeysPath` | `DataProtection__KeysPath` | folder that keeps login cookies valid across restarts |
 
