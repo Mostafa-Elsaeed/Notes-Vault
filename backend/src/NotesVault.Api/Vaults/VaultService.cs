@@ -10,7 +10,7 @@ namespace NotesVault.Api.Vaults;
 /// vaults owned by that user: a vault of someone else is reported as "not found", never as "forbidden",
 /// so ids of other users' vaults cannot be probed.
 /// </summary>
-public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsService settings)
+public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsService settings, DeletedFiles deleted)
 {
 	/// <summary>A new revision of a text file is kept at most this often while it is being edited.</summary>
 	public static readonly TimeSpan RevisionInterval = TimeSpan.FromMinutes(2);
@@ -332,8 +332,20 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 			throw new VaultException(VaultError.Conflict,
 				$"'{entry.Path}' holds the key of this folder. Without it, the encrypted files in the folder could never be opened again.");
 		}
+		else
+		{
+			await deleted.KeepAsync(entry, ct);
+		}
 
 		db.Entries.Remove(entry);
+		await SaveAsync(ct);
+	}
+
+	/// <summary>A deleted file was written again to undo that: gives it back its versions and its public link, when they are still there.</summary>
+	public async Task BringBackAsync(Guid userId, Guid vaultId, string? rawPath, CancellationToken ct = default)
+	{
+		var entry = await GetFileAsync(userId, vaultId, rawPath, ct);
+		await deleted.BringBackAsync(entry, ct);
 		await SaveAsync(ct);
 	}
 
@@ -557,6 +569,7 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 	/// <param name="prefix">The folder's key, with a slash at the end.</param>
 	private async Task EndFolderSharesAsync(Guid vaultId, string prefix, CancellationToken ct)
 	{
+		await deleted.ForgetInAsync(vaultId, prefix, ct);
 		var folder = prefix.TrimEnd('/');
 		db.PublicShares.RemoveRange(await db.PublicShares
 			.Where(s => s.Entry!.VaultId == vaultId && s.Entry.Kind == EntryKind.Folder && (s.Entry.PathKey == folder || s.Entry.PathKey.StartsWith(prefix)))

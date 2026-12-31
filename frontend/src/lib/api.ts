@@ -661,6 +661,8 @@ export const api = {
       request<EntryStat>(`/api/vaults/${vaultId}/rename`, { method: "POST", body: json({ from, to }) }),
     remove: (vaultId: string, path: string) =>
       request<void>(`/api/vaults/${vaultId}/entries?path=${q(path)}`, { method: "DELETE" }),
+    /** For a deleted file that was written again: its versions and its public link. */
+    bringBack: (vaultId: string, path: string) => request<void>(`/api/vaults/${vaultId}/entries/bring-back`, { method: "POST", body: json({ path }) }),
     revisions: (vaultId: string, path: string) =>
       request<RevisionInfo[]>(`/api/vaults/${vaultId}/revisions?path=${q(path)}`),
     revision: (vaultId: string, id: string) =>

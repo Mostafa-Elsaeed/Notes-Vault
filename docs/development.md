@@ -118,6 +118,7 @@ Migrations run when a server starts, so a released migration can only be followe
 ```
 AspNetUsers (Identity) 1─* vaults 1─* vault_entries 1─* entry_revisions
                                       vault_entries 1─0..1 public_shares
+                               vaults 1─* deleted_files (versions and public link of what was deleted, for a day)
                                       vault_entries 1─0..1 handwriting_files 1─* handwriting_parts
                            vaults 1─0..1 github_links 1─* github_synced_files
                            vaults 1─* mcp_keys · edit_suggestions (connected AI apps)
@@ -150,6 +151,7 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | GET/PUT | `/api/vaults/{id}/raw?path=` | Read / upload an attachment (served with a sandbox CSP) |
 | POST | `/api/vaults/{id}/folders` · `/api/vaults/{id}/rename` | Create folder / rename or move |
 | DELETE | `/api/vaults/{id}/entries?path=` | Delete a file or folder |
+| POST | `/api/vaults/{id}/entries/bring-back` | For a deleted file that was written again to undo that: its versions and its public link. Body: `path` |
 | GET | `/api/vaults/{id}/revisions?path=` · `/revisions/{revId}` | Version history |
 | GET/PUT/DELETE | `/api/vaults/{id}/shares` | Public links: list / share a note or change its password / stop |
 | GET | `/api/public/shares/{token}` · `/images/{imageId}` | A shared note and its images, or the list of files of a shared folder, for visitors |

@@ -15,6 +15,7 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<VaultEntry> Entries => Set<VaultEntry>();
 	public DbSet<EntryRevision> Revisions => Set<EntryRevision>();
 	public DbSet<PublicShare> PublicShares => Set<PublicShare>();
+	public DbSet<DeletedFile> DeletedFiles => Set<DeletedFile>();
 	public DbSet<AiConnection> AiConnections => Set<AiConnection>();
 	public DbSet<HandwritingFile> HandwritingFiles => Set<HandwritingFile>();
 	public DbSet<HandwritingPart> HandwritingParts => Set<HandwritingPart>();
@@ -143,6 +144,15 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.HasIndex(x => x.Token).IsUnique();
 			e.HasIndex(x => x.EntryId).IsUnique();
 			e.HasOne(x => x.Entry).WithOne().HasForeignKey<PublicShare>(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<DeletedFile>(e =>
+		{
+			e.ToTable("deleted_files");
+			e.Property(x => x.PathKey).HasMaxLength(1024);
+			e.HasIndex(x => new { x.VaultId, x.PathKey }).IsUnique();
+			e.HasIndex(x => x.DeletedAt);
+			e.HasOne<Vault>().WithMany().HasForeignKey(x => x.VaultId).OnDelete(DeleteBehavior.Cascade);
 		});
 
 		builder.Entity<HandwritingFile>(e =>
