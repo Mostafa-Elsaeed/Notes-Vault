@@ -6,30 +6,57 @@ export type Section = "editor" | "appearance" | "icons" | "shortcuts" | "symbols
 
 export type SectionInfo = { id: Section; label: string };
 const NEEDS: Partial<Record<Section, FeatureId>> = { tools: "arrangeTools", reminders: "reminders", calendars: "calendars", shortcuts: "shortcuts", icons: "ownIcons", github: "github", shares: "sharing", plugins: "plugins" };
-const SECTIONS: SectionInfo[] = [
-  { id: "editor", label: "Editor" },
-  { id: "appearance", label: "Appearance" },
-  { id: "icons", label: "Icons" },
-  { id: "shortcuts", label: "Keyboard shortcuts" },
-  { id: "symbols", label: "Symbols" },
-  { id: "tools", label: "Tools and panels" },
-  { id: "files", label: "Hidden folders" },
-  { id: "tasks", label: "Tasks" },
-  { id: "habits", label: "Habits" },
-  { id: "reminders", label: "Reminders" },
-  { id: "calendars", label: "Calendars" },
-  { id: "vaults", label: "Vaults" },
-  { id: "github", label: "GitHub sync" },
-  { id: "shares", label: "Shared notes" },
-  { id: "ai", label: "AI" },
-  { id: "plugins", label: "Community plugins" },
-  { id: "account", label: "Account" },
+interface SectionGroup {
+  title: string;
+  items: SectionInfo[];
+}
+/** In the order of the menu. */
+const GROUPS: SectionGroup[] = [
+  {
+    title: "General",
+    items: [
+      { id: "editor", label: "Editor" },
+      { id: "appearance", label: "Appearance" },
+      { id: "icons", label: "Icons" },
+      { id: "shortcuts", label: "Keyboard shortcuts" },
+      { id: "symbols", label: "Symbols" },
+      { id: "tools", label: "Tools and panels" },
+      { id: "files", label: "Hidden folders" },
+    ],
+  },
+  {
+    title: "Features",
+    items: [
+      { id: "tasks", label: "Tasks" },
+      { id: "habits", label: "Habits" },
+      { id: "calendars", label: "Calendars" },
+      { id: "reminders", label: "Reminders" },
+      { id: "ai", label: "AI" },
+      { id: "shares", label: "Shared notes" },
+      { id: "github", label: "GitHub sync" },
+      { id: "plugins", label: "Community plugins" },
+    ],
+  },
+  {
+    title: "Vaults and account",
+    items: [
+      { id: "vaults", label: "Vaults" },
+      { id: "account", label: "Account" },
+    ],
+  },
 ];
 
 /** Those of tasks and habits stay when the user has turned them off: that is where they are turned on again.
  *  @param allowed As the admin has chosen. */
-export const sectionsOf = (features?: FeatureStates, allowed?: FeatureStates) =>
-  SECTIONS.filter((s) => (s.id === "tasks" || s.id === "habits" ? isAllowed(s.id, allowed) : s.id === "ai" ? isOn("ai", features) || isOn("mcp", features) : !NEEDS[s.id] || isOn(NEEDS[s.id]!, features)));
+const isThere = ({ id }: SectionInfo, features?: FeatureStates, allowed?: FeatureStates) => {
+  if (id === "tasks" || id === "habits") return isAllowed(id, allowed);
+  if (id === "ai") return isOn("ai", features) || isOn("mcp", features);
+  const needed = NEEDS[id];
+  return !needed || isOn(needed, features);
+};
+
+export const sectionGroups = (features?: FeatureStates, allowed?: FeatureStates): SectionGroup[] => GROUPS.map(({ title, items }) => ({ title, items: items.filter((s) => isThere(s, features, allowed)) }));
+export const sectionsOf = (features?: FeatureStates, allowed?: FeatureStates): SectionInfo[] => sectionGroups(features, allowed).flatMap((g) => g.items);
 
 export const ADMIN_SECTIONS: SectionInfo[] = [
   { id: "admin-overview", label: "Overview" },

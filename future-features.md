@@ -5,13 +5,13 @@ it moves to [finished-features.md](finished-features.md).
 
 ## First: fixes
 
-1. **Design of the other pages.** *(Size: medium.)* Look over every main page on phone, tablet and desktop, fix what is wrong, and give them the look of
-   the tasks and habits.
-2. **Security upkeep.** *(Size: small, then medium.)* Fix the versions of the GitHub Actions, update two packages that are only used for development, and
+1. **Security upkeep.** *(Size: small, then medium.)* Fix the versions of the GitHub Actions, update two packages that are only used for development, and
    review the whole code by hand before a release.
 
 ## Then: new features
 
+2. **Turn the calendar widget on or off.** *(Size: small.)* A switch at the top of *Settings → Calendars*, as those for tasks and habits: only for the user, on all their
+   devices. When it is off, its button at the side, its commands and its shortcut are hidden. Notes, tasks and other calendars that were added stay.
 3. **Turn the symbols on or off.** *(Size: small to medium.)* A switch in *Settings → Tasks* and one in *Settings → Habits*. When it is off, `@`, `^`, `*`, `!`, `%` and `~`
    are plain text in the field for a new one: no suggestions, no expression, and everything is chosen with the buttons. What is written in notes already
    stays understood.

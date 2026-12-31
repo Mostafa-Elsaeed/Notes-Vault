@@ -3,11 +3,12 @@
 // Notes as tiles, with the keyboard, in the manner of the window manager Hyprland. The layout itself is in lib/tiles.ts.
 // Alt is the key for it: systems keep the Windows and Command keys for themselves.
 
-import { Columns2, Maximize2 } from "@/components/ui/appIcons";
+import { Columns2, Keyboard, Maximize2 } from "@/components/ui/appIcons";
 import { isOn, useFeature } from "@/lib/features";
 import { editorViews } from "@/lib/plugins/editors";
 import { addTile, arrange, closeTab, DESKS, type Direction, evenOut, goToDesk, grow, type Leaf, neighbour, sendToDesk, type Side, swapTiles, tiled, turn, usedDesks } from "@/lib/tiles";
 import { type MenuItem, Modal } from "./ui";
+import { EmptyAction } from "./EmptyAction";
 import { useKeyHint } from "./useShortcuts";
 import { type Command, type Layout, useWorkspace, type Workspace } from "./WorkspaceContext";
 
@@ -165,18 +166,13 @@ export function tileItems({ commands, layout }: Pick<Workspace, "commands" | "la
 /** What an empty tab says about tiles. */
 export function TileActions() {
   const { commands } = useWorkspace();
-  const { hint } = useKeyHint();
   const on = useFeature("tiling");
   if (!on) return null;
   const run = (id: string) => commands.find((c) => c.id === id)?.run();
   return (
     <>
-      <div className="empty-state-action" onClick={() => run("tiles:new")}>
-        Open a note in a new tile{hint("tiles:new")}
-      </div>
-      <div className="empty-state-action mod-keyboard" onClick={() => run("tiles:help")}>
-        All shortcuts for tiles{hint("tiles:help")}
-      </div>
+      <EmptyAction icon={<Columns2 size={18} />} name="Open a note in a new tile" command="tiles:new" onClick={() => run("tiles:new")} />
+      <EmptyAction icon={<Keyboard size={18} />} name="All shortcuts for tiles" command="tiles:help" isForKeys onClick={() => run("tiles:help")} />
     </>
   );
 }
