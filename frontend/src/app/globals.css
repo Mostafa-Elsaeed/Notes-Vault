@@ -4686,7 +4686,7 @@ body.is-dragging-card * {
   font-size: 17px;
   text-align: center;
 }
-.month-bar button:last-child {
+.month-bar > button:last-child {
   margin-inline-start: 8px;
 }
 .month-weekday {
@@ -7720,8 +7720,12 @@ button.missed-name {
   font-size: var(--font-ui-smaller);
 }
 /* the hours of a week or a day */
-.task-month > .month-bar {
+.task-calendar .month-bar {
   flex-wrap: wrap;
+}
+/* Month, week or day: at the end, in line with the views above it. */
+.month-bar > [role="group"] {
+  margin-inline-start: auto;
 }
 .task-month > .task-add-here {
   margin-bottom: 8px;
