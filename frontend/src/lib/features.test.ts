@@ -30,6 +30,14 @@ describe("features", () => {
     vi.unstubAllGlobals();
   });
 
+  it("lets a user hide the small calendar without losing daily notes, which only the admin turns off", () => {
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+    turnOwn("calendar", false);
+    expect([isOn("calendar"), isAllowed("calendar"), isOn("calendars")]).toEqual([false, true, true]);
+    turnOwn("calendar", true);
+    vi.unstubAllGlobals();
+  });
+
   it("are the same as on the server", () => {
     const server = readFileSync("../backend/src/NotesVault.Api/Admin/Features.cs", "utf8");
     const there = [...server.matchAll(/(?:Named|= new)\("(\w+)"/g)].map((m) => m[1]);

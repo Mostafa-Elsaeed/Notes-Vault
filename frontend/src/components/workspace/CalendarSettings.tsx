@@ -7,19 +7,34 @@ import { Trash2 } from "@/components/ui/appIcons";
 import { Select } from "@/components/ui/Select";
 import { api, CALENDAR_COLORS, type OtherCalendar } from "@/lib/api";
 import { changeCalendars, useCalendars, useOtherEvents } from "@/lib/calendar/feeds";
+import { isAllowed, useFeature } from "@/lib/features";
 import { colorOf } from "./OtherEvents";
+import { OwnSetting } from "./OwnFeature";
 import { Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
 const COLORS = CALENDAR_COLORS.map((color) => ({ value: color, label: color[0].toUpperCase() + color.slice(1), icon: <i className="event-dot" style={{ background: colorOf({ color }) }} /> }));
 
 export function CalendarSettings() {
+  const hasOthers = useFeature("calendars");
+  return (
+    <>
+      <h2>Calendars</h2>
+      {isAllowed("calendar") && (
+        <OwnSetting id="calendar" description="The small calendar and its button at the side. When off, they are hidden. Your daily notes, tasks and other calendars stay." />
+      )}
+      {hasOthers && <OtherCalendars />}
+    </>
+  );
+}
+
+function OtherCalendars() {
   const calendars = useCalendars();
   const [now] = useState(() => new Date());
   const { problems } = useOtherEvents(now);
   return (
     <>
-      <h2>Calendars</h2>
+      <h3>Other calendars</h3>
       <p className="setting-item-description">Events of your other calendars, in the small calendar and in the calendar of the tasks. They are only shown here: you change them where they are from.</p>
       {calendars?.map((c) => <OneCalendar key={c.id} calendar={c} problem={problems[c.id]} />)}
       <h3>Add a calendar</h3>

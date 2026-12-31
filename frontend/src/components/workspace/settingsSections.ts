@@ -5,7 +5,7 @@ import { type FeatureId, type FeatureStates, isAllowed, isOn } from "@/lib/featu
 export type Section = "editor" | "appearance" | "icons" | "shortcuts" | "symbols" | "tools" | "files" | "tasks" | "habits" | "reminders" | "calendars" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
 
 export type SectionInfo = { id: Section; label: string };
-const NEEDS: Partial<Record<Section, FeatureId>> = { tools: "arrangeTools", reminders: "reminders", calendars: "calendars", shortcuts: "shortcuts", icons: "ownIcons", github: "github", shares: "sharing", plugins: "plugins" };
+const NEEDS: Partial<Record<Section, FeatureId>> = { tools: "arrangeTools", reminders: "reminders", shortcuts: "shortcuts", icons: "ownIcons", github: "github", shares: "sharing", plugins: "plugins" };
 interface SectionGroup {
   title: string;
   items: SectionInfo[];
@@ -51,6 +51,8 @@ const GROUPS: SectionGroup[] = [
 const isThere = ({ id }: SectionInfo, features?: FeatureStates, allowed?: FeatureStates) => {
   if (id === "tasks" || id === "habits") return isAllowed(id, allowed);
   if (id === "ai") return isOn("ai", features) || isOn("mcp", features);
+  // It is about the small calendar, too.
+  if (id === "calendars") return isOn("calendars", features) || isAllowed("calendar", allowed);
   const needed = NEEDS[id];
   return !needed || isOn(needed, features);
 };

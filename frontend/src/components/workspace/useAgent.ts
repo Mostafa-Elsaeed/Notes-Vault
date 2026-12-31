@@ -6,7 +6,7 @@ import type { Action } from "@/lib/agent/actions";
 import { agentKnows } from "@/lib/agent/knows";
 import { type Plan, planOf, type There } from "@/lib/agent/plan";
 import { ask, getChat, type Outcome, updateChat } from "@/lib/chat";
-import { isOn, useFeatures } from "@/lib/features";
+import { isAllowed, isOn, useFeatures } from "@/lib/features";
 import { taskItems } from "@/lib/tasks/items";
 import { isOwnStatus } from "@/lib/tasks/lines";
 import { statusesOf } from "@/lib/tasks/statuses";
@@ -34,7 +34,7 @@ export function useAgent() {
       lists: tasksOn ? listNames(vault) : null,
       routines: habitsOn ? listNames(vault, true) : null,
       statuses: statusesOf(vault).map((s) => s.value).filter(isOwnStatus),
-      hasDailyNotes: isOn("calendar", features),
+      hasDailyNotes: isAllowed("calendar"),
       now: new Date(),
     };
   };
