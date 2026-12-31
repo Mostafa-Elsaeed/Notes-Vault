@@ -7,10 +7,7 @@ it moves to [finished-features.md](finished-features.md).
 
 1. **Known bugs.** *(Size: medium.)*
    - A folder that is renamed outside the app loses its icon.
-   - The favourite of a task list does not follow when the list is renamed, and neither does the daily note setting when a plugin renames its template.
-   - Two tiles with Tasks, or with Habits, always show the same view.
-   - Ticked notes that repeat are never shown under "Done".
-   - Notices can cover the top of the task pane.
+   - The daily note setting does not follow when a plugin renames its template.
    - The undo history of a note is gone after it is renamed.
    - A link with another text (`\|`) inside a table is not recognised, and cards of a board are not shown as backlinks.
    - Bringing back a deleted note does not bring back its history or its public link.

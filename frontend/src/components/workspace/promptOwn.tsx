@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, CornerDownLeft, Star, Type, X } from "@/components/
 import { useEffect, useState } from "react";
 import { useFeature } from "@/lib/features";
 import { calledShort, lastUsed, learned, movedFavourite, NOTHING, ownAfterRename, type PromptOwn, shortName, shortNameProblem, typedStore, usedAfterRename, usedStore, weightOf, withFavourite, withShortName, withTyped, withUse } from "@/lib/promptOwn";
+import { isHabitList, listRenamed } from "@/lib/tasks/lists";
 import { getSettings, updateSettings, useSettings } from "@/lib/settings";
 import type { EntryStat } from "@/lib/api";
 import type { VaultStore } from "@/lib/vault/VaultStore";
@@ -17,16 +18,19 @@ const LOOKED_AT = 40;
 
 const save = (prompt: PromptOwn) => updateSettings({ prompt });
 
-/** Files keep their short names and their place in the favourites when they are renamed, on this device or another one. */
+/** Files and lists keep their short names and their place in the favourites when they are renamed, on this device or another one. */
 export function usePromptFollow(vault: VaultStore, user: string) {
   useEffect(() => {
     const ref = vault.on("rename", (entry: EntryStat, from: string) => {
-      const own = getSettings().prompt ?? NOTHING;
-      const next = ownAfterRename(own, vault.id, from, entry.path);
-      if (next !== own) save(next);
-      const used = usedStore.read(user);
-      const nextUsed = usedAfterRename(used, vault.id, from, entry.path);
-      if (nextUsed !== used) usedStore.write(user, nextUsed);
+      const list = listRenamed(vault, from, entry.path);
+      for (const renamed of [{ kind: "file" as const, from, to: entry.path }, ...(list ? [{ ...list, kind: isHabitList(list.to) ? ("habits" as const) : ("tasks" as const) }] : [])]) {
+        const own = getSettings().prompt ?? NOTHING;
+        const next = ownAfterRename(own, vault.id, renamed);
+        if (next !== own) save(next);
+        const used = usedStore.read(user);
+        const nextUsed = usedAfterRename(used, vault.id, renamed);
+        if (nextUsed !== used) usedStore.write(user, nextUsed);
+      }
     });
     return () => vault.offref(ref);
   }, [vault, user]);

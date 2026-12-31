@@ -23,8 +23,8 @@ const dialog = createStore<Request | null>(null);
 const close = () => dialog.set(null);
 export const askForTask = (preset?: Preset) => dialog.set({ kind: "add", preset });
 export const editTask = (item: TaskItem) => dialog.set({ kind: "edit", item });
-export function openTasks(ws: Pick<Workspace, "openFile">, kind?: PageKind) {
-  if (kind) tasksLook.set({ kind });
+export function openTasks(ws: Pick<Workspace, "openFile" | "activeLeaf">, kind?: PageKind) {
+  if (kind) tasksLook.set(ws.activeLeaf.id, { kind });
   ws.openFile(TASKS_TAB);
 }
 

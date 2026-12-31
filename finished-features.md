@@ -200,6 +200,8 @@ What is still to come is in [future-features.md](future-features.md).
   - The **buttons** Day, Time, Reminder, Repeat, Priority, List and Tag open their choices right there and write the symbol. Each shows what is chosen; *Clear* takes it out.
   - The **note of a task or habit** says the same under its title, while it is edited and while it is read. It follows the symbols at once and is not written into the
     file, so that it can never say something else than they do.
+- **Done** lists what was done by day, also each day of the last month on which a task that repeats was done.
+- Two tiles with tasks, or with habits, can each be looked at in their own way, and stay like that.
 - **Choosing a time or a day** looks the same everywhere: an hour and the minutes with one press each, or written ("6:15 am"), and a month for the day. Times are shown in the way of your device.
 - The plus of a column opens the **field in that column**, without a window. Enter adds the task and the field is ready for the next one; Escape, or leaving it
   empty, closes it. A text that is not added yet stays. A press on a day of the calendar does the same on that day.

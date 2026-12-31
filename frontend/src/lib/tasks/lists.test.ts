@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ListKeeper } from "./keeper";
-import { folderOf, isList, listCalled, listName, listOfFile, listOfNote, listPath } from "./lists";
+import { folderOf, isList, listCalled, listName, listOfFile, listOfNote, listPath, listRenamed } from "./lists";
 import { TASK_SETTINGS } from "./settings";
 import { vaultOf } from "./testVault";
 import { addAsNote, allTasks, listNames, moveToList, renameList } from "./vault";
@@ -66,4 +66,13 @@ describe("habits from before they had a folder", () => {
     expect(notes["Tasks/Habits.md"]).toBe("- [ ] think\n- [ ] [[Tasks/Habits/Buy shoes|Buy shoes]]\n");
     expect(notes["Habits/Inbox/Run.md"]).toBeTruthy();
   });
+});
+
+it("knows which list got another name with its file or its folder", () => {
+  const { vault } = start({});
+  expect(listRenamed(vault, "Tasks/Home.md", "Tasks/House.md")).toEqual({ from: "Home", to: "House" });
+  expect(listRenamed(vault, "Habits/Gym", "Habits/Sport")).toEqual({ from: ":Gym", to: ":Sport" });
+  expect(listRenamed(vault, "Tasks/Home.md", "Habits/Home.md")).toBeNull();
+  expect(listRenamed(vault, "Tasks/Home.md", "Old/Home.md")).toBeNull();
+  expect(listRenamed(vault, "Plan.md", "Trip.md")).toBeNull();
 });

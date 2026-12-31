@@ -172,8 +172,8 @@ export function usePromptTasks() {
     icon: p.ofHabits ? <Flame size={16} /> : <ListTodo size={16} />,
     group: "Go to",
     run: () => {
-      if (p.ofHabits) return habitsLook.set({ place: p.id }), openHabits(ws);
-      tasksLook.set({ place: p.id });
+      if (p.ofHabits) return habitsLook.set(ws.activeLeaf.id, { place: p.id }), openHabits(ws);
+      tasksLook.set(ws.activeLeaf.id, { place: p.id });
       openTasks(ws);
     },
   });

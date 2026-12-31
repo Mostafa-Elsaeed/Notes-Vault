@@ -41,6 +41,16 @@ export function listOfFile(vault: ReadingOne, path: string): string | null {
   return home && home.list(path.slice(home.folder.length + 1, -3));
 }
 
+/** The list that got another name when its file or its folder did. Null for anything else, such as a move into another kind of list. */
+export function listRenamed(vault: ReadingOne, from: string, to: string): { from: string; to: string } | null {
+  const [was, is] = [from, to].map((path) => {
+    const home = homeOf(vault, path);
+    const name = home && path.slice(home.folder.length + 1).replace(/\.md$/i, "");
+    return name ? home!.list(name) : null;
+  });
+  return was && is && was !== is && isHabitList(was) === isHabitList(is) ? { from: was, to: is } : null;
+}
+
 /** Where the file of a list is, or will be. */
 export function listFile(vault: ReadingOne & Pick<VaultStore, "getMarkdownFiles">, list: string) {
   const wanted = listPath(vault, list);

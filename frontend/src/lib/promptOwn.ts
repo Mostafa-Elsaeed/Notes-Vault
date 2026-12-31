@@ -128,17 +128,25 @@ export function learned(used: Used, text: string, now: number): string[] {
 
 // ---------- when something gets another name ----------
 
-const follow = (vault: string, from: string, to: string) => (key: string) => {
+/** What was renamed. @property kind A list of tasks or of habits has its name as its id. */
+export interface Renamed {
+  kind: "file" | "tasks" | "habits";
+  from: string;
+  to: string;
+}
+
+const follow = (vault: string, { kind, from, to }: Renamed) => (key: string) => {
   const known = knownOf(key);
-  return known?.kind === "file" && known.vault === vault && isSameOrInside(known.id, from) ? keyOf({ ...known, id: to + known.id.slice(from.length) }) : key;
+  return known?.kind === kind && known.vault === vault && isSameOrInside(known.id, from) ? keyOf({ ...known, id: to + known.id.slice(from.length) }) : key;
 };
 const mapKeys = <T>(all: Record<string, T>, to: (key: string) => string) => Object.fromEntries(Object.entries(all).map(([k, v]) => [to(k), v]));
 
 /** The same object when nothing of it was renamed. */
-export function ownAfterRename(own: PromptOwn, vault: string, from: string, to: string): PromptOwn {
-  const next = follow(vault, from, to);
+export function ownAfterRename(own: PromptOwn, vault: string, renamed: Renamed): PromptOwn {
+  const { kind, from, to } = renamed;
+  const next = follow(vault, renamed);
   const moved = (path: string | null) => (path !== null && isSameOrInside(path, from) ? to + path.slice(from.length) : path);
-  const isIn = (l: SavedLayout) => l.vault === vault && l.paths.some((p) => moved(p) !== p);
+  const isIn = (l: SavedLayout) => kind === "file" && l.vault === vault && l.paths.some((p) => moved(p) !== p);
   if ([...own.favourites, ...Object.keys(own.names)].every((k) => next(k) === k) && !own.layouts?.some(isIn)) return own;
   return {
     favourites: [...new Set(own.favourites.map(next))],
@@ -146,8 +154,8 @@ export function ownAfterRename(own: PromptOwn, vault: string, from: string, to: 
     ...(own.layouts && { layouts: own.layouts.map((l) => (isIn(l) ? { ...l, paths: l.paths.map(moved) } : l)) }),
   };
 }
-export function usedAfterRename(used: Used, vault: string, from: string, to: string): Used {
-  const next = follow(vault, from, to);
+export function usedAfterRename(used: Used, vault: string, renamed: Renamed): Used {
+  const next = follow(vault, renamed);
   return Object.keys(used).every((k) => next(k) === k) ? used : mapKeys(used, next);
 }
 

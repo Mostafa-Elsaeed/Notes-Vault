@@ -51,7 +51,7 @@ function useMinute() {
   }, []);
 }
 
-export function HabitsPage() {
+export function HabitsPage({ tile }: { tile: string }) {
   const ws = useWorkspace();
   const { vault } = ws;
   const { habits: items, all } = useTaskItems();
@@ -66,8 +66,8 @@ export function HabitsPage() {
 
   const habits = useMemo(() => items.filter(isHabit).sort(byTime), [items]);
   const areas = areasOf(habits);
-  const { kind, place: wanted } = habitsLook.use();
-  const setPlace = (id: string) => habitsLook.set({ place: id });
+  const { kind, place: wanted } = habitsLook.use(tile);
+  const setPlace = (id: string) => habitsLook.set(tile, { place: id });
   const [filter, setFilter] = useState("");
   /** An idea that was pressed, to be changed and added. */
   const [idea, setIdea] = useState("");
@@ -143,7 +143,7 @@ export function HabitsPage() {
     >
       <TaskAdd key={`${here.id} ${idea}`} as={habitKind(start)} start={idea} autoFocus={!!idea} />
       {remindersOn && <ReminderHint items={habits} what="habits" />}
-      <PageTools of="habits" filter={filter} onFilter={setFilter} kind={kind} onKind={(kind) => habitsLook.set({ kind })} />
+      <PageTools of="habits" filter={filter} onFilter={setFilter} kind={kind} onKind={(kind) => habitsLook.set(tile, { kind })} />
       {!hasSide && progress}
       {shown.length > 0 ? (
         <HabitsAs kind={kind} views={views} hasPane={hasPane} />
