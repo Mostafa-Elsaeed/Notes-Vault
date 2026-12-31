@@ -119,6 +119,18 @@ public class EntryRevision
 	public DateTime CreatedAt { get; set; }
 }
 
+/// <summary>What belonged to a file that was deleted a short time ago, and is not in the file itself: its versions and its public link.</summary>
+public class DeletedFile
+{
+	public Guid Id { get; set; }
+	public Guid VaultId { get; set; }
+	public required string PathKey { get; set; }
+	public DateTime DeletedAt { get; set; }
+
+	/// <summary>As JSON: nothing but bringing the file back needs it, and so no public link can be found here.</summary>
+	public required string Belongings { get; set; }
+}
+
 /// <summary>A whiteboard, or the ink on a PDF, whose handwriting was turned into text.</summary>
 public class HandwritingFile
 {

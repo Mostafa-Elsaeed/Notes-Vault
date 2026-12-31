@@ -94,6 +94,12 @@ public static class VaultEndpoints
 			return Results.NoContent();
 		});
 
+		vault.MapPost("/entries/bring-back", async (Guid vaultId, PathRequest body, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
+		{
+			await svc.BringBackAsync(user.UserId(), vaultId, body.Path, ct);
+			return Results.NoContent();
+		});
+
 		vault.MapGet("/revisions", (Guid vaultId, string? path, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
 			svc.ListRevisionsAsync(user.UserId(), vaultId, path, ct)).RequireFeature(Features.History);
 

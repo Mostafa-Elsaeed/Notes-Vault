@@ -366,6 +366,8 @@ What is still to come is in [future-features.md](future-features.md).
 
 ## Data safety
 
+- Undoing a deletion also brings back the older versions of the note and its public link. The server keeps them for a day; another note with the same
+  name never gets them, and locking a folder removes them.
 - **Version history with a slider**: drag a slider at the top of a note to see it as it was, or what has changed since.
   - A version is kept at most every 2 minutes while a note changes. Older ones are thinned out: one per 15 minutes
     after an hour, one per hour after a day, one per day after a week (400 at most).

@@ -319,4 +319,50 @@ public class SharingTests(ApiFactory factory) : IClassFixture<ApiFactory>
 		(await admin.PatchAsJsonAsync($"/api/admin/users/{me!["id"]}", new { isDisabled = true })).EnsureSuccessStatusCode();
 		Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(visitor, share));
 	}
+
+	[Fact]
+	public async Task Undoing_a_deletion_brings_back_versions_and_the_link_and_nothing_else_does()
+	{
+		var owner = await factory.UserClientAsync();
+		var vault = (await (await owner.PostAsJsonAsync("/api/vaults", new { name = "Undo" })).Content.ReadFromJsonAsync<VaultDto>())!.Id;
+		async Task Write(string path, string content) => (await owner.PutAsJsonAsync($"/api/vaults/{vault}/files", new { path, content })).EnsureSuccessStatusCode();
+		async Task Delete(string path) => (await owner.DeleteAsync($"/api/vaults/{vault}/entries?path={path}")).EnsureSuccessStatusCode();
+		Task<HttpResponseMessage> BringBack(HttpClient client, string path) => client.PostAsJsonAsync($"/api/vaults/{vault}/entries/bring-back", new { path });
+		async Task<int> Versions() => (await owner.GetFromJsonAsync<List<RevisionDto>>($"/api/vaults/{vault}/revisions?path=a.md"))!.Count;
+
+		await Write("a.md", "one");
+		await Write("a.md", "two");
+		var share = (await (await owner.PutAsJsonAsync($"/api/vaults/{vault}/shares", new { path = "a.md" })).Content.ReadFromJsonAsync<ShareDto>())!;
+		async Task<HttpStatusCode> Visit() => (await factory.CreateClient().GetAsync($"/api/public/shares/{share.Token}")).StatusCode;
+		Assert.Equal(HttpStatusCode.OK, await Visit());
+
+		await Delete("a.md");
+		Assert.Equal(HttpStatusCode.NotFound, await Visit());
+		await Write("a.md", "a new one");
+		Assert.Equal((HttpStatusCode.NotFound, 0), (await Visit(), await Versions()));
+
+		// Nobody else can.
+		Assert.Equal(HttpStatusCode.NotFound, (await BringBack(await factory.UserClientAsync(), "a.md")).StatusCode);
+		(await BringBack(owner, "a.md")).EnsureSuccessStatusCode();
+		Assert.Equal((HttpStatusCode.OK, 1), (await Visit(), await Versions()));
+
+		// Once is enough, and a file that had nothing has nothing to bring back.
+		(await BringBack(owner, "a.md")).EnsureSuccessStatusCode();
+		Assert.Equal(1, await Versions());
+
+		// A folder that gets locked forgets it.
+		await Write("In/b.md", "one");
+		await owner.PutAsJsonAsync($"/api/vaults/{vault}/shares", new { path = "In/b.md" });
+		await Delete("In/b.md");
+		using (var scope = factory.Services.CreateScope())
+		{
+			var kept = scope.ServiceProvider.GetRequiredService<DeletedFiles>();
+			var db = scope.ServiceProvider.GetRequiredService<NotesDbContext>();
+			Assert.True(await db.DeletedFiles.AnyAsync(d => d.VaultId == vault));
+			await kept.PurgeAsync(default);
+			Assert.True(await db.DeletedFiles.AnyAsync(d => d.VaultId == vault));
+			await kept.ForgetInAsync(vault, "in/", default);
+			Assert.False(await db.DeletedFiles.AnyAsync(d => d.VaultId == vault));
+		}
+	}
 }

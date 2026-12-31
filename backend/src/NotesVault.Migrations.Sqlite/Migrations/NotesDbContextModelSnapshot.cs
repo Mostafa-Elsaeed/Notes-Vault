@@ -15,7 +15,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230213924_SuggestedActions";
+    public override string LastMigrationId => "20261231131759_DeletedFiles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -313,6 +313,37 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId");
 
                 b.ToTable("calendar_feeds");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.DeletedFile", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Belongings")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("PathKey")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("VaultId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("DeletedAt");
+
+                b.HasIndex("VaultId", "PathKey")
+                    .IsUnique();
+
+                b.ToTable("deleted_files");
             });
 
         modelBuilder.Entity("NotesVault.Data.EditSuggestion", b =>
@@ -1069,6 +1100,15 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("NotesVault.Data.AppUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("NotesVault.Data.DeletedFile", b =>
+            {
+                b.HasOne("NotesVault.Data.Vault", null)
+                    .WithMany()
+                    .HasForeignKey("VaultId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

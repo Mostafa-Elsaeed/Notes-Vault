@@ -1,7 +1,8 @@
 // Takes back what was just done to some notes: looks at the vault before and after, and brings back the difference.
 
 import { inkPath } from "@/lib/pdf/files";
-import type { EntryStat } from "@/lib/api";
+import { api, type EntryStat } from "@/lib/api";
+import { refreshShares } from "@/lib/shares";
 import { createStore } from "@/lib/store";
 import { editNote } from "./edit";
 import { isMarkdown, isSameOrInside, key } from "./paths";
@@ -29,6 +30,16 @@ function textsOf(vault: VaultStore) {
 }
 
 const foldersOf = (vault: VaultStore) => vault.getAllEntries().filter((e) => e.kind === "folder").map((e) => e.path);
+
+/** What is not in the file itself. The file is there already, so a problem here is no reason to say that nothing was undone. */
+async function bringBackBelongings(vault: VaultStore, paths: string[]) {
+  try {
+    for (const path of paths) await api.files.bringBack(vault.id, path);
+    if (paths.length) await refreshShares(vault.id);
+  } catch (error) {
+    console.warn("The versions or the public link did not come back", error);
+  }
+}
 
 /**
  * Does something with a note, which may also change others, such as the file of its list.
@@ -69,6 +80,7 @@ export async function withUndo(where: Where, note: string, work: () => Promise<u
       // Others that were changed since keep that.
       else await editNote(vault, saves, path, (now) => (now === text || (now !== then && key(path) !== key(note)) ? null : text));
     }
+    await bringBackBelongings(vault, changed.filter((c) => c.then === undefined).map((c) => c.path));
     for (const { path, text } of made) if (vault.cachedRead(path) === text) await vault.delete(path);
     // The inner ones first. One with something else in it stays.
     for (const path of newFolders.sort((a, b) => b.length - a.length)) {
@@ -86,5 +98,6 @@ export async function deleteWithUndo({ vault, saves }: Pick<Where, "vault" | "sa
   return async () => {
     if (vault.exists(path)) throw new Error("There is another file with this name now, so this cannot be undone.");
     for (const file of kept) await ("text" in file ? vault.create(file.path, file.text) : vault.writeBytes(file.path, file.bytes));
+    await bringBackBelongings(vault, files);
   };
 }

@@ -5,20 +5,18 @@ it moves to [finished-features.md](finished-features.md).
 
 ## First: fixes
 
-1. **Known bug.** *(Size: medium.)*
-   - Bringing back a deleted note does not bring back its history or its public link. This needs a place where the server keeps deleted files for a while.
-2. **Design of the other pages.** *(Size: medium.)* Look over every main page on phone, tablet and desktop, fix what is wrong, and give them the look of
+1. **Design of the other pages.** *(Size: medium.)* Look over every main page on phone, tablet and desktop, fix what is wrong, and give them the look of
    the tasks and habits.
-3. **Security upkeep.** *(Size: small, then medium.)* Fix the versions of the GitHub Actions, update two packages that are only used for development, and
+2. **Security upkeep.** *(Size: small, then medium.)* Fix the versions of the GitHub Actions, update two packages that are only used for development, and
    review the whole code by hand before a release.
 
 ## Then: new features
 
-4. **Turn the symbols on or off.** *(Size: small to medium.)* A switch in *Settings → Tasks* and one in *Settings → Habits*. When it is off, `@`, `^`, `*`, `!`, `%` and `~`
+3. **Turn the symbols on or off.** *(Size: small to medium.)* A switch in *Settings → Tasks* and one in *Settings → Habits*. When it is off, `@`, `^`, `*`, `!`, `%` and `~`
    are plain text in the field for a new one: no suggestions, no expression, and everything is chosen with the buttons. What is written in notes already
    stays understood.
-5. **Notification center for missed habits and tasks.** *(Size: medium.)* A bell with a number, on every screen size. It lists what was missed: tasks whose
+4. **Notification center for missed habits and tasks.** *(Size: medium.)* A bell with a number, on every screen size. It lists what was missed: tasks whose
    day or time has passed, habits that were not done on their day, and reminders that came while Quanta was closed. Each can be ticked, moved to
    another day, opened or put away there.
-6. **Change Google and Outlook events from Quanta.** *(Size: large.)* Their events are shown already. To add, move and delete them, Quanta has
+5. **Change Google and Outlook events from Quanta.** *(Size: large.)* Their events are shown already. To add, move and delete them, Quanta has
    to be registered as an app with Google and Microsoft by whoever runs the server, and everyone signs in there.
