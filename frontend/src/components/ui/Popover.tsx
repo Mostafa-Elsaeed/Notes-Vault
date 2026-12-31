@@ -37,6 +37,11 @@ export function Popover({ at, title, onClose, children }: PopoverProps) {
     };
   }, [isShown, isSheet, at]);
 
+  // A button that was pressed can go away with its line. The keys still have to work then.
+  useEffect(() => {
+    if (isShown && document.activeElement === document.body) box.current?.focus({ preventScroll: true });
+  });
+
   const onKeyDown = (e: KeyboardEvent) => {
     e.stopPropagation();
     if (e.key === "Escape") return e.preventDefault(), onClose(true);

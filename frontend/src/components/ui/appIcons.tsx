@@ -94,6 +94,7 @@ export const TOOL_ICONS = {
   calendar: tool("tool:calendar", Lucide.CalendarDays, "Calendar"),
   tasks: tool("tool:tasks", Lucide.ListTodo, "Tasks"),
   habits: tool("tool:habits", Lucide.Flame, "Habits"),
+  missed: tool("tool:missed", Lucide.Bell, "Missed"),
   templates: tool("tool:templates", Lucide.LayoutTemplate, "Templates"),
   voice: tool("tool:voice", Lucide.Mic, "Voice note"),
   commands: tool("tool:commands", Lucide.Terminal, "Commands"),

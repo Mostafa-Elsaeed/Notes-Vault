@@ -48,7 +48,7 @@ What is still to come is in [future-features.md](future-features.md).
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
-- **Server settings**: allow sign-ups, and a switch for each of its features, for everyone on the server: calendar, tasks, habits, prayer times, reminders, templates, tables while writing, formulas in tables, version
+- **Server settings**: allow sign-ups, and a switch for each of its features, for everyone on the server: calendar, tasks, habits, prayer times, reminders, missed tasks and habits, templates, tables while writing, formulas in tables, version
   history, split view, tiles and workspaces, arranging tools, own keyboard shortcuts, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
   save as PDF, search in handwriting, AI, AI chat, AI agent, AI on whiteboards, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
   public sharing, community plugins, and demo accounts.
@@ -309,6 +309,15 @@ What is still to come is in [future-features.md](future-features.md).
 - With fingerprint sign-in on, the app shows only "Reminder" on the lock screen. Signing out ends the reminders of a device.
 - The times are worked out by the app when it is open: a task that was changed only on the server (GitHub sync, a connected AI app) counts once Quanta was opened somewhere.
   The Android app looks for changes about every 15 minutes. Tasks in locked folders do not remind you, and a reminder that was missed for 12 hours is left out.
+
+## Missed tasks and habits
+
+- A **bell with a number** at the side, and on phones above the notes when there is something (`Alt+Shift+B`, or *Show what was missed* in the command prompt).
+- It lists **tasks** whose day or time has passed, **habits** that were not done on one of their last 7 days, and **reminders** that came before a task that is still to come.
+  A habit counts for today only when its time has passed. Prayers count with their own times.
+- Right there: tick a task or move it to today or tomorrow, say on which day a habit was done after all, open the note, or **put it away**, one or all.
+- What was put away stays away on all devices (`missed` in `.obsidian/quanta-lists.json`), until the task gets another day.
+- Everyone can turn it off in *Settings → Reminders*, and the admin for all.
 
 ## Tables while writing
 

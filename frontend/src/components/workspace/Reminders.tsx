@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { TimeField } from "@/components/ui/TimePicker";
 import { appReminders, tellAppReminders } from "@/lib/androidApp";
 import { api } from "@/lib/api";
-import { useFeature } from "@/lib/features";
+import { isAllowed, useFeature } from "@/lib/features";
 import { useFocus } from "@/lib/focus/store";
 import { focusReminders } from "@/lib/focus/timer";
 import { addressOf, takeWanted } from "@/lib/opened";
@@ -20,6 +20,7 @@ import { TASK_SETTINGS } from "@/lib/tasks/settings";
 import type { TaskItem } from "@/lib/tasks/vault";
 import { readSettings } from "@/lib/vault/edit";
 import { useVaultSettings } from "./hooks";
+import { OwnSetting } from "./OwnFeature";
 import { Setting, Toggle } from "./ui";
 import { useTaskItems } from "./useTaskItems";
 import { useWorkspace } from "./WorkspaceContext";
@@ -152,6 +153,9 @@ export function ReminderSettings() {
             Send a test
           </button>
         </Setting>
+      )}
+      {isAllowed("missed") && (tasksOn || habitsOn) && (
+        <OwnSetting id="missed" name="Bell for what was missed" description="A bell at the side with a number: tasks whose time has passed, habits that were not done, and reminders that came." />
       )}
       <h3>What reminds you</h3>
       <p className="setting-item-description">For this vault, on all your devices. It changes nothing for other people on this server.</p>

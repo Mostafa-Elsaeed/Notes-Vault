@@ -15,6 +15,7 @@ export const FEATURE_GROUPS = [
       { id: "prayers", name: "Prayer times", description: "Under Habits in the settings, everyone can add the five daily prayers as habits, with the times of their city. Needs habits. When off, prayers that were added stay as habits, and their times stay as they are." },
       { id: "focus", name: "Focus timer", description: "Work on a task or a habit for a chosen time, with a break after it. The time is added to the task in its note. Needs tasks or habits. When off, the times stay in the notes." },
       { id: "reminders", name: "Reminders", description: "Notifications at the time of a task or a habit, on the devices that want them. Browsers get them through the service of their maker (Google, Mozilla, Apple), encrypted; the Android app fetches them itself." },
+      { id: "missed", name: "Missed tasks and habits", description: "A bell at the side with a number: tasks whose time has passed, habits that were not done, and reminders that came. Needs tasks or habits." },
       { id: "folderIcons", name: "Icons of folders", description: "Every folder in the list of files can have an icon. When off, they are hidden there; the chosen ones are kept." },
       { id: "templates", name: "Templates", description: "Notes that new notes start with, also for daily notes and from the calendar. When off, they are notes like all others." },
       { id: "tables", name: "Tables while writing", description: "Tables in the editor are real tables: write in the cells, and add or move rows and columns. When off, they are text there; the reading view shows them always." },
@@ -77,7 +78,7 @@ export type FeatureId = (typeof FEATURE_GROUPS)[number]["features"][number]["id"
 export type FeatureStates = Partial<Record<string, boolean>>;
 
 /** What everyone can turn off for themselves, on the page of the settings that is about it. */
-const OWN_SWITCHES = ["tasks", "habits", "calendar"] as const satisfies FeatureId[];
+const OWN_SWITCHES = ["tasks", "habits", "calendar", "missed"] as const satisfies FeatureId[];
 export type OwnSwitch = (typeof OWN_SWITCHES)[number];
 
 /** As the admin has chosen, and the same with what the user has turned off. */

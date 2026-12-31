@@ -78,6 +78,7 @@ To update: `docker compose pull && docker compose up -d`.
 - **Habits** with the same look: a list, a board, a week or a calendar, one tap for each day, streaks, and routines such as "Gym days".
 - **Prayer times**: choose your country and city, and the five daily prayers are habits with the times of each day, with a reminder some minutes before.
 - **Reminders** on your devices, also while Quanta is closed, and quiet for habits while you sleep.
+- **A bell for what you missed**: tasks whose time has passed and habits that were not done, to tick, move or put away in one place.
 - A **focus timer** for a task or habit, with breaks. The time is added to the task.
 - All of them are plain Markdown notes in your vault.
 

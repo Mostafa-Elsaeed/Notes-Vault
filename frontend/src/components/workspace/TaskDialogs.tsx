@@ -14,6 +14,7 @@ import { isWhole, makeNote, readDetails, removeTask, saveTask, type TaskItem, wr
 import { stem } from "@/lib/vault/paths";
 import { TASKS_TAB } from "@/lib/viewTab";
 import { FocusTimer } from "./FocusTimer";
+import { MissedPanel } from "./Missed";
 import { TaskAdd } from "./TaskAdd";
 import { TaskKeeper } from "./TaskSettings";
 import { HERE, TaskFields } from "./TaskFields";
@@ -35,10 +36,12 @@ export function TaskDialogs() {
   const request = dialog.use();
   const on = useHasTasks();
   const focusOn = useFeature("focus");
+  const missedOn = useFeature("missed");
   if (!on) return null;
   return (
     <>
       <TaskKeeper />
+      {missedOn && <MissedPanel />}
       {focusOn && <FocusTimer />}
       {request?.kind === "edit" && <EditTask item={request.item} />}
       {request?.kind === "add" && (

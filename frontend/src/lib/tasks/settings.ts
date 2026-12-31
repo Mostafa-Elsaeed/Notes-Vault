@@ -14,6 +14,8 @@ interface Written {
   statuses?: unknown;
   /** See reminderChoices.ts. */
   reminders?: unknown;
+  /** See missed.ts. */
+  missed?: unknown;
   /** See lib/prayers/habits.ts. */
   prayers?: unknown;
 }

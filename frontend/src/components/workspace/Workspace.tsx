@@ -44,6 +44,7 @@ import { useVaultLayout, withPanel } from "./useVaultLayout";
 import { createSaves } from "@/lib/vault/saves";
 import { entryActions } from "./entryActions";
 import { ReminderKeeper } from "./Reminders";
+import { MissedButton } from "./Missed";
 import { TaskDialogs } from "./TaskDialogs";
 import { TemplateDialogs } from "./TemplateDialogs";
 import { usePullDown } from "./usePullDown";
@@ -272,6 +273,7 @@ export function Workspace({
                   <TabRow />
                   <DeskSwitcher />
                   <SplitButton />
+                  {leftDrawer && <MissedButton isInHeader />}
                   {(!rightBar || rightDrawer) && (
                     <button
                       className="clickable-icon sidebar-toggle-button mod-right"

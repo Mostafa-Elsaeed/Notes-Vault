@@ -5,7 +5,7 @@
 import { ArrowLeftRight, EyeOff, HelpCircle, PanelLeft, PanelRight, Puzzle, Settings, SlidersHorizontal, TOOL_ICONS } from "@/components/ui/appIcons";
 import { useAiStatus } from "@/lib/ai";
 import { closeCalendar } from "@/lib/calendar/open";
-import { isOn, useFeatures } from "@/lib/features";
+import { hasTasks, isOn, useFeatures } from "@/lib/features";
 import { useSettings } from "@/lib/settings";
 import { type Bar, barOf, currentOrder, opposite, placeTool, saveOrder, showTool, type Side, sideOf, swapSides, withPlugins } from "@/lib/tools";
 import { HABITS_TAB, TASKS_TAB, TEMPLATES_TAB, viewOfTool } from "@/lib/viewTab";
@@ -15,6 +15,7 @@ import { SuggestionsRibbonButton } from "./ConnectedApps";
 import { GitHubRibbonButton } from "./GitHubSettings";
 import { PeerRibbonButton } from "./PeerButton";
 import { DomSlot, PluginIcon, usePluginHost } from "./plugins";
+import { MissedButton } from "./Missed";
 import { swapLayout } from "./commands";
 import { openItems, ViewRibbonButton } from "./openMenu";
 import { useKeyHint } from "./useShortcuts";
@@ -37,6 +38,7 @@ const TOOLS: Record<string, [string, typeof TOOL_ICONS.files, string?]> = {
   calendar: ["Calendar", TOOL_ICONS.calendar],
   tasks: ["Tasks", TOOL_ICONS.tasks],
   habits: ["Habits", TOOL_ICONS.habits],
+  missed: ["Missed tasks and habits", TOOL_ICONS.missed, "Missed"],
   templates: ["Templates", TOOL_ICONS.templates],
   voice: ["Record a voice note", TOOL_ICONS.voice, "Voice note"],
   commands: ["Open command palette", TOOL_ICONS.commands, "Commands"],
@@ -80,6 +82,7 @@ export function useTools() {
     calendar: !isOn("calendar", features),
     tasks: !isOn("tasks", features),
     habits: !isOn("habits", features),
+    missed: !isOn("missed", features) || !hasTasks(features),
     templates: !isOn("templates", features),
     voice: !voice,
     clip: !isOn("clipper", features),
@@ -225,6 +228,8 @@ export function Ribbon({ side, onClip, onReview }: { side: Side; onClip: () => v
         return <ViewRibbonButton path={TASKS_TAB} icon="tasks" command="tasks:open" />;
       case "habits":
         return <ViewRibbonButton path={HABITS_TAB} icon="habits" command="tasks:habits" />;
+      case "missed":
+        return <MissedButton />;
       case "templates":
         return (
           // The calendar would cover the first cards.
