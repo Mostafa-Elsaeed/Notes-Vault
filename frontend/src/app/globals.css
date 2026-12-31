@@ -6854,6 +6854,97 @@ button.habit-text {
 .dropdown-value.is-empty {
   color: var(--text-muted);
 }
+.missed-button {
+  position: relative;
+}
+.missed-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
+  background: #c93a42;
+  border-radius: 8px;
+}
+.missed {
+  width: 380px;
+  max-width: 100%;
+  padding: 8px;
+}
+.is-sheet .missed {
+  width: auto;
+}
+.missed header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.missed h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+}
+.missed h3 {
+  margin: 14px 0 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.missed ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.missed-line {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 8px 0;
+}
+.missed-line + .missed-line {
+  border-top: 1px solid var(--background-modifier-border);
+}
+.missed-line input {
+  margin: 0;
+}
+.missed-icon {
+  color: var(--color-orange);
+}
+button.missed-name {
+  display: block;
+  min-width: 0;
+  height: auto;
+  padding: 2px 0;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.missed-name small {
+  display: block;
+  color: var(--text-muted);
+}
+.missed-name small.is-late {
+  color: var(--text-error);
+}
+.missed-choices {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2 / -1;
+  gap: 6px;
+}
+.missed-choices:empty {
+  display: none;
+}
 .menu.is-panel {
   min-width: 0;
   outline: none;

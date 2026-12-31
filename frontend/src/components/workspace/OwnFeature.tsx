@@ -5,14 +5,16 @@ import { Setting, Toggle } from "./ui";
 interface OwnSettingProps {
   id: OwnSwitch;
   description: string;
+  /** What the switch is called, when that is not the name of the feature. */
+  name?: string;
 }
 
 /** The switch for what each user can turn on and off for themselves. */
-export function OwnSetting({ id, description }: OwnSettingProps) {
+export function OwnSetting({ id, description, name = `Enable ${id}` }: OwnSettingProps) {
   const on = useFeature(id);
   return (
-    <Setting name={`Enable ${id}`} description={`${description} Only for you, on all your devices.`}>
-      <Toggle label={`Enable ${id}`} value={on} onChange={(value) => turnOwn(id, value)} />
+    <Setting name={name} description={`${description} Only for you, on all your devices.`}>
+      <Toggle label={name} value={on} onChange={(value) => turnOwn(id, value)} />
     </Setting>
   );
 }
