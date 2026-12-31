@@ -109,7 +109,9 @@ The direction is enforced by the sending server, not only by the receiving one.
 ## Frontend state
 
 - `VaultStore`: files, note texts, links and tags of the open vault. React follows it with `useSyncExternalStore`; plugins with Obsidian's events.
-- `Workspace.tsx` owns tabs, panels and dialogs, and offers them as `useWorkspace()`.
+- `Workspace.tsx` puts the main screen together and offers it as `useWorkspace()`. What it can do is in groups beside it: `tabActions`,
+  `fileActions`, `entryActions` (move, delete), `quoteActions`, `pdfActions`, `appCommands`, all built from one `ActionCore`. State has hooks:
+  `useVaultLayout` (tabs and sidebars), `useDrawers` (small screens), `usePluginHost`, `useNotices`. How files are saved is in `lib/vault/saves`.
 - Small stores as modules (`lib/features`, `lib/settings`, `lib/ai`, `lib/peerLinks` …): a value, listeners, and a `use…` hook. Follow this form for new shared state.
 - `localStorage` has settings per device and the layout per vault. Own icons, shortcuts, the order of the tools, the favourites of the command prompt and what a user has turned off (`turnOwn` in `lib/features`) are also on the server (`user_preferences`), one row for each: `lib/preferences` keeps both the same, and what was changed without a network is sent later. Nothing that matters is stored only there.
 
