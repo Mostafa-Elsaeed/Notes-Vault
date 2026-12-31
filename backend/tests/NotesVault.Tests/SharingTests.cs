@@ -350,6 +350,16 @@ public class SharingTests(ApiFactory factory) : IClassFixture<ApiFactory>
 		(await BringBack(owner, "a.md")).EnsureSuccessStatusCode();
 		Assert.Equal(1, await Versions());
 
+		// A folder brings back what is in it.
+		await Write("Dir/Deep/c.md", "one");
+		await Write("Dir/Deep/c.md", "two");
+		var ofFolder = (await (await owner.PutAsJsonAsync($"/api/vaults/{vault}/shares", new { path = "Dir" })).Content.ReadFromJsonAsync<ShareDto>())!;
+		await Delete("Dir");
+		await Write("Dir/Deep/c.md", "two");
+		(await BringBack(owner, "Dir")).EnsureSuccessStatusCode();
+		Assert.Single((await owner.GetFromJsonAsync<List<RevisionDto>>($"/api/vaults/{vault}/revisions?path=Dir/Deep/c.md"))!);
+		Assert.Equal(HttpStatusCode.OK, (await factory.CreateClient().GetAsync($"/api/public/shares/{ofFolder.Token}")).StatusCode);
+
 		// A folder that gets locked forgets it.
 		await Write("In/b.md", "one");
 		await owner.PutAsJsonAsync($"/api/vaults/{vault}/shares", new { path = "In/b.md" });

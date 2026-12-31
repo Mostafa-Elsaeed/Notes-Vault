@@ -543,6 +543,9 @@ public class Reminder
 	/// <summary>The note that the task is in.</summary>
 	public required string Path { get; set; }
 
+	/// <summary>The feature that it is from, such as "tasks", which can be off now. Null when an older app has sent it.</summary>
+	public string? Feature { get; set; }
+
 	/// <summary>Kept for a while, so that a device whose clock is behind does not bring it back.</summary>
 	public DateTime? SentAt { get; set; }
 }

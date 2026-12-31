@@ -1,7 +1,7 @@
 // Tables in the editor. Each is shown as a real table, whose cells are written in directly; the note keeps the Markdown.
 // With the cursor inside its text, such as after a search, the text itself is shown.
 
-import { redo, undo } from "@codemirror/commands";
+import { invertedEffects, redo, undo } from "@codemirror/commands";
 import { EditorState, type Extension, Prec, StateEffect, StateField, type Text, Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, WidgetType } from "@codemirror/view";
 import { dragCard } from "@/lib/cardDrag";
@@ -11,6 +11,7 @@ import * as changes from "@/lib/tableChanges";
 import { type Among, type Around, cleanName, isFreeName, tableNameLine, tableTitle, tableWord, withOwn } from "@/lib/tableNames";
 import * as tables from "@/lib/tables";
 import type { Table } from "@/lib/tables";
+import { type CellsMoved, takenBack } from "@/lib/vault/followCells";
 import { type Axis, CellSelection, copiedLine } from "./cellSelection";
 import { formulaHelp, isInTotal } from "./formulaHelp";
 
@@ -28,11 +29,14 @@ export interface TableOptions {
   notice?: (message: string) => void;
   /** The note and the others, for formulas. */
   around?: () => Around;
+  /** Rows or columns have another place, also by undoing: formulas in other notes can be about them. */
+  onMoved?: (moved: CellsMoved) => void;
   showMenu: (at: { clientX: number; clientY: number }, items: TableMenuItem[], title: string) => void;
 }
 
 /** Something changed in other notes, which formulas may use. */
 export const othersChanged = StateEffect.define<null>();
+const cellsMoved = StateEffect.define<CellsMoved>();
 
 interface Place {
   /** Where the line with its name begins; the same as `from` when it has none. */
@@ -253,11 +257,12 @@ function goTo(view: EditorView, place: Place, target: Target) {
 const isSameTable = (a: Table, b: Table) => a === b || tables.writeTable(a) === tables.writeTable(b);
 
 /** Writes the tables anew that are different now, and goes to a cell of this one. */
-function rewrite(view: EditorView, { at, tables: before }: Among, next: Table[], target?: Target) {
+function rewrite(view: EditorView, { at, tables: before }: Among, next: Table[] | changes.Changed, target?: Target) {
+  const { tables: after, moves } = Array.isArray(next) ? { tables: next, moves: null } : next;
   const places = foundIn(view)?.places;
   if (!places) return;
-  const changed = next.flatMap((table, i) => (isSameTable(table, before[i]) ? [] : [{ from: places[i].from, to: places[i].to, insert: tables.writeTable(table) }]));
-  if (changed.length) view.dispatch({ changes: changed, userEvent: "input.table" });
+  const changed = after.flatMap((table, i) => (isSameTable(table, before[i]) ? [] : [{ from: places[i].from, to: places[i].to, insert: tables.writeTable(table) }]));
+  if (changed.length) view.dispatch({ changes: changed, effects: moves ? cellsMoved.of({ tables: before, at, moves }) : [], userEvent: "input.table" });
   if (target) goTo(view, foundIn(view)!.places[at], target);
 }
 
@@ -285,7 +290,7 @@ function leave(view: EditorView, place: Place, below: boolean) {
 /** What can be done with a table from one of its cells. */
 function menusFor(view: EditorView, here: Here, { row, column }: Target, on: { startFormula?: () => void; rename?: () => void } = {}) {
   const { rows, align } = here.table;
-  const to = (next: Table[], target: Target) => () => rewrite(view, here, next, target);
+  const to = (next: Table[] | changes.Changed, target: Target) => () => rewrite(view, here, next, target);
   const alignment = (["left", "center", "right"] as const).filter((a) => (align[column] ?? "left") !== a);
   const text = rows[row][column];
   const canCalculate = !!row && isOn("formulas");
@@ -826,6 +831,10 @@ const keepReferences = (field: StateField<Found>) =>
     return changes.length ? [tr, { changes, sequential: true }] : tr;
   });
 
+/** Undoing brings back the formulas in other notes, too. */
+const movesUndone = (field: StateField<Found>) =>
+  invertedEffects.of((tr) => tr.effects.flatMap((e) => (e.is(cellsMoved) ? [cellsMoved.of(takenBack(e.value, tr.state.field(field).tables))] : [])));
+
 /** Tells the styles how much is empty on the right of the text, up to the edge of the pane. */
 const freeSpace = ViewPlugin.define((view) => {
   const pane = view.dom.closest(".markdown-source-view-container");
@@ -855,6 +864,10 @@ export function tableEditing(options: TableOptions): Extension {
     freeSpace,
     keepApart(field),
     keepReferences(field),
+    movesUndone(field),
+    EditorView.updateListener.of(({ transactions }) => {
+      for (const tr of transactions) for (const e of tr.effects) if (e.is(cellsMoved)) options.onMoved?.(e.value);
+    }),
     EditorView.updateListener.of(({ view }) => void fields.set(view, field)),
     Prec.high(
       keymap.of([

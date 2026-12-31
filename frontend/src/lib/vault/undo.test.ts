@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { vaultOf } from "@/lib/tasks/testVault";
-import { deleteWithUndo, withUndo } from "./undo";
+import { canUndoDeleting, deleteWithUndo, withUndo } from "./undo";
 
 /** A vault in memory that also tells of new names. */
 function setUp(notes: Record<string, string>) {
@@ -68,11 +68,54 @@ it("brings back a file, unless there is a new one", async () => {
   const notes: Record<string, string> = { ...START };
   const where = setUp(notes);
   const remove = async () => delete notes["Other.md"];
-  const undo = await deleteWithUndo(where, "Other.md", remove);
+  const undo = await deleteWithUndo(where, ["Other.md"], remove);
   await undo!();
   expect(notes).toEqual(START);
-  const again = await deleteWithUndo(where, "Other.md", remove);
+  const again = await deleteWithUndo(where, ["Other.md"], remove);
   notes["Other.md"] = "new";
-  await expect(again!()).rejects.toThrow(/another file/);
-  expect(await deleteWithUndo(where, "Other.md", async () => false)).toBeNull();
+  await expect(again!()).rejects.toThrow(/something else/);
+  expect(await deleteWithUndo(where, ["Other.md"], async () => false)).toBeNull();
+});
+
+/** Files and folders of a vault with their sizes. A closed locked folder is one whose name begins with "Closed". */
+function treeOf(files: Record<string, string>, folders: string[]) {
+  const made: string[] = [];
+  const vault = {
+    getAllEntries: () => [...folders.map((path) => ({ path, kind: "folder", size: 0 })), ...Object.entries(files).map(([path, text]) => ({ path, kind: "file", binary: path.endsWith(".png"), size: text.length }))],
+    exists: (path: string) => path in files || folders.includes(path),
+    isClosed: (path: string) => path.startsWith("Closed"),
+    read: async (path: string) => files[path],
+    readBytes: async (path: string) => new TextEncoder().encode(files[path]),
+    create: async (path: string, text: string) => void (files[path] = text),
+    writeBytes: async (path: string, bytes: ArrayBuffer) => void (files[path] = new TextDecoder().decode(bytes)),
+    createFolder: async (path: string) => void (folders.push(path), made.push(path)),
+  };
+  return { made, where: { vault, saves: { flush: async () => {} } } as never as Parameters<typeof deleteWithUndo>[0] };
+}
+
+it("brings back folders with all that is in them, also empty ones", async () => {
+  const files: Record<string, string> = { "In/a.md": "a", "In/Deep/b.png": "b", "c.md": "c", "Inside.md": "stays" };
+  const before = { ...files };
+  const folders = ["In/Deep", "In", "In/Empty"];
+  const { made, where } = treeOf(files, folders);
+  const undo = await deleteWithUndo(where, ["In", "c.md"], async () => {
+    for (const path of ["In/a.md", "In/Deep/b.png", "c.md"]) delete files[path];
+    folders.length = 0;
+    return true;
+  });
+  expect(Object.keys(files)).toEqual(["Inside.md"]);
+  await undo!();
+  expect(files).toEqual(before);
+  expect(made[0]).toBe("In");
+  expect([...folders].sort()).toEqual(["In", "In/Deep", "In/Empty"]);
+});
+
+it("deletes nothing when a file cannot be read, and says what cannot come back", async () => {
+  const { where } = treeOf({ "In/a.md": "a", "Closed/x.md": "x", "Out/Safe/.locked.json": "{}", "Big/film.png": "x".repeat(51 * 1024 * 1024) }, []);
+  const can = (path: string) => canUndoDeleting(where.vault, [path]);
+  expect(["In", "Closed", "Out", "Big"].map(can)).toEqual([true, false, false, false]);
+  where.vault.read = async () => { throw new Error("offline"); };
+  let isDeleted = false;
+  await expect(deleteWithUndo(where, ["In"], async () => (isDeleted = true))).rejects.toThrow(/could not be read/);
+  expect(isDeleted).toBe(false);
 });

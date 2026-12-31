@@ -17,5 +17,5 @@ export function earlyPrayers(vault: Pick<VaultStore, "getFileCache" | "cachedRea
     .filter((item) => item.task.remind === null && prayerOf(vault, item))
     // Without this it would read as if it was time to pray.
     .map((item) => ({ ...item, title: `${item.title} in ${sayLength(lengthParts(remind))}`, task: { ...item.task, remind } }));
-  return remindersOf(ahead, now, { ...choices, tasks: false }, [], timeOnDays(vault));
+  return remindersOf(ahead, now, { ...choices, tasks: false }, [], timeOnDays(vault)).map((item) => ({ ...item, feature: "prayers" }));
 }

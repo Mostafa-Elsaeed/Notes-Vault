@@ -26,6 +26,7 @@ import { useCodeColors } from "@/lib/code/useCodeColors";
 import { type FeatureId, isAllowed, isOn, type OwnSwitch, turnOwn, useFeature, useFeatures, useHasTasks } from "@/lib/features";
 import { shareAround, useShares } from "@/lib/shares";
 import { getSettings, useSettings } from "@/lib/settings";
+import { type CellsMoved, followCellsElsewhere } from "@/lib/vault/followCells";
 import { basename, extension, isImage, isMarkdown, isSound, join, key, parentOf, stem, validateName } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/api";
 import { AiDialog, type AiSource } from "./Ai";
@@ -326,6 +327,10 @@ function MarkdownLeaf({
   const hasTasks = useHasTasks();
   // The folder is known a moment after the note, and can be changed.
   useTaskFolders(vault);
+  const followElsewhere = async (moved: CellsMoved) => {
+    const failed = await followCellsElsewhere(vault, ws.saves, path, moved);
+    if (failed.length) ws.notice(`The formulas about this table could not be changed in ${failed.map((f) => `"${stem(f)}"`).join(", ")}.`);
+  };
   const canBeTask = hasTasks && !sample && vault.lockOf(path) === null && isList(vault, path);
   const task = useTaskSays(loaded, { isTask: canBeTask, isHabit: canBeTask && isHabitList(listOfNote(vault, path)), isEditing: leaf.mode === "source" });
   const templatesOn = useFeature("templates");
@@ -506,7 +511,7 @@ function MarkdownLeaf({
                 detectCode={detectCode}
                 symbols={tasksOn && !sample ? { lists: () => listNames(vault, ofHabits()).map(listName), statuses: () => (ofHabits() ? [] : statusesOf(vault)), tags: () => vault.getTags().map(([tag]) => tag.replace(/^#/, "")), toList } : undefined}
                 task={canBeTask ? taskNote : undefined}
-                tables={tablesOn ? { render: (text) => renderInline(text, path, vault), showMenu: ws.showMenu, around: () => ({ path, notes: notesToChoose(vault) }) } : undefined}
+                tables={tablesOn ? { render: (text) => renderInline(text, path, vault), showMenu: ws.showMenu, around: () => ({ path, notes: notesToChoose(vault) }), onMoved: (moved) => void followElsewhere(moved) } : undefined}
                 vaultVersion={snapshot}
                 toTitle={() => focusTitle(leaf.id)}
                 templates={templatesOn ? templates : []}
@@ -640,9 +645,12 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
   const view = viewTitle(leaf.path) !== null;
   const close = { title: "Close", icon: <X size={16} />, onClick: () => ws.closeLeaf(leaf.id) };
   const more = (e: React.MouseEvent) => {
-    if (view) return ws.showMenu(e, [...openItems(ws, leaf.path!).slice(0, 1), ...tileItems(ws), { separator: true }, close]);
+    if (!leaf.path) return;
+    const places = [...openItems(ws, leaf.path).slice(0, 1), ...tileItems(ws), { separator: true }];
+    if (view) return ws.showMenu(e, [...places, close]);
     if (!path) return;
     ws.showMenu(e, [
+      ...places,
       { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(path) },
       ...(aiOff || !isMarkdown(path) ? [] : [{ title: "AI…", icon: <Sparkles size={16} />, onClick: () => ws.setNoteTool({ kind: "ai", path }) }]),
       ...(leaf.mode === "source" && isMarkdown(path)

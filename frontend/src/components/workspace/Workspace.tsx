@@ -165,7 +165,7 @@ export function Workspace({
       ...tabs,
       ...quoteActions({ ...core, ...ask, openBeside: tabs.openBeside }),
       ...files,
-      ...entryActions({ vault, notice, renameTo: files.renameTo, ...ask }),
+      ...entryActions({ vault, saves, notice, renameTo: files.renameTo, ...ask }),
       ...pdfActions({ vault, saves, notice, askText: ask.askText, features }),
       setFolderLock,
       noteTool,

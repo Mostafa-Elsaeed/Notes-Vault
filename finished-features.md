@@ -320,7 +320,7 @@ What is still to come is in [future-features.md](future-features.md).
 - One window with a menu, a **search over all settings** (Enter opens the first one and marks it on its page), and cards. On a phone, the menu and the page are two screens.
 - **A switch for every feature** at the top of its page: tasks, habits, calendar, reminders, AI, shared notes, GitHub sync and community plugins. It is only for that user, on all
   their devices. When off, its button, commands and the rest of the page are hidden, and the menu says *Off*. The page stays, to turn it on again. Nothing is deleted.
-- What the server does by itself stops, too: no reminders are sent, and vaults do not sync with GitHub until it is on again. Public links keep working until they are stopped.
+- What the server does by itself stops, too: no reminders are sent (those of tasks, habits, prayers and the focus timer each with their own feature, in all vaults), and vaults do not sync with GitHub until it is on again. Public links keep working until they are stopped.
 - **Reset** puts the settings of *Editor* and *Appearance* back to the usual ones.
 
 ## Missed tasks and habits
@@ -356,7 +356,8 @@ What is still to come is in [future-features.md](future-features.md).
   - **From a table in another note:** `=[Note1].[Cards]!C5` or `=sum([Note1].Cards!Limit)`. The first letters of a note offer those with
     tables, then the list shows the tables of the note, and its totals and columns. The note is found as for a link (`[Folder/Note1]`
     when two have the same name). Results follow when the other note changes, and the name in the formula when it is renamed or moved.
-    When rows are added above a cell in the other note, the formula still means the same place, here `C5`; a whole column is safer.
+    When rows or columns of the table are added, moved, sorted or deleted, the formulas in the other notes go along, and undoing that brings them back. What is changed in the
+    text of a table, or by another app, they do not follow: a whole column is safer there.
     Cells of a locked note are only for notes in the same locked folder, and a public page shows no results from other notes.
   - Other apps, such as Obsidian, show the formula itself.
 - Bold, links, tags and pictures in cells look as in the rest of the note, and show their Markdown while the cell is written in.
@@ -397,7 +398,9 @@ What is still to come is in [future-features.md](future-features.md).
 
 ## Data safety
 
-- Undoing a deletion also brings back the older versions of the note and its public link. The server keeps them for a day; another note with the same
+- **Undo after deleting**: files, folders with all that is in them, and tasks, wherever they were deleted in Quanta. The message has the button for ten seconds; later, type `undo` in the command prompt.
+  A folder with a locked folder in it, and more than 50 MB at once, cannot come back: Quanta says so before.
+- Undoing a deletion also brings back the older versions of the notes and their public links. The server keeps them for a day; another note with the same
   name never gets them, and locking a folder removes them.
 - **Version history with a slider**: drag a slider at the top of a note to see it as it was, or what has changed since.
   - A version is kept at most every 2 minutes while a note changes. Older ones are thinned out: one per 15 minutes
@@ -562,7 +565,7 @@ stylus.
 - **Local:** the speech model (Whisper) runs on your server, one recording at a time, in its own low-priority process.
 - **Nothing lost:** the sound is put aside in the browser every few seconds, and offered again after a crash. The text
   is put into the note also when the app is closed.
-- Sound in locked folders is never transcribed.
+- Sound in locked folders is never transcribed. When a folder is locked while a recording waits, the copy of it on the server is deleted within seconds.
 - Admins pick the model (Fast, Balanced, Accurate or Best) or turn voice notes off. The model is downloaded with the first
   recording.
 - Browsers allow the microphone only over HTTPS (or on localhost).

@@ -34,6 +34,12 @@ public static class Features
 	public static readonly Feature Export = Named("export");
 	public static readonly Feature Reminders = Named("reminders") with { InDemo = false };
 
+	// What reminders are from.
+	public static readonly Feature Tasks = Named("tasks");
+	public static readonly Feature Habits = Named("habits");
+	public static readonly Feature Prayers = Named("prayers");
+	public static readonly Feature Focus = Named("focus");
+
 	/// <summary>Calendars of Google, Outlook and others. The small calendar of the app itself is "calendar".</summary>
 	public static readonly Feature Calendars = Named("calendars") with { InDemo = false };
 
@@ -44,7 +50,7 @@ public static class Features
 	public static readonly IReadOnlyList<Feature> All =
 	[
 		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, Agent, HandwritingSearch, BoardAi, Live, History, Export, Reminders, Calendars, Demo,
-		Named("whiteboards"), Named("pdfInk"), Named("pdfExport"), Named("lockedFolders"), Named("calendar"), Named("tasks"), Named("habits"), Named("prayers"), Named("focus"), Named("missed"), Named("templates"), Named("folderIcons"), Named("tables"), Named("formulas"), Named("citing"),
+		Named("whiteboards"), Named("pdfInk"), Named("pdfExport"), Named("lockedFolders"), Named("calendar"), Tasks, Habits, Prayers, Focus, Named("missed"), Named("templates"), Named("folderIcons"), Named("tables"), Named("formulas"), Named("citing"),
 		Named("split"), Named("pullDown"), Named("codeDetection"), Named("arrangeTools"), Named("ownIcons"), Named("tiling"), Named("shortcuts"), Named("promptOwn"),
 	];
 

@@ -324,6 +324,7 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 			var children = await db.Entries
 				.Where(e => e.VaultId == vaultId && e.PathKey.StartsWith(prefix))
 				.ToListAsync(ct);
+			await deleted.KeepAsync([entry, .. children], ct);
 			db.Entries.RemoveRange(children);
 		}
 		else if (LockedFolder.IsMarker(entry.PathKey)
@@ -334,17 +335,19 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 		}
 		else
 		{
-			await deleted.KeepAsync(entry, ct);
+			await deleted.KeepAsync([entry], ct);
 		}
 
 		db.Entries.Remove(entry);
 		await SaveAsync(ct);
 	}
 
-	/// <summary>A deleted file was written again to undo that: gives it back its versions and its public link, when they are still there.</summary>
+	/// <summary>A deleted file or folder was written again to undo that: gives it back its versions and public links, when they are still there.</summary>
 	public async Task BringBackAsync(Guid userId, Guid vaultId, string? rawPath, CancellationToken ct = default)
 	{
-		var entry = await GetFileAsync(userId, vaultId, rawPath, ct);
+		await GetVaultAsync(userId, vaultId, ct);
+		var path = VaultPath.Normalize(rawPath);
+		var entry = await FindEntryAsync(vaultId, path, ct) ?? throw new VaultException(VaultError.NotFound, $"'{path}' does not exist.");
 		await deleted.BringBackAsync(entry, ct);
 		await SaveAsync(ct);
 	}
@@ -469,11 +472,14 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 	/// <summary>Refuses what cannot work on encrypted files: AI apps and public sharing.</summary>
 	public async Task EnsureNotLockedAsync(Guid vaultId, string path, CancellationToken ct = default)
 	{
-		if (await LockOfAsync(vaultId, VaultPath.Key(path), ct) is not null)
+		if (await IsLockedAsync(vaultId, path, ct))
 		{
 			throw new VaultException(VaultError.BadRequest, $"'{path}' is in a locked folder, which is private and encrypted.");
 		}
 	}
+
+	public async Task<bool> IsLockedAsync(Guid vaultId, string path, CancellationToken ct = default) =>
+		await LockOfAsync(vaultId, VaultPath.Key(path), ct) is not null;
 
 	/// <summary>The marker of the locked folder that a path is in, without its content; null when it is in none.</summary>
 	private async Task<string?> LockOfAsync(Guid vaultId, string pathKey, CancellationToken ct)

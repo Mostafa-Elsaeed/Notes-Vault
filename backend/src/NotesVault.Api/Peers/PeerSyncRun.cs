@@ -81,7 +81,7 @@ public class PeerSyncRun(NotesDbContext db, PeerFeed feed, PeerApplier applier, 
 
 	private async Task TakeAsync(PeerItem item)
 	{
-		if (!Receives && await applier.IsOutdatedVaultAsync(item, _cursors, ct))
+		if (!Receives && await applier.IsOutdatedAsync(item, _cursors, ct))
 		{
 			return;
 		}

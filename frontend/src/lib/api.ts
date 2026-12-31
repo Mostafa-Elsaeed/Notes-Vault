@@ -49,6 +49,8 @@ export interface ReminderItem {
   title: string;
   /** The note that the task is in. */
   path: string;
+  /** What it is from. The server holds it back while that is off, also when this vault is not open. */
+  feature?: "tasks" | "habits" | "prayers" | "focus";
 }
 
 export interface VoiceStatus {

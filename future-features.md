@@ -5,8 +5,8 @@ it moves to [finished-features.md](finished-features.md).
 
 ## First: fixes
 
-Nothing now.
+1. **Arrange the tiles on a phone by drag and drop.** With two or more notes open at once (split), hold a tile by its bar and drop it where it should be, as with the mouse on a computer.
 
 ## Then: new features
 
-Nothing now.
+1. **Arrange the tiles on a phone by drag and drop.** With two or more notes open at once (split), hold a tile by its bar and drop it where it should be, as with the mouse on a computer.

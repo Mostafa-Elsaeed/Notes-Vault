@@ -327,6 +327,7 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.ToTable("reminders");
 			e.Property(x => x.Title).HasMaxLength(300);
 			e.Property(x => x.Path).HasMaxLength(1024);
+			e.Property(x => x.Feature).HasMaxLength(40);
 			e.HasIndex(x => new { x.SentAt, x.At });
 			e.HasOne(x => x.Vault).WithMany().HasForeignKey(x => x.VaultId).OnDelete(DeleteBehavior.Cascade);
 		});

@@ -109,6 +109,7 @@ An edit wins over a delete.
 | `PeerRequests`, `PeerSyncJobs` | What the incoming end wants, picked up with `/news` every 20 seconds; syncs that run on their own |
 
 Tables go in the order users, vaults, entries, deletes. Every step can run twice without harm: changes are read again two minutes back.
+An account or a vault that was changed here since the last sync does not go back to what is read again (`PeerApplier.IsOutdatedAsync`).
 The direction is enforced by the sending server, not only by the receiving one.
 
 ## Frontend state

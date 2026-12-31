@@ -9,7 +9,8 @@ using NotesVault.Data;
 namespace NotesVault.Api.Reminders;
 
 /// <param name="At">Milliseconds since 1970.</param>
-public record ReminderItem(long At, string? Title, string? Path);
+/// <param name="Feature">What it is from: "tasks", "habits", "prayers" or "focus".</param>
+public record ReminderItem(long At, string? Title, string? Path, string? Feature = null);
 
 public record RemindersRequest(List<ReminderItem>? Items);
 
@@ -18,7 +19,7 @@ public record ReminderDto(Guid Id, Guid VaultId, long At, string Title, string P
 public record PushDeviceRequest(string? Endpoint, PushKeys? Keys);
 
 /// <summary>Keeps when to remind whom, and on which devices.</summary>
-public class ReminderService(NotesDbContext db, VaultService vaults, PushSender push, TimeProvider time)
+public class ReminderService(NotesDbContext db, VaultService vaults, PushSender push, ServerSettingsService settings, TimeProvider time)
 {
 	/// <summary>The next ones of a vault. The app sends the list again long before they have passed.</summary>
 	public const int MaxPerVault = 500;
@@ -26,6 +27,12 @@ public class ReminderService(NotesDbContext db, VaultService vaults, PushSender 
 	public const int MaxDevices = 20;
 
 	private const int MaxTitle = 300;
+
+	/// <summary>
+	/// The app leaves out what is off, but only for the vault that is open. Those from the other vaults are held back here,
+	/// and are there again when it is turned on.
+	/// </summary>
+	private static readonly Feature[] Sources = [Features.Tasks, Features.Habits, Features.Prayers, Features.Focus];
 
 	/// <summary>When the server was off, what it has missed is still said within this time.</summary>
 	private static readonly TimeSpan Late = TimeSpan.FromHours(12);
@@ -46,13 +53,20 @@ public class ReminderService(NotesDbContext db, VaultService vaults, PushSender 
 		var now = Now;
 		var wanted = items
 			.Where(i => !string.IsNullOrWhiteSpace(i.Title) && i.At > 0 && i.At < DateTimeOffset.MaxValue.ToUnixTimeMilliseconds())
-			.Select(i => (At: DateTimeOffset.FromUnixTimeMilliseconds(i.At).UtcDateTime, Title: Cut(i.Title!.Trim()), Path: VaultPath.Normalize(i.Path)))
-			.Where(i => i.At > now - Late && !locked.Any(prefix => VaultPath.Key(i.Path).StartsWith(prefix, StringComparison.Ordinal)))
-			.ToHashSet();
+			.Select(i => (Key: (At: DateTimeOffset.FromUnixTimeMilliseconds(i.At).UtcDateTime, Title: Cut(i.Title!.Trim()), Path: VaultPath.Normalize(i.Path)),
+				Feature: Sources.FirstOrDefault(s => s.Id == i.Feature)?.Id))
+			.Where(i => i.Key.At > now - Late && !locked.Any(prefix => VaultPath.Key(i.Key.Path).StartsWith(prefix, StringComparison.Ordinal)))
+			.DistinctBy(i => i.Key)
+			.ToDictionary(i => i.Key, i => i.Feature);
 
 		foreach (var old in await db.Reminders.Where(r => r.VaultId == vaultId).ToListAsync(ct))
 		{
-			var isWanted = wanted.Remove((old.At, old.Title, old.Path));
+			var isWanted = wanted.Remove((old.At, old.Title, old.Path), out var feature);
+			if (isWanted)
+			{
+				old.Feature = feature;
+			}
+
 			if (old.SentAt is null ? !isWanted : old.SentAt < now - TimeSpan.FromDays(1))
 			{
 				db.Reminders.Remove(old);
@@ -60,9 +74,24 @@ public class ReminderService(NotesDbContext db, VaultService vaults, PushSender 
 		}
 
 		// One that is over was missed by nobody: it was written down too late.
-		db.Reminders.AddRange(wanted.Where(i => i.At > now)
-			.Select(i => new Reminder { Id = Guid.NewGuid(), VaultId = vaultId, At = i.At, Title = i.Title, Path = i.Path }));
+		db.Reminders.AddRange(wanted.Where(i => i.Key.At > now)
+			.Select(i => new Reminder { Id = Guid.NewGuid(), VaultId = vaultId, At = i.Key.At, Title = i.Key.Title, Path = i.Key.Path, Feature = i.Value }));
 		await db.SaveChangesAsync(ct);
+	}
+
+	/// <summary>Who has turned off what reminders are from. What the admin has turned off is off for everyone.</summary>
+	private async Task<Func<Guid, string?, bool>> WhatIsHeldBackAsync(CancellationToken ct)
+	{
+		var isOn = await settings.GetFeaturesAsync(ct);
+		var who = new Dictionary<string, HashSet<Guid>>();
+		foreach (var source in Sources)
+		{
+			who[source.Id] = await db.WhoTurnedOffAsync(source, ct);
+		}
+
+		bool IsOff(Guid userId, string id) => !isOn[id] || who[id].Contains(userId);
+		// Prayers are habits.
+		return (userId, id) => id is not null && (IsOff(userId, id) || (id == Features.Prayers.Id && IsOff(userId, Features.Habits.Id)));
 	}
 
 	/// <summary>What is still to come in all vaults, for the Android app, which shows them by itself.</summary>
@@ -74,7 +103,10 @@ public class ReminderService(NotesDbContext db, VaultService vaults, PushSender 
 		}
 
 		var now = Now;
-		var found = await db.Reminders.AsNoTracking().Where(r => r.Vault!.OwnerId == userId && r.At > now).OrderBy(r => r.At).ThenBy(r => r.Id)
+		var isHeldBack = await WhatIsHeldBackAsync(ct);
+		var held = Sources.Select(s => s.Id).Where(id => isHeldBack(userId, id)).ToList();
+		var found = await db.Reminders.AsNoTracking()
+			.Where(r => r.Vault!.OwnerId == userId && r.At > now && (r.Feature == null || !held.Contains(r.Feature))).OrderBy(r => r.At).ThenBy(r => r.Id)
 			.Take(MaxPerVault).ToListAsync(ct);
 		return found.ConvertAll(r => new ReminderDto(r.Id, r.VaultId, r.At.ToUnixMs(), r.Title, r.Path));
 	}
@@ -141,7 +173,8 @@ public class ReminderService(NotesDbContext db, VaultService vaults, PushSender 
 		var owners = due.Select(r => r.Vault!.OwnerId).Distinct().ToList();
 		var isOff = await db.WhoTurnedOffAsync(Features.Reminders, ct);
 		var devices = (await db.PushDevices.Where(d => owners.Contains(d.UserId)).ToListAsync(ct)).Where(d => !isOff.Contains(d.UserId)).ToLookup(d => d.UserId);
-		foreach (var r in due.Where(r => r.At > now - Late))
+		var isHeldBack = await WhatIsHeldBackAsync(ct);
+		foreach (var r in due.Where(r => r.At > now - Late && !isHeldBack(r.Vault!.OwnerId, r.Feature)))
 		{
 			foreach (var device in devices[r.Vault!.OwnerId].Where(d => db.Entry(d).State != EntityState.Deleted))
 			{
