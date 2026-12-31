@@ -102,6 +102,7 @@ the smoke test of the image in CI.
    - A command: the `commands` array in `Workspace.tsx`, or `ws/commands.ts`, with `available` for the switch and `keys` for its first shortcut. The user can change the keys, so show them with `useKeyHint`.
    - A settings page: `SettingsModal.tsx` (its content) and `settingsSections.ts` (the `Section` type, and its place in one of the groups).
 6. **Check** locked folders, other users, phone size, both themes, two devices at once, and what happens when the switch is off.
+   What a stranger may call gets `OnlySmallRequests()`. Something large is read in the endpoint, after the key was checked, never as its parameter.
 7. **Tests:** API tests with `ApiFactory` (`UserClientAsync()`, `AdminClientAsync()`); external services are replaced by the `Fake…` classes.
 8. **Docs:** `finished-features.md`, `future-features.md`, the README for something visible, and the feature map in [architecture.md](architecture.md).
 

@@ -65,7 +65,7 @@ public static class AuthSetup
 
 	public static IEndpointRouteBuilder MapNotesAuth(this WebApplication app)
 	{
-		var auth = app.MapGroup("/api/auth").WithTags("Auth");
+		var auth = app.MapGroup("/api/auth").WithTags("Auth").OnlySmallRequests();
 
 		// Sign-ups are closed until the admin account exists, and after that whenever the admin turns them off
 		// (Auth__AllowRegistration gives the default).
