@@ -66,7 +66,7 @@ import { followHandwriting } from "@/lib/handwriting/reader";
 import { useSuggestionLoader } from "@/lib/suggestions";
 import { useShareLoader } from "@/lib/shares";
 import { useScreen } from "@/lib/screen";
-import { hasTasks, isOn, useFeatureLoader, useFeatures } from "@/lib/features";
+import { isOn, useFeatureLoader, useFeatures } from "@/lib/features";
 import { PluginStatusBar } from "./plugins";
 import { toggleRecording, VoicePanel } from "./Voice";
 import { refreshVoiceStatus, useVoiceStatus } from "@/lib/voice/jobs";
@@ -895,7 +895,8 @@ export function Workspace({
       <VoicePanel />
       <CalendarPanel />
       <TaskDialogs />
-      {isOn("reminders", features) && hasTasks(features) && <ReminderKeeper />}
+      {/* Also without tasks and habits: the server has to forget those that were there. */}
+      {isOn("reminders", features) && <ReminderKeeper />}
       <TemplateDialogs />
       <div className="pull-hint" ref={pullHint} aria-hidden="true">
         <Terminal size={16} /> Commands

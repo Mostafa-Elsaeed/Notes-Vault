@@ -111,7 +111,7 @@ The direction is enforced by the sending server, not only by the receiving one.
 - `VaultStore`: files, note texts, links and tags of the open vault. React follows it with `useSyncExternalStore`; plugins with Obsidian's events.
 - `Workspace.tsx` owns tabs, panels and dialogs, and offers them as `useWorkspace()`.
 - Small stores as modules (`lib/features`, `lib/settings`, `lib/ai`, `lib/peerLinks` …): a value, listeners, and a `use…` hook. Follow this form for new shared state.
-- `localStorage` has settings per device and the layout per vault. Own icons, shortcuts, the order of the tools and the favourites of the command prompt are also on the server (`user_preferences`), one row for each: `lib/preferences` keeps both the same, and what was changed without a network is sent later. Nothing that matters is stored only there.
+- `localStorage` has settings per device and the layout per vault. Own icons, shortcuts, the order of the tools, the favourites of the command prompt and what a user has turned off (`turnOwn` in `lib/features`) are also on the server (`user_preferences`), one row for each: `lib/preferences` keeps both the same, and what was changed without a network is sent later. Nothing that matters is stored only there.
 
 ## Boundaries
 

@@ -251,7 +251,8 @@ What is still to come is in [future-features.md](future-features.md).
 - A habit is a task that repeats, with its own note in one of these folders (`Habits/Inbox/Read.md`); the days are in the properties of the note (`done: [2026-12-28, 2026-12-29]`). So it can also be ticked
   in the note or on another device. Habits are not on the page with the tasks. A task that repeats becomes a habit when *Habits* is chosen as its list.
 - A habit that was missed is there again on its next day. Its reminders come on the next days, too, for two weeks after Quanta was last open.
-- Habits and tasks have a switch each, and work without the other. When *Habits* is off, they are tasks that repeat, on the page with the tasks.
+- Habits and tasks have a switch each, and work without the other. The admin has one for everyone (*Server settings*), and each user has one for themselves on all their devices: *Enable tasks* in *Settings → Tasks* and *Enable habits* in *Settings → Habits*.
+  What is off has no page, no button and no reminders; its notes stay, with their days. In other vaults its reminders end when the vault is opened again. AI apps that are connected still see them.
 - **Prayer times** (*Settings → Habits*, off at first): adds Fajr, Dhuhr, Asr, Maghrib and Isha as daily habits in the routine "Prayers". The country and city are guessed
   from the clock of the device; 243 countries and territories are there, or the location of the device is taken, rounded to about a kilometre.
   - The times are worked out in the browser for each day, without a service, so they follow the seasons and summer time. Reminders of the next 14 days have the time of their own day.

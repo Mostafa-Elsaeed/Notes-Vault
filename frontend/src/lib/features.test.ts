@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
-import { FEATURE_GROUPS, isOn, setFeatures } from "./features";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FEATURE_GROUPS, isAllowed, isOn, setFeatures, turnOwn } from "./features";
+import { getSettings } from "./settings";
 
 describe("features", () => {
   beforeEach(() => setFeatures({}));
@@ -14,6 +15,19 @@ describe("features", () => {
   it("that need AI are off without it", () => {
     setFeatures({ ai: false, chat: true, handwritingSearch: true, boardAi: true, voice: true });
     expect([isOn("chat"), isOn("handwritingSearch"), isOn("boardAi"), isOn("voice")]).toEqual([false, false, false, true]);
+  });
+
+  it("can be turned off by a user, but not turned on against the admin", () => {
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+    turnOwn("habits", false);
+    expect([isOn("habits"), isOn("prayers"), isAllowed("habits"), isOn("tasks")]).toEqual([false, false, true, true]);
+    setFeatures({ habits: true, tasks: false });
+    expect([isOn("habits"), isAllowed("tasks")]).toEqual([false, false]);
+    turnOwn("habits", true);
+    turnOwn("tasks", true);
+    expect([isOn("habits"), isOn("tasks")]).toEqual([true, false]);
+    expect(getSettings().turnedOff).toBeUndefined();
+    vi.unstubAllGlobals();
   });
 
   it("are the same as on the server", () => {

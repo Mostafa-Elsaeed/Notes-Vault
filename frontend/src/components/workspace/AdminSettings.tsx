@@ -6,7 +6,7 @@
 import { Ban, CircleCheck, KeyRound, MoreVertical, ShieldCheck, ShieldOff, Trash2, UserPlus } from "@/components/ui/appIcons";
 import { useCallback, useEffect, useState } from "react";
 import { api, type AdminStats, type AdminUser, type ServerSettings } from "@/lib/api";
-import { FEATURE_GROUPS, type FeatureId, setFeatures, useFeatures } from "@/lib/features";
+import { FEATURE_GROUPS, type FeatureId, setFeatures, useServerFeatures } from "@/lib/features";
 import { type MenuItem, Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -340,7 +340,7 @@ export function AdminServerSettings() {
 
 function FeatureSwitches() {
   const ws = useWorkspace();
-  const states = useFeatures();
+  const states = useServerFeatures();
   const [busy, setBusy] = useState(false);
   const change = async (id: FeatureId, on: boolean) => {
     setBusy(true);

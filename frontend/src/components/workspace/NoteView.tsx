@@ -23,7 +23,7 @@ import { editorViews } from "@/lib/plugins/editors";
 import { Component } from "@/lib/plugins/obsidian";
 import { useAiStatus } from "@/lib/ai";
 import { useCodeColors } from "@/lib/code/useCodeColors";
-import { type FeatureId, isOn, useFeature, useFeatures, useHasTasks } from "@/lib/features";
+import { type FeatureId, isAllowed, isOn, type OwnSwitch, turnOwn, useFeature, useFeatures, useHasTasks } from "@/lib/features";
 import { shareAround, useShares } from "@/lib/shares";
 import { getSettings, useSettings } from "@/lib/settings";
 import { basename, extension, isImage, isMarkdown, isSound, join, key, parentOf, stem, validateName } from "@/lib/vault/paths";
@@ -64,7 +64,7 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
     return (
       <div className="workspace-leaf-content" data-type="tasks">
         <ViewHeader leaf={leaf} title="Tasks" />
-        {isOn("tasks", features) ? <TasksView /> : <TurnedOff what="The page with all tasks is" safe="The tasks are safe in the notes." />}
+        {isOn("tasks", features) ? <TasksView /> : <TurnedOff what="The page with all tasks is" own="tasks" safe="The tasks are safe in the notes." />}
       </div>
     );
   }
@@ -73,7 +73,7 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
     return (
       <div className="workspace-leaf-content" data-type="habits">
         <ViewHeader leaf={leaf} title="Habits" />
-        {isOn("habits", features) ? <HabitsPage /> : <TurnedOff what="The page with the habits is" safe="The habits are safe in their notes." />}
+        {isOn("habits", features) ? <HabitsPage /> : <TurnedOff what="The page with the habits is" own="habits" safe="The habits are safe in their notes." />}
       </div>
     );
   }
@@ -200,12 +200,19 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
   );
 }
 
-function TurnedOff({ what, safe }: { what: string; safe: string }) {
+/** @param own What the user can have turned off, and not the admin. */
+function TurnedOff({ what, safe, own }: { what: string; safe: string; own?: OwnSwitch }) {
+  const isOwn = own !== undefined && isAllowed(own);
   return (
     <div className="empty-state">
       <div className="empty-state-container">
-        <div className="empty-state-title">{what} turned off on this server</div>
-        <p>{safe} The admin can turn this on again under Settings → Server settings.</p>
+        <div className="empty-state-title">{what} turned off{!isOwn && " on this server"}</div>
+        <p>{safe} {isOwn ? "You turned this off for yourself." : "The admin can turn this on again under Settings → Server settings."}</p>
+        {isOwn && (
+          <button className="mod-cta" onClick={() => turnOwn(own, true)}>
+            Turn on
+          </button>
+        )}
       </div>
     </div>
   );
