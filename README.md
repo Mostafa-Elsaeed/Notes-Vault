@@ -85,7 +85,7 @@ To update: `docker compose pull && docker compose up -d`.
 ### Calendar
 
 A small calendar beside your notes opens the note of a day or a month, and shows the tasks of each day. The events of **Google, Outlook and other
-calendars** can be shown there, too. They are only read: you change them where they are from.
+calendars** can be shown there, too. With your Google or Outlook account connected, you also add, move, change and delete events from Quanta.
 
 ### Tables that calculate
 

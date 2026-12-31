@@ -119,6 +119,9 @@ The database tables are created and upgraded automatically when the container st
 | `Clipper__Enabled` | `true` | Default for the admin's "Web clipper" switch |
 | `Clipper__AllowPrivateAddresses` | `false` | Let users clip pages from the server's own network, such as a local wiki. Every user can then read web pages on that network |
 | `Calendars__AllowPrivateAddresses` | `false` | Let users add calendars from the server's own network, such as a Nextcloud there, also with `http://`. Every user can then reach calendars on that network |
+| `Calendars__Google__ClientId`, `Calendars__Google__ClientSecret` | | The registration with Google, for [changing its events](integrations.md#google-and-outlook-calendars). Instead of entering it in the admin panel |
+| `Calendars__Microsoft__ClientId`, `Calendars__Microsoft__ClientSecret` | | The same for Outlook |
+| `Calendars__Microsoft__Tenant` | `common` | Whose accounts may sign in, when the registration is only for one organization: its tenant ID |
 | `Mcp__Enabled` | `true` | Default for the admin's "Connected AI apps" switch |
 | `Features__Demo` | `false` | Default for the "Demo accounts" switch. `true` lets anyone who can open the server try it without an account |
 | `Features__<name>` | `true` | Defaults for the other feature switches under *Server settings*: `Ai`, `Chat`, `Voice`, `HandwritingSearch`, `Live`, `History`, `Whiteboards`, `PdfInk`, `PdfExport`, `LockedFolders`, `Calendar`, `Calendars`, `Tasks`, `Reminders`, `Templates`, `Tables`, `Citing`, `Split`, `PullDown` |

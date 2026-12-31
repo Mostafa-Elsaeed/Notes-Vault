@@ -7,6 +7,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { isAllowed, isOn, useFeatures, useServerFeatures } from "@/lib/features";
 import { useScreen } from "@/lib/screen";
 import { AccountSettings } from "./AccountSettings";
+import { AdminCalendarSettings } from "./AdminCalendars";
 import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
 import { AdminAiSettings, AiSettings } from "./Ai";
 import { CalendarSettings } from "./CalendarSettings";
@@ -126,6 +127,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
       {section === "admin-settings" && <AdminServerSettings />}
       {section === "admin-ai" && <AdminAiSettings />}
       {section === "admin-voice" && <AdminVoiceSettings />}
+      {section === "admin-calendars" && <AdminCalendarSettings />}
       {section === "admin-servers" && <PeerSettings />}
     </>
   );

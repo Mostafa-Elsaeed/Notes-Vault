@@ -175,9 +175,14 @@ What is still to come is in [future-features.md](future-features.md).
 - *Settings → Calendars → Enable calendar* hides the small calendar, its button and its shortcut, for one user on all their devices. Daily and monthly notes still open from the command prompt; the admin's
   switch turns these off as well.
 - **Google, Outlook and other calendars:** their events are on the days of the small calendar and of the tasks' calendar, each calendar in its
-  own colour. Add one in *Settings → Calendars* with its address in iCal format; the settings say where Google and Outlook show it. Events that
+  own colour. Connect an account in *Settings → Calendars*, or add any calendar with its address in iCal format; the settings say where Google and Outlook show it. Events that
   repeat, last several days or come from another time zone are on the right days. A press on one with a page or a video call opens that.
-  - Events are only shown: they are changed where they are from. Changes come within 10 minutes of the other calendar giving them out, which
+  - **With a Google or Outlook account connected**, a press on an event opens it, to change its title, time, place or day, or to delete it. *Add event* in the small calendar, *Event* above the
+    tasks' calendar and the command *Calendar: New event* write a new one. In the month of the tasks, a card can be moved to another day, with *Undo*. Of events that repeat, only that one
+    changes. Guests get a message from Google or Outlook, and before a card with guests is moved, Quanta asks. Meetings of other people and calendars that are only shared for reading stay as they are.
+  - The admin first registers the server with Google or Microsoft, under *Settings → Google and Outlook*: see [integrations](docs/integrations.md#google-and-outlook-calendars). The server keeps the permission
+    of each account encrypted. *Remove* deletes it, and nothing at Google or Outlook. An account is connected in a browser; it works in the Android app then, too.
+  - Calendars added by their address are only shown: they are changed where they are from. Changes come within 10 minutes of the other calendar giving them out, which
     Google and Outlook can take longer to do.
   - Whoever has such an address can read the calendar, so the server keeps it encrypted, shows it to nobody and does not log it. The events
     themselves are not stored.

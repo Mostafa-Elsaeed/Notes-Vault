@@ -9,5 +9,4 @@ Nothing now.
 
 ## Then: new features
 
-1. **Change Google and Outlook events from Quanta.** *(Size: large.)* Their events are shown already. To add, move and delete them, Quanta has
-   to be registered as an app with Google and Microsoft by whoever runs the server, and everyone signs in there.
+Nothing now.
