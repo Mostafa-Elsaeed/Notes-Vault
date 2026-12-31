@@ -207,7 +207,7 @@ What is still to come is in [future-features.md](future-features.md).
   open and its reminder on the new day; days that were missed are left out. It works wherever it is ticked: on the page, in a list, in the editor or in the reading view.
   - The note of a task stays the same note, and its properties keep the days on which it was done (`done: [2026-12-28, 2026-12-29]`).
   - A line gets the next one above it, and stays below as done, as Obsidian's Tasks plugin does it. Rules of the plugin that Quanta does not know are kept as text.
-- **Lists are files, and tasks are notes.** The folder for tasks (*Settings → Tasks and habits*, `Tasks` at first) has a file for each list, such as `Home.md`, with a line for each task: a box and its
+- **Lists are files, and tasks are notes.** The folder for tasks (*Settings → Tasks*, `Tasks` at first) has a file for each list, such as `Home.md`, with a line for each task: a box and its
   title, which is a link. The folder `Home` beside it has a note for each of these tasks, with all its details. Ticking the line ticks the task, and the other way round,
   also when it is done on another device or in another editor. Other text in the file of a list stays, and a line that is deleted there comes back: the task is still there.
 - Boxes in the note of a task are its subtasks. Every new task is a note of its own; boxes that you write into the file of a list are tasks, too. Boxes in other notes are not on this page; they still remind you when they have a time, and `~Home` in one moves it to that list. *Make it a note* in the menu of
@@ -245,19 +245,20 @@ What is still to come is in [future-features.md](future-features.md).
 - *Consistency* shows the last 30 days of the habits on the page: the more of a day was done, the stronger its colour. A habit counts there from the first day it was done.
 - **Routines** are groups of habits that you make yourself, such as "Gym days", with a name, a colour and an icon: the + beside *Routines* at the side makes one. On the page of a routine, a habit written above is
   added to it, and those you have already are offered below, one press each. `~Gym` in a habit, a choice in the form or *Routine* in its details puts it there, too. A habit is in one routine or in none.
-- **Habits have their own folder**, `Habits` at first; *Settings → Tasks and habits* changes it. Each routine has a file there (`Habits/Gym days.md`) and a folder with its habits; those in no routine are in `Habits/Inbox`.
+- **Habits have their own folder**, `Habits` at first; *Settings → Habits* changes it. Each routine has a file there (`Habits/Gym days.md`) and a folder with its habits; those in no routine are in `Habits/Inbox`.
   Lists of tasks are not shown there, and can have the same names. Habits from before, in `Tasks/Habits`, move to `Habits/Inbox` by themselves when the vault is opened; other notes there stay.
 - A habit has **no status**: it is done on days. One from before loses the `%Status:Todo` in its note with its next change.
 - A habit is a task that repeats, with its own note in one of these folders (`Habits/Inbox/Read.md`); the days are in the properties of the note (`done: [2026-12-28, 2026-12-29]`). So it can also be ticked
   in the note or on another device. Habits are not on the page with the tasks. A task that repeats becomes a habit when *Habits* is chosen as its list.
 - A habit that was missed is there again on its next day. Its reminders come on the next days, too, for two weeks after Quanta was last open.
 - Habits and tasks have a switch each, and work without the other. When *Habits* is off, they are tasks that repeat, on the page with the tasks.
-- **Prayer times** (*Settings → Tasks and habits*, off at first): adds Fajr, Dhuhr, Asr, Maghrib and Isha as daily habits in the routine "Prayers". The country and city are guessed
+- **Prayer times** (*Settings → Habits*, off at first): adds Fajr, Dhuhr, Asr, Maghrib and Isha as daily habits in the routine "Prayers". The country and city are guessed
   from the clock of the device; 243 countries and territories are there, or the location of the device is taken, rounded to about a kilometre.
   - The times are worked out in the browser for each day, without a service, so they follow the seasons and summer time. Reminders of the next 14 days have the time of their own day.
   - The usual method of the country is chosen (Egypt, Umm al-Qura, Karachi, Turkey, Muslim World League and 12 others), and can be changed, as can the school for Asr. Minutes can be added
     or taken away for each prayer, to have those of the mosque.
   - Far north, Fajr and Isha stay within a seventh of the night from the day. Where the sun does not set or rise, the times of latitude 48 are taken. An Isha after midnight is shown as 23:59.
+  - *Remind me before* gives a second notification before each prayer ("Asr in 10 minutes"), from 1 to 60 minutes ahead; 10 at first, 0 for none. A prayer with a reminder of its own has only that one.
   - Turning it on adds them at once. A habit that was there already, such as "Fajr" or "الفجر", becomes the prayer and keeps its days.
   - A prayer keeps its times when it gets another name or routine (`prayer: fajr` in its properties). Turning it off keeps the habits, with the last times.
 

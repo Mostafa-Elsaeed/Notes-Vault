@@ -20,7 +20,7 @@ import { CalendarSettings } from "./CalendarSettings";
 import { ReminderSettings } from "./Reminders";
 import { SymbolGuide } from "./SymbolGuide";
 import { FolderSettings } from "./FolderSettings";
-import { TaskSettings } from "./TaskSettings";
+import { HabitSettings, TaskSettings } from "./TaskSettings";
 import { SharedNotesSettings } from "./Sharing";
 import { PeerSettings } from "./PeerSettings";
 import { AdminVoiceSettings } from "./Voice";
@@ -64,6 +64,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
       {section === "tools" && <ToolSettings />}
       {section === "files" && <FolderSettings />}
       {section === "tasks" && <TaskSettings />}
+      {section === "habits" && <HabitSettings />}
       {section === "symbols" && <SymbolGuide />}
       {section === "reminders" && <ReminderSettings />}
       {section === "calendars" && <CalendarSettings />}

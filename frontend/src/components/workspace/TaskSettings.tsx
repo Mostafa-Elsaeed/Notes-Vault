@@ -105,20 +105,24 @@ function FolderField({ of, name, description }: FolderFieldProps) {
 }
 
 export function TaskSettings() {
-  const tasksOn = useFeature("tasks");
-  const habitsOn = useFeature("habits");
+  return (
+    <>
+      <h2>Tasks</h2>
+      <FolderField
+        of="tasks"
+        name="Folder for tasks"
+        description="Each list is a file in it, with a line for each task. Beside it is a folder with the same name, where each task is a note with its details. Another name moves the folder with all that is in it."
+      />
+    </>
+  );
+}
+
+export function HabitSettings() {
   const prayersOn = useFeature("prayers");
   return (
     <>
-      <h2>{[tasksOn && "Tasks", habitsOn && "Habits"].filter(Boolean).join(" and ")}</h2>
-      {tasksOn && (
-        <FolderField
-          of="tasks"
-          name="Folder for tasks"
-          description="Each list is a file in it, with a line for each task. Beside it is a folder with the same name, where each task is a note with its details. Another name moves the folder with all that is in it."
-        />
-      )}
-      {habitsOn && <FolderField of="habits" name="Folder for habits" description="Your routines are kept in it: a file for each one, and a folder with a note for each of its habits. A habit in no routine is in the folder Inbox. Another name moves it." />}
+      <h2>Habits</h2>
+      <FolderField of="habits" name="Folder for habits" description="Your routines are kept in it: a file for each one, and a folder with a note for each of its habits. A habit in no routine is in the folder Inbox. Another name moves it." />
       {prayersOn && <PrayerSettings />}
     </>
   );

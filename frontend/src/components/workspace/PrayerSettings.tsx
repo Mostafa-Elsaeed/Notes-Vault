@@ -6,7 +6,7 @@ import { MapPin } from "@/components/ui/appIcons";
 import { useMemo, useState } from "react";
 import { Select } from "@/components/ui/Select";
 import { isoDay } from "@/lib/days";
-import { addPrayers, changePrayers, MOST_ADJUST, PRAYER_NAMES, type PrayerChoices, readPrayers } from "@/lib/prayers/habits";
+import { addPrayers, changePrayers, MOST_ADJUST, MOST_EARLY, PRAYER_NAMES, type PrayerChoices, readPrayers, USUAL_EARLY } from "@/lib/prayers/habits";
 import { placeOfZone, readCountries, usualFor } from "@/lib/prayers/places";
 import { METHODS, type MethodId, PRAYERS, prayerTimes } from "@/lib/prayers/times";
 import { TASK_SETTINGS } from "@/lib/tasks/settings";
@@ -51,7 +51,7 @@ export function PrayerSettings() {
   };
   const guess = (): PrayerChoices => {
     const { country, city } = placeOfZone(countries, deviceZone());
-    return { on: true, country: country.code, city: city.name, lat: city.lat, lng: city.lng, zone: city.zone, ...usualFor(country.code) };
+    return { on: true, country: country.code, city: city.name, lat: city.lat, lng: city.lng, zone: city.zone, early: USUAL_EARLY, ...usualFor(country.code) };
   };
   // The times in the habits follow: see TaskKeeper.
   const change = (patch: Partial<PrayerChoices>) => void run(() => changePrayers(vault, { ...chosen!, ...patch }));
@@ -99,6 +99,10 @@ function PrayerPlace({ chosen, countries, busy, onChange, onLocate }: PlaceProps
   const names = [...new Set([...cities.map((c) => c.name), chosen.city])];
   return (
     <div className="prayers">
+      <Setting name="Remind me before" description="Minutes before each prayer, besides the reminder at its time. 0 for none. A prayer with a reminder of its own, chosen on the habits page, has only that one.">
+        <Minutes key={chosen.early} label="Minutes before each prayer" value={chosen.early} least={0} most={MOST_EARLY} onChange={(early) => onChange({ early })} />
+        <span>minutes</span>
+      </Setting>
       <Setting name="Country">
         <Select aria-label="Country" value={chosen.country} disabled={busy} options={countries.map((c) => ({ value: c.code, label: c.name }))} onChange={(code) => onChange({ ...at(code), ...usualFor(code) })} />
       </Setting>
@@ -137,7 +141,7 @@ function PrayerPlace({ chosen, countries, busy, onChange, onLocate }: PlaceProps
               <td>{PRAYER_NAMES[p]}</td>
               <td>{times[p]}</td>
               <td>
-                <Minutes key={chosen.adjust?.[p] ?? 0} label={`Minutes to add to ${PRAYER_NAMES[p]}`} value={chosen.adjust?.[p] ?? 0} onChange={(n) => onChange({ adjust: { ...chosen.adjust, [p]: n } })} />
+                <Minutes key={chosen.adjust?.[p] ?? 0} label={`Minutes to add to ${PRAYER_NAMES[p]}`} value={chosen.adjust?.[p] ?? 0} least={-MOST_ADJUST} most={MOST_ADJUST} onChange={(n) => onChange({ adjust: { ...chosen.adjust, [p]: n } })} />
               </td>
             </tr>
           ))}
@@ -149,12 +153,19 @@ function PrayerPlace({ chosen, countries, busy, onChange, onLocate }: PlaceProps
   );
 }
 
-function Minutes({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+interface MinutesProps {
+  label: string;
+  value: number;
+  least: number;
+  most: number;
+  onChange: (n: number) => void;
+}
+function Minutes({ label, value, least, most, onChange }: MinutesProps) {
   const [typed, setTyped] = useState(String(value));
   const save = () => {
-    const n = Math.max(-MOST_ADJUST, Math.min(MOST_ADJUST, Math.round(Number(typed) || 0)));
+    const n = Math.max(least, Math.min(most, Math.round(Number(typed) || 0)));
     setTyped(String(n));
     if (n !== value) onChange(n);
   };
-  return <input type="number" min={-MOST_ADJUST} max={MOST_ADJUST} aria-label={label} value={typed} onChange={(e) => setTyped(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} />;
+  return <input type="number" className="minutes" min={least} max={most} aria-label={label} value={typed} onChange={(e) => setTyped(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} />;
 }
