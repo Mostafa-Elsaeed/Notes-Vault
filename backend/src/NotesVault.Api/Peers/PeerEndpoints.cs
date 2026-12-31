@@ -74,7 +74,7 @@ public static class PeerEndpoints
 		var admin = app.MapGroup("/api/admin/peers").RequireAuthorization(Roles.AdminPolicy).WithTags("Admin");
 
 		admin.MapGet("/", (ClaimsPrincipal user, PeerSyncService svc, CancellationToken ct) =>
-			svc.OverviewAsync(ct, Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!)));
+			svc.OverviewAsync(ct, user.UserId()));
 
 		admin.MapPut("/name", (ServerNameRequest body, PeerSyncService svc, CancellationToken ct) =>
 			svc.RenameServerAsync(body.Name, ct));

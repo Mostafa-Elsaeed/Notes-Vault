@@ -23,19 +23,19 @@ public static class GitHubEndpoints
 		var github = app.MapGroup("/api/vaults/{vaultId:guid}/github").RequireAuthorization().WithTags("GitHub sync").NotInDemo();
 
 		github.MapGet("/", (Guid vaultId, ClaimsPrincipal user, GitHubSyncService svc, CancellationToken ct) =>
-			svc.GetLinkAsync(VaultEndpoints.UserId(user), vaultId, ct));
+			svc.GetLinkAsync(user.UserId(), vaultId, ct));
 
 		github.MapPut("/", (Guid vaultId, GitHubLinkRequest body, ClaimsPrincipal user, GitHubSyncService svc,
-			CancellationToken ct) => svc.SaveLinkAsync(VaultEndpoints.UserId(user), vaultId, body, ct));
+			CancellationToken ct) => svc.SaveLinkAsync(user.UserId(), vaultId, body, ct));
 
 		github.MapDelete("/", async (Guid vaultId, ClaimsPrincipal user, GitHubSyncService svc, CancellationToken ct) =>
 		{
-			await svc.UnlinkAsync(VaultEndpoints.UserId(user), vaultId, ct);
+			await svc.UnlinkAsync(user.UserId(), vaultId, ct);
 			return Results.NoContent();
 		});
 
 		github.MapPost("/sync", (Guid vaultId, ClaimsPrincipal user, GitHubSyncService svc, CancellationToken ct) =>
-			svc.SyncAsync(VaultEndpoints.UserId(user), vaultId, ct));
+			svc.SyncAsync(user.UserId(), vaultId, ct));
 
 		return app;
 	}

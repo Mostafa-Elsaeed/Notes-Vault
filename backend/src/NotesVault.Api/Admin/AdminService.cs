@@ -103,8 +103,8 @@ public class AdminService(
 				u.Email ?? "",
 				adminIds.Contains(u.Id),
 				u.IsDisabled,
-				Ms(u.CreatedAt),
-				Ms(u.LastSeenAt),
+				u.CreatedAt?.ToUnixMs(),
+				u.LastSeenAt?.ToUnixMs(),
 				vaultCounts.GetValueOrDefault(u.Id),
 				usage.TryGetValue(u.Id, out var used) ? used.Files : 0,
 				usage.TryGetValue(u.Id, out var bytes) ? bytes.Bytes : 0))
@@ -179,8 +179,4 @@ public class AdminService(
 
 	private async Task<AppUser> FindAsync(Guid userId) =>
 		await users.FindByIdAsync(userId.ToString()) ?? throw new VaultException(VaultError.NotFound, "User not found.");
-
-	private static long? Ms(DateTime? value) => value is { } v
-		? new DateTimeOffset(DateTime.SpecifyKind(v, DateTimeKind.Utc)).ToUnixTimeMilliseconds()
-		: null;
 }

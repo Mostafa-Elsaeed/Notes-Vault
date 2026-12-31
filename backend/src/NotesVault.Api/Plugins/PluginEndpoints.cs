@@ -25,7 +25,7 @@ public static class PluginEndpoints
 			.WithTags("Plugins");
 
 		app.MapPost("/api/vaults/{vaultId:guid}/plugins", (Guid vaultId, InstallPluginRequest body, ClaimsPrincipal user,
-				PluginInstaller installer, CancellationToken ct) => installer.InstallAsync(VaultEndpoints.UserId(user), vaultId, body.Id, ct))
+				PluginInstaller installer, CancellationToken ct) => installer.InstallAsync(user.UserId(), vaultId, body.Id, ct))
 			.RequireAuthorization()
 			.NotInDemo()
 			.WithTags("Plugins");

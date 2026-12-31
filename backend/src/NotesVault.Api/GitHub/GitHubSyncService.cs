@@ -333,7 +333,8 @@ public partial class GitHubSyncService(
 			}
 
 			// Edited on both sides: keep ours at the path, save theirs as a conflict copy, push both.
-			var copyPath = ConflictPath(l.Entry.Path, stamp, local, remote);
+			var copyPath = VaultPath.Conflicts(l.Entry.Path, stamp).First(path =>
+				!local.ContainsKey(VaultPath.Key(path)) && !remote.ContainsKey(VaultPath.Key(path)));
 			var theirs = await client.GetBlobAsync(r!.Sha, ct);
 			var (text, bytes) = Decode(copyPath, theirs);
 			await vaults.ApplySyncedFileAsync(vaultId, copyPath, text, bytes, ct);
@@ -418,24 +419,6 @@ public partial class GitHubSyncService(
 		}
 
 		return (null, content);
-	}
-
-	private static string ConflictPath(string path, string stamp,
-		Dictionary<string, (VaultEntry Entry, string Sha)> local, Dictionary<string, GitHubTreeItem> remote)
-	{
-		var folder = VaultPath.Parent(path);
-		var name = Path.GetFileNameWithoutExtension(path);
-		var ext = Path.GetExtension(path);
-		for (var n = 1; ; n++)
-		{
-			var file = $"{name} (conflict {stamp}{(n > 1 ? $" {n}" : "")}){ext}";
-			var candidate = folder is null ? file : $"{folder}/{file}";
-			var key = VaultPath.Key(candidate);
-			if (!local.ContainsKey(key) && !remote.ContainsKey(key))
-			{
-				return candidate;
-			}
-		}
 	}
 
 	private static bool Fits(long size, string path, List<string> warnings)
@@ -532,7 +515,7 @@ public partial class GitHubSyncService(
 		? new GitHubLinkDto(false)
 		: new GitHubLinkDto(true, link.Owner, link.Repo, link.Branch, link.IntervalMinutes,
 			$"https://github.com/{link.Owner}/{link.Repo}/tree/{link.Branch}",
-			link.LastSyncAt is { } at ? new DateTimeOffset(DateTime.SpecifyKind(at, DateTimeKind.Utc)).ToUnixTimeMilliseconds() : null,
+			link.LastSyncAt?.ToUnixMs(),
 			link.LastSyncOk, link.LastMessage, link.LastCommitSha);
 
 	[GeneratedRegex(@"^(?:https?://github\.com/)?(?<owner>[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))/(?<repo>[A-Za-z0-9._-]{1,100}?)(?:\.git)?/?$")]

@@ -25,17 +25,17 @@ public static class VoiceEndpoints
 
 		voice.MapGet("/", (VoiceService svc, CancellationToken ct) => svc.GetStatusAsync(ct));
 
-		voice.MapGet("/jobs", (ClaimsPrincipal user, VoiceService svc, CancellationToken ct) => svc.ListAsync(VaultEndpoints.UserId(user), ct));
+		voice.MapGet("/jobs", (ClaimsPrincipal user, VoiceService svc, CancellationToken ct) => svc.ListAsync(user.UserId(), ct));
 
 		voice.MapPost("/jobs/{id:guid}/retry", async (Guid id, ClaimsPrincipal user, VoiceService svc, CancellationToken ct) =>
 		{
-			await svc.RetryAsync(VaultEndpoints.UserId(user), id, ct);
+			await svc.RetryAsync(user.UserId(), id, ct);
 			return Results.NoContent();
 		});
 
 		voice.MapDelete("/jobs/{id:guid}", async (Guid id, ClaimsPrincipal user, VoiceService svc, CancellationToken ct) =>
 		{
-			await svc.RemoveAsync(VaultEndpoints.UserId(user), id, ct);
+			await svc.RemoveAsync(user.UserId(), id, ct);
 			return Results.NoContent();
 		});
 
@@ -43,12 +43,12 @@ public static class VoiceEndpoints
 		// parts: `from` is where the part starts.
 		voice.MapPut("/converted/{id:guid}", async (Guid id, long? from, HttpContext http, VoiceService svc, CancellationToken ct) =>
 		{
-			await svc.SaveConvertedAsync(VaultEndpoints.UserId(http.User), id, from ?? 0, http.Request.Body, ct);
+			await svc.SaveConvertedAsync(http.User.UserId(), id, from ?? 0, http.Request.Body, ct);
 			return Results.NoContent();
 		});
 
 		app.MapPost("/api/vaults/{vaultId:guid}/voice/jobs", (Guid vaultId, VoiceJobRequest body, ClaimsPrincipal user, VoiceService svc,
-			CancellationToken ct) => svc.AddAsync(VaultEndpoints.UserId(user), vaultId, body, ct)).RequireAuthorization().WithTags("Voice notes").NotInDemo();
+			CancellationToken ct) => svc.AddAsync(user.UserId(), vaultId, body, ct)).RequireAuthorization().WithTags("Voice notes").NotInDemo();
 
 		var admin = app.MapGroup("/api/admin/voice").RequireAuthorization(Roles.AdminPolicy).WithTags("Voice notes");
 

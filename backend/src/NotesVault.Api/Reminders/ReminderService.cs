@@ -69,7 +69,7 @@ public class ReminderService(NotesDbContext db, VaultService vaults, PushSender 
 		var now = Now;
 		var found = await db.Reminders.AsNoTracking().Where(r => r.Vault!.OwnerId == userId && r.At > now).OrderBy(r => r.At).ThenBy(r => r.Id)
 			.Take(MaxPerVault).ToListAsync(ct);
-		return found.ConvertAll(r => new ReminderDto(r.Id, r.VaultId, Milliseconds(r.At), r.Title, r.Path));
+		return found.ConvertAll(r => new ReminderDto(r.Id, r.VaultId, r.At.ToUnixMs(), r.Title, r.Path));
 	}
 
 	public Task<int> CountDevicesAsync(Guid userId, CancellationToken ct) => db.PushDevices.CountAsync(d => d.UserId == userId, ct);
@@ -137,7 +137,7 @@ public class ReminderService(NotesDbContext db, VaultService vaults, PushSender 
 		{
 			foreach (var device in devices[r.Vault!.OwnerId].Where(d => db.Entry(d).State != EntityState.Deleted))
 			{
-				await push.SendAsync(device, new PushMessage(r.Title, Milliseconds(r.At), r.VaultId, r.Path), ct);
+				await push.SendAsync(device, new PushMessage(r.Title, r.At.ToUnixMs(), r.VaultId, r.Path), ct);
 			}
 		}
 
@@ -151,8 +151,6 @@ public class ReminderService(NotesDbContext db, VaultService vaults, PushSender 
 	}
 
 	private static string Hash(string endpoint) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(endpoint)));
-
-	private static long Milliseconds(DateTime at) => new DateTimeOffset(DateTime.SpecifyKind(at, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
 
 	/// <summary>Never in the middle of an emoji.</summary>
 	private static string Cut(string title) =>

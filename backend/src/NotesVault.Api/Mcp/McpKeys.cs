@@ -56,7 +56,7 @@ public class McpKeyService(NotesDbContext db, ServerSettingsService settings, Ti
 			Id = Guid.NewGuid(),
 			VaultId = vault.Id,
 			Name = name,
-			KeyHash = PeerSyncService.HashKey(key),
+			KeyHash = IssuedKey.Hash(key),
 			CanSuggest = request.CanSuggest,
 			CreatedAt = time.GetUtcNow().UtcDateTime,
 		};
@@ -74,9 +74,7 @@ public class McpKeyService(NotesDbContext db, ServerSettingsService settings, Ti
 	}
 
 	private static McpKeyDto ToDto(McpKey k, string vaultName) =>
-		new(k.Id, k.Name, k.VaultId, vaultName, k.CanSuggest, Ms(k.CreatedAt), k.LastUsedAt is { } used ? Ms(used) : null);
-
-	internal static long Ms(DateTime utc) => new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+		new(k.Id, k.Name, k.VaultId, vaultName, k.CanSuggest, k.CreatedAt.ToUnixMs(), k.LastUsedAt?.ToUnixMs());
 }
 
 /// <summary>Signs in an AI app by its key. The login cookie is not accepted here, and the key nowhere else.</summary>
@@ -106,7 +104,7 @@ public class McpKeyHandler(IOptionsMonitor<AuthenticationSchemeOptions> options,
 		}
 
 		var ct = Context.RequestAborted;
-		var hash = PeerSyncService.HashKey(key);
+		var hash = IssuedKey.Hash(key);
 		var row = await db.McpKeys.AsNoTracking()
 			.Where(k => k.KeyHash == hash && !k.Vault!.Owner!.IsDisabled)
 			.Select(k => new { k.Id, k.VaultId, k.Vault!.OwnerId, k.CanSuggest, k.LastUsedAt })
