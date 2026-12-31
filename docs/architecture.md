@@ -55,7 +55,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Own icons (`ownIcons`) | | `lib/ownIcons`, `components/ui/appIcons` (every icon of the app itself, so nothing else imports from `lucide-react`; ESLint checks it), `ws/IconSettings` | The same on all devices of a user (`lib/preferences`, `Preferences/`), and also in `lib/settings` |
 | Locked folders (`lockedFolders`) | `Vaults/LockedFolder` (recognises, refuses) | `lib/vault/crypto`, `ws/FolderLock` | Every feature that reads content |
 | Whiteboards (`whiteboards`) | `Vaults/Whiteboard` (text for search) | `lib/board/`, `ws/Board`, `ws/BoardView`, `ws/InkTools` | Excalidraw |
-| PDFs, ink (`pdfInk`), export (`pdfExport`) | | `lib/pdf/`, `ws/PdfView`, `ws/PdfInk` | PDF.js, board pen code |
+| PDFs, ink (`pdfInk`), export (`pdfExport`) | | `lib/pdf/`, `ws/PdfView`, `ws/PdfInk` | PDF.js, `lib/board/penInput` (pen, fingers and the writing hand, the same as on whiteboards) |
 | Research and cite (`citing`) | | `lib/cite/`, `ws/Passages`, `ws/passages` | Clipper, PDFs, split |
 | Web clipper (`clipper`) | `Clipper/` | `lib/clip/`, `ws/ClipDialog`, `ws/PageView` | |
 | AI actions (`ai`), chat (`chat`) | `Ai/` | `lib/ai`, `lib/chat`, `lib/noteSearch`, `ws/Ai`, `ws/ChatView` | Diff review |

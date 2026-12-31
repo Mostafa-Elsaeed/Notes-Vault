@@ -36,8 +36,8 @@ no note content is shown without sanitising it.
 2. **`Workspace.tsx`: a component of 963 lines**, with a `useMemo` of 463 lines for all actions. Move out one group at a time, as hooks or plain
    functions: tabs and history, files (create, rename, move, delete), quotes, commands, drawers.
 3. **`WorkspaceContext`** gives everything to everybody, so any change draws many components again. Split it into files, layout and dialogs, together with 2.
-4. **`Board.tsx` (`Board` 658 lines), `PdfInk.tsx` (`useInkSurface` 357).** Pointer handling, palm detection and drawing are mixed with React.
-   Continue what `lib/board/fingers.ts` and `lib/board/ink.ts` started, so that it can be tested.
+4. **`Board.tsx` and `PdfInk.tsx`** are still large. Which pointer draws and which moves the page is in `lib/board/penInput.ts` for both, with tests.
+   Next: the ink layer of the whiteboard (lines that wait until Excalidraw has them) as a class of its own.
 5. **No tests on PostgreSQL** apart from a smoke test in CI that writes one note. Run the API tests against it as well, at least the sync tests.
 6. **No component tests.** UI is checked by hand in a browser. A few Playwright tests in the repository (sign in, write, lock, link two servers) would
    catch the most.
