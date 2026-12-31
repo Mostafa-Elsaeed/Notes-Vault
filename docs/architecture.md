@@ -55,7 +55,7 @@ Backend paths are in `backend/src/NotesVault.Api/`, frontend paths in `frontend/
 | Own icons (`ownIcons`) | | `lib/ownIcons`, `components/ui/appIcons` (every icon of the app itself, so nothing else imports from `lucide-react`; ESLint checks it), `ws/IconSettings` | The same on all devices of a user (`lib/preferences`, `Preferences/`), and also in `lib/settings` |
 | Locked folders (`lockedFolders`) | `Vaults/LockedFolder` (recognises, refuses) | `lib/vault/crypto`, `ws/FolderLock` | Every feature that reads content |
 | Whiteboards (`whiteboards`) | `Vaults/Whiteboard` (text for search) | `lib/board/`, `ws/Board`, `ws/BoardView`, `ws/InkTools` | Excalidraw |
-| PDFs, ink (`pdfInk`), export (`pdfExport`) | | `lib/pdf/`, `ws/PdfView`, `ws/PdfInk` | PDF.js, board pen code |
+| PDFs, ink (`pdfInk`), export (`pdfExport`) | | `lib/pdf/`, `ws/PdfView`, `ws/PdfInk` | PDF.js, `lib/board/penInput` (pen, fingers and the writing hand, the same as on whiteboards) |
 | Research and cite (`citing`) | | `lib/cite/`, `ws/Passages`, `ws/passages` | Clipper, PDFs, split |
 | Web clipper (`clipper`) | `Clipper/` | `lib/clip/`, `ws/ClipDialog`, `ws/PageView` | |
 | AI actions (`ai`), chat (`chat`) | `Ai/` | `lib/ai`, `lib/chat`, `lib/noteSearch`, `ws/Ai`, `ws/ChatView` | Diff review |
@@ -109,7 +109,9 @@ The direction is enforced by the sending server, not only by the receiving one.
 ## Frontend state
 
 - `VaultStore`: files, note texts, links and tags of the open vault. React follows it with `useSyncExternalStore`; plugins with Obsidian's events.
-- `Workspace.tsx` owns tabs, panels and dialogs, and offers them as `useWorkspace()`.
+- `Workspace.tsx` puts the main screen together and offers it as `useWorkspace()`. What it can do is in groups beside it: `tabActions`,
+  `fileActions`, `entryActions` (move, delete), `quoteActions`, `pdfActions`, `appCommands`, all built from one `ActionCore`. State has hooks:
+  `useVaultLayout` (tabs and sidebars), `useDrawers` (small screens), `usePluginHost`, `useNotices`. How files are saved is in `lib/vault/saves`.
 - Small stores as modules (`lib/features`, `lib/settings`, `lib/ai`, `lib/peerLinks` …): a value, listeners, and a `use…` hook. Follow this form for new shared state.
 - `localStorage` has settings per device and the layout per vault. Own icons, shortcuts, the order of the tools, the favourites of the command prompt and what a user has turned off (`turnOwn` in `lib/features`) are also on the server (`user_preferences`), one row for each: `lib/preferences` keeps both the same, and what was changed without a network is sent later. Nothing that matters is stored only there.
 
