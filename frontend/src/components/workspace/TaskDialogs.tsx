@@ -7,7 +7,7 @@ import { useFeature, useHasTasks } from "@/lib/features";
 import { createStore } from "@/lib/store";
 import type { Preset } from "@/lib/tasks/board";
 import { plain, type Task } from "@/lib/tasks/format";
-import { setTasksLook, type TasksKind } from "@/lib/tasks/look";
+import { type PageKind, tasksLook } from "@/lib/tasks/look";
 import { isWhole, makeNote, readDetails, removeTask, saveTask, type TaskItem, writeDetails } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { TASKS_TAB } from "@/lib/viewTab";
@@ -23,8 +23,8 @@ const dialog = createStore<Request | null>(null);
 const close = () => dialog.set(null);
 export const askForTask = (preset?: Preset) => dialog.set({ kind: "add", preset });
 export const editTask = (item: TaskItem) => dialog.set({ kind: "edit", item });
-export function openTasks(ws: Pick<Workspace, "openFile">, kind?: TasksKind) {
-  if (kind) setTasksLook({ kind });
+export function openTasks(ws: Pick<Workspace, "openFile">, kind?: PageKind) {
+  if (kind) tasksLook.set({ kind });
   ws.openFile(TASKS_TAB);
 }
 

@@ -1,9 +1,17 @@
+import { parseQuick } from "./quick";
 import { describe, expect, it } from "vitest";
 import { parseTask } from "./format";
-import { apart, changeHabitDay, habitDays, habitLabel, lastWeeks, newHabit, repeatOn } from "./habits";
+import { apart, changeHabitDay, habitDays, habitLabel, habitOf, lastWeeks, repeatOn } from "./habits";
 import { USUAL_CHOICES } from "./reminderChoices";
 import { remindersOf } from "./reminders";
 import type { TaskItem } from "./vault";
+
+/** Written in one line, with what is chosen for the rest. */
+const newHabit = (text: string, chosen: string | null, time: string | null, now: Date) => {
+  const quick = parseQuick(text, now);
+  const repeat = quick.repeat ?? chosen;
+  return quick.title && repeat ? habitOf(quick, repeat, time, now) : null;
+};
 
 /** A Tuesday. */
 const now = new Date(2026, 11, 29, 12, 0);
@@ -32,7 +40,7 @@ describe("a streak", () => {
 });
 
 describe("a day of a habit", () => {
-  const note = (date: string, done: string) => `---\ndone: [${done}]\n---\n%Status:Todo, @Date:${date}/12/2026, @Repeat:every day, ~List:Habits\n\n- [x] shoes\n`;
+  const note = (date: string, done: string) => `---\ndone: [${done}]\n---\n%Status:Todo, @Date:${date}/12/2026, *Repeat:every day, ~List:Habits\n\n- [x] shoes\n`;
   const change = (source: string, day: string, isDone: boolean) => changeHabitDay(source, { name: "Run", now, list: "Habits" }, `2026-12-${day}`, isDone, now);
   it("is done, and is not done again", () => {
     const done = change(note("29", "2026-12-28"), "29", true)!;
@@ -69,13 +77,13 @@ it("shows whole weeks until this one", () => {
 it("reminds of a habit on its next days, too, also of one that was missed", () => {
   const item = (text: string, list: string) => ({ done: false, task: parseTask(text), title: "Run", path: "a.md", index: -1, list }) as TaskItem;
   const at = (text: string, list = ":Inbox") => remindersOf([item(text, list)], now).map((r) => new Date(r.at).getDate());
-  expect(at("Run @Date:20/12/2026, @Time:5:00pm, @Repeat:every day").slice(0, 3)).toEqual([29, 30, 31]);
-  expect(at("Run @Date:29/12/2026, @Time:5:00pm, @Repeat:every week")).toEqual([29, 5, 12]);
-  expect(at("Run @Date:29/12/2026, @Time:5:00pm, @Repeat:every week", "Home")).toEqual([29]);
+  expect(at("Run @Date:20/12/2026, @Time:5:00pm, *Repeat:every day").slice(0, 3)).toEqual([29, 30, 31]);
+  expect(at("Run @Date:29/12/2026, @Time:5:00pm, *Repeat:every week")).toEqual([29, 5, 12]);
+  expect(at("Run @Date:29/12/2026, @Time:5:00pm, *Repeat:every week", "Home")).toEqual([29]);
 });
 
 describe("a habit for more than once a day", () => {
-  const note = (time: string, done: string) => `${done && `---\ndone: [${done}]\n---\n`}%Status:Todo, @Date:29/12/2026, @Time:${time}, @Repeat:45m, ~List:Habits\n`;
+  const note = (time: string, done: string) => `${done && `---\ndone: [${done}]\n---\n`}%Status:Todo, @Date:29/12/2026, @Time:${time}, *Repeat:45m, ~List:Habits\n`;
   const change = (source: string, isDone: boolean, day = "2026-12-29") => changeHabitDay(source, { name: "Drink", now, list: "Habits" }, day, isDone, now);
   it("counts each time, and is there again a little later", () => {
     const once = change(note("11:30am", ""), true)!;
@@ -92,7 +100,7 @@ describe("a habit for more than once a day", () => {
     expect(newHabit("Stretch", "2h", "18:00", now)).toMatchObject({ due: "2026-12-29", time: "18:00" });
   });
   it("reminds each time, but not of every second, and leaves room for others", () => {
-    const at = (repeat: string, list = ":Inbox", choices = USUAL_CHOICES) => remindersOf([{ done: false, task: parseTask(`Drink @Date:29/12/2026, @Time:11:30am, @Repeat:${repeat}`), title: "Drink", path: "a.md", index: -1, list } as TaskItem], now, choices).map((r) => (r.at - now.getTime()) / 60_000);
+    const at = (repeat: string, list = ":Inbox", choices = USUAL_CHOICES) => remindersOf([{ done: false, task: parseTask(`Drink @Date:29/12/2026, @Time:11:30am, *Repeat:${repeat}`), title: "Drink", path: "a.md", index: -1, list } as TaskItem], now, choices).map((r) => (r.at - now.getTime()) / 60_000);
     expect(at("45m").slice(0, 4)).toEqual([-30, 15, 60, 105]);
     expect(at("45m", "Home").slice(0, 2)).toEqual([-30, 15]);
     expect(at("45m", ":Inbox", { ...USUAL_CHOICES, sleep: { ...USUAL_CHOICES.sleep, on: false } })).toHaveLength(100);
@@ -103,9 +111,9 @@ describe("a habit for more than once a day", () => {
 
 it("keeps habits apart from tasks, with the parts in their notes", () => {
   const of = (path: string, list: string | null, index: number, text: string) => ({ path, list, index, task: parseTask(text) }) as TaskItem;
-  const read = of("Habits/Inbox/Read.md", ":Inbox", -1, "Read, @Repeat:every day");
+  const read = of("Habits/Inbox/Read.md", ":Inbox", -1, "Read, *Repeat:every day");
   const part = of("Habits/Inbox/Read.md", ":Inbox", 0, "ten pages");
   const once = of("Habits/Inbox/Buy a book.md", ":Inbox", -1, "Buy a book");
-  const bins = of("Tasks/Home/Bins.md", "Home", -1, "Bins, @Repeat:every week");
+  const bins = of("Tasks/Home/Bins.md", "Home", -1, "Bins, *Repeat:every week");
   expect(apart([read, part, once, bins])).toEqual({ tasks: [once, bins], habits: [read, part] });
 });

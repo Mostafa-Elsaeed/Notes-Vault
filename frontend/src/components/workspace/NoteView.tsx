@@ -48,6 +48,7 @@ import { useKeyHint } from "./useShortcuts";
 import { TimeTravel } from "./TimeTravel";
 import { SoundView } from "./Voice";
 import { type Leaf, takeJump, useWorkspace } from "./WorkspaceContext";
+import { TaskSays, useTaskSays } from "./TaskSays";
 
 export function NoteView({ leaf }: { leaf: Leaf }) {
   const ws = useWorkspace();
@@ -330,6 +331,7 @@ function MarkdownLeaf({
   // The folder is known a moment after the note, and can be changed.
   useTaskFolders(vault);
   const canBeTask = hasTasks && !sample && vault.lockOf(path) === null && isList(vault, path);
+  const task = useTaskSays(loaded, { isTask: canBeTask, isHabit: canBeTask && isHabitList(listOfNote(vault, path)), isEditing: leaf.mode === "source" });
   const templatesOn = useFeature("templates");
   const { templates, settings: templateFormats } = useTemplates();
   const html = useMemo(() => {
@@ -477,6 +479,7 @@ function MarkdownLeaf({
         {leaf.mode === "source" ? (
           <div className="markdown-source-view-container">
             {inlineTitle && <InlineTitle path={path} />}
+            <TaskSays>{task.says}</TaskSays>
             {loaded && (
               <MarkdownEditor
                 path={loaded.path}
@@ -486,6 +489,7 @@ function MarkdownLeaf({
                 handle={editorHandle}
                 pluginExtensions={plugins?.extensions}
                 onChange={(text) => {
+                  task.onText(loaded.path, text);
                   if (text === draft.current?.replace(/\r\n?/g, "\n")) return;
                   draft.current = text;
                   if (ownWrites.current.size > 50) ownWrites.current.clear();
@@ -535,6 +539,7 @@ function MarkdownLeaf({
           <div className="markdown-reading-view">
             <div className="markdown-preview-view markdown-rendered" ref={previewRef} onClick={onPreviewClick}>
               {inlineTitle && <div className="inline-title">{title}</div>}
+              <TaskSays>{task.says}</TaskSays>
               <div key={pluginVersion} ref={renderedRef} dangerouslySetInnerHTML={{ __html: html }} />
             </div>
           </div>

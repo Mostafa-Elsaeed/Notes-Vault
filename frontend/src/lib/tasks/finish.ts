@@ -1,5 +1,6 @@
 // What happens to a task that is done. One that repeats comes back on its next day.
 
+import { showTime } from "@/lib/clock";
 import { dayLabel, isoDay } from "@/lib/days";
 import { parseTask, type Task, withDue, writeTask } from "./format";
 import { doneCounts, withDoneDay } from "./doneDays";
@@ -48,7 +49,7 @@ export function changeTaskLine(source: string, index: number, change: (task: Tas
 export function backAgain({ task, status }: { task: Task; status: Status }, to: Status, now = new Date()): string | null {
   if (!comesBack(task, status, to)) return null;
   const next = again(finishedOn(task, "done", now), now);
-  return `Done. It comes back: ${dayLabel(next.due!, now)}${isByClock(task.repeat!) ? `, ${next.time}` : ""}.`;
+  return `Done. It comes back: ${dayLabel(next.due!, now)}${isByClock(task.repeat!) ? `, ${showTime(next.time!)}` : ""}.`;
 }
 
 /** Ticks a box in the text of a note, or opens it again. */

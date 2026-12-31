@@ -18,9 +18,13 @@ const PART = String.raw`\d{1,4} ?(?:${LONG_UNIT}|${CLOCK_UNIT})`;
 const LENGTH_SAID = String.raw`(?:${PART}(?:(?:,? and)? ?${PART})+|\d{1,4} ?${CLOCK_UNIT}|hour)`;
 const WHEN_DONE = String.raw`(?:,? (?:when|after)(?: it is)? done\b)?`;
 /** As it is said. It has no groups that count. */
-export const EVERY = String.raw`every (?:${LENGTH_SAID}|(?:weekday|workday|weekend)|${COUNT}(?:(?:day|week|month|year)s?(?: on (?:the )?(?:${DAYS}|\d{1,2}(?:st|nd|rd|th)))?|${DAYS}))\b${WHEN_DONE}`;
+const WHAT = String.raw`(?:${LENGTH_SAID}|(?:weekday|workday|weekend)|${COUNT}(?:(?:day|week|month|year)s?(?: on (?:the )?(?:${DAYS}|\d{1,2}(?:st|nd|rd|th)))?|${DAYS}))\b${WHEN_DONE}`;
+export const EVERY = `every ${WHAT}`;
 /** Where it is clear that it is a rule, a length is enough: "@Repeat:1h30m". */
 export const REPEAT_VALUE = String.raw`(?:${EVERY}|(?:every (?:minute|second)|${PART}(?:(?:,? and)? ?${PART})*)\b${WHEN_DONE})`;
+/** After a "*", nothing else is needed: "*daily", "*2w" and "*monday and friday". */
+export const REPEAT_SHORT = `(?:${WHAT}|${REPEAT_VALUE}|(?:daily|weekly|monthly|yearly|weekdays|weekends)\\b${WHEN_DONE})`;
+const NAMES: Record<string, string> = { daily: "day", weekly: "week", monthly: "month", yearly: "year", weekdays: "weekday", weekends: "weekend" };
 const WHOLE = new RegExp(`^${REPEAT_VALUE}$`, "i");
 const LENGTH = new RegExp(String.raw`^(?:every )?(${PART}(?:(?:,? and)? ?${PART})*)$`, "i");
 
@@ -81,6 +85,21 @@ function write({ n, unit, length, days, date, whenDone }: Rule) {
 export function readRepeat(text: string): string | null {
   const rule = ruleOf(text);
   return rule && write(rule);
+}
+/** The same for what is after a "*". */
+export function readShort(text: string): string | null {
+  const said = text.trim().replace(/^[a-z]+/i, (word) => NAMES[word.toLowerCase()] ?? word);
+  return readRepeat(`every ${said}`) ?? readRepeat(said);
+}
+/** "Every day" is "*daily", and "every week on Monday, Friday" is "*monday, friday". */
+export function writeShort(rule: string): string {
+  const said = rule.replace(/^every (?:week on (?=\p{Lu}))?/iu, "").replace(/\p{Lu}/gu, (letter) => letter.toLowerCase());
+  return `*${Object.keys(NAMES).find((name) => NAMES[name] === said && name.endsWith("ly")) ?? said}`;
+}
+/** The days of a rule for some days of every week, from 0 for Sunday. */
+export function weekdaysOf(repeat: string): number[] {
+  const { unit, n, days } = ruleOf(repeat)!;
+  return unit === "weekday" ? [1, 2, 3, 4, 5] : unit === "week" && n === 1 ? days : [];
 }
 export function repeatLabel(repeat: string) {
   const rule = ruleOf(repeat);

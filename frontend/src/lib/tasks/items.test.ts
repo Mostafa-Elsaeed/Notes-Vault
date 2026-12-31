@@ -3,8 +3,8 @@ import { taskItems } from "./items";
 import { vaultOf } from "./testVault";
 
 const { vault } = vaultOf({
-  "Tasks/Home/Clean.md": "%Status:Todo, @Date:31/12/2026, @Repeat:every week, ~List:Home\n",
-  "Habits/Inbox/Read.md": "@Date:31/12/2026, @Repeat:every day, ~List:Inbox\n",
+  "Tasks/Home/Clean.md": "%Status:Todo, @Date:31/12/2026, *Repeat:every week, ~List:Home\n",
+  "Habits/Inbox/Read.md": "@Date:31/12/2026, *Repeat:every day, ~List:Inbox\n",
   "Trip.md": "- [ ] Pack\n",
 });
 const titles = (tasksOn: boolean, habitsOn: boolean) => {

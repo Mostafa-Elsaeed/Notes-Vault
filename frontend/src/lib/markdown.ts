@@ -5,7 +5,7 @@ import { isOn } from "@/lib/features";
 import { calculateAll, type Result } from "@/lib/formulas";
 import { notesOf } from "@/lib/otherNotes";
 import { type Around, readTableName } from "@/lib/tableNames";
-import { type Field, fieldClass, fieldsIn, shownValue } from "@/lib/tasks/fields";
+import { type Field, fieldClass, fieldsIn, shownValue, SIGNS } from "@/lib/tasks/fields";
 import { parseLinktext, slugifyHeading } from "@/lib/vault/metadata";
 import { isImage, isMarkdown, isSound, stem } from "@/lib/vault/paths";
 
@@ -54,6 +54,8 @@ function showResults(tokens: Token[], around: Around) {
 
 /** No field is longer, and a long text is not looked through again for each. */
 const LONGEST_FIELD = 200;
+const FIELD = new RegExp(String.raw`(?<![^\s,(])[${SIGNS}]\p{L}+:`, "u");
+const COMMA_BEFORE_FIELD = new RegExp(String.raw`^\s*,(?=\s*[${SIGNS}]\p{L}+:)`, "u");
 
 const OWN_TASK = /^\s*(?:[-*+]|\d+[.)])[ \t]+\[(?:([ xX])\][ \t]*(?:\n|$)|(\/)\](?=\s|$))/;
 
@@ -129,12 +131,12 @@ export function renderMarkdown(source: string, sourcePath: string, vault: Render
       {
         name: "field",
         level: "inline",
-        start: (src: string) => src.match(/(?<![^\s,(])[!%@^~]\p{L}+:/u)?.index,
+        start: (src: string) => src.match(FIELD)?.index,
         tokenizer(src: string) {
           const field = fieldsIn(src.slice(0, LONGEST_FIELD)).find((f) => f.from === 0);
           if (!field) return undefined;
           // The labels are apart from each other without a comma.
-          const comma = /^\s*,(?=\s*[!%@^~]\p{L}+:)/u.exec(src.slice(field.to))?.[0] ?? "";
+          const comma = COMMA_BEFORE_FIELD.exec(src.slice(field.to))?.[0] ?? "";
           return { type: "field", raw: src.slice(0, field.to) + comma, field };
         },
         renderer(token) {

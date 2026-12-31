@@ -3,10 +3,11 @@
 // Every list that pops up looks and works like this one: menus, select boxes and suggestions under a text field.
 
 import { Check } from "@/components/ui/appIcons";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { findTyped, moveTo, type Place, placeAt, placeBy } from "@/lib/popup";
+import { findTyped, moveTo } from "@/lib/popup";
 import { useScreen } from "@/lib/screen";
+import { type At, styleOf, useLeave, usePlace } from "./usePlace";
 
 export interface PopupItem {
   title?: string;
@@ -25,7 +26,7 @@ const WORD_MS = 700;
 interface Props {
   items: PopupItem[];
   /** A point, or the field it belongs to. */
-  at: { x: number; y: number } | HTMLElement;
+  at: At;
   /** What it starts at, when that is not the left edge of the field. */
   near?: HTMLElement | null;
   /** The first line can be taken at once with Enter or Tab. */
@@ -41,26 +42,9 @@ interface Props {
   onClose: () => void;
 }
 
-/** Below the field, but starting where the other one is. */
-function boxOf(field: HTMLElement, near?: HTMLElement | null) {
-  const { left, top, bottom, width } = field.getBoundingClientRect();
-  return near ? { left: near.getBoundingClientRect().left, top, bottom, width: 0 } : { left, top, bottom, width };
-}
-
-/** As large as it wants to be, and not as it was made the last time. */
-function sizeOf(el: HTMLElement) {
-  const { left, width, maxWidth } = el.style;
-  Object.assign(el.style, { left: "0", width: "", maxWidth: "" });
-  // The browser rounds the width: without one more, the longest line could wrap.
-  const size = { width: el.offsetWidth + 1, height: el.scrollHeight + el.offsetHeight - el.clientHeight };
-  Object.assign(el.style, { left, width, maxWidth });
-  return size;
-}
-
 export function Popup({ items, at, near, first, kind, title, selected = -1, id, onPick, onClose }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<Place | null>(null);
   const [active, setActive] = useState(first ? 0 : selected);
   const [lines, setLines] = useState(items);
   if (first && lines !== items) {
@@ -70,29 +54,7 @@ export function Popup({ items, at, near, first, kind, title, selected = -1, id, 
   const typed = useRef({ word: "", at: 0 });
   const sheet = useScreen() === "phone" && kind !== "suggest";
   const field = at instanceof HTMLElement ? at : null;
-  const { x, y } = at instanceof HTMLElement ? { x: 0, y: 0 } : at;
-
-  useLayoutEffect(() => {
-    if (sheet) return;
-    const update = () => {
-      const el = box.current;
-      if (!el) return;
-      // The keyboard on the screen takes its part away.
-      const view = { width: window.innerWidth, height: Math.min(window.innerHeight, window.visualViewport?.height ?? Infinity) };
-      const size = sizeOf(el);
-      setPlace(field ? placeBy(boxOf(field, near), size, view) : placeAt({ x, y }, size, view));
-    };
-    update();
-    const onScroll = (e: Event) => field && !box.current?.contains(e.target as Node) && update();
-    window.addEventListener("resize", update);
-    window.visualViewport?.addEventListener("resize", update);
-    window.addEventListener("scroll", onScroll, { capture: true });
-    return () => {
-      window.removeEventListener("resize", update);
-      window.visualViewport?.removeEventListener("resize", update);
-      window.removeEventListener("scroll", onScroll, { capture: true });
-    };
-  }, [sheet, field, near, x, y, items]);
+  const place = usePlace(box, at, { near, isOff: sheet, content: items });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -119,23 +81,10 @@ export function Popup({ items, at, near, first, kind, title, selected = -1, id, 
       const found = findTyped(typed.current.word, active, names);
       if (found !== null) setActive(found);
     };
-    const onPress = (e: Event) => {
-      const target = e.target as Element;
-      if (box.current?.contains(target) || field?.contains(target)) return;
-      // The first press beside it only closes the list, and not the window behind it as well.
-      if (target.closest(".modal-bg, .popup-backdrop")) e.stopPropagation();
-      onClose();
-    };
-    const onBlur = (e: Event) => e.target === window && onClose();
     window.addEventListener("keydown", onKey, { capture: true });
-    window.addEventListener("mousedown", onPress, { capture: true });
-    window.addEventListener("blur", onBlur);
-    return () => {
-      window.removeEventListener("keydown", onKey, { capture: true });
-      window.removeEventListener("mousedown", onPress, { capture: true });
-      window.removeEventListener("blur", onBlur);
-    };
-  }, [items, active, kind, first, field, onPick, onClose]);
+    return () => window.removeEventListener("keydown", onKey, { capture: true });
+  }, [items, active, kind, first, onPick, onClose]);
+  useLeave(box, field, onClose);
 
   useEffect(() => {
     list.current?.querySelector(".menu-item.is-active")?.scrollIntoView({ block: "nearest" });
@@ -154,7 +103,7 @@ export function Popup({ items, at, near, first, kind, title, selected = -1, id, 
       <div
         ref={box}
         className={`menu popup is-${kind}${sheet ? " is-sheet" : ""}${place?.up ? " is-up" : ""}`}
-        style={sheet ? undefined : place ? { left: place.left, top: place.top, width: place.width, maxWidth: place.width, maxHeight: place.maxHeight } : { left: 0, top: 0, visibility: "hidden" }}
+        style={sheet ? undefined : styleOf(place)}
       >
         {sheet && title && <div className="popup-title" dir="auto">{title}</div>}
         <div ref={list} id={id} role={kind === "menu" ? "menu" : "listbox"} aria-label={title}>

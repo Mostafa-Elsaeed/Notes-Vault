@@ -5,6 +5,7 @@
 import { MapPin } from "@/components/ui/appIcons";
 import { useMemo, useState } from "react";
 import { Select } from "@/components/ui/Select";
+import { showTime } from "@/lib/clock";
 import { isoDay } from "@/lib/days";
 import { addPrayers, changePrayers, MOST_ADJUST, MOST_EARLY, PRAYER_NAMES, type PrayerChoices, readPrayers, USUAL_EARLY } from "@/lib/prayers/habits";
 import { placeOfZone, readCountries, usualFor } from "@/lib/prayers/places";
@@ -139,7 +140,7 @@ function PrayerPlace({ chosen, countries, busy, onChange, onLocate }: PlaceProps
           {PRAYERS.map((p) => (
             <tr key={p}>
               <td>{PRAYER_NAMES[p]}</td>
-              <td>{times[p]}</td>
+              <td>{showTime(times[p])}</td>
               <td>
                 <Minutes key={chosen.adjust?.[p] ?? 0} label={`Minutes to add to ${PRAYER_NAMES[p]}`} value={chosen.adjust?.[p] ?? 0} least={-MOST_ADJUST} most={MOST_ADJUST} onChange={(n) => onChange({ adjust: { ...chosen.adjust, [p]: n } })} />
               </td>

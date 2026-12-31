@@ -6,7 +6,7 @@ import { doneCounts, writeDoneDays } from "./doneDays";
 import { changeNoteText, type NoteOf, openParts } from "./finish";
 import { withDue } from "./format";
 import { isHabitList } from "./lists";
-import { parseQuick, type Quick } from "./quick";
+import type { Quick } from "./quick";
 import { dateOfMoment, firstDay, firstMoment, isByClock, lastDay, MORNING, nextDay, nextMoment, readRepeat, repeatLabel, WEEKDAYS } from "./repeat";
 import type { NewTask, TaskItem } from "./vault";
 
@@ -101,11 +101,4 @@ export function habitOf(quick: Quick, repeat: string, chosenTime: string | null,
   // One for the whole day is for today, too, when its time is over.
   const { due, time } = isByClock(rule) ? firstMoment(rule, said, now) : { due: firstDay(rule, null, now), time: said };
   return { body: quick.title, repeat: rule, due, time, remind: quick.remind, priority: quick.priority, finished: null };
-}
-
-/** What was written, such as "Run every monday at 7am", or else the rule and the time that were chosen. Null without a name. */
-export function newHabit(text: string, chosen: string | null, chosenTime: string | null, now = new Date()) {
-  const quick = parseQuick(text, now);
-  const repeat = quick.repeat ?? chosen;
-  return quick.title && repeat ? habitOf(quick, repeat, chosenTime, now) : null;
 }

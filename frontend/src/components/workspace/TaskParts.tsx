@@ -4,6 +4,7 @@
 
 import { Bell, ChevronRight, FileText, Flag, MoreVertical, Repeat, Timer } from "@/components/ui/appIcons";
 import { useState } from "react";
+import { showTime } from "@/lib/clock";
 import { dayLabel, isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
 import { inBox, isOwnStatus, type Status } from "@/lib/tasks/lines";
@@ -12,7 +13,7 @@ import { lookOfStatus } from "@/lib/tasks/statuses";
 import { remindLabel } from "@/lib/tasks/suggest";
 import { idOf, isWhole, type TaskItem, placeOf } from "@/lib/tasks/vault";
 import { Dot } from "./Dot";
-import { Chip } from "./TaskAdd";
+import { Chip } from "./TaskChips";
 import { openTask } from "./TaskDialogs";
 import { ListMark, type LookOf } from "./TaskList";
 import type { TaskActions } from "./useTaskActions";
@@ -70,7 +71,7 @@ function TaskMarks({ item, onTag, inOneNote, hasStatusPlace, lookOf }: Pick<Task
       {due && (
         <Chip className={!item.done && due < isoDay(new Date()) ? "is-late" : ""}>
           {dayLabel(due)}
-          {time && ` ${time}`}
+          {time && ` ${showTime(time)}`}
           {remind !== null && !item.done && <Bell size={12} role="img" aria-label={`Reminder: ${remindLabel(remind, !!time)}`} />}
           {repeat && <Repeat size={12} role="img" aria-label={repeatLabel(repeat)} />}
         </Chip>

@@ -7,7 +7,7 @@ import { type Field, type FieldKind, fieldsIn } from "./fields";
 import type { Priority } from "./format";
 import { key } from "@/lib/vault/paths";
 import { type Status, statusIn } from "./lines";
-import { EVERY, firstMoment, isByClock, MORNING, readRepeat } from "./repeat";
+import { EVERY, firstMoment, isByClock, MORNING, readRepeat, readShort, REPEAT_SHORT } from "./repeat";
 import { type Mark, TypedText } from "./typedText";
 
 export interface Quick {
@@ -17,7 +17,7 @@ export interface Quick {
   priority: Priority;
   /** How long before: "^10m" or "^1h10m", or again and again: "^every:15m". Also in words. */
   remind: string | null;
-  /** "Every monday", also with an "@": see repeat.ts. */
+  /** "*monday", or in words: "every monday". See repeat.ts. */
   repeat: string | null;
   /** After "%". */
   status: Status | null;
@@ -31,6 +31,8 @@ export interface Quick {
 const REMIND = new RegExp(String.raw`(?:^|\s)\^(${EARLY})(?=\s|$)|(?:,\s*|\band )?\bremind(?: me)? (?:(${EARLY_WORDS}) (?:before|earlier)|(every ${EARLY_WORDS}))\b`, "i");
 const PRIORITIES: Record<string, Priority> = { high: "high", "1": "high", "!!": "high", medium: "medium", "2": "medium", "!": "medium", low: "low", "3": "low" };
 const REPEAT = new RegExp(String.raw`(@|\b)(${EVERY})(?: starting(?= ))?(?!\S*\w)`, "i");
+/** "*daily", "*2w" or "*monday". Words between two stars are only in italics: "*every day*". */
+const REPEAT_SIGN = new RegExp(String.raw`(?:^|\s)\*(?:Repeat:\s?)?(${REPEAT_SHORT})(?!\S*\w)(?!\*|[^*]*[^\s*]\*(?!\w))`, "i");
 /** As it is said: "and this is high priority". */
 const PRIORITY_WORDS = /(?:,\s*|\band )?(?:\b(?:this is|it is|with) )?\b(high|medium|low) priority\b/i;
 
@@ -117,7 +119,15 @@ function readRemind({ text, named, reading }: Step): string | null {
 
 function readRule({ text, named, reading }: Step): string | null {
   if (named.repeat) return named.repeat;
-  const m = reading.skipDate ? null : text.find(REPEAT);
+  const signed = text.find(REPEAT_SIGN);
+  const short = signed && readShort(signed[1]);
+  if (short) {
+    text.take("repeat", signed);
+    return short;
+  }
+  if (reading.skipDate) return null;
+  // Before there was a "*", it was written with an "@".
+  const m = text.find(REPEAT);
   const rule = m && (!reading.symbolsOnly || m[1]) ? readRepeat(m[2]) : null;
   if (rule) text.take("repeat", m!);
   return rule;

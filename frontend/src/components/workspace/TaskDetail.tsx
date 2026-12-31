@@ -9,7 +9,7 @@ import { askForFocus } from "@/lib/focus/store";
 import { PRIORITIES } from "@/lib/tasks/board";
 import { TaskDraft } from "@/lib/tasks/draft";
 import { isWhole, type TaskItem, placeOf } from "@/lib/tasks/vault";
-import { Chip } from "./TaskAdd";
+import { Chip } from "./TaskChips";
 import { deleteTask, openTask } from "./TaskDialogs";
 import { DoneButton, HERE, TaskFields } from "./TaskFields";
 import { ListMark, type LookOf } from "./TaskList";

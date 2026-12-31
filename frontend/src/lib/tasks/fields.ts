@@ -1,6 +1,7 @@
 // What a task says about itself, written with a symbol and a name: "!Priority:High, %Status:Todo, @Date:30/12/2027, @Time:12:00pm,
-// ^Reminder:1h30m, ~List:Home". It is the same in every note, and each has its own colour there.
+// ^Reminder:1h30m, *Repeat:1w, ~List:Home". It is the same in every note, and each has its own colour there.
 
+import { readClock, writeClock } from "@/lib/clock";
 import { dateOf, isoDay, pad } from "@/lib/days";
 import { againOf, AT_ITS_TIME, beforeLabel, EARLY, readEarly } from "./early";
 import { isOwnStatus, statusIn } from "./lines";
@@ -13,6 +14,8 @@ export type FieldKind = "priority" | "status" | "day" | "time" | "remind" | "rep
 interface Spec {
   kind: FieldKind;
   sign: string;
+  /** The one that it had before, which is still understood. */
+  oldSign?: string;
   /** The first one is written, all are understood. */
   names: string[];
   value: string;
@@ -34,26 +37,17 @@ function readDay(text: string): string | null {
   const date = new Date(year, month - 1, day);
   return date.getMonth() === month - 1 && date.getDate() === day ? isoDay(date) : null;
 }
-function writeDay(day: string) {
+export function writeDay(day: string) {
   const d = dateOf(day);
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
-}
-function readTime(text: string): string | null {
-  const [, hour, minutes = "00", seconds, half] = /^(\d{1,2})(?::(\d{2}))?(?::(\d{2}))? ?([ap]m)?$/i.exec(text)!;
-  const n = Number(hour);
-  if (Number(minutes) > 59 || Number(seconds ?? 0) > 59 || (half ? n < 1 || n > 12 : n > 23)) return null;
-  return `${pad(half ? (n % 12) + (half.toLowerCase() === "pm" ? 12 : 0) : n)}:${minutes}${Number(seconds ?? 0) ? `:${seconds}` : ""}`;
-}
-function writeTime(time: string) {
-  const [hour, ...others] = time.split(":");
-  return `${Number(hour) % 12 || 12}:${others.join(":")}${Number(hour) < 12 ? "am" : "pm"}`;
 }
 const readAgain = (text: string) => {
   const again = readEarly(`every ${text}`);
   return again === AT_ITS_TIME ? null : again;
 };
 const NAME = String.raw`"[^"\n]+"|[\p{L}\p{N}_-]+`;
-const writeName = (name: string) => (/^[\p{L}\p{N}_-]+$/u.test(name) ? name : `"${name}"`);
+/** Quotes keep the words of a name together. */
+export const writeName = (name: string) => (/^[\p{L}\p{N}_-]+$/u.test(name) ? name : `"${name}"`);
 const oneOf = (words: Record<string, string>) => (text: string) => words[text.toLowerCase().replace(/\s/g, "")] ?? null;
 
 /** In the order in which they are written. */
@@ -61,15 +55,18 @@ const SPECS: Spec[] = [
   { kind: "priority", sign: "!", names: ["Priority"], value: String.raw`\p{L}+`, read: oneOf({ high: "high", medium: "medium", low: "low" }), write: capital },
   { kind: "status", sign: "%", names: ["Status"], value: `to do|${NAME}`, read: statusIn, write: (v) => (isOwnStatus(v) ? writeName(v) : capital(v)) },
   { kind: "day", sign: "@", names: ["Date", "Day"], value: DAY, read: readDay, write: writeDay },
-  { kind: "time", sign: "@", names: ["Time"], value: String.raw`\d{1,2}(?::\d{2}){0,2}(?: ?[ap]m)?`, read: readTime, write: writeTime },
+  { kind: "time", sign: "@", names: ["Time"], value: String.raw`\d{1,2}(?::\d{2}){0,2}(?: ?[ap]m)?`, read: readClock, write: writeClock },
   { kind: "remind", sign: "^", names: ["Reminder", "Remind"], value: EARLY, read: readEarly, write: (v) => v, fits: (v) => !againOf(v) },
   { kind: "remind", sign: "^", names: ["Every"], value: EARLY, read: readAgain, write: (v) => againOf(v) ?? v, fits: (v) => !!againOf(v), between: String.raw`(?::\s?|\s)` },
-  { kind: "repeat", sign: "@", names: ["Repeat"], value: REPEAT_VALUE, read: readRepeat, write: (v) => v },
+  { kind: "repeat", sign: "*", oldSign: "@", names: ["Repeat"], value: REPEAT_VALUE, read: readRepeat, write: (v) => v },
   { kind: "done", sign: "@", names: ["Done"], value: DAY, read: readDay, write: writeDay },
   { kind: "spent", sign: "@", names: ["Spent"], value: SPENT, read: readSpent, write: (v) => v },
   { kind: "list", sign: "~", names: ["List"], value: NAME, read: (v) => v.replace(/^"|"$/g, ""), write: writeName },
 ];
-const PATTERNS = SPECS.map((spec) => ({ ...spec, pattern: new RegExp(String.raw`(?<![^\s,(])${spec.sign === "^" ? "\\^" : spec.sign}(?:${spec.names.join("|")})${spec.between ?? String.raw`:\s?`}(${spec.value})(?![\p{L}\p{N}:/])`, "giu") }));
+/** All symbols that a field can begin with, for the brackets of a pattern. */
+export const SIGNS = "!%@^~*";
+const FIELD_START = new RegExp(String.raw`[${SIGNS}]\p{L}+[:\s]`, "u");
+const PATTERNS = SPECS.map((spec) => ({ ...spec, pattern: new RegExp(String.raw`(?<![^\s,(])[${spec.sign === "^" ? "\\^" : spec.sign}${spec.oldSign ?? ""}](?:${spec.names.join("|")})${spec.between ?? String.raw`:\s?`}(${spec.value})(?![\p{L}\p{N}:/])`, "giu") }));
 const specOf = (kind: FieldKind, value: string) => SPECS.find((s) => s.kind === kind && (s.fits?.(value) ?? true))!;
 
 export interface Field {
@@ -85,7 +82,7 @@ export interface Field {
 
 /** All fields in a text, in its order. One with a value that is none, such as "!Priority:Blue", is only text. */
 export function fieldsIn(text: string): Field[] {
-  if (!/[!%@^~]\p{L}+[:\s]/u.test(text)) return [];
+  if (!FIELD_START.test(text)) return [];
   return PATTERNS.flatMap(({ kind, names, pattern, read }) =>
     [...text.matchAll(pattern)].flatMap((m) => {
       const value = read(m[1].trim());

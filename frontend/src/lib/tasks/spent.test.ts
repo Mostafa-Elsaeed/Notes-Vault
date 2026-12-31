@@ -28,6 +28,6 @@ describe("the time spent on a task", () => {
     expect(convertSymbols("Call Omar @Spent:25m !high", now)?.text).toBe("Call Omar !Priority:High, @Spent:25m");
   });
   it("stays with the line that is done, and the next one starts without it", () => {
-    expect(tickLine("- [ ] Water @Date:29/12/2026, @Repeat:every day, @Spent:25m", 0, now)).toBe("- [ ] Water @Date:30/12/2026, @Repeat:every day\n- [x] Water @Date:29/12/2026, @Done:29/12/2026, @Spent:25m");
+    expect(tickLine("- [ ] Water @Date:29/12/2026, *Repeat:every day, @Spent:25m", 0, now)).toBe("- [ ] Water @Date:30/12/2026, *Repeat:every day\n- [x] Water @Date:29/12/2026, @Done:29/12/2026, @Spent:25m");
   });
 });

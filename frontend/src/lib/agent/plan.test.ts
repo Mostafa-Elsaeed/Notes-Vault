@@ -15,7 +15,7 @@ beforeEach(() => {
     "Tasks/Home/Water the plants.md": "%Status:Todo, @Date:30/12/2026, ~List:Home #green\n",
     "Tasks/Home/Fix the door.md": "%Status:Todo, ~List:Home\n",
     "Tasks/Work/Fix the door.md": "%Status:Todo, ~List:Work\n",
-    "Habits/Inbox/Read.md": "@Date:30/12/2026, @Repeat:every day, ~List:Inbox\n",
+    "Habits/Inbox/Read.md": "@Date:30/12/2026, *Repeat:every day, ~List:Inbox\n",
     "Reading list.md": "- Dune\n- Emma\n",
     "Private/Diary.md": "secret\n",
     "Private/Tasks.md": "x\n",
@@ -51,7 +51,7 @@ describe("tasks and habits", () => {
     expect(plan("habit", { title: "Stretch" })).toMatchObject({ label: "New habit", task: { repeat: "every day", due: null } });
     const path = await run("habit", { title: "Run", repeat: "every monday and thursday", time: "07:00", list: "Gym days" });
     expect(path).toBe("Habits/Gym days/Run.md");
-    expect(notes[path!]).toContain("@Repeat:every week on Monday, Thursday");
+    expect(notes[path!]).toContain("*Repeat:every week on Monday, Thursday");
   });
 
   it("says what it does not understand instead of leaving it out", () => {

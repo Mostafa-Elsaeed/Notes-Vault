@@ -1,41 +1,39 @@
-// How the page with the tasks is looked at, on this device.
+// How the pages with the tasks and with the habits are looked at, on this device.
 
 import { createStore } from "@/lib/store";
 import type { BoardBy } from "./board";
 import { ALL_HABITS } from "./habitPlaces";
 import { ALL } from "./places";
 
-export type TasksKind = "list" | "board" | "matrix" | "calendar";
+export type PageKind = "list" | "board" | "matrix" | "calendar";
 interface Look {
-  kind: TasksKind;
-  by: BoardBy;
-  /** What is shown: see places.ts. */
+  kind: PageKind;
+  /** What is shown: see places.ts and habitPlaces.ts. */
   place: string;
 }
 
-const KEY = "notesvault.tasks";
-const FIRST: Look = { kind: "list", by: "status", place: ALL };
-
-function read(): Look {
-  try {
-    return { ...FIRST, ...(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Look>) };
-  } catch {
-    return FIRST;
-  }
+function createLook<T extends Look>(key: string, first: T) {
+  const read = (): T => {
+    try {
+      return { ...first, ...(JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<T>) };
+    } catch {
+      return first;
+    }
+  };
+  const store = createStore<T | null>(null);
+  /** Read when it is first needed: the pages are built without a browser. */
+  const now = () => store.get() ?? read();
+  return {
+    use: () => store.use() ?? now(),
+    set: (change: Partial<T>) => {
+      const next = { ...now(), ...change };
+      store.set(next);
+      localStorage.setItem(key, JSON.stringify(next));
+    },
+  };
 }
 
-const store = createStore<Look | null>(null);
-/** Read when it is first needed: the pages are built without a browser. */
-const now = () => store.get() ?? read();
-
-export const useTasksLook = () => store.use() ?? now();
-export function setTasksLook(change: Partial<Look>) {
-  const next = { ...now(), ...change };
-  store.set(next);
-  localStorage.setItem(KEY, JSON.stringify(next));
-}
-
-/** What the page for habits shows: see habitPlaces.ts. */
-const habitsPlace = createStore<string>(ALL_HABITS);
-export const useHabitsPlace = habitsPlace.use;
-export const setHabitsPlace = habitsPlace.set;
+/** @property by The columns of the board. */
+export const tasksLook = createLook<Look & { by: BoardBy }>("notesvault.tasks", { kind: "list", by: "status", place: ALL });
+/** The matrix of the habits has the last seven days. */
+export const habitsLook = createLook<Look>("notesvault.habits", { kind: "matrix", place: ALL_HABITS });

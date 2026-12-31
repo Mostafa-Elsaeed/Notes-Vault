@@ -181,16 +181,16 @@ const bodyOf = (title: string, tags: string[]) => [title, tagged([...new Set(tag
 
 /** The words for days and rules are read by the same code as those that the user types. What it does not know is not left out silently. */
 function quickOf({ fields }: Action, { now, statuses }: There): Quick {
-  const signs = [["day", "@", "due"], ["time", "@", "time"], ["repeat", "@", "repeat"], ["remind", "^", "remind"], ["priority", "!", "priority"], ["status", "%", "status"]] as const;
+  const signs = [["day", "@", "due"], ["time", "@", "time"], ["repeat", "*", "repeat"], ["remind", "^", "remind"], ["priority", "!", "priority"], ["status", "%", "status"]] as const;
   const written = signs.filter(([name]) => fields[name]?.trim() && !/^(none|no|null)$/i.test(fields[name].trim()));
   // Together, since a rule and a day depend on each other.
   const text = written.map(([name, sign]) => {
-    const value = fields[name].trim().replace(/^[@^!%]/, "");
+    const value = fields[name].trim().replace(/^[@^*!%]/, "");
     return name === "status" && /\s/.test(value) && !/^to do$/i.test(value) ? `%"${value}"` : sign + value;
   });
   const quick = parseQuick(text.join(" "), now, { symbolsOnly: true, statuses });
   for (const [name, , field] of written) if (quick[field] === null) throw new Problem(`"${fields[name]}" was not understood.`);
-  if (quick.title) throw new Problem(`"${quick.title.replace(/^[@^!%]/, "")}" was not understood.`);
+  if (quick.title) throw new Problem(`"${quick.title.replace(/^[@^*!%]/, "")}" was not understood.`);
   return quick;
 }
 

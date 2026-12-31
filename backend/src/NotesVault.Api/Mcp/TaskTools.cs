@@ -22,7 +22,7 @@ public class TaskTools(TaskReader tasks, SuggestionService suggestions)
 	private const string ItemHelp = "The title of the task or habit, exactly as list_tasks gives it.";
 
 	[McpServerTool(Name = "list_tasks", Title = "List tasks and habits", ReadOnly = true, OpenWorld = false)]
-	[Description("Lists the user's tasks, or the habits, each with its list and what is set for it: %Status, @Date (day/month/year), @Time, @Repeat, ^Reminder, !Priority and #tags.")]
+	[Description("Lists the user's tasks, or the habits, each with its list and what is set for it: %Status, @Date (day/month/year), @Time, *Repeat, ^Reminder, !Priority and #tags.")]
 	public Task<string> ListAsync(ClaimsPrincipal user, [Description("The habits instead of the tasks.")] bool habits = false,
 		[Description("Also the tasks that are done.")] bool include_done = false, CancellationToken ct = default) =>
 		RunAsync(() => tasks.ListAsync(VaultId(user), habits, include_done, ct));

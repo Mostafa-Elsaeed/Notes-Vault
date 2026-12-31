@@ -22,7 +22,7 @@ beforeEach(async () => {
 
 it("adds the five prayers as daily habits, with their times", () => {
   expect(Object.keys(notes).filter((p) => p.startsWith("Habits/Prayers/")).sort()).toEqual(["Asr", "Dhuhr", "Fajr", "Isha", "Maghrib"].map((n) => `Habits/Prayers/${n}.md`));
-  expect(notes["Habits/Prayers/Fajr.md"]).toBe("---\nprayer: fajr\n---\n@Date:30/12/2026, @Time:5:18am, @Repeat:every day, ~List:Prayers\n");
+  expect(notes["Habits/Prayers/Fajr.md"]).toBe("---\nprayer: fajr\n---\n@Date:30/12/2026, @Time:5:18am, *Repeat:every day, ~List:Prayers\n");
   expect(taskItems(where.vault, null, true, true).habits).toHaveLength(5);
 });
 
@@ -34,8 +34,8 @@ it("does not add one twice, also when it has another name", async () => {
 
 it("takes the habits that the user had already, with their days", async () => {
   for (const path of Object.keys(notes)) if (path.startsWith("Habits/")) delete notes[path];
-  notes["Habits/Inbox/الفجر.md"] = "---\ndone: [2026-12-29]\n---\n@Date:30/12/2026, @Time:5:00am, @Repeat:every day, ~List:Inbox\n";
-  notes["Habits/Inbox/Isha.md"] = "@Date:30/12/2026, @Repeat:every day, ~List:Inbox\n";
+  notes["Habits/Inbox/الفجر.md"] = "---\ndone: [2026-12-29]\n---\n@Date:30/12/2026, @Time:5:00am, *Repeat:every day, ~List:Inbox\n";
+  notes["Habits/Inbox/Isha.md"] = "@Date:30/12/2026, *Repeat:every day, ~List:Inbox\n";
   expect(await addPrayers(where, cairo, now)).toBe(3);
   expect(notes["Habits/Inbox/الفجر.md"]).toMatch(/done: \[2026-12-29\][\s\S]*prayer: fajr[\s\S]*@Time:5:18am/);
   expect(notes["Habits/Inbox/Isha.md"]).toMatch(/prayer: isha[\s\S]*@Time:6:28pm/);
@@ -74,7 +74,7 @@ it("reminds before each prayer, too, also in the night, unless it has a reminder
   expect(early()).toEqual(["Dhuhr in 10 minutes 11:48", "Asr in 10 minutes 14:36", "Maghrib in 10 minutes 16:55", "Isha in 10 minutes 18:18", "Fajr in 10 minutes 05:08"]);
   await changePrayers(where.vault, { ...cairo, early: 60 });
   expect(early()[0]).toBe("Dhuhr in 1 hour 10:58");
-  notes["Habits/Prayers/Dhuhr.md"] = notes["Habits/Prayers/Dhuhr.md"].replace("@Repeat", "^Reminder:5m, @Repeat");
+  notes["Habits/Prayers/Dhuhr.md"] = notes["Habits/Prayers/Dhuhr.md"].replace("*Repeat", "^Reminder:5m, *Repeat");
   expect(early()[0]).toMatch(/^Asr/);
   for (const off of [{ early: 0 }, { on: false }]) {
     await changePrayers(where.vault, { ...cairo, ...off });
