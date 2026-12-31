@@ -254,6 +254,42 @@ public sealed class VoiceTests(ApiFactory server) : IClassFixture<ApiFactory>
 	}
 
 	[Fact]
+	public async Task Locking_a_folder_deletes_the_copies_of_its_recordings()
+	{
+		var d = await DeskAsync(audio: "an mp3"u8.ToArray());
+		string[] Copies() => Directory.GetFiles(Path.Combine(server.Services.GetRequiredService<SpeechModels>().Root, "uploads"), $"*{d.Job:N}*");
+		async Task ForgetAsync()
+		{
+			await using var scope = server.Services.CreateAsyncScope();
+			await scope.ServiceProvider.GetRequiredService<VoiceService>().ForgetLockedAsync(default);
+		}
+
+		async Task SendAsync() => (await d.Client.PutAsync($"/api/voice/converted/{d.Job}?from=0", new ByteArrayContent(Wav(100)))).EnsureSuccessStatusCode();
+		await SendAsync();
+		server.Speech.Heard = async ct =>
+		{
+			await Task.Delay(Timeout.Infinite, ct);
+			return [];
+		};
+		(await AddAsync(d, converted: true)).EnsureSuccessStatusCode();
+		await UntilAsync(d, "transcribing");
+		await ForgetAsync();
+		Assert.Single(Copies());
+
+		await WriteAsync(d.Client, d.Vault, "Recordings/.locked.json", "{}");
+		await ForgetAsync();
+		Assert.Empty(Copies());
+		Assert.Contains("locked folder", (await UntilAsync(d, "failed")).Message);
+
+		// One that was on its way when the folder was locked.
+		await d.Client.DeleteAsync($"/api/voice/jobs/{d.Job}");
+		await SendAsync();
+		Assert.Single(Copies());
+		await FailsAsync(AddAsync(d, converted: true), "locked folder");
+		Assert.Empty(Copies());
+	}
+
+	[Fact]
 	public async Task Converted_copies_cannot_fill_the_disk()
 	{
 		var d = await DeskAsync();

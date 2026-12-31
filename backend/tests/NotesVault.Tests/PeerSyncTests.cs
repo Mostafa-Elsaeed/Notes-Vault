@@ -314,6 +314,34 @@ public sealed class PeerSyncTests : IAsyncLifetime
 		Assert.Equal(HttpStatusCode.OK, await LoginAsync(_b, email, "Third-pass3!"));
 	}
 
+	[Fact]
+	public async Task A_password_changed_right_after_a_sync_is_kept()
+	{
+		var email = $"new-{Guid.NewGuid():N}@example.test";
+		(await _a.CreateClient().PostAsJsonAsync("/api/auth/register", new { email, password = "First-pass1!" })).EnsureSuccessStatusCode();
+		await SyncAsync();
+		var id = (await _adminB.GetFromJsonAsync<List<AdminUserDto>>("/api/admin/users"))!.Single(u => u.Email == email).Id;
+
+		// The sync reads the last changes of the other server again, and there it is still the old one.
+		(await _adminB.PostAsJsonAsync($"/api/admin/users/{id}/password", new { password = "Second-pass2!" })).EnsureSuccessStatusCode();
+		await SyncAsync();
+		foreach (var server in new[] { _a, _b })
+		{
+			Assert.Equal(HttpStatusCode.OK, await LoginAsync(server, email, "Second-pass2!"));
+			Assert.Equal(HttpStatusCode.Unauthorized, await LoginAsync(server, email, "First-pass1!"));
+		}
+
+		// The other way, too, and one that was changed on both is the same on both.
+		(await _adminA.PostAsJsonAsync($"/api/admin/users/{id}/password", new { password = "Third-pass3!" })).EnsureSuccessStatusCode();
+		await SyncAsync();
+		Assert.Equal(HttpStatusCode.OK, await LoginAsync(_b, email, "Third-pass3!"));
+		(await _adminB.PostAsJsonAsync($"/api/admin/users/{id}/password", new { password = "Fourth-pass4!" })).EnsureSuccessStatusCode();
+		(await _adminA.PostAsJsonAsync($"/api/admin/users/{id}/password", new { password = "Fifth-pass5!" })).EnsureSuccessStatusCode();
+		await SyncAsync();
+		await SyncAsync();
+		Assert.Equal(await LoginAsync(_a, email, "Fifth-pass5!"), await LoginAsync(_b, email, "Fifth-pass5!"));
+	}
+
 	private static async Task<string?> StampAsync(ApiFactory server, string email)
 	{
 		await using var scope = server.Services.CreateAsyncScope();

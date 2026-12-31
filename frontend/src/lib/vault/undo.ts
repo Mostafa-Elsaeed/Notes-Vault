@@ -4,8 +4,10 @@ import { inkPath } from "@/lib/pdf/files";
 import { api, type EntryStat } from "@/lib/api";
 import { refreshShares } from "@/lib/shares";
 import { createStore } from "@/lib/store";
+import { LOCK_FILE } from "./crypto";
 import { editNote } from "./edit";
-import { isMarkdown, isSameOrInside, key } from "./paths";
+import { runLimited } from "./limited";
+import { basename, isMarkdown, isSameOrInside, key } from "./paths";
 import type { SaveQueue } from "./SaveQueue";
 import type { VaultStore } from "./VaultStore";
 
@@ -22,6 +24,9 @@ interface Where {
   saves: SaveQueue;
   renameTo: (from: string, to: string) => Promise<boolean>;
 }
+
+/** Requests to the server at the same time. */
+const AT_ONCE = 4;
 
 const CHANGED = "It was changed in the meantime, so this cannot be undone. Its older versions are in the version history.";
 
@@ -89,15 +94,66 @@ export async function withUndo(where: Where, note: string, work: () => Promise<u
   };
 }
 
-/** Deletes a file. @returns What brings it back. */
-export async function deleteWithUndo({ vault, saves }: Pick<Where, "vault" | "saves">, path: string, remove: () => Promise<boolean>): Promise<(() => Promise<void>) | null> {
-  await saves.flush(path);
-  const files = [path, inkPath(path)].filter((p) => vault.exists(p));
-  const kept = await Promise.all(files.map(async (p) => (isMarkdown(p) || !vault.getEntry(p)!.binary ? { path: p, text: await vault.read(p) } : { path: p, bytes: (await vault.readBytes(p)).slice().buffer })));
+/** What is read before deleting it stays in memory, and comes over the network. */
+const MOST_BYTES = 50 * 1024 * 1024;
+
+/** The files and folders at some paths, with what is in them and the handwriting that belongs to them. */
+function allIn(vault: VaultStore, paths: string[]): EntryStat[] {
+  const roots = paths.flatMap((p) => [p, inkPath(p)]);
+  return vault.getAllEntries().filter((e) => roots.some((root) => isSameOrInside(e.path, root)));
+}
+
+/** Not a folder with a lock, whose key would be needed to write its files again, and nothing that is too large to keep. */
+export function canUndoDeleting(vault: VaultStore, paths: string[]): boolean {
+  const all = allIn(vault, paths);
+  return !all.some((e) => vault.isClosed(e.path) || basename(e.path) === LOCK_FILE) && all.reduce((sum, e) => sum + e.size, 0) <= MOST_BYTES;
+}
+
+/** Deletes files and folders. @returns What brings them back; null when they were not deleted. */
+export async function deleteWithUndo({ vault, saves }: Pick<Where, "vault" | "saves">, paths: string[], remove: () => Promise<boolean>): Promise<(() => Promise<void>) | null> {
+  await saves.flush();
+  const all = allIn(vault, paths);
+  const folders = all.filter((e) => e.kind === "folder").map((e) => e.path);
+  const kept = new Map<string, { text: string } | { bytes: ArrayBuffer }>();
+  const files = all.filter((e) => e.kind !== "folder");
+  await runLimited(files, AT_ONCE, async ({ path, binary }) => {
+    kept.set(path, isMarkdown(path) || !binary ? { text: await vault.read(path) } : { bytes: (await vault.readBytes(path)).slice().buffer });
+  });
+  const unread = files.find((e) => !kept.has(e.path));
+  if (unread) throw new Error(`"${basename(unread.path)}" could not be read, so nothing was deleted. Try again.`);
   if (!(await remove())) return null;
   return async () => {
-    if (vault.exists(path)) throw new Error("There is another file with this name now, so this cannot be undone.");
-    for (const file of kept) await ("text" in file ? vault.create(file.path, file.text) : vault.writeBytes(file.path, file.bytes));
-    await bringBackBelongings(vault, files);
+    if (paths.some((path) => vault.exists(path))) throw new Error("There is something else with this name now, so this cannot be undone.");
+    // The outer ones first.
+    for (const folder of folders.sort((a, b) => a.length - b.length)) if (!vault.exists(folder)) await vault.createFolder(folder);
+    const missing = new Set(kept.keys());
+    await runLimited([...kept], AT_ONCE, async ([path, file]) => {
+      await ("text" in file ? vault.create(path, file.text) : vault.writeBytes(path, file.bytes));
+      missing.delete(path);
+    });
+    // The server knows what belongs to the files of a folder.
+    await bringBackBelongings(vault, [...paths, ...paths.map(inkPath)].filter((path) => vault.exists(path)));
+    if (missing.size) throw new Error(`Not everything came back: ${[...missing].slice(0, 6).map((path) => `"${basename(path)}"`).join(", ")}${missing.size > 6 ? ` and ${missing.size - 6} more` : ""}.`);
   };
+}
+
+/** Says what was done, with a button that takes it back. */
+export function offerUndo({ vault, notice }: { vault: VaultStore; notice: (message: string, action?: { label: string; run: () => void }) => void }, label: string, back: (() => Promise<void>) | null) {
+  if (!back) return;
+  const undo = {
+    label,
+    vault: vault.id,
+    run: async () => {
+      // Once is enough, also when the button is pressed again.
+      if (lastUndo.get() === undo) lastUndo.set(null);
+      try {
+        await back();
+        notice("Undone.");
+      } catch (error) {
+        notice((error as Error).message);
+      }
+    },
+  };
+  lastUndo.set(undo);
+  notice(label, { label: "Undo", run: () => void undo.run() });
 }

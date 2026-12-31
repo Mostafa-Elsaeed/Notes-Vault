@@ -153,7 +153,7 @@ export function MarkdownEditor(props: Props) {
     const preview = livePreview({ openLink, isResolved: (l) => latest.current.isResolved(l) });
     const head = latest.current.task ? taskHeadLook : [];
     if (!latest.current.tables) return [preview, head];
-    return [preview, head, tableEditing({ openLink, render: (text) => latest.current.tables?.render(text) ?? "", around: () => latest.current.tables?.around?.() ?? {}, showMenu: (...menu) => latest.current.tables?.showMenu(...menu), notice: (message) => latest.current.notice?.(message) })];
+    return [preview, head, tableEditing({ openLink, render: (text) => latest.current.tables?.render(text) ?? "", around: () => latest.current.tables?.around?.() ?? {}, onMoved: (moved) => latest.current.tables?.onMoved?.(moved), showMenu: (...menu) => latest.current.tables?.showMenu(...menu), notice: (message) => latest.current.notice?.(message) })];
   }
 
   function wikilinkCompletion(context: CompletionContext) {

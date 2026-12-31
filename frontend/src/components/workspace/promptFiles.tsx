@@ -88,7 +88,7 @@ export function usePromptFiles() {
     };
     return [{ id: "new name", title: name, icon: <Pencil size={16} />, group: `Rename ${nameOf(path)} to`, isAdding: true, run }];
   };
-  const deleteStep = (path: string) => askToDelete(nameOf(path), UNDO_AFTER, () => undo.remove(path, `"${nameOf(path)}" was deleted.`));
+  const deleteStep = (path: string) => askToDelete(nameOf(path), UNDO_AFTER, () => ws.deleteEntries([path], true));
 
   const renameStep = (path: string): Step => ({ title: `Rename ${nameOf(path)}`, placeholder: "Its new name", items: (text) => ({ named: [], last: renamed(path, text) }) });
   const moveStep = (path: string): Step => ({ title: `Move ${nameOf(path)}`, placeholder: "To which folder?", items: () => ({ named: folders(path, "") }) });

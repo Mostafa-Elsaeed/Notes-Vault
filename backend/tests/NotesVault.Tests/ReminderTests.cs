@@ -200,6 +200,41 @@ public sealed class ReminderTests(ApiFactory server) : IClassFixture<ApiFactory>
 		}
 	}
 
+	[Fact]
+	public async Task Reminders_of_tasks_or_habits_that_are_off_are_held_back()
+	{
+		using var browser = new Browser();
+		var admin = await server.AdminClientAsync();
+		var user = await server.UserClientAsync();
+		var vault = await VaultAsync(user);
+		(await user.PostAsJsonAsync("/api/push/devices", browser.SignUp)).EnsureSuccessStatusCode();
+		async Task SetOffAsync(params string[] value) => (await user.PutAsJsonAsync("/api/preferences/turnedOff", new { value })).EnsureSuccessStatusCode();
+		async Task<string> TitlesAsync() => string.Join(" ", (await user.GetFromJsonAsync<List<ReminderDto>>("/api/reminders"))!.Select(r => r.Title));
+		var (soon, later) = (In(TimeSpan.FromMilliseconds(400)), In(TimeSpan.FromHours(1)));
+		// "Old" is from an app that does not say what it is from.
+		var items = new (long At, string Title, string? Feature)[]
+		{
+			(soon, "Due", "tasks"), (soon, "Drink", "habits"), (later, "A", "tasks"), (later + 1, "B", "habits"), (later + 2, "C", "prayers"), (later + 3, "D", "focus"), (later + 4, "Old", null), (later + 5, "E", "nonsense"),
+		};
+		(await user.PutAsJsonAsync($"{vault}/reminders", new { items = items.Select(i => new { at = i.At, title = i.Title, path = "T.md", feature = i.Feature }) })).EnsureSuccessStatusCode();
+
+		await SetOffAsync("tasks");
+		await Task.Delay(500);
+		var sent = Listen();
+		await SendDueAsync();
+		Assert.Contains("Drink", browser.Read(Assert.Single(sent, s => s.Url == browser.Endpoint).Body));
+		Assert.Equal("B C D Old E", await TitlesAsync());
+		await SetOffAsync("habits");
+		Assert.Equal("A D Old E", await TitlesAsync());
+
+		// Nothing was deleted, and what the admin turns off is off for all.
+		await SetOffAsync();
+		Assert.Equal("A B C D Old E", await TitlesAsync());
+		(await admin.PutAsJsonAsync("/api/admin/features/prayers", new { on = false })).EnsureSuccessStatusCode();
+		Assert.Equal("A B D Old E", await TitlesAsync());
+		(await admin.PutAsJsonAsync("/api/admin/features/prayers", new { on = true })).EnsureSuccessStatusCode();
+	}
+
 	[Theory]
 	[InlineData("http://push.example/a")]
 	[InlineData("file:///etc/passwd")]

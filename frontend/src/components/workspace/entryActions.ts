@@ -2,11 +2,14 @@
 
 import { basename, isSameOrInside, join, key, parentOf } from "@/lib/vault/paths";
 import { outermost } from "@/lib/vault/selection";
+import type { SaveQueue } from "@/lib/vault/SaveQueue";
+import { canUndoDeleting, deleteWithUndo, offerUndo } from "@/lib/vault/undo";
 import type { VaultStore } from "@/lib/vault/VaultStore";
 import type { Workspace } from "./WorkspaceContext";
 
 interface Options extends Pick<Workspace, "notice" | "askConfirm" | "renameTo"> {
   vault: VaultStore;
+  saves: SaveQueue;
   /** Asks for one of some values; null when nothing was chosen. */
   askChoice: (title: string, value: string, options: { value: string; label: string }[], confirmText: string) => Promise<string | null>;
 }
@@ -14,7 +17,7 @@ interface Options extends Pick<Workspace, "notice" | "askConfirm" | "renameTo"> 
 /** More names than this do not help. */
 const NAMES = 6;
 
-export function entryActions({ vault, notice, askConfirm, renameTo, askChoice }: Options): Pick<Workspace, "deleteEntries" | "moveEntries" | "moveInto"> {
+export function entryActions({ vault, saves, notice, askConfirm, renameTo, askChoice }: Options): Pick<Workspace, "deleteEntries" | "moveEntries" | "moveInto"> {
   const existing = (paths: string[]) => outermost(paths).flatMap((p) => vault.getEntry(p) ?? []);
   const quoted = (path: string) => `"${basename(path)}"`;
 
@@ -32,6 +35,21 @@ export function entryActions({ vault, notice, askConfirm, renameTo, askChoice }:
     if (taken.length) notice(`Not moved, because the folder has something with the same name: ${taken.map(quoted).join(", ")}`);
     if (moving.length > 1 && moved < moving.length) notice(`${moved} of ${moving.length} were moved.`);
     return moved === moving.length;
+  };
+
+  const removeAll = async (paths: string[]) => {
+    let deleted = 0;
+    try {
+      for (const path of paths) {
+        await vault.delete(path);
+        deleted++;
+      }
+      return true;
+    } catch (error) {
+      notice((error as Error).message);
+      if (paths.length > 1) notice(`${deleted} of ${paths.length} were deleted.`);
+      return false;
+    }
   };
 
   return {
@@ -54,18 +72,17 @@ export function entryActions({ vault, notice, askConfirm, renameTo, askChoice }:
       if (!entries.length) return false;
       const named = entries.map((e) => (e.kind === "folder" ? `the folder ${quoted(e.path)} and everything in it` : quoted(e.path)));
       const what = named.length <= NAMES ? named.join(", ") : `${named.slice(0, NAMES).join(", ")} and ${named.length - NAMES} more`;
-      const title = entries.length === 1 ? "Delete file" : `Delete ${entries.length} items`;
-      if (!isSure && !(await askConfirm(title, `Are you sure you want to delete ${what}? This cannot be undone.`))) return false;
-      let deleted = 0;
+      const all = entries.map((e) => e.path);
+      const canUndo = canUndoDeleting(vault, all);
+      const title = entries.length === 1 ? `Delete ${entries[0].kind === "folder" ? "folder" : "file"}` : `Delete ${entries.length} items`;
+      if (!isSure && !(await askConfirm(title, `Are you sure you want to delete ${what}? ${canUndo ? "Undo is offered right after it." : "This cannot be undone."}`))) return false;
+      if (!canUndo) return removeAll(all);
       try {
-        for (const { path } of entries) {
-          await vault.delete(path);
-          deleted++;
-        }
-        return true;
+        const back = await deleteWithUndo({ vault, saves }, all, () => removeAll(all));
+        offerUndo({ vault, notice }, entries.length === 1 ? `${quoted(all[0])} was deleted.` : `${entries.length} items were deleted.`, back);
+        return back !== null;
       } catch (error) {
         notice((error as Error).message);
-        if (entries.length > 1) notice(`${deleted} of ${entries.length} were deleted.`);
         return false;
       }
     },

@@ -96,11 +96,11 @@ export function remindersOf(items: TaskItem[], now = new Date(), choices = USUAL
   const { tasks, habits } = apart(items);
   return [...(choices.tasks ? tasks : []), ...(choices.habits ? habits : [])]
     .filter((item) => !item.done)
-    .flatMap((item) => {
+    .flatMap((item): ReminderItem[] => {
       const on = (at: Date) => ({ task: { ...item.task, time: timeOn(item, isoDay(at)) ?? item.task.time } });
       const times = timesOf(item, now, choices, timeOn).flatMap((time) => (time && isHabit(item) ? afterSleep(on(time), time, choices.sleep) : time)?.getTime() ?? []);
       // All of a night are one in the morning.
-      return [...new Set(times)].filter((at) => at > now.getTime() - LATE_MS).map((at) => ({ at, title: item.title, path: item.path }));
+      return [...new Set(times)].filter((at) => at > now.getTime() - LATE_MS).map((at) => ({ at, title: item.title, path: item.path, feature: isHabit(item) ? "habits" : "tasks" }));
     })
     .concat(more)
     .sort((a, b) => a.at - b.at)

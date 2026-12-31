@@ -12,6 +12,7 @@ import { type PageKind, tasksLook } from "@/lib/tasks/look";
 import { sentenceOfTask } from "@/lib/tasks/sentence";
 import { isWhole, makeNote, readDetails, removeTask, saveTask, type TaskItem, writeDetails } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
+import { offerUndo, withUndo } from "@/lib/vault/undo";
 import { TASKS_TAB } from "@/lib/viewTab";
 import { FocusTimer } from "./FocusTimer";
 import { MissedPanel } from "./Missed";
@@ -138,7 +139,7 @@ function EditTask({ item }: { item: TaskItem }) {
 export const openTask = (ws: Pick<Workspace, "openFile">, item: Pick<TaskItem, "path" | "index">, newLeaf = false) => ws.openFile(item.path, { newLeaf, to: isWhole(item) ? undefined : { task: item.index } });
 
 export async function deleteTask(ws: Workspace, item: TaskItem, run: (work: () => Promise<unknown>) => Promise<void>) {
-  const what = isWhole(item) ? `Delete the note "${item.path}" with its details? This cannot be undone.` : `Delete "${plain(item.task.body)}" and what is below it in "${stem(item.path)}"?`;
+  const what = isWhole(item) ? `Delete the note "${item.path}" with its details?` : `Delete "${plain(item.task.body)}" and what is below it in "${stem(item.path)}"?`;
   const sure = await ws.askConfirm("Delete task", what, "Delete");
-  if (sure) await run(() => removeTask(ws, item));
+  if (sure) await run(async () => offerUndo(ws, `"${item.title}" was deleted.`, await withUndo(ws, item.path, () => removeTask(ws, item))));
 }
