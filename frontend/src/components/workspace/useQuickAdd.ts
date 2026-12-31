@@ -6,12 +6,11 @@ import { useMemo } from "react";
 import { dayLabel } from "@/lib/days";
 import type { Preset } from "@/lib/tasks/board";
 import { tagsOf } from "@/lib/tasks/format";
-import { addDescribed } from "@/lib/tasks/description";
 import { habitOf } from "@/lib/tasks/habits";
 import { isOwnStatus } from "@/lib/tasks/lines";
 import { habitList, INBOX, listCalled, listName } from "@/lib/tasks/lists";
 import { parseQuick, type Quick } from "@/lib/tasks/quick";
-import { listNames, type NewTask } from "@/lib/tasks/vault";
+import { addAsNote, listNames, type NewTask } from "@/lib/tasks/vault";
 import { key, validateName } from "@/lib/vault/paths";
 import { type AddPill, HABIT_PILLS } from "./addPills";
 import { useTaskFolders, useVaultSnapshot } from "./hooks";
@@ -79,7 +78,7 @@ export function useQuickAdd(as?: AddKind, preset: Preset = {}) {
 
   /** Adds them, and says so. */
   const save = async (tasks: ReturnType<typeof resolve>[]) => {
-    for (const t of tasks) await addDescribed(ws, t.list, t.task);
+    for (const t of tasks) await addAsNote(ws, t.list, t.task);
     const [{ list, task }] = tasks;
     ws.notice(tasks.length > 1 ? `Added ${tasks.length} ${as?.name ?? "task"}s.` : `Added to ${list === habitList(INBOX) ? "your habits" : listName(list)}${task.due && !as ? ` (${dayLabel(task.due)})` : ""}.`);
   };

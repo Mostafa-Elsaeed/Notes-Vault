@@ -5522,6 +5522,7 @@ a.calendar-entry {
   padding: 9px;
   color: var(--text-normal);
   font: inherit;
+  font-weight: 400;
   background: var(--background-modifier-form-field);
   border: 1px solid var(--background-modifier-border);
   border-radius: 6px;
@@ -5599,26 +5600,43 @@ a.calendar-entry {
   border: 0;
 }
 /* The same under the title of a task's note. */
-.task-note-says {
-  display: flex;
-  gap: 8px;
-  margin: 0 0 16px;
-  color: var(--text-muted);
-  font-size: var(--font-ui-medium);
-  line-height: 1.5;
-}
-.task-note-says svg {
+.task-says {
   flex: none;
-  margin-top: 4px;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-left: 3px solid var(--interactive-accent);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+/* As wide as the text of the note. */
+.markdown-source-view-container > .task-says {
+  margin: 0 32px 16px;
+}
+.is-readable-line-width .markdown-source-view-container > .task-says {
+  width: calc(100% - 64px);
+  max-width: calc(var(--file-line-width) - 64px);
+  margin-inline: auto;
+}
+.task-says h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+}
+.task-says svg {
+  flex: none;
   color: var(--text-accent);
 }
-.task-note-says p {
-  min-width: 0;
+.task-says p {
   margin: 0;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
   overflow-wrap: anywhere;
-}
-.markdown-source-view-container > .task-note-says {
-  padding: 0 32px;
 }
 .task-add-expression b {
   font-size: 10px;

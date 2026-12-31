@@ -40,7 +40,7 @@ describe("tasks and habits", () => {
     expect(plan("task", fields, ["family"])).toMatchObject({ label: "New task in Home", title: "Call Omar", task: { due: "2027-01-05", time: "17:00", priority: "high", newList: null, tags: ["family"] } });
     const path = await run("task", fields, ["family"]);
     expect(path).toBe("Tasks/Home/Call Omar.md");
-    expect(notes[path!]).toBe("!Priority:High, %Status:Todo, @Date:05/01/2027, @Time:5:00pm, ^Reminder:10m, ~List:Home #family\n\n“Call Omar” on Tuesday, January 5, 2027 at 5:00 PM. Reminds you 10 minutes before: on Tuesday, January 5, 2027 at 4:50 PM. High priority. In the list “Home”, with #family.\n\nAbout the car\n");
+    expect(notes[path!]).toBe("!Priority:High, %Status:Todo, @Date:05/01/2027, @Time:5:00pm, ^Reminder:10m, ~List:Home #family\n\nAbout the car\n");
   });
 
   it("keeps words of the title as words", () => {

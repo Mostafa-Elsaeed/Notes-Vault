@@ -201,9 +201,9 @@ What is still to come is in [future-features.md](future-features.md).
   - The **note of a task or habit** says the same under its title, while it is edited and while it is read. It follows the symbols at once and is not written into the
     file, so that it can never say something else than they do.
 - The **backlinks** of a note also list the whiteboards that link to it, and links in tables. What was typed can still be undone after a note gets another name.
-- The **description** of a new task or habit begins with what it is, in plain words: "“Playing” on Thursday, December 31, 2026 at 9:00 PM. Reminds you
-  15 minutes before: …". It is saved in the file with the day written out, because "today" would be wrong tomorrow. It follows when the task changes,
-  until you change or delete that line.
+- **Human conversion**: a box of its own beside a task or habit, and under the title of its note, says in plain words what it is: "“Playing” today at 9:00 PM.
+  Reminds you 15 minutes before: today at 8:45 PM. Low priority." It is worked out from the task each time, so it is always right, and the description
+  is only for the user's own words.
 - **Done** lists what was done by day, also each day of the last month on which a task that repeats was done.
 - Two tiles with tasks, or with habits, can each be looked at in their own way, and stay like that.
 - **Choosing a time or a day** looks the same everywhere: an hour and the minutes with one press each, or written ("6:15 am"), and a month for the day. Times are shown in the way of your device.
