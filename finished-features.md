@@ -204,6 +204,9 @@ What is still to come is in [future-features.md](future-features.md).
     *Do first* or *Do quickly* gives it today, to *Plan* or *Later* a day a week from now, and its priority follows. What fits the field already is not changed.
   - **Calendar**: a month with the tasks on their days, and those without a day beside it. Moving a task changes its day; a press on a day adds one. On a phone,
     dots show the days with tasks, and the tasks of the chosen day are below.
+    *Week* and *Day* have the hours: a task is at its time, and one without a time is above them, with the events of other calendars. Dragged to an hour, a task gets that time (every half
+    hour is a place); dragged to the top, it loses it. The same moves an event of a connected calendar, which stays as long as it was. A press on an empty hour adds a task there. Things at the same time
+    are beside each other, a line shows what time it is, and the name of a day in the week opens it. On a phone the week goes sideways. Each tile remembers what it shows.
 - Cards move with a mouse, a finger or a pen; the menu of a task does the same without moving. Ticking, changing or deleting a task changes the note it is in.
 - **Quick entry** on that page, from anywhere with Alt+A, or right in a column, a field of the matrix or a day: `Call Omar tomorrow 5pm !high #work ~Clients` gets a date, a time, a priority,
   a tag and a list. It can be said, too: "Call Omar today on 6pm and remind me 20 min before, high priority, in home list". **Symbols bring suggestions**: `@` a day or time, `^` a reminder, `!` a priority, `~` a list, `#` a tag. `*` how often. Enter or Tab takes one. What was understood is coloured in the text and stays there.

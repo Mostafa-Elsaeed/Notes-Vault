@@ -73,7 +73,7 @@ To update: `docker compose pull && docker compose up -d`.
 
 ### Tasks and habits
 
-- **Tasks** as a list, a board, a matrix or a calendar. Write them as you would say them: `Call Omar tomorrow 5pm !high #work ~Clients`. It says in plain words
+- **Tasks** as a list, a board, a matrix or a calendar by month, week or day. Write them as you would say them: `Call Omar tomorrow 5pm !high #work ~Clients`. It says in plain words
   what it understood. They can repeat (`*monthly`), have subtasks, and get statuses of your own.
 - **Habits** with the same look: a list, a board, a week or a calendar, one tap for each day, streaks, and routines such as "Gym days".
 - **Prayer times**: choose your country and city, and the five daily prayers are habits with the times of each day, with a reminder some minutes before.

@@ -1,6 +1,7 @@
 // How the pages with the tasks and with the habits are looked at, on this device. Each tile has its own way; a new one starts like the last.
 
 import { useEffect } from "react";
+import type { Span } from "@/lib/calendar/hours";
 import { createStore } from "@/lib/store";
 import type { BoardBy } from "./board";
 import { ALL_HABITS } from "./habitPlaces";
@@ -57,7 +58,7 @@ export function createLook<T extends Look>(storageKey: string, first: T) {
   };
 }
 
-/** @property by The columns of the board. */
-export const tasksLook = createLook<Look & { by: BoardBy }>("notesvault.tasks", { kind: "list", by: "status", place: ALL });
+/** @property by The columns of the board. @property span How much the calendar shows. */
+export const tasksLook = createLook<Look & { by: BoardBy; span: Span }>("notesvault.tasks", { kind: "list", by: "status", span: "month", place: ALL });
 /** The matrix of the habits has the last seven days. */
 export const habitsLook = createLook<Look>("notesvault.habits", { kind: "matrix", place: ALL_HABITS });

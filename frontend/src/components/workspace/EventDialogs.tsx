@@ -8,9 +8,10 @@ import { DayField } from "@/components/ui/DayPicker";
 import { Select } from "@/components/ui/Select";
 import { TimeField } from "@/components/ui/TimePicker";
 import { api } from "@/lib/api";
-import { changesOf, draftOf, type EventDraft, movedBy, newDraft, timesOf, withStart } from "@/lib/calendar/editing";
+import { changesOf, draftOf, type EventDraft, movedTo, newDraft, timesOf, withStart } from "@/lib/calendar/editing";
 import { type CalendarEvent, colorOf, linkOf } from "@/lib/calendar/events";
 import { changeEvent, useCalendars, useOwnCalendars } from "@/lib/calendar/feeds";
+import { showTime } from "@/lib/clock";
 import { dayLabel, isoDay } from "@/lib/days";
 import { takeWantedCalendars } from "@/lib/opened";
 import { createStore } from "@/lib/store";
@@ -40,13 +41,13 @@ function NewEvent({ day }: { day: string }) {
   return own.length ? <EventForm start={newDraft(day, own[0].id)} /> : null;
 }
 
-/** For a card that was put on another day. */
+/** For a card that was put on another day, or at another time. */
 export function useMoveEvent() {
   const { notice, askConfirm } = useWorkspace();
-  return async (event: CalendarEvent, days: number) => {
-    if (!days) return;
-    const times = movedBy(event, days);
-    const day = dayLabel(event.allDay ? times.start : isoDay(new Date(times.start)));
+  return async (event: CalendarEvent, days: number, time?: string) => {
+    const times = movedTo(event, days, time);
+    if (new Date(times.start).getTime() === new Date(event.start).getTime()) return;
+    const day = `${dayLabel(event.allDay ? times.start : isoDay(new Date(times.start)))}${time && !event.allDay ? `, ${showTime(time)}` : ""}`;
     if (event.hasGuests && !(await askConfirm("Move event", `Move "${event.title}" to ${day}? Its guests get a message about it.`, "Move"))) return;
     const send = (to: typeof times) => changeEvent(() => api.calendars.changeEvent(event.calendar, event.id!, to), event, { ...event, ...to });
     const { start, end, allDay } = event;

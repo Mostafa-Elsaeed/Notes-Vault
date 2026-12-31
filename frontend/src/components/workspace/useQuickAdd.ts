@@ -71,7 +71,7 @@ export function useQuickAdd(as?: AddKind, preset: Preset = {}) {
   const resolve = (q: Quick): { list: string; task: NewTask } =>
     as?.read(q, lists) ?? {
       list: q.list ? listCalled(q.list, lists) : (preset.list ?? INBOX),
-      task: { body: withTag(q.title, preset.tag), due: q.due ?? preset.day ?? null, time: q.time, remind: q.remind, repeat: q.repeat, priority: q.priority ?? preset.priority ?? null, finished: null, status: q.status ?? preset.status },
+      task: { body: withTag(q.title, preset.tag), due: q.due ?? preset.day ?? null, time: q.time ?? preset.time ?? null, remind: q.remind, repeat: q.repeat, priority: q.priority ?? preset.priority ?? null, finished: null, status: q.status ?? preset.status },
     };
   /** What is wrong with the names of the lists. */
   const problemOf = (tasks: ReturnType<typeof resolve>[]) => tasks.flatMap((t) => listName(t.list).split("/")).map(validateName).find(Boolean) ?? null;

@@ -64,7 +64,7 @@ export function dragCard(e: PointerEvent, card: HTMLElement, id: string, drop: D
   };
   /** Near the edge, what is behind it comes into view. */
   const scroll = () => {
-    const under = document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>('[data-scroll="y"]');
+    const under = document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>('[data-scroll="y"], [data-scroll="both"]');
     // Sideways also when the card is held past the edge.
     for (const el of new Set([under, sideways])) {
       if (!el) continue;
