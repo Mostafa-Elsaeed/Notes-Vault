@@ -104,7 +104,7 @@ public class PeerSyncService(
 			Id = Guid.NewGuid(),
 			Name = CleanName(name, "Linked server"),
 			Direction = PeerDirection.Incoming,
-			KeyHash = HashKey(key),
+			KeyHash = IssuedKey.Hash(key),
 			CreatedAt = Now,
 		};
 		db.PeerLinks.Add(link);
@@ -235,7 +235,7 @@ public class PeerSyncService(
 			return null;
 		}
 
-		var hash = HashKey(header["Bearer ".Length..].Trim());
+		var hash = IssuedKey.Hash(header["Bearer ".Length..].Trim());
 		var link = await db.PeerLinks.FirstOrDefaultAsync(l => l.Direction == PeerDirection.Incoming && l.KeyHash == hash, ct);
 		if (link is not null)
 		{
@@ -924,8 +924,6 @@ public class PeerSyncService(
 		await db.PeerLinks.FirstOrDefaultAsync(l => l.Id == id, ct)
 		?? throw new VaultException(VaultError.NotFound, "Linked server not found.");
 
-	public static string HashKey(string key) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
-
 	private static string CleanName(string? name, string fallback)
 	{
 		var clean = name?.Trim();
@@ -958,9 +956,6 @@ public class PeerSyncService(
 		return uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
 	}
 
-	private static long Ms(DateTime value) =>
-		new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
-
 	private PeerLinkDto ToDto(PeerLink l) => new(
 		l.Id,
 		l.Name,
@@ -968,8 +963,8 @@ public class PeerSyncService(
 		l.Url,
 		l.RemoteName,
 		l.IntervalMinutes,
-		Ms(l.CreatedAt),
-		l.LastSyncAt is { } at ? Ms(at) : null,
+		l.CreatedAt.ToUnixMs(),
+		l.LastSyncAt?.ToUnixMs(),
 		l.LastSyncOk,
 		l.LastMessage,
 		l.Direction == PeerDirection.Outgoing || requests.Listens(l.Id),

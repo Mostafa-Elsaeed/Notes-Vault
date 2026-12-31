@@ -15,31 +15,31 @@ public static class VaultEndpoints
 		var vaults = app.MapGroup("/api/vaults").RequireAuthorization().WithTags("Vaults");
 
 		vaults.MapGet("/", (ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
-			svc.ListVaultsAsync(UserId(user), ct));
+			svc.ListVaultsAsync(user.UserId(), ct));
 
 		vaults.MapPost("/", async (VaultNameRequest body, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
 		{
-			var vault = await svc.CreateVaultAsync(UserId(user), body.Name, ct);
+			var vault = await svc.CreateVaultAsync(user.UserId(), body.Name, ct);
 			return Results.Created($"/api/vaults/{vault.Id}", vault);
 		});
 
 		vaults.MapGet("/export", async (Guid[]? vaultId, ClaimsPrincipal user, VaultExport export, TimeProvider time, CancellationToken ct) =>
 		{
 			// Before the first byte is sent, so that a wrong id still gets an answer of its own.
-			var chosen = await export.ChooseAsync(UserId(user), vaultId ?? [], ct);
+			var chosen = await export.ChooseAsync(user.UserId(), vaultId ?? [], ct);
 			var name = chosen.Count != 1 || vaultId is not { Length: > 0 } ? "Quanta" : VaultExport.FolderName(chosen[0].Name, []);
 			return Results.Stream(output => export.WriteAsync(chosen, output, ct), "application/zip", $"{name} {time.GetUtcNow():yyyy-MM-dd}.zip");
 		}).RequireFeature(Features.Export);
 
 		vaults.MapPut("/order", (VaultOrderRequest body, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
-			svc.ArrangeVaultsAsync(UserId(user), body.Ids ?? [], ct));
+			svc.ArrangeVaultsAsync(user.UserId(), body.Ids ?? [], ct));
 
 		vaults.MapPatch("/{vaultId:guid}", (Guid vaultId, VaultNameRequest body, ClaimsPrincipal user, VaultService svc,
-			CancellationToken ct) => svc.RenameVaultAsync(UserId(user), vaultId, body.Name, ct));
+			CancellationToken ct) => svc.RenameVaultAsync(user.UserId(), vaultId, body.Name, ct));
 
 		vaults.MapDelete("/{vaultId:guid}", async (Guid vaultId, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
 		{
-			await svc.DeleteVaultAsync(UserId(user), vaultId, ct);
+			await svc.DeleteVaultAsync(user.UserId(), vaultId, ct);
 			return Results.NoContent();
 		});
 
@@ -47,18 +47,18 @@ public static class VaultEndpoints
 		var vault = vaults.MapGroup("/{vaultId:guid}");
 
 		vault.MapGet("/entries", (Guid vaultId, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
-			svc.ListEntriesAsync(UserId(user), vaultId, ct));
+			svc.ListEntriesAsync(user.UserId(), vaultId, ct));
 
 		vault.MapGet("/files", (Guid vaultId, string? path, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
-			svc.ReadTextAsync(UserId(user), vaultId, path, ct));
+			svc.ReadTextAsync(user.UserId(), vaultId, path, ct));
 
 		vault.MapPut("/files", (Guid vaultId, WriteFileRequest body, ClaimsPrincipal user, VaultService svc,
-			CancellationToken ct) => svc.WriteTextAsync(UserId(user), vaultId, body.Path, body.Content, body.ExpectedVersion, ct,
+			CancellationToken ct) => svc.WriteTextAsync(user.UserId(), vaultId, body.Path, body.Content, body.ExpectedVersion, ct,
 				body.KeepRevision, body.Modified));
 
 		vault.MapGet("/raw", async (Guid vaultId, string? path, HttpContext http, VaultService svc, CancellationToken ct) =>
 		{
-			var (bytes, filePath) = await svc.ReadBinaryAsync(UserId(http.User), vaultId, path, ct);
+			var (bytes, filePath) = await svc.ReadBinaryAsync(http.User.UserId(), vaultId, path, ct);
 			return SandboxedFile(http, bytes, filePath);
 		});
 
@@ -78,30 +78,30 @@ public static class VaultEndpoints
 					statusCode: StatusCodes.Status413PayloadTooLarge);
 			}
 
-			return Results.Ok(await svc.WriteBinaryAsync(UserId(request.HttpContext.User), vaultId, path, buffer.ToArray(), ct, expectedVersion, modified));
+			return Results.Ok(await svc.WriteBinaryAsync(request.HttpContext.User.UserId(), vaultId, path, buffer.ToArray(), ct, expectedVersion, modified));
 		});
 
 		vault.MapPost("/folders", (Guid vaultId, FolderRequest body, ClaimsPrincipal user, VaultService svc,
-			CancellationToken ct) => svc.CreateFolderAsync(UserId(user), vaultId, body.Path, ct));
+			CancellationToken ct) => svc.CreateFolderAsync(user.UserId(), vaultId, body.Path, ct));
 
 		vault.MapPost("/rename", (Guid vaultId, RenameRequest body, ClaimsPrincipal user, VaultService svc,
-			CancellationToken ct) => svc.RenameAsync(UserId(user), vaultId, body.From, body.To, ct));
+			CancellationToken ct) => svc.RenameAsync(user.UserId(), vaultId, body.From, body.To, ct));
 
 		vault.MapDelete("/entries", async (Guid vaultId, string? path, ClaimsPrincipal user, VaultService svc,
 			CancellationToken ct) =>
 		{
-			await svc.DeleteAsync(UserId(user), vaultId, path, ct);
+			await svc.DeleteAsync(user.UserId(), vaultId, path, ct);
 			return Results.NoContent();
 		});
 
 		vault.MapGet("/revisions", (Guid vaultId, string? path, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
-			svc.ListRevisionsAsync(UserId(user), vaultId, path, ct)).RequireFeature(Features.History);
+			svc.ListRevisionsAsync(user.UserId(), vaultId, path, ct)).RequireFeature(Features.History);
 
 		vault.MapGet("/revisions/{revisionId:guid}", (Guid vaultId, Guid revisionId, ClaimsPrincipal user, VaultService svc,
-			CancellationToken ct) => svc.GetRevisionAsync(UserId(user), vaultId, revisionId, ct)).RequireFeature(Features.History);
+			CancellationToken ct) => svc.GetRevisionAsync(user.UserId(), vaultId, revisionId, ct)).RequireFeature(Features.History);
 
 		vault.MapGet("/search", (Guid vaultId, string? q, ClaimsPrincipal user, VaultService svc, CancellationToken ct) =>
-			svc.SearchAsync(UserId(user), vaultId, q, ct));
+			svc.SearchAsync(user.UserId(), vaultId, q, ct));
 
 		return app;
 	}
@@ -119,8 +119,4 @@ public static class VaultEndpoints
 		http.Response.Headers.XContentTypeOptions = "nosniff";
 		return Results.Bytes(bytes, contentType, enableRangeProcessing: true); // players ask for parts of a recording
 	}
-
-	public static Guid UserId(ClaimsPrincipal user) =>
-		Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)
-			?? throw new InvalidOperationException("Authenticated user has no id claim."));
 }

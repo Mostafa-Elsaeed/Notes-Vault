@@ -34,16 +34,16 @@ public static class ClipperEndpoints
 			.RequireRateLimiting(RatePolicy);
 
 		clip.MapPost("/vaults/{vaultId:guid}/clip/image", (Guid vaultId, ClipImageRequest body, ClaimsPrincipal user, WebClipper clipper,
-			CancellationToken ct) => clipper.SaveImageAsync(VaultEndpoints.UserId(user), vaultId, body, ct)).RequireRateLimiting(RatePolicy);
+			CancellationToken ct) => clipper.SaveImageAsync(user.UserId(), vaultId, body, ct)).RequireRateLimiting(RatePolicy);
 
 		clip.MapPost("/clip/live", (LivePageRequest body, WebClipper clipper, CancellationToken ct) => clipper.GetLivePageAsync(body, ct))
 			.RequireRateLimiting(PageRatePolicy);
 
 		clip.MapPost("/vaults/{vaultId:guid}/clip/saved-page", (Guid vaultId, SavePageRequest body, ClaimsPrincipal user, WebClipper clipper,
-			CancellationToken ct) => clipper.SavePageAsync(VaultEndpoints.UserId(user), vaultId, body, ct)).RequireRateLimiting(PageRatePolicy);
+			CancellationToken ct) => clipper.SavePageAsync(user.UserId(), vaultId, body, ct)).RequireRateLimiting(PageRatePolicy);
 
 		clip.MapPost("/vaults/{vaultId:guid}/clip/saved-page/update", (Guid vaultId, UpdatePageRequest body, ClaimsPrincipal user,
-			WebClipper clipper, CancellationToken ct) => clipper.UpdatePageAsync(VaultEndpoints.UserId(user), vaultId, body.Path, ct))
+			WebClipper clipper, CancellationToken ct) => clipper.UpdatePageAsync(user.UserId(), vaultId, body.Path, ct))
 			.RequireRateLimiting(PageRatePolicy);
 
 		return app;

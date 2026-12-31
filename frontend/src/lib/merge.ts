@@ -1,5 +1,5 @@
 import { ChangeSet, Text } from "@codemirror/state";
-import { commonLengths } from "./diff";
+import { changedPart, commonLengths } from "./diff";
 
 // Brings together what two devices typed in the same note. Nothing that either of them wrote is lost.
 
@@ -21,14 +21,7 @@ export function editsBetween(a: string, b: string): Edit[] {
 
 function compare(a: string, b: string, offset: number, edits: Edit[]) {
   if (a === b) return;
-  let start = 0;
-  while (start < a.length && start < b.length && a[start] === b[start]) start++;
-  let endA = a.length;
-  let endB = b.length;
-  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
-    endA--;
-    endB--;
-  }
+  let { start, endA, endB } = changedPart(a, b);
   // Never between the two halves of an emoji.
   if (start > 0 && isHigh(a.charCodeAt(start - 1))) start--;
   if (endA < a.length && isLow(a.charCodeAt(endA))) {

@@ -33,7 +33,7 @@ public static class LiveEndpoints
 	private static async Task StreamAsync(Guid vaultId, string? since, ClaimsPrincipal user, HttpContext http, VaultService vaults,
 		VaultFeed feed, ServerSettingsService settings, IHostApplicationLifetime lifetime)
 	{
-		await vaults.EnsureVaultAsync(VaultEndpoints.UserId(user), vaultId, http.RequestAborted);
+		await vaults.EnsureVaultAsync(user.UserId(), vaultId, http.RequestAborted);
 
 		// Without ApplicationStopping, open apps would hold up a restart of the server.
 		using var end = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted, lifetime.ApplicationStopping);

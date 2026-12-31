@@ -58,4 +58,11 @@ public class VaultPathTests
 	[Fact]
 	public void ParseProvider_rejects_unknown_provider() =>
 		Assert.Throws<InvalidOperationException>(() => DatabaseSetup.ParseProvider("oracle"));
+
+	[Fact]
+	public void Names_beside_a_file_keep_its_folder_and_extension()
+	{
+		Assert.Equal(["a/b.c (2).md", "a/b.c (3).md"], VaultPath.Numbered("a/b.c.md").Take(2));
+		Assert.Equal(["Note (conflict 2026-12-31 0930)", "Note (conflict 2026-12-31 0930 2)"], VaultPath.Conflicts("Note", "2026-12-31 0930").Take(2));
+	}
 }

@@ -16,7 +16,7 @@ public sealed class DemoLimitInterceptor(IHttpContextAccessor http) : SaveChange
 	{
 		if (http.HttpContext?.User is { } user && user.IsDemo() && eventData.Context is NotesDbContext db)
 		{
-			await CheckAsync(db, VaultEndpoints.UserId(user), cancellationToken);
+			await CheckAsync(db, user.UserId(), cancellationToken);
 		}
 
 		return result;

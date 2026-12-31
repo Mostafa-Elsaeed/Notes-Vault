@@ -21,6 +21,7 @@ import { type BoardElement, type BoardFile, mergeBoards, type Paper, PAPER_LINE,
 import { FingerGestures, type View } from "@/lib/board/fingers";
 import { isCaught, type Point, Stroke } from "@/lib/board/ink";
 import { targetOf } from "@/lib/board/links";
+import { hold, keepSharp, listenFirst, PenInput } from "@/lib/board/penInput";
 import { boardPicture } from "@/lib/board/picture";
 import { DRAGGED, draggedPaths } from "@/lib/draggedFiles";
 import { useFeature } from "@/lib/features";
@@ -28,7 +29,7 @@ import { type BoardSettings, type BoardTool, getSettings, updateSettings, useSet
 import { key, parentOf, stem } from "@/lib/vault/paths";
 import { BoardAi } from "./BoardAi";
 import { BoardFiles } from "./BoardFiles";
-import { FINGER_NAMES, InkOptions, INKS } from "./InkTools";
+import { explainFingers, FINGER_NAMES, InkOptions, INKS } from "./InkTools";
 import { useBoardCards } from "./useBoardCards";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -48,10 +49,9 @@ const PEN_PAUSE = 400;
 
 /** Where each board was last looked at, until the page is closed. */
 const views = new Map<string, View>();
-let fingerHintShown = false;
 
 type Scene = { elements: readonly ExcalidrawElement[]; appState: AppState; files: BinaryFiles };
-type Drawing = { pointer: number; type: string; left: number; top: number } & ({ stroke: Stroke } | { loop: Point[] });
+type Drawing = { left: number; top: number } & ({ stroke: Stroke } | { loop: Point[] });
 
 const paperState = (paper: Paper) => ({ viewBackgroundColor: paper === "blank" ? "#ffffff" : "transparent" });
 const newId = () => Array.from({ length: 2 }, () => Math.random().toString(36).slice(2, 12)).join("");
@@ -248,7 +248,6 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
     const canvas = ink.current;
     if (!excalidraw || !area || !canvas) return;
     const context = canvas.getContext("2d")!;
-    const roles = new Map<number, "ink" | "finger">();
     let drawing: Drawing | null = null;
     /**
      * Finished lines. Excalidraw needs a moment to take one over, longer the fuller the board is, so they wait here
@@ -258,9 +257,7 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
     /** Lines that Excalidraw has and will show in a moment. */
     let leaving: typeof waiting = [];
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let lastType = "";
     let space = false;
-    let penSeen = false;
 
     const view = (): View => {
       const { scrollX, scrollY, zoom } = excalidraw.getAppState();
@@ -329,15 +326,6 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
       const { x, y, zoom } = view();
       return [(e.clientX - left) / zoom - x, (e.clientY - top) / zoom - y];
     };
-    const touch = (e: PointerEvent) => {
-      const { left, top } = area.getBoundingClientRect();
-      return { id: e.pointerId, x: e.clientX - left, y: e.clientY - top, size: Math.max(e.width, e.height), time: e.timeStamp };
-    };
-    const hold = (e: Event) => {
-      e.stopPropagation();
-      if (e.cancelable) e.preventDefault();
-    };
-
     /** With something selected, the pen moves or resizes it instead of drawing another loop. */
     const onSelection = ([x, y]: Point) => {
       const { selectedElementIds, zoom } = excalidraw.getAppState();
@@ -351,7 +339,7 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
     const start = (e: PointerEvent) => {
       const { tool: now, board: options } = live.current;
       const { left, top } = area.getBoundingClientRect();
-      const base = { pointer: e.pointerId, type: e.pointerType, left, top };
+      const base = { left, top };
       const [x, y] = place(e, base);
       if (now === "lasso") {
         if (onSelection([x, y])) return false;
@@ -426,97 +414,46 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
       while (waiting.length) handOver();
     };
 
-    const down = (e: PointerEvent) => {
-      if (!(e.target instanceof HTMLCanvasElement)) return;
-      lastType = e.pointerType;
-      const { tool: now, board: options } = live.current;
-      const inking = now !== "eraser" && now !== "shapes";
-      if (e.pointerType === "pen") {
-        penSeen = true;
-        gestures.penStarts(e.timeStamp);
-      }
-      if (e.pointerType === "touch") {
-        if (options.fingers !== "draw") {
-          hold(e);
-          roles.set(e.pointerId, "finger");
-          if (options.fingers === "move") gestures.down(touch(e));
-          return;
+    const isInking = () => live.current.tool !== "eraser" && live.current.tool !== "shapes";
+    const isWriting = () => live.current.tool === "pen" || live.current.tool === "highlighter";
+    const input = new PenInput(area, gestures, {
+      fingers: () => live.current.board.fingers,
+      owns: (e) => e.target instanceof HTMLCanvasElement,
+      isInking,
+      canBegin: (e) => e.button === 0 && !space,
+      begin(e) {
+        clearTimeout(timer);
+        if (!start(e)) return false;
+        // For the keyboard: undo, copy and paste.
+        area.querySelector<HTMLElement>(".excalidraw")?.focus({ preventScroll: true });
+        paint();
+        return true;
+      },
+      extend(parts, e) {
+        if (!drawing) return;
+        const { zoom } = view();
+        for (const part of parts) {
+          const [x, y] = place(part, drawing);
+          if ("loop" in drawing) drawing.loop.push([x, y]);
+          else drawing.stroke.add(x, y, drawing.stroke.opacity < 100 ? 0.5 : part.pressure, zoom);
         }
-        if (inking && drawing) {
-          // A second finger: this is a zoom, not a line.
-          hold(e);
-          if (drawing.type === "touch") {
-            const first = drawing.pointer;
-            const last = "loop" in drawing ? drawing.loop.at(-1)! : [drawing.stroke.x + drawing.stroke.points.at(-1)![0], drawing.stroke.y + drawing.stroke.points.at(-1)![1]];
-            const { x, y, zoom } = view();
-            drawing = null;
-            paint();
-            roles.set(first, "finger");
-            gestures.down({ id: first, x: (last[0] + x) * zoom, y: (last[1] + y) * zoom, size: 0, time: e.timeStamp });
-            gestures.down(touch(e));
-          }
-          roles.set(e.pointerId, "finger");
-          return;
-        }
-      }
-      if (!inking || e.button !== 0 || space) return;
-      if (drawing) return hold(e);
-      clearTimeout(timer);
-      if (!start(e)) return;
-      hold(e);
-      roles.set(e.pointerId, "ink");
-      e.target.setPointerCapture(e.pointerId);
-      // For the keyboard: undo, copy and paste.
-      area.querySelector<HTMLElement>(".excalidraw")?.focus({ preventScroll: true });
-      paint();
-    };
-
-    const move = (e: PointerEvent) => {
-      const role = roles.get(e.pointerId);
-      if (!role) {
-        const { tool: now } = live.current;
-        // A hovering pen is nothing Excalidraw needs to think about while writing.
-        if (e.pointerType === "pen" && (now === "pen" || now === "highlighter") && e.target instanceof HTMLCanvasElement) e.stopPropagation();
-        return;
-      }
-      hold(e);
-      if (role === "finger") return gestures.move(touch(e));
-      if (drawing?.pointer !== e.pointerId) return;
-      const { zoom } = view();
-      const all = e.getCoalescedEvents?.() ?? [];
-      for (const part of all.length ? all : [e]) {
-        const [x, y] = place(part, drawing);
-        if ("loop" in drawing) drawing.loop.push([x, y]);
-        else drawing.stroke.add(x, y, drawing.stroke.opacity < 100 ? 0.5 : part.pressure, zoom);
-      }
-      paint("stroke" in drawing && drawing.stroke.opacity === 100 ? e.getPredictedEvents?.() : []);
-    };
-
-    const up = (e: PointerEvent) => {
-      if (e.pointerType === "pen") gestures.penEnds(e.timeStamp);
-      const role = roles.get(e.pointerId);
-      if (!role) return;
-      hold(e);
-      roles.delete(e.pointerId);
-      if (role === "ink") {
-        // Also when the system takes the pen away: what is written stays.
-        if (drawing?.pointer === e.pointerId) finish();
-        return;
-      }
-      if (e.type === "pointercancel") gestures.cancel();
-      else gestures.up(e.pointerId, e.timeStamp);
-      const { tool: now, board: options } = live.current;
-      if (!penSeen && !fingerHintShown && options.fingers === "move" && (now === "pen" || now === "highlighter")) {
-        fingerHintShown = true;
-        notice("Fingers move the page. To write with a finger, change it with the hand button.");
-      }
-    };
+        paint("stroke" in drawing && drawing.stroke.opacity === 100 ? e.getPredictedEvents?.() : []);
+      },
+      finish,
+      drop() {
+        drawing = null;
+        paint();
+      },
+      capture: (e, role) => role === "ink" && (e.target as Element).setPointerCapture(e.pointerId),
+      onlyFingers: () => isWriting() && explainFingers("board", notice),
+      // A hovering pen is nothing Excalidraw needs to think about while writing.
+      hover: (e) => e.pointerType === "pen" && isWriting() && e.target instanceof HTMLCanvasElement && e.stopPropagation(),
+    });
 
     /** The browser's own reactions to touches: long presses, double taps, handwriting input. */
     const touches = (e: TouchEvent) => {
       if (!(e.target instanceof HTMLCanvasElement)) return;
-      const { tool: now, board: options } = live.current;
-      if ((lastType === "touch" && options.fingers !== "draw") || (now !== "eraser" && now !== "shapes")) hold(e);
+      if ((input.lastType === "touch" && live.current.board.fingers !== "draw") || isInking()) hold(e);
     };
     const clicks = (e: Event) => {
       if (e.target instanceof HTMLCanvasElement && live.current.tool !== "shapes") hold(e);
@@ -526,29 +463,13 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
       if (e.code === "Space") space = e.type === "keydown";
     };
 
-    const resize = () => {
-      const ratio = window.devicePixelRatio || 1;
-      canvas.width = Math.round(canvas.clientWidth * ratio);
-      canvas.height = Math.round(canvas.clientHeight * ratio);
-      paint();
-    };
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
     const stopFollowing = excalidraw.onScrollChange(() => (waiting.length || leaving.length || drawing) && paint());
 
-    const options = { capture: true, passive: false };
-    const listeners: [string, (e: never) => void][] = [
-      ["pointerdown", down],
-      ["pointermove", move],
-      ["pointerup", up],
-      ["pointercancel", up],
-      ["touchstart", touches],
-      ["touchmove", touches],
-      ["touchend", touches],
-      ["contextmenu", clicks],
-      ["dblclick", clicks],
+    const ends = [
+      keepSharp(canvas, paint),
+      input.start(),
+      listenFirst(area, { touchstart: touches, touchmove: touches, touchend: touches, contextmenu: clicks, dblclick: clicks }),
     ];
-    for (const [name, fn] of listeners) area.addEventListener(name, fn as EventListener, options);
     window.addEventListener("keydown", keys, true);
     window.addEventListener("keyup", keys);
     return () => {
@@ -559,8 +480,7 @@ export function Board({ path, file, active, nav }: { path: string; file: BoardFi
       if (scene.current && waiting.length) scene.current = { ...scene.current, elements: [...scene.current.elements, ...waiting.map(element)] };
       waiting = [];
       stopFollowing();
-      observer.disconnect();
-      for (const [name, fn] of listeners) area.removeEventListener(name, fn as EventListener, options);
+      for (const end of ends) end();
       window.removeEventListener("keydown", keys, true);
       window.removeEventListener("keyup", keys);
     };

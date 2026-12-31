@@ -517,38 +517,13 @@ public partial class PeerApplier(NotesDbContext db, VaultService vaults, TimePro
 		SetPath(entry, path);
 	}
 
-	private async Task<string> FreePathAsync(Guid vaultId, string path, CancellationToken ct)
-	{
-		var folder = VaultPath.Parent(path);
-		var name = Path.GetFileNameWithoutExtension(path);
-		var ext = Path.GetExtension(path);
-		for (var n = 2; ; n++)
-		{
-			var file = $"{name} ({n}){ext}";
-			var candidate = folder is null ? file : $"{folder}/{file}";
-			if (await FindAsync(vaultId, candidate, ct) is null)
-			{
-				return candidate;
-			}
-		}
-	}
+	private Task<string> FreePathAsync(Guid vaultId, string path, CancellationToken ct) => FirstFreeAsync(vaultId, VaultPath.Numbered(path), ct);
 
-	private async Task<string> ConflictPathAsync(Guid vaultId, string path, CancellationToken ct)
-	{
-		var folder = VaultPath.Parent(path);
-		var name = Path.GetFileNameWithoutExtension(path);
-		var ext = Path.GetExtension(path);
-		var stamp = Now.ToString("yyyy-MM-dd HHmm");
-		for (var n = 1; ; n++)
-		{
-			var file = $"{name} (conflict {stamp}{(n > 1 ? $" {n}" : "")}){ext}";
-			var candidate = folder is null ? file : $"{folder}/{file}";
-			if (await FindAsync(vaultId, candidate, ct) is null)
-			{
-				return candidate;
-			}
-		}
-	}
+	private Task<string> ConflictPathAsync(Guid vaultId, string path, CancellationToken ct) =>
+		FirstFreeAsync(vaultId, VaultPath.Conflicts(path, Now.ToString("yyyy-MM-dd HHmm")), ct);
+
+	private async Task<string> FirstFreeAsync(Guid vaultId, IEnumerable<string> paths, CancellationToken ct) =>
+		await paths.ToAsyncEnumerable().FirstAsync(async (path, token) => await FindAsync(vaultId, path, token) is null, ct);
 
 	private async Task<VaultEntry?> FindAsync(Guid vaultId, string path, CancellationToken ct)
 	{

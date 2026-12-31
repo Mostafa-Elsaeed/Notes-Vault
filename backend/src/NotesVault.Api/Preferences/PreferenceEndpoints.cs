@@ -22,7 +22,7 @@ public static class PreferenceEndpoints
 
 		api.MapGet("/", async (ClaimsPrincipal user, NotesDbContext db, CancellationToken ct) =>
 		{
-			var userId = VaultEndpoints.UserId(user);
+			var userId = user.UserId();
 			var all = await db.UserPreferences.AsNoTracking().Where(p => p.UserId == userId).ToListAsync(ct);
 			return all.ToDictionary(p => p.Name, p => JsonSerializer.Deserialize<JsonElement>(p.Value));
 		});
@@ -32,7 +32,7 @@ public static class PreferenceEndpoints
 			if (!Names.Contains(name)) return Results.NotFound();
 			var value = body.Value.ValueKind == JsonValueKind.Undefined ? "null" : body.Value.GetRawText();
 			if (value.Length > MaxLength) return Results.Problem("This setting is too large to keep on the server.", statusCode: StatusCodes.Status413PayloadTooLarge);
-			await SetAsync(db, VaultEndpoints.UserId(user), name, value, ct);
+			await SetAsync(db, user.UserId(), name, value, ct);
 			return Results.NoContent();
 		});
 

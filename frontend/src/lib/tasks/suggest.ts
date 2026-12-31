@@ -6,7 +6,8 @@ import { type StatusLook, STATUSES } from "./statuses";
 import { dayLabel, isoDay } from "@/lib/days";
 import { againOf, AT_ITS_TIME, beforeLabel, endings, readEarly } from "./early";
 import { endings as lengthEndings, sayEvery } from "./length";
-import { type Mark, parseQuick, type Quick } from "./quick";
+import { parseQuick, type Quick } from "./quick";
+import type { Mark } from "./typedText";
 import { readRepeat, repeatLabel } from "./repeat";
 
 export const SYMBOLS = ["@", "^", "!", "%", "~", "#"] as const;
