@@ -42,6 +42,8 @@ public partial class VoiceService(NotesDbContext db, VaultService vaults, Server
 	SpeechModels models, VoiceQueue queue, TimeProvider time, ILogger<VoiceService> log)
 {
 	public const long MaxConvertedBytes = 500L * 1024 * 1024; // 4.5 hours
+	/// <summary>All converted copies of one user together: two of the longest, or many usual ones.</summary>
+	public const long MaxUploadedBytes = 2 * MaxConvertedBytes;
 	public const int MaxOpenJobs = 30;
 
 	/// <summary>Shorter texts go into the note as they are.</summary>
@@ -98,6 +100,11 @@ public partial class VoiceService(NotesDbContext db, VaultService vaults, Server
 		var file = UploadFile(userId, id);
 		Directory.CreateDirectory(Path.GetDirectoryName(file)!);
 		RemoveOldUploads(Path.GetDirectoryName(file)!);
+		if (new DirectoryInfo(Path.GetDirectoryName(file)!).EnumerateFiles($"{userId:N}-*").Where(f => f.FullName != Path.GetFullPath(file)).Sum(f => f.Length) >= MaxUploadedBytes)
+		{
+			throw new VaultException(VaultError.BadRequest, "Too many recordings are waiting already. Try again when some are done.");
+		}
+
 		await using var output = new FileStream(file, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
 		if (from < 0 || from > output.Length || from >= MaxConvertedBytes)
 		{
@@ -333,8 +340,7 @@ public partial class VoiceService(NotesDbContext db, VaultService vaults, Server
 				answer.Append(part);
 			}
 
-			// Nothing in it may load an address by itself when the note is opened.
-			var notes = answer.ToString().Trim().Replace("![", "[");
+			var notes = WithoutLoading(answer.ToString().Trim());
 			return (notes is "NONE" or "" ? null : notes, null);
 		}
 		catch (Exception e) when (!ct.IsCancellationRequested)
@@ -348,6 +354,18 @@ public partial class VoiceService(NotesDbContext db, VaultService vaults, Server
 			return (null, $"The recording was transcribed, but not summarized: {reason ?? "the AI request failed."}");
 		}
 	}
+
+	/// <summary>
+	/// Takes out what would load an address when the note is opened: pictures, and HTML. Whoever speaks in a recording could
+	/// otherwise make the AI write one that sends the text away.
+	/// </summary>
+	public static string WithoutLoading(string text) => HtmlTag().Replace(PictureSign().Replace(text, ""), "&lt;");
+
+	[GeneratedRegex(@"!+(?=\[)")]
+	private static partial Regex PictureSign();
+
+	[GeneratedRegex("<(?=[a-zA-Z/!?])")]
+	private static partial Regex HtmlTag();
 
 	private async Task<string> WriteTranscriptAsync(VoiceJob job, List<SpokenText> said, CancellationToken ct)
 	{

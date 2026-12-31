@@ -579,10 +579,12 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 	// ---------- sync support (GitHub and server sync; the caller has already checked access) ----------
 
 	/// <summary>Writes a file pulled from a sync source, keeping a revision of overwritten text. Not saved.</summary>
-	public async Task<VaultEntry> ApplySyncedFileAsync(Guid vaultId, string path, string? text, byte[]? bytes,
+	/// <param name="seen">The file as the sync has compared it; null when there was none.</param>
+	public async Task<VaultEntry> ApplySyncedFileAsync(Guid vaultId, string path, string? text, byte[]? bytes, VaultEntry? seen,
 		CancellationToken ct = default)
 	{
 		var entry = await FindEntryAsync(vaultId, path, ct);
+		EnsureAsSeen(entry, seen, path);
 		if (entry is null)
 		{
 			await EnsureFoldersAsync(vaultId, path, ct);
@@ -612,11 +614,21 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 	}
 
 	/// <summary>Deletes a file removed at a sync source. Not saved.</summary>
-	public async Task RemoveSyncedFileAsync(Guid vaultId, string path, CancellationToken ct = default)
+	public async Task RemoveSyncedFileAsync(Guid vaultId, VaultEntry seen, CancellationToken ct = default)
 	{
-		if (await FindEntryAsync(vaultId, path, ct) is { Kind: EntryKind.File } entry)
+		if (await FindEntryAsync(vaultId, seen.Path, ct) is { Kind: EntryKind.File } entry)
 		{
+			EnsureAsSeen(entry, seen, seen.Path);
 			db.Entries.Remove(entry);
+		}
+	}
+
+	/// <summary>Downloading takes a while, and what the user writes in that time must not be overwritten.</summary>
+	private static void EnsureAsSeen(VaultEntry? now, VaultEntry? seen, string path)
+	{
+		if (now?.Kind != EntryKind.Folder && (now?.Id != seen?.Id || now?.Version != seen?.Version))
+		{
+			throw new ChangedDuringSyncException(path);
 		}
 	}
 

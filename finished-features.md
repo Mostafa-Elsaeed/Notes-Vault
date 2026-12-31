@@ -25,6 +25,8 @@ What is still to come is in [future-features.md](future-features.md).
   same on every device and on linked servers. New vaults come last. Belongs to the switch "Arrange tools".
 - Disabled accounts are signed out within about a minute.
 - Attachments are served with a sandbox Content-Security-Policy.
+- Notes that the AI writes about a recording can not load anything by themselves: pictures and HTML in them become plain text.
+- Converted copies of recordings that wait on the server have a limit for each user, so nobody can fill its disk.
 - What works without an account, such as signing in, takes only small requests. Linked servers have to show their key before anything they send is read.
 
 ## Demo accounts
@@ -605,6 +607,8 @@ stylus.
 - You can sync on demand ("Sync now", or the command palette command **GitHub: Sync now**) or automatically, from
   every 5 minutes to once a day.
 - Tokens are stored encrypted and never returned by the API. The image does not need git installed.
+- What is written in the vault **while a sync is running** is never overwritten: the sync looks again, and keeps both versions when both sides changed.
+- The settings say that whoever can write to the repository can also change the community plugins of the vault.
 
 ## Linked servers (server-to-server sync)
 

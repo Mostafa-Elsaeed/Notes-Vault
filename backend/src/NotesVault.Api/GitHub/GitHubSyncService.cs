@@ -37,7 +37,7 @@ public record GitHubSyncResult(int Pulled, int Pushed, int DeletedLocally, int D
 /// <item>deleted on one side and edited on the other → the edit wins.</item>
 /// </list>
 /// Changes are pushed as one commit that only fast-forwards the branch; if the branch moved meanwhile the sync
-/// starts over.
+/// starts over. It also starts over when a file here was changed after it was compared.
 /// </summary>
 public partial class GitHubSyncService(
 	NotesDbContext db,
@@ -188,7 +188,7 @@ public partial class GitHubSyncService(
 					await RecordAsync(vaultId, true, result.Message, ct);
 					return result;
 				}
-				catch (GitHubRaceException) when (attempt < 3)
+				catch (Exception e) when (attempt < 3 && e is (GitHubRaceException or ChangedDuringSyncException))
 				{
 					db.ChangeTracker.Clear();
 				}
@@ -315,7 +315,7 @@ public partial class GitHubSyncService(
 				// Only changed on GitHub, or deleted here but edited on GitHub: GitHub's state comes here.
 				if (hasRemote)
 				{
-					if (!Fits(r!.Size, r.Path, warnings) || !await PullAsync(client, vaultId, r, warnings, ct))
+					if (!Fits(r!.Size, r.Path, warnings) || !await PullAsync(client, vaultId, r, hasLocal ? l.Entry : null, warnings, ct))
 					{
 						continue;
 					}
@@ -325,7 +325,7 @@ public partial class GitHubSyncService(
 				}
 				else
 				{
-					await vaults.RemoveSyncedFileAsync(vaultId, l.Entry.Path, ct);
+					await vaults.RemoveSyncedFileAsync(vaultId, l.Entry, ct);
 					deletedLocally++;
 				}
 
@@ -333,11 +333,16 @@ public partial class GitHubSyncService(
 			}
 
 			// Edited on both sides: keep ours at the path, save theirs as a conflict copy, push both.
+			if (!Fits(r!.Size, r.Path, warnings))
+			{
+				continue;
+			}
+
 			var copyPath = VaultPath.Conflicts(l.Entry.Path, stamp).First(path =>
 				!local.ContainsKey(VaultPath.Key(path)) && !remote.ContainsKey(VaultPath.Key(path)));
-			var theirs = await client.GetBlobAsync(r!.Sha, ct);
+			var theirs = await client.GetBlobAsync(r.Sha, ct);
 			var (text, bytes) = Decode(copyPath, theirs);
-			await vaults.ApplySyncedFileAsync(vaultId, copyPath, text, bytes, ct);
+			await vaults.ApplySyncedFileAsync(vaultId, copyPath, text, bytes, null, ct);
 			pushes.Add((r.Path, VaultService.FileBytes(l.Entry)));
 			pushes.Add((copyPath, theirs));
 			finalShas[key] = localSha;
@@ -382,17 +387,17 @@ public partial class GitHubSyncService(
 			Summary(pulled, pushed, deletedLocally, deletedRemote, conflicts));
 	}
 
-	private async Task<bool> PullAsync(GitHubClient client, Guid vaultId, GitHubTreeItem item, List<string> warnings,
+	private async Task<bool> PullAsync(GitHubClient client, Guid vaultId, GitHubTreeItem item, VaultEntry? seen, List<string> warnings,
 		CancellationToken ct)
 	{
 		var path = VaultPath.Normalize(item.Path);
 		var (text, bytes) = Decode(path, await client.GetBlobAsync(item.Sha, ct));
 		try
 		{
-			await vaults.ApplySyncedFileAsync(vaultId, path, text, bytes, ct);
+			await vaults.ApplySyncedFileAsync(vaultId, path, text, bytes, seen, ct);
 			return true;
 		}
-		catch (VaultException e)
+		catch (VaultException e) when (e is not ChangedDuringSyncException)
 		{
 			warnings.Add($"Skipped '{item.Path}' from GitHub: {e.Message}");
 			return false;
