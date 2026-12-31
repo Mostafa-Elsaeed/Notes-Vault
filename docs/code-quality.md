@@ -45,10 +45,8 @@ no note content is shown without sanitising it.
    (`VaultService.EnsureFoldersAsync`). Try once more after `DbUpdateException`, as `PeerApplier.RunAsync` does.
 8. **The two feature lists** (`Admin/Features.cs`, `lib/features.ts`) are kept the same by hand; a test compares them. `ServerSettingsDto` still has
    its own switches for six features from before the list existed; the app should use only `/api/admin/features`.
-9. **Small helpers exist more than once:** `Ms(DateTime)` in six files, `UserId(ClaimsPrincipal)` in three, free and conflict names in `PeerApplier`,
-   `KeptFiles`, `GitHubSyncService` and `WebClipper`. Move them to one place (`VaultPath` for names) when you touch them.
 10. **Circular dependencies between backend folders:** `Admin` ↔ `Vaults` (`VaultException`; the switch for handwriting search) and `Admin` ↔ `Ai`
-    (`AiModes`). `Mcp` uses `PeerSyncService.HashKey`. Move `VaultException` and `HashKey` to a shared folder. The exception is used by all features, so its
+    (`AiModes`). Move `VaultException` to the top folder, beside the other shared helpers (`UnixTime`, `SignedIn`, `IssuedKey`). The exception is used by all features, so its
     name is misleading, too.
 11. **Two clocks:** `NotesDbContext`, `PluginInstaller` and `VoiceService` use `DateTime.UtcNow` instead of `TimeProvider`, so tests cannot move the time for them.
 12. **`GitHubSyncService.RunAsync` (174 lines)** has the same shape as 1. Do it after 1, and only share code if it really is the same.
@@ -57,7 +55,6 @@ no note content is shown without sanitising it.
 15. **`globals.css` is one file for the whole app.** Its sections have headings. New parts in `components/ui`, `site` and `auth` have
     CSS modules beside them, with the same variables. The dialogs of the workspace still use the global classes; move them over when you touch them.
 16. **In the `[[` completion, the cursor stays before `]]`** when the brackets are already closed (`wikilinkCompletion` in `MarkdownEditor.tsx`).
-17. **Unused pictures** from the Next.js template: `frontend/public/{file,globe,next,vercel,window}.svg`.
 
 ## Leave as it is
 
