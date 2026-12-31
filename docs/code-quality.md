@@ -22,7 +22,7 @@ no note content is shown without sanitising it.
 
 | Principle | State |
 | --- | --- |
-| Single responsibility | Held by most services and all of `lib/`. Broken by `PeerSyncService`, `VaultService`, `VaultStore`, `Board.tsx` |
+| Single responsibility | Held by most services and all of `lib/`. Broken by `VaultService`, `VaultStore`, `Board.tsx` |
 | Open/closed | Good for features and settings sections. `AiClient` chooses the provider with `if`: fine for two protocols, not for a third |
 | Liskov | Little inheritance, nothing to fix. Keep it that way |
 | Interface segregation | Broken by the `Workspace` context: 50 members, and every component gets all of them |
@@ -30,30 +30,27 @@ no note content is shown without sanitising it.
 
 ## Open points, most useful first
 
-1. **`PeerSyncService.RunAsync` (247 lines) and its class (973).** Pull, push and compare are in one method, and links, keys, the protocol and
-   the HTTP client in one class. Split into a `PeerClient` (HTTP, splitting of large requests), a `PeerLinkService` (links, keys, direction) and
-   `PullAsync` / `PushAsync` / `CompareAsync`. `PeerSyncTests` and `OneWaySyncTests` cover the behaviour well enough to do this safely.
-2. **`WorkspaceContext`** gives everything to everybody, so any change draws many components again. The actions are in groups already
+1. **`WorkspaceContext`** gives everything to everybody, so any change draws many components again. The actions are in groups already
    (`tabActions`, `fileActions`, `quoteActions`, `pdfActions`, `entryActions`): give each group a context of its own, files first.
-3. **`Board.tsx` and `PdfInk.tsx`** are still large. Which pointer draws and which moves the page is in `lib/board/penInput.ts` for both, with tests.
+2. **`Board.tsx` and `PdfInk.tsx`** are still large. Which pointer draws and which moves the page is in `lib/board/penInput.ts` for both, with tests.
    Next: the ink layer of the whiteboard (lines that wait until Excalidraw has them) as a class of its own.
-4. **No tests on PostgreSQL** apart from a smoke test in CI that writes one note. Run the API tests against it as well, at least the sync tests.
-5. **No component tests.** UI is checked by hand in a browser. A few Playwright tests in the repository (sign in, write, lock, link two servers) would
+3. **No tests on PostgreSQL** apart from a smoke test in CI that writes one note. Run the API tests against it as well, at least the sync tests.
+4. **No component tests.** UI is checked by hand in a browser. A few Playwright tests in the repository (sign in, write, lock, link two servers) would
    catch the most.
-6. **Many first writes into a new folder at once** can make one of them fail with a uniqueness error, because each tries to create the folder
+5. **Many first writes into a new folder at once** can make one of them fail with a uniqueness error, because each tries to create the folder
    (`VaultService.EnsureFoldersAsync`). Try once more after `DbUpdateException`, as `PeerApplier.RunAsync` does.
-7. **The two feature lists** (`Admin/Features.cs`, `lib/features.ts`) are kept the same by hand; a test compares them. `ServerSettingsDto` still has
+6. **The two feature lists** (`Admin/Features.cs`, `lib/features.ts`) are kept the same by hand; a test compares them. `ServerSettingsDto` still has
    its own switches for six features from before the list existed; the app should use only `/api/admin/features`.
-8. **Circular dependencies between backend folders:** `Admin` ↔ `Vaults` (`VaultException`; the switch for handwriting search) and `Admin` ↔ `Ai`
+7. **Circular dependencies between backend folders:** `Admin` ↔ `Vaults` (`VaultException`; the switch for handwriting search) and `Admin` ↔ `Ai`
     (`AiModes`). Move `VaultException` to the top folder, beside the other shared helpers (`UnixTime`, `SignedIn`, `IssuedKey`). The exception is used by all features, so its
     name is misleading, too.
-9. **Two clocks:** `NotesDbContext`, `PluginInstaller` and `VoiceService` use `DateTime.UtcNow` instead of `TimeProvider`, so tests cannot move the time for them.
-10. **`GitHubSyncService.RunAsync` (174 lines)** has the same shape as 1. Do it after 1, and only share code if it really is the same.
-11. **`VaultStore` (974 lines)** also does folder locks. `lib/vault/crypto.ts` has the cryptography, but adding, opening and removing a lock could be a class of its own.
-12. **18 exceptions to `react-hooks/exhaustive-deps`.** Most run something once on purpose, but only some say so. Give a reason with each new one, or use a ref.
-13. **`globals.css` is one file for the whole app.** Its sections have headings. New parts in `components/ui`, `site` and `auth` have
+8. **Two clocks:** `NotesDbContext`, `PluginInstaller` and `VoiceService` use `DateTime.UtcNow` instead of `TimeProvider`, so tests cannot move the time for them.
+9. **`GitHubSyncService.RunAsync` (174 lines)** pulls, compares and pushes in one method. Split it like `PeerSyncRun`, and only share code if it really is the same.
+10. **`VaultStore` (974 lines)** also does folder locks. `lib/vault/crypto.ts` has the cryptography, but adding, opening and removing a lock could be a class of its own.
+11. **18 exceptions to `react-hooks/exhaustive-deps`.** Most run something once on purpose, but only some say so. Give a reason with each new one, or use a ref.
+12. **`globals.css` is one file for the whole app.** Its sections have headings. New parts in `components/ui`, `site` and `auth` have
     CSS modules beside them, with the same variables. The dialogs of the workspace still use the global classes; move them over when you touch them.
-14. **In the `[[` completion, the cursor stays before `]]`** when the brackets are already closed (`wikilinkCompletion` in `MarkdownEditor.tsx`).
+13. **In the `[[` completion, the cursor stays before `]]`** when the brackets are already closed (`wikilinkCompletion` in `MarkdownEditor.tsx`).
 
 ## Leave as it is
 
