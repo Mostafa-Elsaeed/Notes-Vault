@@ -5,16 +5,8 @@ it moves to [finished-features.md](finished-features.md).
 
 ## First: fixes
 
-1. **Known bugs.** *(Size: medium.)*
-   - A folder that is renamed outside the app loses its icon.
-   - The daily note setting does not follow when a plugin renames its template.
-   - The undo history of a note is gone after it is renamed.
-   - A link with another text (`\|`) inside a table is not recognised, and cards of a board are not shown as backlinks.
-   - Bringing back a deleted note does not bring back its history or its public link.
-   - Undoing what the agent did leaves an empty new folder.
-   - Many first writes at once into a new folder can fail for one of them.
-   - When the computer is very busy while a vault is opened, a task can be added to `Tasks` although another folder was chosen. Seen once in a test.
-   - The old "Welcome" note names shortcuts that have changed.
+1. **Known bug.** *(Size: medium.)*
+   - Bringing back a deleted note does not bring back its history or its public link. This needs a place where the server keeps deleted files for a while.
 2. **Design of the other pages.** *(Size: medium.)* Look over every main page on phone, tablet and desktop, fix what is wrong, and give them the look of
    the tasks and habits.
 3. **Security upkeep.** *(Size: small, then medium.)* Fix the versions of the GitHub Actions, update two packages that are only used for development, and

@@ -7,8 +7,10 @@ import { api, type SearchHit } from "@/lib/api";
 import { useFeature } from "@/lib/features";
 import { readNow, useReading } from "@/lib/handwriting/reader";
 import type { Side } from "@/lib/tools";
+import { boardsAbout } from "@/lib/vault/followLinks";
 import { parseLinktext } from "@/lib/vault/metadata";
 import { key, parentOf, stem } from "@/lib/vault/paths";
+import type { VaultStore } from "@/lib/vault/VaultStore";
 import { ChatView } from "./ChatView";
 import { FileExplorer } from "./FileExplorer";
 import { useVaultSnapshot } from "./hooks";
@@ -210,9 +212,25 @@ function Collapsible({ title, count, children }: { title: string; count: number;
   );
 }
 
+/** The whiteboards that link to a note. Read when the vault changes, which costs nothing for boards that are the same. */
+function useBoardsAbout(vault: VaultStore, path: string | null) {
+  const [found, setFound] = useState<{ path: string; boards: string[] } | null>(null);
+  const snapshot = useVaultSnapshot(vault);
+  useEffect(() => {
+    if (!path) return;
+    let cancelled = false;
+    void boardsAbout(vault, path).then((boards) => !cancelled && setFound({ path, boards }));
+    return () => {
+      cancelled = true;
+    };
+  }, [vault, path, snapshot]);
+  return found && found.path === path ? found.boards : [];
+}
+
 function BacklinksView() {
   const ws = useWorkspace();
   const path = useActiveMarkdown();
+  const boards = useBoardsAbout(ws.vault, path);
   if (!path) return <div className="pane-empty">No file is open.</div>;
 
   const linked = ws.vault.getBacklinks(path);
@@ -234,6 +252,15 @@ function BacklinksView() {
           </div>
         ))}
       </Collapsible>
+      {boards.length > 0 && (
+        <Collapsible title="On whiteboards" count={boards.length}>
+          {boards.map((board) => (
+            <div key={board} className="search-result" onClick={(e) => ws.openFile(board, { newLeaf: e.ctrlKey || e.metaKey })}>
+              <div className="search-result-file-title">{stem(board)}</div>
+            </div>
+          ))}
+        </Collapsible>
+      )}
       <Collapsible title="Unlinked mentions" count={unlinked.length}>
         {unlinked.map((f) => (
           <div key={f.path} className="search-result" onClick={() => ws.openFile(f.path)}>

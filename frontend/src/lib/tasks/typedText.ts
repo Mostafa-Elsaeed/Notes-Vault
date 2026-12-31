@@ -14,6 +14,8 @@ const NOT_WORDS = /https?:\/\/\S+|[^\s@]+@[^\s@]+\.[^\s@]+|(?:📅|🗓|⏰|🔔
 
 /** Also with its name, before a word: "@Date:tomorrow". */
 const AT = /(?:^|\s)(@(?:(?:Date|Day|Time|Repeat):\s?)?)$/i;
+/** "today :9pm" and "today: 9pm": the sign between a day and its time is no word. */
+const JOINED = /(?:^|\s)(:\s?)$/;
 const blank = (length: number) => " ".repeat(length);
 
 export class TypedText {
@@ -42,7 +44,8 @@ export class TypedText {
   }
   take(kind: Mark["kind"], m: RegExpExecArray) {
     const start = m.index + /^\s*/.exec(m[0])![0].length;
-    const sign = AT.exec(this.left.slice(0, start))?.[1].length ?? 0;
+    const before = this.left.slice(0, start);
+    const sign = (AT.exec(before) ?? (kind === "time" ? JOINED.exec(before) : null))?.[1].length ?? 0;
     this.cut(kind, start - sign, m.index + m[0].length);
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-// What the note of a task or a habit says about it, in plain words, under its title. It is worked out from the symbols in its first line
+// What a task or a habit is, in plain words, in a box of its own: under the title of its note, and above its description beside the list. It is worked out from the symbols in its first line
 // and not written into the file, so that it cannot say something else than they do.
 
 import { useCallback, useMemo, useState } from "react";
@@ -31,9 +31,11 @@ export function useTaskSays(loaded: NoteText | null, { isTask, isHabit, isEditin
 export function TaskSays({ children }: { children: string | null }) {
   if (!children) return null;
   return (
-    <div className="task-note-says">
-      <Info size={15} aria-hidden="true" />
+    <section className="task-says" aria-label="Human conversion">
+      <h3>
+        <Info size={14} aria-hidden="true" /> Human conversion
+      </h3>
       <p dir="auto">{children}</p>
-    </div>
+    </section>
   );
 }

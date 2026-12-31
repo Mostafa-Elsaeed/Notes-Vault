@@ -246,6 +246,11 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 		var folder = NewEntry(vaultId, path, EntryKind.Folder);
 		db.Entries.Add(folder);
 		await SaveAsync(ct);
+		if (db.Entry(folder).State == EntityState.Detached)
+		{
+			throw new VaultException(VaultError.Conflict, "Folder already exists.");
+		}
+
 		return ToStatDto(folder);
 	}
 
@@ -769,9 +774,34 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 		}
 		catch (DbUpdateException)
 		{
-			// Most likely the unique (vault, path) index losing a race with another request.
-			throw new VaultException(VaultError.Conflict, "An item with that path already exists.");
+			if (!await DropFoldersMadeMeanwhileAsync(ct))
+			{
+				// Most likely the unique (vault, path) index losing a race with another request.
+				throw new VaultException(VaultError.Conflict, "An item with that path already exists.");
+			}
+
+			// Each time there are fewer new folders, so this ends.
+			await SaveAsync(ct);
 		}
+	}
+
+	/// <summary>
+	/// Many files that come at once to a new folder all want to make it. Only the first can, and the others use that one.
+	/// </summary>
+	private async Task<bool> DropFoldersMadeMeanwhileAsync(CancellationToken ct)
+	{
+		var dropped = false;
+		foreach (var added in db.ChangeTracker.Entries<VaultEntry>().Where(e => e.State == EntityState.Added && e.Entity.Kind == EntryKind.Folder).ToList())
+		{
+			var folder = added.Entity;
+			if (await db.Entries.AsNoTracking().AnyAsync(e => e.VaultId == folder.VaultId && e.PathKey == folder.PathKey && e.Kind == EntryKind.Folder, ct))
+			{
+				added.State = EntityState.Detached;
+				dropped = true;
+			}
+		}
+
+		return dropped;
 	}
 
 	private static void EnsureIsFile(VaultEntry entry)

@@ -6,6 +6,7 @@ import { changeNotes, notesIn } from "@/lib/otherNotes";
 import type { SaveQueue } from "./SaveQueue";
 import { changeLinks, pathIn } from "./changeLinks";
 import { editNote } from "./edit";
+import { runLimited } from "./limited";
 import type { LinkCache } from "./metadata";
 import { isMarkdown, isSameOrInside, key } from "./paths";
 import type { VaultStore } from "./VaultStore";
@@ -25,7 +26,25 @@ interface Linking {
   tasks: Set<string>;
 }
 
-/** The whiteboards with cards or texts that link to files. They are not kept in memory like notes, so they are read here. */
+/** The names that each whiteboard links to, for the version it had when it was read. */
+const read = new WeakMap<VaultStore, Map<string, { version: number; names: string[] }>>();
+
+/** The whiteboards with a card or a text that links to a file. They are not kept in memory like notes, so they are read here, each version once. */
+export async function boardsAbout(vault: VaultStore, target: string): Promise<string[]> {
+  const known = read.get(vault) ?? new Map<string, { version: number; names: string[] }>();
+  read.set(vault, known);
+  const boards = vault.getFiles().filter(({ path }) => isBoard(path) && !vault.isClosed(path));
+  await runLimited(boards, 3, async ({ path, version }) => {
+    if (known.get(path)?.version === version) return;
+    // A damaged board, or no connection: it is not shown then.
+    const names = await vault.read(path).then((text) => parseBoard(text).elements.flatMap(namesIn), () => null);
+    if (names) known.set(path, { version, names });
+  });
+  const leadsThere = (path: string) => known.get(path)?.names.some((name) => key(vault.getFirstLinkpathDest(name, path)?.path ?? "") === key(target));
+  return boards.map((b) => b.path).filter(leadsThere);
+}
+
+/** The same for all files, before one is renamed. */
 async function boardsWithLinks(vault: VaultStore, saves: SaveQueue): Promise<Linking[]> {
   const found: Linking[] = [];
   for (const { path } of vault.getFiles(true)) {

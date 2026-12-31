@@ -5,6 +5,7 @@ import { dateOf, dayLabel, isoDay, pad } from "@/lib/days";
 import { AT_ITS_TIME, againOf } from "./early";
 import { stripTags, tagsOf } from "./format";
 import { INBOX, listName } from "./lists";
+import type { Status } from "./lines";
 import { headOf } from "./note";
 import type { Quick } from "./quick";
 import { reminderTime } from "./reminders";
@@ -76,13 +77,16 @@ export function sentenceOf(task: Planned, now = new Date()): string {
   ].filter(Boolean).join(" ");
 }
 
+/** The same for a task that is there, which can be done or have a status of the user's own. */
+export function sentenceOfTask({ status, finished, ...task }: Planned & { status: Status; finished: string | null }, now = new Date()): string {
+  if (status === "done" && !task.repeat) return finished ? `Done ${onDay(finished, now)}.` : "Done.";
+  return sentenceOf({ ...task, status: status === "todo" || status === "done" || task.isHabit ? null : status }, now);
+}
+
 /** The same for the note of a task, whose name is above it already. Null for a note that is no task. */
 export function noteSentence(source: string, isHabit: boolean, now = new Date()): string | null {
   const head = headOf(source, now);
-  if (!head) return null;
-  if (head.status === "done" && !head.repeat) return head.finished ? `Done ${onDay(head.finished, now)}.` : "Done.";
-  const status = head.status === "todo" || head.status === "done" || isHabit ? null : head.status;
-  return sentenceOf({ ...head, title: head.tags.map((tag) => `#${tag}`).join(" "), status, isHabit }, now);
+  return head && sentenceOfTask({ ...head, title: head.tags.map((tag) => `#${tag}`).join(" "), isHabit }, now);
 }
 
 /** What begins with a symbol and was not understood, so that it stays in the name. @param typing Where one is still being written. */

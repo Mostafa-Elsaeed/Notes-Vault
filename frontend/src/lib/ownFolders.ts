@@ -23,12 +23,6 @@ export const OWN_FOLDERS: OwnFolder[] = [
   { id: "templates", usual: "Templates", file: TEMPLATE_SETTINGS, read: (text) => templateSettings(text).folder, write: setTemplateFolder },
 ];
 
-/** For the vault, which reads the notes in them although they are hidden. */
-export const foldersInUse: FoldersInUse = {
-  files: [...new Set(OWN_FOLDERS.map((f) => f.file))],
-  read: (textOf) => OWN_FOLDERS.map((f) => f.read(textOf(f.file))),
-};
-
 /** Its name with a dot in front, or without: "Tasks" and ".tasks", "My lists" and ".My lists". */
 export function withDot(path: string, hidden: boolean): string {
   const name = basename(path).replace(/^\.+/, "");
@@ -41,7 +35,7 @@ export const hasDot = (path: string) => isHidden(basename(path));
 export async function followRename(vault: VaultStore, from: string, to: string) {
   const moved = (path: string) => (isSameOrInside(path, from) ? to + path.slice(from.length) : null);
   // One after the other: two of them are in the same file.
-  for (const own of OWN_FOLDERS) {
+  for (const own of vault.getEntry(to)?.kind === "file" ? [] : OWN_FOLDERS) {
     const folder = moved(own.read(await readSettings(vault, own.file)));
     if (folder) await own.write(vault, folder);
   }
@@ -51,3 +45,10 @@ export async function followRename(vault: VaultStore, from: string, to: string) 
     if (now) await setPeriodTemplate(vault, period, now);
   }
 }
+
+/** For the vault, which reads the notes in them although they are hidden, and tells when something is renamed. */
+export const foldersInUse: FoldersInUse = {
+  files: [...new Set(OWN_FOLDERS.map((f) => f.file))],
+  read: (textOf) => OWN_FOLDERS.map((f) => f.read(textOf(f.file))),
+  follow: followRename,
+};

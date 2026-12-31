@@ -7,7 +7,9 @@ import { useFeature, useHasTasks } from "@/lib/features";
 import { createStore } from "@/lib/store";
 import type { Preset } from "@/lib/tasks/board";
 import { plain, type Task } from "@/lib/tasks/format";
+import { isHabitList } from "@/lib/tasks/lists";
 import { type PageKind, tasksLook } from "@/lib/tasks/look";
+import { sentenceOfTask } from "@/lib/tasks/sentence";
 import { isWhole, makeNote, readDetails, removeTask, saveTask, type TaskItem, writeDetails } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { TASKS_TAB } from "@/lib/viewTab";
@@ -15,6 +17,7 @@ import { FocusTimer } from "./FocusTimer";
 import { TaskAdd } from "./TaskAdd";
 import { TaskKeeper } from "./TaskSettings";
 import { HERE, TaskFields } from "./TaskFields";
+import { TaskSays } from "./TaskSays";
 import { Modal } from "./ui";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
 
@@ -95,6 +98,7 @@ function EditTask({ item }: { item: TaskItem }) {
       >
         <input className="modal-input" dir="auto" aria-label="Text" autoFocus value={task.body} onChange={(e) => set({ body: e.target.value })} />
         <TaskFields item={item} task={task} status={status} list={list} onTask={set} onStatus={setNewStatus} onList={setList} />
+        <TaskSays>{sentenceOfTask({ ...task, title: task.body, status, list: list === HERE ? null : list, isHabit: isHabitList(list) })}</TaskSays>
         {details && (
           <label className="task-edit-details">
             Description

@@ -2,7 +2,6 @@
 
 import { BOARD_EXTENSION, isBoard, writeBoard } from "@/lib/board/file";
 import { isPdf, isSource, parsePlace } from "@/lib/cite/place";
-import { followRename } from "@/lib/ownFolders";
 import { inkPath } from "@/lib/pdf/files";
 import { getSettings } from "@/lib/settings";
 import { listOfNote } from "@/lib/tasks/lists";
@@ -45,7 +44,6 @@ export function fileActions({ vault, saves, notice, report, setLayout, layoutNow
     try {
       await saves.flush();
       const links = await renameWithLinks(vault, saves, from, to, (path) => listOfNote(vault, path) !== null);
-      await followRename(vault, from, to);
       const remap = (p: string | null) =>
         p && (p.toLowerCase() === from.toLowerCase() || p.toLowerCase().startsWith(from.toLowerCase() + "/"))
           ? to + p.slice(from.length)

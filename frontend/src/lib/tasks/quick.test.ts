@@ -108,3 +108,8 @@ describe("a task that repeats", () => {
     expect(parseQuick("Clean @every day", now, { symbolsOnly: true })).toMatchObject({ title: "Clean", repeat: "every day", due: "2026-12-29" });
   });
 });
+
+it("a colon between the day and the time is not part of the name", () => {
+  for (const text of ["Playing @today :9:00pm", "Playing @today:9:00pm", "Playing @today : 9:00pm"]) expect(parseQuick(text, now)).toMatchObject({ title: "Playing", time: "21:00" });
+  expect(parseQuick("Playing: chess 9pm", now).title).toBe("Playing: chess");
+});

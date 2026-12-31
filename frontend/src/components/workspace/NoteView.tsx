@@ -236,6 +236,8 @@ function MarkdownLeaf({
   const { vault, saves } = ws;
   const snapshot = useVaultSnapshot(vault);
   const [loaded, setLoaded] = useState<{ path: string; content: string } | null>(null);
+  /** Goes up when another note is loaded, and stays when this one gets another name. */
+  const [opened, setOpened] = useState(0);
   const draft = useRef<string | null>(null);
   /** The text that the server has, as far as this view knows: what has changed here is told from it. */
   const known = useRef("");
@@ -275,6 +277,7 @@ function MarkdownLeaf({
         known.current = content;
         draft.current = text;
         setLoaded({ path, content: text });
+        setOpened((n) => n + 1);
       },
       (error) => ws.notice(`Could not open ${path}: ${error.message}`),
     );
@@ -482,7 +485,7 @@ function MarkdownLeaf({
             <TaskSays>{task.says}</TaskSays>
             {loaded && (
               <MarkdownEditor
-                path={loaded.path}
+                opened={opened}
                 initialContent={loaded.content}
                 livePreview={livePreview}
                 leafId={leaf.id}
