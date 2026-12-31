@@ -101,7 +101,7 @@ public static class SetupStartup
 
 	public static IEndpointRouteBuilder MapSetup(this IEndpointRouteBuilder app)
 	{
-		var setup = app.MapGroup("/api/setup").WithTags("Setup");
+		var setup = app.MapGroup("/api/setup").WithTags("Setup").OnlySmallRequests();
 
 		setup.MapGet("/", (SetupState state) => Results.Ok(new { needsSetup = state.NeedsSetup }));
 

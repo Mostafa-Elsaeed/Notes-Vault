@@ -1,7 +1,9 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NotesVault.Api.Admin;
+using NotesVault.Api.Vaults;
 using NotesVault.Data;
 
 namespace NotesVault.Api.Peers;
@@ -31,24 +33,24 @@ public static class PeerEndpoints
 		// What linked servers call. A key issued on this server is the only way in; it gives full access to all data.
 		var peer = app.MapGroup("/api/peer").AllowAnonymous().WithTags("Server sync (server to server)");
 
-		peer.MapPost("/hello", (PeerHello caller, [AsParameters] PeerCall call) =>
-			call.AnswerAsync(link => call.Responder.GreetAsync(link, caller, call.Ct)));
+		peer.MapPost("/hello", ([AsParameters] PeerCall call) =>
+			call.AnswerAsync<PeerHello, PeerHello>((link, caller) => call.Responder.GreetAsync(link, caller, call.Ct)));
 
 		peer.MapGet("/changes", (PeerTable table, long since, bool? all, [AsParameters] PeerCall call) =>
 			call.AnswerAsync(link => call.Responder.ChangesAsync(link, table, since, all == true, call.Ct)));
 
-		peer.MapPost("/apply", (PeerApplyRequest body, [AsParameters] PeerCall call) =>
-			call.AnswerAsync(link => call.Responder.ReceiveAsync(link, body, call.Ct)))
+		peer.MapPost("/apply", ([AsParameters] PeerCall call) =>
+			call.AnswerAsync<PeerApplyRequest, PeerApplyResponse>((link, body) => call.Responder.ReceiveAsync(link, body, call.Ct)))
 			.WithMetadata(new RequestSizeLimitAttribute(256L * 1024 * 1024)); // a page can carry one large attachment
 
 		peer.MapGet("/entry", (Guid id, [AsParameters] PeerCall call) =>
 			call.AnswerAsync(link => call.Responder.EntryAsync(link, id, call.Ct)));
 
-		peer.MapPost("/finish", (PeerFinishRequest body, [AsParameters] PeerCall call) =>
-			call.AnswerAsync(link => call.Responder.FinishAsync(link, body, call.Ct)));
+		peer.MapPost("/finish", ([AsParameters] PeerCall call) =>
+			call.AnswerAsync<PeerFinishRequest, PeerApplyResponse>((link, body) => call.Responder.FinishAsync(link, body, call.Ct)));
 
-		peer.MapPost("/news", (PeerNewsRequest body, [AsParameters] PeerCall call) =>
-			call.AnswerAsync(link => call.Responder.TellNewsAsync(link, body, call.Ct)));
+		peer.MapPost("/news", ([AsParameters] PeerCall call) =>
+			call.AnswerAsync<PeerNewsRequest, PeerNews>((link, body) => call.Responder.TellNewsAsync(link, body, call.Ct)));
 
 		// The admin panel's "Servers" section.
 		var admin = app.MapGroup("/api/admin/peers").RequireAuthorization(Roles.AdminPolicy).WithTags("Admin");
@@ -104,6 +106,31 @@ public record struct PeerCall(HttpRequest Request, PeerIdentity Server, PeerResp
 		}
 
 		return await Responder.AuthenticateAsync(Request, Ct) is { } link ? Results.Ok(await answer(link)) : Results.Unauthorized();
+	}
+
+	/// <summary>With something that was sent. It can be large, so it is read only once the key has been checked: as a parameter of the
+	/// endpoint it would be read before.</summary>
+	public readonly Task<IResult> AnswerAsync<TBody, T>(Func<PeerLink, TBody, Task<T>> answer)
+	{
+		var (request, ct) = (Request, Ct);
+		return AnswerAsync(async link => await answer(link, await ReadAsync<TBody>(request, ct)));
+	}
+
+	private static async Task<TBody> ReadAsync<TBody>(HttpRequest request, CancellationToken ct)
+	{
+		try
+		{
+			if (request.HasJsonContentType() && await request.ReadFromJsonAsync<TBody>(ct) is { } body)
+			{
+				return body;
+			}
+		}
+		catch (JsonException)
+		{
+			// reported below
+		}
+
+		throw new VaultException(VaultError.BadRequest, "The request of the linked server could not be read.");
 	}
 }
 

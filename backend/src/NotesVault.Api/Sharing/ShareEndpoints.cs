@@ -37,7 +37,7 @@ public static class ShareEndpoints
 		});
 
 		// No sign-in: the token in the address is what gives access.
-		var visitors = app.MapGroup("/api/public/shares/{token}").AllowAnonymous().WithTags("Public sharing");
+		var visitors = app.MapGroup("/api/public/shares/{token}").AllowAnonymous().WithTags("Public sharing").OnlySmallRequests();
 		visitors.AddEndpointFilter(async (ctx, next) =>
 		{
 			// Turning a link off must work at once, so nothing on the way may keep a copy.

@@ -25,6 +25,7 @@ What is still to come is in [future-features.md](future-features.md).
   same on every device and on linked servers. New vaults come last. Belongs to the switch "Arrange tools".
 - Disabled accounts are signed out within about a minute.
 - Attachments are served with a sandbox Content-Security-Policy.
+- What works without an account, such as signing in, takes only small requests. Linked servers have to show their key before anything they send is read.
 
 ## Demo accounts
 

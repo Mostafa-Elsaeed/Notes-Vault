@@ -77,6 +77,24 @@ public sealed class PeerSyncTests : IAsyncLifetime
 		(await client.GetFromJsonAsync<List<EntryStatDto>>($"/api/vaults/{vaultId}/entries"))!
 		.Where(e => e.Kind == "file").Select(e => e.Path).Order().ToList();
 
+	[Theory]
+	[InlineData("hello")]
+	[InlineData("apply")]
+	[InlineData("finish")]
+	[InlineData("news")]
+	public async Task The_key_is_checked_before_anything_that_was_sent_is_read(string address)
+	{
+		// Only somebody who reads it would notice that this is not JSON.
+		static StringContent Broken() => new("{", System.Text.Encoding.UTF8, "application/json");
+		using var stranger = _a.CreateClient();
+
+		Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.PostAsync($"/api/peer/{address}", Broken())).StatusCode);
+
+		var key = await (await _adminA.PostAsJsonAsync("/api/admin/peers/keys", new { name = "Server C" })).Content.ReadFromJsonAsync<CreatedKeyDto>();
+		stranger.DefaultRequestHeaders.Authorization = new("Bearer", key!.Key);
+		Assert.Equal(HttpStatusCode.BadRequest, (await stranger.PostAsync($"/api/peer/{address}", Broken())).StatusCode);
+	}
+
 	[Fact]
 	public async Task Linking_needs_an_admin_and_a_valid_key()
 	{

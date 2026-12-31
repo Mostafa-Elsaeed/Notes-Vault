@@ -5,8 +5,8 @@ it moves to [finished-features.md](finished-features.md).
 
 ## First: fixes
 
-1. **Security upkeep.** *(Size: small, then medium.)* Fix the versions of the GitHub Actions, update two packages that are only used for development, and
-   review the whole code by hand before a release.
+1. **Rest of the security review.** *(Size: medium.)* Sign-in, sharing, linked servers, AI keys, reminders, plugins and opening web pages were read by hand. The rest of
+   the code is still to be read before a release: GitHub sync, voice notes, handwriting, export and import, and the locked folders in the browser.
 
 ## Then: new features
 

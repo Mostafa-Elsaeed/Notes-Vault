@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace NotesVault.Api;
@@ -17,4 +18,8 @@ public static class RateLimits
 			key(http) ?? "",
 			_ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1) })));
 	}
+
+	/// <summary>For what everybody may call, such as signing in: without this, a stranger could send as much as the largest attachment.</summary>
+	public static TBuilder OnlySmallRequests<TBuilder>(this TBuilder endpoints) where TBuilder : IEndpointConventionBuilder =>
+		endpoints.WithMetadata(new RequestSizeLimitAttribute(64 * 1024));
 }
