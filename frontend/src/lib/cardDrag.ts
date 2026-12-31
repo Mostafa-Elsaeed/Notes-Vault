@@ -10,9 +10,13 @@ const NEAR = [0, -16, 16];
 
 export type Drop = (id: string, target: string, at: { x: number; y: number; touch: boolean }) => void;
 
-interface DragOptions {
+export interface DragOptions {
   /** It only goes to places of this kind, and may be a button itself. */
   kind?: string;
+  /** It is on its way, which not every press leads to. */
+  onStart?: () => void;
+  /** It was let go, or dropped, after it was on its way. */
+  onEnd?: () => void;
   /** The place under it now, and null at the end. */
   onOver?: (target: string | null) => void;
 }
@@ -23,7 +27,7 @@ interface DragOptions {
  *
  * @returns What ends it early.
  */
-export function dragCard(e: PointerEvent, card: HTMLElement, id: string, drop: Drop, { kind = card.dataset.kind, onOver }: DragOptions = {}): () => void {
+export function dragCard(e: PointerEvent, card: HTMLElement, id: string, drop: Drop, { kind = card.dataset.kind, onStart, onEnd, onOver }: DragOptions = {}): () => void {
   if (e.button !== 0 || !e.isPrimary || (!kind && (e.target as Element).closest("button, input, select, a"))) return () => {};
   const start = { x: e.clientX, y: e.clientY };
   let at = start;
@@ -44,6 +48,7 @@ export function dragCard(e: PointerEvent, card: HTMLElement, id: string, drop: D
     document.body.append(ghost);
     document.body.classList.add("is-dragging-card");
     card.classList.add("is-moving");
+    onStart?.();
     scroll();
     show();
   };
@@ -109,7 +114,10 @@ export function dragCard(e: PointerEvent, card: HTMLElement, id: string, drop: D
     ghost?.remove();
     ghost = null;
     over?.classList.remove("is-over");
-    if (wasMoved) onOver?.(null);
+    if (wasMoved) {
+      onOver?.(null);
+      onEnd?.();
+    }
     card.classList.remove("is-moving");
     document.body.classList.remove("is-dragging-card");
     window.removeEventListener("pointermove", move);

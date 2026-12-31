@@ -3,7 +3,7 @@
 // Notes as tiles, with the keyboard, in the manner of the window manager Hyprland. The layout itself is in lib/tiles.ts.
 // Alt is the key for it: systems keep the Windows and Command keys for themselves.
 
-import { Columns2, Keyboard, Maximize2 } from "@/components/ui/appIcons";
+import { ArrowDown, ArrowUp, Columns2, Keyboard, Maximize2 } from "@/components/ui/appIcons";
 import { isOn, useFeature } from "@/lib/features";
 import { editorViews } from "@/lib/plugins/editors";
 import { addTile, arrange, closeTab, DESKS, type Direction, evenOut, goToDesk, grow, type Leaf, neighbour, sendToDesk, type Side, swapTiles, tiled, turn, usedDesks } from "@/lib/tiles";
@@ -157,9 +157,14 @@ export function SplitButton() {
 export function tileItems({ commands, layout }: Pick<Workspace, "commands" | "layout">): MenuItem[] {
   if (!isOn("tiling")) return [];
   const run = (id: string) => () => commands.find((c) => c.id === id)?.run();
+  const isNarrow = room().width < NARROW;
+  // Instead of dragging, which not everyone can. With a keyboard there are shortcuts for it.
+  const canGo = (side: Side) => isNarrow && !layout.zoomed && !!neighbour(layout, layout.activeId, side, true);
   return [
     { title: "Open a note beside this…", icon: <Columns2 size={16} />, onClick: run("tiles:new") },
     ...(layout.tiles ? [{ title: layout.zoomed ? "Show all tiles" : "Show only this tile", icon: <Maximize2 size={16} />, onClick: run("tiles:zoom") }] : []),
+    ...(canGo("up") ? [{ title: "Move up", icon: <ArrowUp size={16} />, onClick: run("tiles:move-up") }] : []),
+    ...(canGo("down") ? [{ title: "Move down", icon: <ArrowDown size={16} />, onClick: run("tiles:move-down") }] : []),
   ];
 }
 

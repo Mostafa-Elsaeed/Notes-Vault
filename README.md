@@ -157,7 +157,7 @@ Click on a line to open it. Every detail is in the [full list of features](finis
 - The **reading view** shows embedded notes and images, callouts, tasks, tables, `==highlights==` and tags.
 - **Your own icons** for the app and for folders.
 - **Your own keyboard shortcuts** for every command, also those of plugins. Hold Alt to see them all.
-- **Tiles and workspaces** with the keyboard, as in Hyprland: Alt + Enter opens a note in a new tile, Alt + 1 to 9 switch workspaces.
+- **Tiles and workspaces** with the keyboard, as in Hyprland: Alt + Enter opens a note in a new tile, Alt + 1 to 9 switch workspaces. Drag a tile by its bar to move it; on a phone, hold it first.
 - Tabs, and an icon bar and a sidebar on each side: drag the tools to where you want them, or swap the sides. Dark and light theme, and an accent colour of your choice.
 
 ![A note in reading view, with fields, a picture, a callout and tasks, in the light theme](docs/screenshots/reading.webp)
