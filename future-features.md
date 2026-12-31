@@ -9,4 +9,4 @@ Nothing now.
 
 ## Then: new features
 
-1. **Arrange the tiles on a phone by drag and drop.** With two or more notes open at once (split), hold a tile by its bar and drop it where it should be.
+Nothing now.

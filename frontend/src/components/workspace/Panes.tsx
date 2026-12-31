@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { allLeaves, arrange, type Line, type Rect, setShare } from "@/lib/tiles";
+import { TileSpots, useTileDrag } from "./TileDrag";
 import { NARROW } from "./tiling";
 import { type Leaf, useWorkspace } from "./WorkspaceContext";
 
@@ -12,6 +13,7 @@ export function Panes({ children }: { children: (leaf: Leaf) => React.ReactNode 
   const { layout, setLayout, setActiveLeaf, activeLeaf, panes } = useWorkspace();
   const host = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
+  const { start, moving } = useTileDrag();
   const split = panes.length > 1 && layout.tiles ? arrange(layout.tiles, narrow) : null;
 
   useEffect(() => {
@@ -36,9 +38,11 @@ export function Panes({ children }: { children: (leaf: Leaf) => React.ReactNode 
             className={`workspace-leaf${leaf.id === activeLeaf.id ? " mod-active" : ""}`}
             style={!visible ? { display: "none" } : rect && place(rect)}
             onPointerDownCapture={() => visible && leaf.id !== activeLeaf.id && setActiveLeaf(leaf.id)}
+            onPointerDown={rect && ((e) => start(e, leaf.id))}
             onFocusCapture={() => visible && leaf.id !== activeLeaf.id && setActiveLeaf(leaf.id)}
           >
             {children(leaf)}
+            {rect && moving && moving !== leaf.id && <TileSpots id={leaf.id} narrow={narrow} />}
           </div>
         );
       })}

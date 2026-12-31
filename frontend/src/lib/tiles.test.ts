@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addTile, allLeaves, arrange, closeTab, type Desks, evenOut, fromTwoPanes, goToDesk, grow, joinDesks, layOut, type Leaf, mapLeaves, neighbour, others, sendToDesk, setShare, settle, showBeside, shown, swapTiles, tiled, turn, usedDesks } from "./tiles";
+import { addTile, allLeaves, arrange, closeTab, type Desks, evenOut, fromTwoPanes, goToDesk, grow, joinDesks, layOut, type Leaf, mapLeaves, moveTile, neighbour, others, sendToDesk, setShare, settle, showBeside, shown, swapTiles, tiled, turn, usedDesks } from "./tiles";
 
 const leaf = (id: string, path: string | null = `${id}.md`): Leaf => ({ id, path, mode: "source", history: [path], index: 0 });
 let count = 0;
@@ -87,6 +87,13 @@ describe("tiles", () => {
     expect(settle({ ...start, zoomed: true }).zoomed).toBe(false);
   });
 
+  it("move to a side of another one", () => {
+    const at = (l: Desks) => Object.fromEntries([...arrange(l.tiles!).tiles].map(([id, { x, y, w, h }]) => [id, [x, y, w, h]]));
+    expect(at(moveTile(three, "c", "a", "left"))).toEqual({ c: [0, 0, 0.25, 1], a: [0.25, 0, 0.25, 1], b: [0.5, 0, 0.5, 1] });
+    expect(at(moveTile(three, "a", "c", "down"))).toEqual({ b: [0, 0, 1, 0.5], c: [0, 0.5, 1, 0.25], a: [0, 0.75, 1, 0.25] });
+    expect(tiled(moveTile(three, "c", "b", "up"))).toEqual(["a", "c", "b"]);
+    expect([moveTile(three, "a", "a", "up"), moveTile(three, "x", "a", "up"), moveTile(start, "a", "b", "up")]).toEqual([three, three, start]);
+  });
   it("open beside in the closest tile, or in a new one", () => {
     expect(others(three, "c").map((x) => x.id)).toEqual(["b", "a"]);
     expect(shown(showBeside(three, "c", leaf("d")))).toEqual(["a", "d", "c"]);

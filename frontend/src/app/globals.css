@@ -475,6 +475,81 @@ kbd {
   border-color: var(--interactive-accent);
   box-shadow: 0 0 0 1px var(--interactive-accent);
 }
+/* A tile moves by its bar: TileDrag.tsx. */
+.is-split > .workspace-leaf .view-header {
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.view-header.is-ghost {
+  max-width: 320px;
+  border: 1px solid var(--interactive-accent);
+  border-radius: var(--radius-m);
+  opacity: 0.92;
+}
+.tile-spots {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+}
+.tile-spots > .tile-spot {
+  position: absolute;
+  outline: none;
+}
+.tile-spot.mod-left,
+.tile-spot.mod-right {
+  width: 25%;
+  height: 100%;
+}
+.tile-spot.mod-right {
+  right: 0;
+}
+.tile-spot.mod-up,
+.tile-spot.mod-down {
+  left: 25%;
+  width: 50%;
+  height: 25%;
+}
+.tile-spot.mod-down {
+  bottom: 0;
+}
+.tile-spot.mod-swap {
+  inset: 25%;
+}
+.tile-spots.is-narrow > .mod-up,
+.tile-spots.is-narrow > .mod-down {
+  left: 0;
+  width: 100%;
+}
+.tile-spots.is-narrow > .mod-swap {
+  inset: 25% 0;
+}
+.tile-spots > .tile-spot.is-only {
+  inset: 0;
+}
+/* What the tile will get, over the whole tile that is there now. */
+.tile-spots:has(.is-over)::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 2px solid var(--interactive-accent);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--interactive-accent) 22%, transparent);
+  pointer-events: none;
+  transition: inset 0.12s ease-out;
+}
+.tile-spots:has(.mod-left.is-over)::after {
+  right: 50%;
+}
+.tile-spots:has(.mod-right.is-over)::after {
+  left: 50%;
+}
+.tile-spots:has(.mod-up.is-over)::after {
+  bottom: 50%;
+}
+.tile-spots:has(.mod-down.is-over)::after {
+  top: 50%;
+}
 @keyframes tile-in {
   from {
     opacity: 0;
@@ -484,6 +559,9 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .is-split > .workspace-leaf {
     animation: none;
+  }
+  .tile-spots::after {
+    transition: none;
   }
 }
 .pane-divider {

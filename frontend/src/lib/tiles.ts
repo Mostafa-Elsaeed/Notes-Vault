@@ -187,6 +187,15 @@ export function swapTiles<L extends Desk>(l: L, a: string, b: string): L {
   return l.tiles ? { ...l, tiles: renamed(l.tiles, (t) => (t === a ? b : t === b ? a : t)) } : l;
 }
 
+/** Puts a tile at one side of another one, which gives it half of its room. */
+export function moveTile<L extends Desk>(l: L, id: string, to: string, side: Side): L {
+  const all = tiled(l);
+  if (!l.tiles || id === to || !all.includes(id) || !all.includes(to)) return l;
+  const isFirst = side === "left" || side === "up";
+  const both: Tiles = { dir: side === "left" || side === "right" ? "row" : "column", share: 0.5, a: isFirst ? id : to, b: isFirst ? to : id };
+  return settle({ ...l, tiles: put(prune(l.tiles, (t) => t !== id)!, to, both) });
+}
+
 type Split = Exclude<Tiles, string>;
 function changeAt(t: Tiles, path: string, change: (s: Split) => Split): Tiles {
   if (typeof t === "string") return t;

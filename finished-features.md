@@ -69,7 +69,9 @@ What is still to come is in [future-features.md](future-features.md).
 - **Tiles and workspaces**, with the keyboard, in the manner of the window manager Hyprland. Alt + Enter opens a note in a new tile, which splits the
   active one. Alt with the arrows or H J K L goes to another tile, with Shift it swaps them. Alt + Q closes, F shows only one, S turns a split, = and -
   change the size, 0 makes all the same. Alt + 1 to 9 are workspaces with their own tabs and tiles; with Shift the tile goes along.
-  Alt + / lists the keys, and everything is in the command palette. The lines between tiles can be dragged. With one tile, Alt + ←/→ still go back and
+  Alt + / lists the keys, and everything is in the command palette. The lines between tiles can be dragged.
+  **A tile moves by its bar**: drag it with the mouse, or hold it with a finger or pen, and drop it at the edge of another tile to put it there, or in the middle to swap the two.
+  On a phone, the tiles go below each other, and their menu has *Move up* and *Move down*. With one tile, Alt + ←/→ still go back and
   forward. Saved per device and vault.
 - **Tasks, Habits and Templates in tiles:** they are tabs like notes. The quick switcher and Alt + Enter offer them; their icons open them in a new tab (Ctrl or middle
   button) or beside what is open (right press, or hold); an empty tab has them, and so do the ⋯ menus. They are split, moved, resized and kept as any note.
