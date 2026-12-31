@@ -1,117 +1,66 @@
 "use client";
 
-import {
-  PanelLeft,
-  PanelRight,
-  Terminal,
-  Download,
-  FileDown,
-} from "@/components/ui/appIcons";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ApiError, type EntryStat, type VaultInfo } from "@/lib/api";
-import { codeToText, formatAsCode, runInEditor } from "@/components/editor/codeFormat";
-import { editorViews } from "@/lib/plugins/editors";
-import { PluginHost } from "@/lib/plugins/PluginHost";
-import { getSettings, useSettings } from "@/lib/settings";
+import { PanelLeft, PanelRight, Terminal } from "@/components/ui/appIcons";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { VaultInfo } from "@/lib/api";
+import { useSettings } from "@/lib/settings";
 import { applyTheme } from "@/lib/theme";
-import { isMarkdown, join, key, parentOf, stem, validateName, basename, extension } from "@/lib/vault/paths";
-import { parseLinktext } from "@/lib/vault/metadata";
-import { isPdf, isSource, parsePlace } from "@/lib/cite/place";
-import { placeBlock, quoteBlock } from "@/lib/cite/quote";
-import { currentOrder, reveal } from "@/lib/tools";
-import { layoutKey, newLeaf, addTile, allLeaves, closeTab, fromTwoPanes, joinDesks, mapLeaves, others, settle, showBeside, shown, tiled } from "@/lib/tiles";
-import { editNote } from "@/lib/vault/edit";
-import { BOARD_EXTENSION, isBoard, mergeBoards, parseBoard, writeBoard } from "@/lib/board/file";
-import { followVault, saveNote } from "@/lib/vault/live";
-import { mergeTexts } from "@/lib/merge";
-import { inkPath, isInk } from "@/lib/pdf/files";
-import { serveFonts } from "@/lib/board/load";
-import { parseInk } from "@/lib/pdf/ink";
-import { saveInk } from "@/lib/pdf/save";
-import { SaveQueue } from "@/lib/vault/SaveQueue";
-import { safeType, saveToDevice, VaultStore } from "@/lib/vault/VaultStore";
+import { stem } from "@/lib/vault/paths";
+import { currentOrder } from "@/lib/tools";
+import { shown } from "@/lib/tiles";
+import { followVault } from "@/lib/vault/live";
+import { VaultStore } from "@/lib/vault/VaultStore";
 import { FolderLockDialog, useAutoLock } from "./FolderLock";
 import { useVaultSnapshot } from "./hooks";
 import { NoteView } from "./NoteView";
 import { Panes } from "./Panes";
 import { TabRow } from "./TabRow";
-import { DeskSwitcher, focusOpened, longSide, SplitButton, tilingCommands, TilingHelp } from "./tiling";
+import { DeskSwitcher, focusOpened, SplitButton, TilingHelp } from "./tiling";
 import { Prompt } from "./Prompt";
-import { comboOfPlugin } from "@/lib/shortcuts";
 import { CalendarPanel } from "./Calendar";
 import { CheatSheet } from "./CheatSheet";
 import { useMoreCommands } from "./commands";
 import { useShortcuts } from "./useShortcuts";
 import { ClipDialog } from "./ClipDialog";
 import { SuggestionsDialog } from "./ConnectedApps";
-import { runGitHubSync } from "./GitHubSettings";
-import { runPeerSync } from "./PeerButton";
 import { SettingsModal } from "./SettingsModal";
 import type { Section } from "./settingsSections";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { ShareDialog } from "./Sharing";
+import { activeOf } from "./actionCore";
+import { appCommands, pluginCommands } from "./appCommands";
+import { askingWith } from "./asking";
+import { fileActions } from "./fileActions";
+import { pdfActions } from "./pdfActions";
+import { quoteActions } from "./quoteActions";
+import { sidebarResizer } from "./sidebarResizer";
+import { StatusBar } from "./StatusBar";
+import { tabActions } from "./tabActions";
+import { useDrawers } from "./useDrawers";
+import { useKeepSaved } from "./useKeepSaved";
+import { useNotices } from "./useNotices";
+import { usePluginHost } from "./usePluginHost";
+import { useVaultLayout, withPanel } from "./useVaultLayout";
+import { createSaves } from "@/lib/vault/saves";
 import { entryActions } from "./entryActions";
 import { ReminderKeeper } from "./Reminders";
 import { TaskDialogs } from "./TaskDialogs";
 import { TemplateDialogs } from "./TemplateDialogs";
 import { usePullDown } from "./usePullDown";
-import { viewTitle } from "@/lib/viewTab";
-import { followRename, foldersInUse } from "@/lib/ownFolders";
+import { foldersInUse } from "@/lib/ownFolders";
 import { usePreferences } from "@/lib/preferences";
 import { usePromptFollow } from "./promptOwn";
-import { listOfNote } from "@/lib/tasks/lists";
-import { renameWithLinks } from "@/lib/vault/followLinks";
-import { getAiStatus, refreshAiStatus } from "@/lib/ai";
+import { refreshAiStatus } from "@/lib/ai";
 import { followHandwriting } from "@/lib/handwriting/reader";
 import { useSuggestionLoader } from "@/lib/suggestions";
 import { useShareLoader } from "@/lib/shares";
-import { useScreen } from "@/lib/screen";
 import { isOn, useFeatureLoader, useFeatures } from "@/lib/features";
-import { PluginStatusBar } from "./plugins";
-import { toggleRecording, VoicePanel } from "./Voice";
+import { VoicePanel } from "./Voice";
 import { refreshVoiceStatus, useVoiceStatus } from "@/lib/voice/jobs";
 import { Sidebar } from "./Sidebars";
 import { Ribbon } from "./tools";
-import { Dialog, type DialogRequest, Menu, type MenuState, type NoticeAction, type NoticeItem, Notices } from "./ui";
-import {
-  type Command,
-  type FolderLockRequest,
-  type Jump,
-  type Layout,
-  type Leaf,
-  type Panel,
-  type NoteTool,
-  type Workspace as WorkspaceApi,
-  WorkspaceContext,
-  useWorkspace,
-} from "./WorkspaceContext";
-
-/** A panel is shown in the sidebar where the user has it. */
-const withPanel = (l: Layout, panel: Panel, tool: string = panel): Layout => ({ ...l, ...reveal(panel, tool) }) as Layout;
-
-/** Panels that open notes: as a drawer, they lie over the note that was opened. */
-const FINDERS: Panel[] = ["files", "search", "tags"];
-
-function loadLayout(vaultId: string): Layout {
-  const fallback = newLeaf();
-  const defaults: Layout = {
-    leaves: [fallback],
-    activeId: fallback.id,
-    leftOpen: true,
-    rightOpen: true,
-    leftTab: "files",
-    rightTab: "backlinks",
-    leftWidth: 280,
-    rightWidth: 300,
-  };
-  try {
-    const saved = JSON.parse(localStorage.getItem(layoutKey(vaultId)) ?? "null") as Layout | null;
-    if (saved?.leaves?.length) return settle(fromTwoPanes({ ...defaults, ...saved }));
-  } catch {
-    /* ignore corrupt layout */
-  }
-  return defaults;
-}
+import { Dialog, type DialogRequest, Menu, type MenuState, Notices } from "./ui";
+import { type FolderLockRequest, type Jump, type Panel, type NoteTool, type Workspace as WorkspaceApi, WorkspaceContext } from "./WorkspaceContext";
 
 export function Workspace({
   vaultInfo,
@@ -133,14 +82,10 @@ export function Workspace({
   usePreferences(email);
   usePromptFollow(vault, email);
   const features = useFeatures();
-  const splitOn = isOn("split", features);
-  const tilingOn = isOn("tiling", features);
   useEffect(() => void refreshAiStatus().catch(() => {}), [features.ai]);
   useEffect(() => void refreshVoiceStatus().catch(() => {}), [features.voice]);
   const settings = useSettings();
   const voiceOn = useVoiceStatus()?.enabled === true;
-  const [layout, setLayoutState] = useState<Layout>(() => loadLayout(vaultInfo.id));
-  const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
   const [prompt, setPrompt] = useState<"switcher" | "commands" | null>(null);
@@ -155,23 +100,9 @@ export function Workspace({
   const [settingsOpen, setSettingsOpen] = useState<false | Section>(false);
   const [settingsVault, setSettingsVault] = useState<string | undefined>(undefined);
   const [searchQuery, setSearchQuery] = useState("");
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [plugins, setPlugins] = useState<PluginHost | null>(null);
-  const pluginVersion = useSyncExternalStore(plugins?.subscribe ?? noSubscribe, plugins?.getSnapshot ?? zero, zero);
-  const layoutRef = useRef(layout);
   const wsRef = useRef<WorkspaceApi | null>(null);
 
-  useEffect(() => {
-    layoutRef.current = layout;
-    localStorage.setItem(layoutKey(vaultInfo.id), JSON.stringify(layout));
-  }, [layout, vaultInfo.id]);
-
-  const notice = useCallback((message: string, action?: NoticeAction) => {
-    const id = Date.now() + Math.random();
-    setNotices((n) => [...n, { id, message, action }]);
-    setTimeout(() => setNotices((n) => n.filter((x) => x.id !== id)), action ? 10_000 : 5000);
-  }, []);
-
+  const { notices, notice, dismiss } = useNotices();
   useSuggestionLoader(
     vault.id,
     useCallback(
@@ -185,73 +116,11 @@ export function Workspace({
     ),
   );
 
-  const saves = useMemo(
-    () =>
-      new SaveQueue(
-        async (path, content) => {
-          if (isInk(path)) return saveInk(vault, path, content);
-          if (!isBoard(path)) return saveNote(vault, path, content, mergeTexts);
-          try {
-            return await vault.modify(path, content);
-          } catch (error) {
-            if (!(error instanceof ApiError && error.status === 409 && vault.exists(path))) throw error;
-            // Two devices wrote on the same whiteboard: keep the lines of both.
-            const base = parseBoard(vault.cachedRead(path) ?? "");
-            const theirs = parseBoard(await vault.refresh(path));
-            return vault.modify(path, writeBoard(mergeBoards(base, parseBoard(content), theirs)));
-          }
-        },
-        (path, error) =>
-          notice(
-            error instanceof ApiError && error.status === 409
-              ? `"${stem(path)}" was changed somewhere else. Reload the page to get the latest version.`
-              : `Could not save "${stem(path)}": ${(error as Error).message}`,
-          ),
-      ),
-    [vault, notice],
-  );
+  const saves = useMemo(() => createSaves(vault, notice), [vault, notice]);
 
-  const setLayout = useCallback((update: (l: Layout) => Layout) => setLayoutState((l) => settle(update(l))), []);
+  const { layout, setLayout, layoutNow } = useVaultLayout(vault, saves);
 
-  // Load the vault, then the community plugins it has turned on.
-  useEffect(() => {
-    let cancelled = false;
-    let host: PluginHost | null = null;
-    const current = () => {
-      const l = layoutRef.current;
-      return l.leaves.find((x) => x.id === l.activeId) ?? l.leaves[0];
-    };
-    vault.load().then(
-      () => {
-        if (cancelled) return;
-        host = new PluginHost({
-          vault,
-          activePath: () => (viewTitle(current()?.path) === null ? (current()?.path ?? null) : null),
-          activeLeafId: () => layoutRef.current.activeId,
-          activeMode: () => current()?.mode ?? "source",
-          activeEditorView: () => (current()?.mode === "source" ? (editorViews.get(layoutRef.current.activeId) ?? null) : null),
-          openFile: (path, newLeaf) => wsRef.current?.openFile(path, { newLeaf }),
-          openLink: (linktext, sourcePath, newLeaf) => wsRef.current?.openLink(linktext, sourcePath, newLeaf) ?? Promise.resolve(),
-          setMode: (mode) => wsRef.current?.setMode(layoutRef.current.activeId, mode),
-          openSettings: (tabId) => setSettingsOpen(tabId ? `plugin:${tabId}` : "plugins"),
-          closeSettings: () => setSettingsOpen(false),
-          appCommands: () => (wsRef.current?.commands ?? []).filter((c) => !c.fromPlugin),
-          revealSidebar: (leafId) => {
-            const type = leafId && host?.app.workspace.sidebarLeaves.find((x) => x.id === leafId)?.getViewState().type;
-            setLayout((l) => (leafId ? withPanel(l, `plugin:${leafId}`, `view:${type}`) : { ...l, rightOpen: true }));
-          },
-        });
-        setPlugins(host);
-        if (isOn("plugins")) host.start().catch((e) => console.error("Community plugins failed to start", e));
-      },
-      (e) => setLoadError(e.message),
-    );
-    return () => {
-      cancelled = true;
-      host?.dispose();
-      vault.dispose();
-    };
-  }, [vault, setLayout]);
+  const { plugins, pluginVersion, loadError } = usePluginHost({ vault, layoutNow, wsRef, setLayout, setSettingsOpen });
 
   // Take over what other devices change, as it happens.
   const vaultLoaded = vault.loaded;
@@ -260,312 +129,22 @@ export function Workspace({
   useEffect(() => (vaultLoaded && liveOn ? followVault(vault, saves) : undefined), [vaultLoaded, liveOn, vault, saves]);
   useEffect(() => (vaultLoaded && readingOn ? followHandwriting(vault, saves) : undefined), [vaultLoaded, readingOn, vault, saves]);
 
-  if (!tilingOn && ((layout.desk ?? 1) > 1 || allLeaves(layout).length > layout.leaves.length)) setLayoutState(joinDesks);
-  if (layout.tiles && !tilingOn && (!splitOn || tiled(layout).length > 2)) setLayoutState((l) => settle({ ...l, tiles: undefined }));
+  useKeepSaved(saves);
 
-  // Tabs follow their files, whoever moves them.
-  useEffect(() => {
-    const ref = vault.on("rename", (entry: EntryStat, from: string) => {
-      saves.move(from, entry.path);
-      const moved = (path: string | null) => (path && key(path) === key(from) ? entry.path : path);
-      setLayout((l) => mapLeaves(l, (leaf) => ({ ...leaf, path: moved(leaf.path), history: leaf.history.map(moved) })));
-    });
-    return () => vault.offref(ref);
-  }, [vault, saves, setLayout]);
+  const activeLeaf = activeOf(layout);
 
-  // Don't lose the last keystrokes when the tab is closed.
-  useEffect(() => {
-    const beforeUnload = (e: BeforeUnloadEvent) => {
-      if (saves.hasPending()) {
-        void saves.flush();
-        e.preventDefault();
-      }
-    };
-    // A phone may end an app that is out of sight without asking.
-    const hidden = () => document.visibilityState === "hidden" && saves.hasPending() && void saves.flush().catch(() => {});
-    window.addEventListener("beforeunload", beforeUnload);
-    document.addEventListener("visibilitychange", hidden);
-    return () => {
-      window.removeEventListener("beforeunload", beforeUnload);
-      document.removeEventListener("visibilitychange", hidden);
-    };
-  }, [saves]);
-
-  const activeLeaf = layout.leaves.find((l) => l.id === layout.activeId) ?? layout.leaves[0];
-
-  // ---------- small screens: sidebars become drawers over the note ----------
-
-  const screen = useScreen();
-  const leftDrawer = screen === "phone";
-  const rightDrawer = screen !== "desktop";
-  const docked = useRef<{ leftOpen: boolean; rightOpen: boolean } | null>(null);
-  useEffect(() => {
-    // Drawers start closed. The docked state is put back when the screen grows again.
-    if (screen !== "desktop") {
-      setLayout((l) => {
-        docked.current ??= { leftOpen: l.leftOpen, rightOpen: l.rightOpen };
-        return { ...l, leftOpen: leftDrawer ? false : docked.current.leftOpen, rightOpen: false };
-      });
-    } else if (docked.current) {
-      const restore = docked.current;
-      docked.current = null;
-      setLayout((l) => ({ ...l, ...restore }));
-    }
-  }, [screen, leftDrawer, setLayout]);
-  // Opening a note closes the drawer it was found in, so that the note is visible.
-  const leafKey = `${activeLeaf?.id}:${activeLeaf?.path}`;
-  const [shownLeaf, setShownLeaf] = useState(leafKey);
-  if (shownLeaf !== leafKey) {
-    setShownLeaf(leafKey);
-    const right = rightDrawer && layout.rightOpen && FINDERS.includes(layout.rightTab);
-    if ((leftDrawer && layout.leftOpen) || right) setLayoutState((l) => ({ ...l, leftOpen: leftDrawer ? false : l.leftOpen, rightOpen: right ? false : l.rightOpen }));
-  }
-  const drawerOpen = (leftDrawer && layout.leftOpen) || (rightDrawer && layout.rightOpen);
-  const closeDrawers = () =>
-    setLayout((l) => ({ ...l, leftOpen: leftDrawer ? false : l.leftOpen, rightOpen: rightDrawer ? false : l.rightOpen }));
-
-  // The back button of the Android app: closes what is open, or goes to the note before. If nothing is done, the app closes.
-  useEffect(() => {
-    const back = (e: Event) => {
-      if (document.querySelector(".modal-container, .menu")) {
-        (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-      } else if (drawerOpen) closeDrawers();
-      else if (activeLeaf.index > 0) wsRef.current?.navigate(activeLeaf.id, -1);
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener("notesvault:back", back);
-    return () => window.removeEventListener("notesvault:back", back);
-  });
+  const { screen, leftDrawer, rightDrawer, drawerOpen, closeDrawers } = useDrawers({ layout, setLayout, activeLeaf, goBack: () => ws.navigate(activeLeaf.id, -1) });
 
   // ---------- actions ----------
 
   const base: WorkspaceApi = useMemo(() => {
-    const updateLeaf = (id: string, fn: (leaf: Leaf) => Leaf) =>
-      setLayout((l) => ({ ...l, leaves: l.leaves.map((leaf) => (leaf.id === id ? fn(leaf) : leaf)) }));
-
-    const openFile: WorkspaceApi["openFile"] = (path, options) => {
-      const current = layoutRef.current;
-      const active = current.leaves.find((l) => l.id === current.activeId) ?? current.leaves[0];
-      const jumpIn = (leafId: string) => options?.to && setJump({ ...options.to, leafId, path });
-      if (options?.newLeaf || !active) {
-        const leaf = newLeaf(path);
-        jumpIn(leaf.id);
-        setLayout((l) => {
-          const at = l.leaves.findIndex((x) => x.id === l.activeId) + 1;
-          const leaves = [...l.leaves];
-          leaves.splice(at, 0, leaf);
-          return { ...l, leaves, activeId: leaf.id };
-        });
-        return;
-      }
-      jumpIn(active.id);
-      if (active.path === path) return;
-      updateLeaf(active.id, (leaf) => {
-        const history = [...leaf.history.slice(0, leaf.index + 1), path];
-        return { ...leaf, path, history, index: history.length - 1 };
-      });
-    };
-
-    const openBeside: WorkspaceApi["openBeside"] = (path, from, to) => {
-      const l = layoutRef.current;
-      const has = (x?: Leaf) => !!x?.path && key(x.path) === key(path);
-      const beside = others(l, from).find(has);
-      const own = l.leaves.find((x) => x.id === from);
-      const leaf = has(own) ? own! : (beside ?? l.leaves.find((x) => x.id !== from && has(x)) ?? newLeaf(path));
-      if (leaf.id !== from)
-        setLayout((now) => {
-          const beside = showBeside(now, from, leaf);
-          return isOn("split") || isOn("tiling") ? beside : { ...beside, activeId: leaf.id, tiles: undefined };
-        });
-      if (to) setJump({ ...to, leafId: leaf.id, path });
-    };
-
-    const noteLeaf = (from: string, l = layoutRef.current) =>
-      others(l, from).find(({ path }) => path && isMarkdown(path) && vault.exists(path) && !vault.isClosed(path));
-    const noteBeside = (from: string, l = layoutRef.current) => noteLeaf(from, l)?.path ?? null;
-
-    /** The note about a page or PDF, next to it. */
-    const notesOn = async (path: string) => {
-      const note = join(parentOf(path), `Notes on ${stem(path)}.md`);
-      if (!vault.exists(note)) await vault.create(note, "");
-      return note;
-    };
-
-    const quote: WorkspaceApi["quote"] = async (from, passage) => {
-      try {
-        const beside = noteBeside(from);
-        const note = beside ?? (await notesOn(passage.path));
-        const lock = vault.lockOf(passage.path);
-        if (lock !== null && vault.lockOf(note) !== lock) {
-          const text = `"${basename(passage.path)}" is in a locked folder, and "${stem(note)}" is not. The quote can be read there without the passphrase.`;
-          if (!(await askConfirm("Copy out of the locked folder?", text, "Copy the quote"))) return false;
-        }
-        const block = quoteBlock(passage, vault.linkText(passage.path, note), stem(passage.path));
-        const leaf = beside ? noteLeaf(from) : undefined;
-        const view = leaf?.mode === "source" ? editorViews.get(leaf.id) : undefined;
-        if (view) {
-          const { at, insert } = placeBlock(view.state.doc.toString(), view.state.selection.main.head, block);
-          view.dispatch({ changes: { from: at, insert }, selection: { anchor: at + insert.length }, scrollIntoView: true, userEvent: "input.paste" });
-          // The highlight in the page comes from the saved note.
-          await saves.flush(note);
-        } else {
-          await editNote(vault, saves, note, (text) => {
-            const { at, insert } = placeBlock(text, 0, block);
-            return text.slice(0, at) + insert + text.slice(at);
-          });
-          if (!beside) openBeside(note, from);
-        }
-        return true;
-      } catch (error) {
-        report(error);
-        return false;
-      }
-    };
-
-    const toggleSplit = () => {
-      const l = layoutRef.current;
-      const count = tiled(l).length;
-      if (l.zoomed || count > 2) return setLayout((now) => ({ ...now, zoomed: !now.zoomed }));
-      if (count === 2) return setLayout((now) => ({ ...now, tiles: undefined }));
-      const at = l.leaves.findIndex((x) => x.id === l.activeId);
-      const path = l.leaves[at]?.path;
-      if (path && isSource(path) && l.leaves.length === 1) return void api.takeNotes(l.activeId);
-      setLayout((now) => showBeside(now, now.activeId, l.leaves[at + 1] ?? l.leaves[at - 1] ?? newLeaf()));
-    };
-
-    const askText = (title: string, value?: string, message?: string) =>
-      new Promise<string | null>((resolve) =>
-        setDialog({ kind: "text", title, value, message, resolve: (v) => resolve(typeof v === "string" ? v.trim() : null) }),
-      );
-
-    const askConfirm = (title: string, message: string, confirmText = "Delete") =>
-      new Promise<boolean>((resolve) =>
-        setDialog({ kind: "confirm", title, message, confirmText, danger: true, resolve: (v) => resolve(v === true) }),
-      );
-
-    const askChoice = (title: string, value: string, options: { value: string; label: string }[], confirmText: string) =>
-      new Promise<string | null>((resolve) =>
-        setDialog({ kind: "choose", title, value, options, confirmText, resolve: (v) => resolve(typeof v === "string" ? v : null) }),
-      );
-
+    const activePath = () => activeOf(layoutNow())?.path ?? null;
     const report = (error: unknown) => notice((error as Error).message);
-
-    const createNote = async (folder: string, name?: string, open: { newLeaf?: boolean } = {}) => {
-      const path = name ? join(folder, `${name}.md`) : vault.getAvailablePath(folder, "Untitled", "md");
-      try {
-        await vault.create(path, "");
-        openFile(path, open);
-        return path;
-      } catch (error) {
-        report(error);
-      }
-    };
-
-    const createBoard = async (folder: string) => {
-      const path = vault.getAvailablePath(folder, "Whiteboard", BOARD_EXTENSION);
-      try {
-        await vault.create(path, writeBoard({ elements: [], appState: {}, files: {}, paper: getSettings().board.paper }));
-        openFile(path);
-      } catch (error) {
-        report(error);
-      }
-    };
-
-    const renameTo = async (from: string, to: string) => {
-      if (from === to) return true;
-      try {
-        await saves.flush();
-        const links = await renameWithLinks(vault, saves, from, to, (path) => listOfNote(vault, path) !== null);
-        await followRename(vault, from, to);
-        const remap = (p: string | null) =>
-          p && (p.toLowerCase() === from.toLowerCase() || p.toLowerCase().startsWith(from.toLowerCase() + "/"))
-            ? to + p.slice(from.length)
-            : p;
-        setLayout((l) => mapLeaves(l, (leaf) => ({ ...leaf, path: remap(leaf.path), history: leaf.history.map(remap) })));
-        if (links.changed) notice(`Links in ${links.changed} ${links.changed === 1 ? "note" : "notes"} follow the new name.`);
-        if (links.failed.length) notice(`The links in these notes could not be changed: ${links.failed.map(stem).join(", ")}`);
-        return true;
-      } catch (error) {
-        report(error);
-        return false;
-      }
-    };
-
-    const lockFolder = async (folder: string) => {
-      const inFolder = async () => {
-        await saves.flush();
-        return !saves.hasFailed(folder);
-      };
-      // Tried first while everything is still open, so nothing typed is lost when it does not work.
-      if (!(await inFolder()) || !(await vault.lock(folder, inFolder))) {
-        notice(`"${basename(folder)}" stays open: its last changes could not be saved.`);
-      }
-    };
-
+    const core = { vault, saves, notice, report, layout, layoutNow, setLayout };
+    const ask = askingWith(setDialog);
+    const tabs = tabActions({ ...core, setJump, takeNotes: (from) => api.takeNotes(from) });
+    const files = fileActions({ ...core, ...ask, activePath, openFile: tabs.openFile, openBeside: tabs.openBeside });
     const showPanel = (panel: Panel) => setLayout((l) => withPanel(l, panel));
-
-    const commands: Command[] = [
-      { id: "file-explorer:new-file", name: "Create new note", keys: ["Alt+N"], run: () => void createNote(parentOf(activeLeaf.path ?? "")) },
-      { id: "board:new", name: "Create new whiteboard", run: () => void createBoard(parentOf(activePath() ?? "")), available: () => isOn("whiteboards", features) },
-      { id: "workspace:new-tab", name: "New tab", keys: ["Alt+T"], run: () => api.newTab() },
-      { id: "workspace:split", name: "Split view: Show two tabs or one", run: () => toggleSplit(), available: () => isOn("split", features) },
-      { id: "command-palette:open", name: "Command palette: Open command palette", keys: ["Alt+P"], opensPrompt: true, run: () => setPrompt("commands") },
-      { id: "switcher:open", name: "Quick switcher: Open quick switcher", keys: ["Alt+O"], opensPrompt: true, run: () => setPrompt("switcher") },
-      { id: "global-search:open", name: "Search: Search in all files", keys: ["Alt+Shift+F"], run: () => api.showSearch("") },
-      { id: "editor:format-code", name: "Code: Format as code", run: () => runInEditor(layoutRef.current.activeId, formatAsCode, notice), available: () => activeLeaf.mode === "source" && hasNote() },
-      { id: "editor:unformat-code", name: "Code: Turn a code block into normal text", run: () => runInEditor(layoutRef.current.activeId, codeToText, notice), available: () => activeLeaf.mode === "source" && hasNote() },
-      { id: "workspace:close", name: "Close current tab", keys: ["Alt+W"], run: () => api.closeLeaf(layoutRef.current.activeId) },
-      { id: "app:open-settings", name: "Open settings", keys: ["Alt+,"], run: () => setSettingsOpen("editor") },
-      { id: "app:arrange-tools", name: "Arrange tools and panels", run: () => setSettingsOpen("tools"), available: () => isOn("arrangeTools", features) },
-      { id: "github:sync", name: "GitHub: Sync now", run: () => void runGitHubSync(api), available: () => isOn("github", features) },
-      { id: "peers:sync", name: "Linked servers: Sync now", run: () => void runPeerSync(api), available: () => isAdmin && isOn("peers", features) },
-      { id: "github:settings", name: "GitHub: Open sync settings", run: () => setSettingsOpen("github"), available: () => isOn("github", features) },
-      { id: "workspace:edit-file-title", name: "Rename file", keys: ["F2"], run: () => activePath() && void api.renameEntry(activePath()!) },
-      { id: "app:delete-file", name: "Delete current file", run: () => activePath() && void api.deleteEntries([activePath()!]) },
-      { id: "file-recovery:open", name: "Show version history", run: () => openTool("history"), available: () => isOn("history", features) && hasNote() },
-      { id: "publish:share", name: "Share current note to web", run: () => openTool("share"), available: () => isOn("sharing", features) && hasNote() && !isPrivate() },
-      { id: "ai:open", name: "AI: Summarize, rewrite, action items or tags", run: () => openTool("ai"), available: () => hasNote() && !aiOff() && !isPrivate() },
-      { id: "ai:chat", name: "AI: Open chat", run: () => showPanel("chat"), available: () => isOn("chat", features) && !aiOff() },
-      ...(voiceOn ? [{ id: "voice:record", name: "Voice note: Start or stop recording", run: () => void toggleRecording({ vault, notice }) }] : []),
-      { id: "clipper:open", name: "Clip web page", run: () => setClipping(true), available: () => isOn("clipper", features) },
-      { id: "ai:review", name: "AI: Review suggested changes", run: () => setReviewing(true), available: () => isOn("mcp", features) },
-      {
-        id: "folder:lock-all",
-        name: "Lock all open folders",
-        run: () => vault.openFolders().forEach((f) => void lockFolder(f)),
-        available: () => vault.hasOpenFolders(),
-      },
-      { id: "app:go-back", name: "Navigate back", keys: ["Alt+ArrowLeft"], repeats: true, run: () => api.navigate(layoutRef.current.activeId, -1) },
-      { id: "app:go-forward", name: "Navigate forward", keys: ["Alt+ArrowRight"], repeats: true, run: () => api.navigate(layoutRef.current.activeId, 1) },
-      { id: "theme:toggle", name: "Toggle light/dark mode", run: () => import("@/lib/settings").then((s) => s.updateSettings({ theme: s.getSettings().theme === "dark" ? "light" : "dark" })) },
-      { id: "outline:open", name: "Outline: Show outline", run: () => showPanel("outline") },
-      { id: "backlink:open", name: "Backlinks: Show backlinks", run: () => showPanel("backlinks") },
-      { id: "tag-pane:open", name: "Tags view: Show tags", run: () => showPanel("tags") },
-      { id: "file-explorer:open", name: "Files: Show file explorer", run: () => showPanel("files") },
-      ...tilingCommands({ layout: () => layout, setLayout, blank: newLeaf, openSwitcher: () => setPrompt("switcher"), showHelp: () => setTilingHelp(true) }),
-    ];
-
-    const activePath = () => {
-      const l = layoutRef.current;
-      return (l.leaves.find((x) => x.id === l.activeId) ?? l.leaves[0])?.path ?? null;
-    };
-
-    const hasNote = () => isMarkdown(activePath() ?? "") && !vault.isClosed(activePath()!);
-    const isPrivate = () => vault.lockOf(activePath() ?? "") !== null;
-    const aiOff = () => getAiStatus()?.mode === "off";
-    const openTool = (kind: NoteTool["kind"]) => {
-      if (hasNote()) setNoteTool({ kind, path: activePath()! });
-    };
-
-    const pluginCommands: Command[] = (plugins?.commands() ?? []).map((c) => ({
-      id: c.id,
-      name: `${c.pluginName}: ${c.name}`,
-      keys: c.hotkeys?.map(comboOfPlugin),
-      run: () => void plugins!.app.executeCommand(c.id),
-      available: () => plugins!.app.isCommandAvailable(c),
-      fromPlugin: true,
-    }));
 
     const api: WorkspaceApi = {
       vault,
@@ -578,173 +157,24 @@ export function Workspace({
       setLayout,
       activeLeaf,
       saves,
-      commands: [...commands, ...pluginCommands],
-      openFile,
-      openBeside,
-      toggleSplit,
-      showBeside: (id) =>
-        setLayout((l) => {
-          const leaf = l.leaves.find((x) => x.id === id);
-          if (!leaf) return l;
-          if (id !== l.activeId) return isOn("tiling") && !tiled(l).includes(id) ? addTile(l, l.activeId, leaf, longSide(l)) : showBeside(l, l.activeId, leaf);
-          // The active tab itself goes beside another one.
-          const other = others(l, id)[0] ?? l.leaves.find((x) => x.id !== id);
-          return other ? showBeside(l, other.id, leaf) : l;
-        }),
+      commands: [...appCommands({ ...core, ws: () => api, activePath, isAdmin, features, voiceOn, showPanel, setPrompt, setSettingsOpen, setClipping, setReviewing, setNoteTool, setTilingHelp }), ...pluginCommands(plugins)],
       panes: shown(layout),
       jump,
-      // For drawing, when the ref still has the layout from before.
-      noteBeside: (from) => noteBeside(from, layout),
-      takeNotes: async (from) => {
-        const path = layoutRef.current.leaves.find((x) => x.id === from)?.path;
-        if (!path) return;
-        try {
-          openBeside(await notesOn(path), from);
-        } catch (error) {
-          report(error);
-        }
-      },
-      quote,
-      openLink: async (linktext, sourcePath, inNewLeaf) => {
-        const { path } = parseLinktext(linktext);
-        const dest = vault.getFirstLinkpathDest(path, sourcePath);
-        const place = parsePlace(parseLinktext(linktext).subpath);
-        if (dest && place && isSource(dest.path)) return openBeside(dest.path, layoutRef.current.activeId, { place });
-        if (dest) return openFile(dest.path, { newLeaf: inNewLeaf });
-        if (!path) return;
-        // Clicking an unresolved link creates the note, like Obsidian.
-        const target = extension(path) ? path : `${path}.md`;
-        const problem = target.split("/").map(validateName).find(Boolean);
-        if (problem) return notice(problem);
-        try {
-          await vault.create(target, "");
-          openFile(target, { newLeaf: inNewLeaf });
-        } catch (error) {
-          report(error);
-        }
-      },
-      newNote: async (folder, options) => {
-        await createNote(folder ?? parentOf(activePath() ?? ""), undefined, options);
-      },
-      newBoard: (folder) => createBoard(folder ?? parentOf(activePath() ?? "")),
-      newFolder: async (folder = "") => {
-        const name = await askText("New folder name", "Untitled");
-        if (!name) return;
-        const problem = validateName(name);
-        if (problem) return notice(problem);
-        try {
-          await vault.createFolder(join(folder, name));
-        } catch (error) {
-          report(error);
-        }
-      },
-      renameEntry: async (path) => {
-        const entry = vault.getEntry(path);
-        if (!entry) return;
-        const md = entry.kind === "file" && (isMarkdown(path) || isBoard(path));
-        const current = md ? stem(path) : basename(path);
-        const name = await askText(entry.kind === "folder" ? "Rename folder" : "Rename file", current);
-        if (!name || name === current) return;
-        const problem = validateName(name);
-        if (problem) return notice(problem);
-        await renameTo(path, join(parentOf(path), md ? `${name}.${extension(path)}` : name));
-      },
-      renameTo,
-      ...entryActions({ vault, notice, askConfirm, renameTo, askChoice }),
-      copyEntry: async (path) => {
-        try {
-          await Promise.all([saves.flush(path), saves.flush(inkPath(path))]);
-          const copy = vault.getAvailablePath(parentOf(path), `${stem(path)} copy`, extension(path));
-          if (vault.getEntry(path)?.binary) await vault.writeBytes(copy, (await vault.readBytes(path)).slice().buffer);
-          else await vault.create(copy, await vault.read(path));
-          const ink = inkPath(path);
-          if (isPdf(path) && vault.exists(ink)) await vault.create(inkPath(copy), await vault.read(ink));
-        } catch (error) {
-          report(error);
-        }
-      },
-      download: async (path) => {
-        try {
-          await saves.flush(path);
-          saveToDevice(basename(path), new Blob([(await vault.readBytes(path)).slice()], { type: safeType(path) }));
-        } catch (error) {
-          report(error);
-        }
-      },
-      pdfItems: (path, getBoard) => {
-        if (!isOn("pdfExport", features)) return [];
-        const make = async (): Promise<File | null> => {
-          let bytes: Uint8Array | null;
-          let name = stem(path);
-          if (isBoard(path)) {
-            if (!getBoard) await saves.flush(path);
-            const board = getBoard?.() ?? parseBoard(await vault.read(path));
-            serveFonts();
-            const { boardToPdf } = await import("@/lib/board/pdf");
-            bytes = await boardToPdf(board, name);
-            if (!bytes) notice("There is nothing on this board yet.");
-          } else {
-            const ink = inkPath(path);
-            await saves.flush(ink);
-            const strokes = vault.exists(ink) ? parseInk(await vault.read(ink)) : [];
-            const { withInk } = await import("@/lib/pdf/export");
-            bytes = await withInk(await vault.readBytes(path), strokes, (again) => askText(again ? "Wrong password. Try again" : "Password of this PDF"));
-            name += " with handwriting";
-          }
-          return bytes && new File([bytes.slice()], `${name}.pdf`, { type: "application/pdf" });
-        };
-        const run = async (then: (file: File) => unknown) => {
-          try {
-            notice("Making the PDF…");
-            const file = await make();
-            if (file) await then(file);
-          } catch (e) {
-            notice(`The PDF could not be made: ${(e as Error).message}`);
-          }
-        };
-        const what = isBoard(path) ? "as PDF" : "with handwriting";
-        return [
-          {
-            title: `Download ${what}`,
-            icon: <Download size={16} />,
-            onClick: () =>
-              void run((file) => {
-                saveToDevice(file.name, file);
-                notice(`Downloaded "${file.name}".`);
-              }),
-          },
-          {
-            title: isBoard(path) ? "Save as PDF in the vault" : "Save a copy with handwriting",
-            icon: <FileDown size={16} />,
-            onClick: () => void run(async (file) => notice(`Saved as "${(await vault.upload(parentOf(path), file)).path}".`)),
-          },
-        ];
-      },
+      ...tabs,
+      ...quoteActions({ ...core, ...ask, openBeside: tabs.openBeside }),
+      ...files,
+      ...entryActions({ vault, notice, renameTo: files.renameTo, ...ask }),
+      ...pdfActions({ vault, saves, notice, askText: ask.askText, features }),
       setFolderLock,
-      lockFolder,
-      closeLeaf: (id) => setLayout((l) => closeTab(l, id, newLeaf)),
-      newTab: () => {
-        const leaf = newLeaf();
-        setLayout((l) => ({ ...l, leaves: [...l.leaves, leaf], activeId: leaf.id }));
-      },
       noteTool,
       setNoteTool,
-      setActiveLeaf: (id) => setLayout((l) => ({ ...l, activeId: id })),
-      setMode: (id, mode) => updateLeaf(id, (leaf) => ({ ...leaf, mode })),
-      navigate: (id, delta) =>
-        updateLeaf(id, (leaf) => {
-          const index = leaf.index + delta;
-          if (index < 0 || index >= leaf.history.length) return leaf;
-          return { ...leaf, index, path: leaf.history[index] };
-        }),
       showSearch: (query) => {
         setSearchQuery(query);
         showPanel("search");
       },
       notice,
       showMenu: (event, items, title) => setMenu({ x: event.clientX, y: event.clientY, items, title }),
-      askText,
-      askConfirm,
+      ...ask,
       openPrompt: setPrompt,
       openSettings: (section = "editor") => setSettingsOpen(section),
       switchVault: (id) => {
@@ -783,27 +213,7 @@ export function Workspace({
     document.body.style.setProperty("--text-accent", settings.accentColor);
   }, [settings]);
 
-  // ---------- sidebar resizing ----------
-
-  const startResize = (side: "left" | "right") => (e: React.MouseEvent) => {
-    e.preventDefault();
-    const startX = e.clientX;
-    const start = side === "left" ? layout.leftWidth : layout.rightWidth;
-    const move = (ev: MouseEvent) => {
-      const delta = side === "left" ? ev.clientX - startX : startX - ev.clientX;
-      const width = Math.max(180, Math.min(600, start + delta));
-      setLayout((l) => (side === "left" ? { ...l, leftWidth: width } : { ...l, rightWidth: width }));
-    };
-    const up = () => {
-      window.removeEventListener("mousemove", move);
-      window.removeEventListener("mouseup", up);
-      document.body.classList.remove("is-resizing");
-    };
-    document.body.classList.add("is-resizing");
-    window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", up);
-  };
-
+  const startResize = sidebarResizer(layout, setLayout);
   const order = currentOrder();
   // On a small screen, only when there is something in it. A phone has it next to the open sidebar.
   const rightBar = isOn("arrangeTools", features) && (screen === "desktop" || order.rightBar.length > 0 || order.home === "right");
@@ -928,37 +338,8 @@ export function Workspace({
       {folderLock && <FolderLockDialog key={`${folderLock.kind} ${folderLock.folder}`} request={folderLock} onClose={() => setFolderLock(null)} />}
       {dialog && <Dialog request={dialog} onDone={() => setDialog(null)} />}
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
-      <Notices notices={notices} dismiss={(id) => setNotices((n) => n.filter((x) => x.id !== id))} />
+      <Notices notices={notices} dismiss={dismiss} />
     </WorkspaceContext.Provider>
   );
 }
 
-const noSubscribe = () => () => {};
-const zero = () => 0;
-
-function StatusBar() {
-  const { vault, activeLeaf, setLayout } = useWorkspace();
-  useVaultSnapshot(vault);
-  const path = activeLeaf.path;
-  const content = path && !isBoard(path) ? vault.cachedRead(path) : undefined;
-  const words = content ? (content.match(/[\p{L}\p{N}']+/gu) ?? []).length : 0;
-  const backlinks = path ? vault.getBacklinks(path).length : 0;
-  return (
-    <div className="status-bar">
-      <PluginStatusBar />
-      {path && content !== undefined && (
-        <>
-          <div
-            className="status-bar-item mod-clickable"
-            onClick={() => setLayout((l) => withPanel(l, "backlinks"))}
-          >
-            {backlinks} backlink{backlinks === 1 ? "" : "s"}
-          </div>
-          <div className="status-bar-item">{words.toLocaleString()} words</div>
-          <div className="status-bar-item">{content.length.toLocaleString()} characters</div>
-          <div className="status-bar-item">{activeLeaf.mode === "source" ? "Editing" : "Reading"}</div>
-        </>
-      )}
-    </div>
-  );
-}
