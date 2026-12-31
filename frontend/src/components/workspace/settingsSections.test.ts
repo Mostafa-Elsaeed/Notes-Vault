@@ -9,7 +9,9 @@ it("has tasks, habits and the other features together", () => {
 });
 
 it("leaves out what is turned off, but not where it is turned on again", () => {
-  expect(featuresIn({ habits: false, calendars: false })).not.toContain("calendars");
+  expect(featuresIn({ reminders: false })).not.toContain("reminders");
+  expect(featuresIn({ calendar: false, calendars: false })).toContain("calendars");
+  expect(featuresIn({ calendars: false }, { calendar: false })).not.toContain("calendars");
   expect(featuresIn({ habits: false })).toContain("habits");
   expect(featuresIn({}, { habits: false })).not.toContain("habits");
 });

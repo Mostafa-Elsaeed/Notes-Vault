@@ -2,7 +2,7 @@
 
 import { Calculator, CalendarDays, CirclePlus, CornerDownLeft, FilePlus, FileText, Flame, Keyboard, Search, Sparkles, Terminal, Undo2 } from "@/components/ui/appIcons";
 import { useState } from "react";
-import { useFeatures, isOn } from "@/lib/features";
+import { isAllowed, isOn, useFeatures } from "@/lib/features";
 import { type Doing, fuzzyScore, hasSymbol, isFinished, layoutToSave, matchesWords, readPrompt, sumOf, wordsOf } from "@/lib/prompt";
 import { keyOf, knownOf } from "@/lib/promptOwn";
 import { useSettings } from "@/lib/settings";
@@ -122,7 +122,7 @@ function useMaking() {
           await ws.openLink(text, "", newLeaf);
         },
       },
-      ...(isOn("calendar", features) && {
+      ...(isAllowed("calendar") && {
         today: {
           id: "do today",
           title: text,

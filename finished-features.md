@@ -170,6 +170,8 @@ What is still to come is in [future-features.md](future-features.md).
 - **Monthly note:** press the name of the month, or the line below its days, to open or create one note for the whole month, such as `2026-12`. The small
   button beside the line has the template and the folder of monthly notes; that of the daily note has the same. (Kept in `.obsidian/monthly-notes.json`.)
 - While its button is moved to another place or to the other side, the open calendar goes along.
+- *Settings → Calendars → Enable calendar* hides the small calendar, its button and its shortcut, for one user on all their devices. Daily and monthly notes still open from the command prompt; the admin's
+  switch turns these off as well.
 - **Google, Outlook and other calendars:** their events are on the days of the small calendar and of the tasks' calendar, each calendar in its
   own colour. Add one in *Settings → Calendars* with its address in iCal format; the settings say where Google and Outlook show it. Events that
   repeat, last several days or come from another time zone are on the right days. A press on one with a page or a video call opens that.

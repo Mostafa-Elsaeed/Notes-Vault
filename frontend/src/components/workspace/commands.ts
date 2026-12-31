@@ -7,7 +7,7 @@ import { insertLink, setHeading, toggleList, toggleMark, toggleQuote, toggleTask
 import type { EditorView } from "@codemirror/view";
 import { isBoard } from "@/lib/board/file";
 import { isPdf } from "@/lib/cite/place";
-import { hasTasks, isOn } from "@/lib/features";
+import { hasTasks, isAllowed, isOn } from "@/lib/features";
 import { editorViews } from "@/lib/plugins/editors";
 import { insertTable } from "@/components/editor/tables";
 import { getSettings, updateSettings } from "@/lib/settings";
@@ -133,8 +133,8 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
       run: () => ws.setLayout((l) => ({ ...l, leaves: l.leaves.filter((x) => x.id === l.activeId), tiles: undefined })),
     },
     { id: "calendar:toggle", name: "Calendar: Open or close", keys: ["Alt+Shift+C"], run: toggleCalendar, available: () => isOn("calendar") },
-    { id: "calendar:today", name: "Calendar: Open today's daily note", run: () => void openPeriodNote(ws, "day", new Date()), available: () => isOn("calendar") },
-    { id: "calendar:month", name: "Calendar: Open this month's note", run: () => void openPeriodNote(ws, "month", new Date()), available: () => isOn("calendar") },
+    { id: "calendar:today", name: "Calendar: Open today's daily note", run: () => void openPeriodNote(ws, "day", new Date()), available: () => isAllowed("calendar") },
+    { id: "calendar:month", name: "Calendar: Open this month's note", run: () => void openPeriodNote(ws, "month", new Date()), available: () => isAllowed("calendar") },
     { id: "tasks:open", name: "Tasks: Show all tasks", keys: ["Alt+Shift+T"], run: () => openTasks(ws), available: () => isOn("tasks") },
     { id: "tasks:board", name: "Tasks: Show as a board", run: () => openTasks(ws, "board"), available: () => isOn("tasks") },
     { id: "tasks:matrix", name: "Tasks: Show as a matrix", run: () => openTasks(ws, "matrix"), available: () => isOn("tasks") },

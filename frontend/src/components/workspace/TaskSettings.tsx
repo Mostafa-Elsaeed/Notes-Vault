@@ -5,13 +5,14 @@
 import { useEffect, useRef, useState } from "react";
 import { keepPrayerTimes } from "@/lib/prayers/habits";
 import { ListKeeper } from "@/lib/tasks/keeper";
-import { isOn, type OwnSwitch, turnOwn, useFeature } from "@/lib/features";
+import { isOn, useFeature } from "@/lib/features";
 import { OWN_FOLDERS } from "@/lib/ownFolders";
 import type { TaskFolders } from "@/lib/tasks/settings";
 import { key, validateName } from "@/lib/vault/paths";
 import { useTaskFolders, useVaultSnapshot } from "./hooks";
+import { OwnFeature } from "./OwnFeature";
 import { PrayerSettings } from "./PrayerSettings";
-import { Setting, Toggle } from "./ui";
+import { Setting } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
 const WAIT_MS = 1500;
@@ -101,20 +102,6 @@ function FolderField({ of, name, description }: FolderFieldProps) {
         </button>
       </form>
     </Setting>
-  );
-}
-
-/** What each user can turn on and off for themselves, with the rest of its settings below it. */
-function OwnFeature({ id, title, description, children }: { id: OwnSwitch; title: string; description: string; children: React.ReactNode }) {
-  const on = useFeature(id);
-  return (
-    <>
-      <h2>{title}</h2>
-      <Setting name={`Enable ${id}`} description={`${description} Only for you, on all your devices.`}>
-        <Toggle label={`Enable ${id}`} value={on} onChange={(value) => turnOwn(id, value)} />
-      </Setting>
-      {on && children}
-    </>
   );
 }
 

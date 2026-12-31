@@ -77,7 +77,7 @@ export type FeatureId = (typeof FEATURE_GROUPS)[number]["features"][number]["id"
 export type FeatureStates = Partial<Record<string, boolean>>;
 
 /** What everyone can turn off for themselves, on the page of the settings that is about it. */
-const OWN_SWITCHES = ["tasks", "habits"] as const satisfies FeatureId[];
+const OWN_SWITCHES = ["tasks", "habits", "calendar"] as const satisfies FeatureId[];
 export type OwnSwitch = (typeof OWN_SWITCHES)[number];
 
 /** As the admin has chosen, and the same with what the user has turned off. */
