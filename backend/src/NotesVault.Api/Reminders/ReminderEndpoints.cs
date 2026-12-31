@@ -30,33 +30,33 @@ public static class ReminderEndpoints
 		api.MapPut("/vaults/{vaultId:guid}/reminders", async (Guid vaultId, RemindersRequest body, ClaimsPrincipal user, ReminderService svc,
 			CancellationToken ct) =>
 		{
-			await svc.SetAsync(VaultEndpoints.UserId(user), vaultId, body, ct);
+			await svc.SetAsync(user.UserId(), vaultId, body, ct);
 			return Results.NoContent();
 		});
 
-		api.MapGet("/reminders", (ClaimsPrincipal user, ReminderService svc, CancellationToken ct) => svc.ListAsync(VaultEndpoints.UserId(user), ct));
+		api.MapGet("/reminders", (ClaimsPrincipal user, ReminderService svc, CancellationToken ct) => svc.ListAsync(user.UserId(), ct));
 
 		api.MapGet("/push", async (ClaimsPrincipal user, ReminderService svc, PushSender push, CancellationToken ct) => new
 		{
 			publicKey = await push.GetPublicKeyAsync(ct),
-			devices = await svc.CountDevicesAsync(VaultEndpoints.UserId(user), ct),
+			devices = await svc.CountDevicesAsync(user.UserId(), ct),
 		});
 
 		api.MapPost("/push/devices", async (PushDeviceRequest body, ClaimsPrincipal user, ReminderService svc, CancellationToken ct) =>
 		{
-			await svc.AddDeviceAsync(VaultEndpoints.UserId(user), body, ct);
+			await svc.AddDeviceAsync(user.UserId(), body, ct);
 			return Results.NoContent();
 		});
 
 		api.MapPost("/push/devices/remove", async (PushDeviceRequest body, ClaimsPrincipal user, ReminderService svc, CancellationToken ct) =>
 		{
-			await svc.RemoveDeviceAsync(VaultEndpoints.UserId(user), body.Endpoint, ct);
+			await svc.RemoveDeviceAsync(user.UserId(), body.Endpoint, ct);
 			return Results.NoContent();
 		});
 
 		api.MapPost("/push/test", async (PushDeviceRequest body, ClaimsPrincipal user, ReminderService svc, CancellationToken ct) =>
 		{
-			await svc.TestAsync(VaultEndpoints.UserId(user), body.Endpoint, ct);
+			await svc.TestAsync(user.UserId(), body.Endpoint, ct);
 			return Results.NoContent();
 		}).RequireRateLimiting(TestPolicy);
 

@@ -193,7 +193,7 @@ public partial class VoiceService(NotesDbContext db, VaultService vaults, Server
 	}
 
 	private static VoiceJobDto ToDto(VoiceJob j) => new(j.Id, j.VaultId, j.AudioPath, j.NotePath, j.Status, j.Progress, j.Message, j.Result,
-		j.TranscriptPath, new DateTimeOffset(DateTime.SpecifyKind(j.CreatedAt, DateTimeKind.Utc)).ToUnixTimeMilliseconds());
+		j.TranscriptPath, j.CreatedAt.ToUnixMs());
 
 	// ---------- the work ----------
 

@@ -22,7 +22,7 @@ public class VaultTools(VaultService vaults, SuggestionService suggestions)
 	[Description("Finds notes whose name or text contains the given text (case-insensitive, matched as one phrase, so prefer a single word or a short phrase). Returns paths with a snippet.")]
 	public Task<string> SearchAsync(ClaimsPrincipal user, [Description("The text to look for.")] string query, CancellationToken ct) => RunAsync(async () =>
 	{
-		var hits = (await vaults.SearchAsync(UserId(user), VaultId(user), query, ct)).Where(h => !SuggestionService.IsHidden(h.Path)).ToList();
+		var hits = (await vaults.SearchAsync(user.UserId(), VaultId(user), query, ct)).Where(h => !SuggestionService.IsHidden(h.Path)).ToList();
 		if (hits.Count == 0)
 		{
 			return "No notes found.";
@@ -39,7 +39,7 @@ public class VaultTools(VaultService vaults, SuggestionService suggestions)
 		CancellationToken ct = default) => RunAsync(async () =>
 	{
 		var prefix = string.IsNullOrWhiteSpace(folder?.Trim('/')) ? "" : VaultPath.Key(VaultPath.Normalize(folder)) + "/";
-		var entries = await vaults.ListEntriesAsync(UserId(user), VaultId(user), ct);
+		var entries = await vaults.ListEntriesAsync(user.UserId(), VaultId(user), ct);
 		var locked = await vaults.LockedPrefixesAsync(VaultId(user), ct);
 		var files = entries
 			.Where(e => !locked.Any(l => VaultPath.Key(e.Path).StartsWith(l, StringComparison.Ordinal))
@@ -61,7 +61,7 @@ public class VaultTools(VaultService vaults, SuggestionService suggestions)
 	{
 		path = SuggestionService.NotePath(path);
 		await vaults.EnsureNotLockedAsync(VaultId(user), path, ct);
-		var text = (await vaults.ReadTextAsync(UserId(user), VaultId(user), path, ct)).Content;
+		var text = (await vaults.ReadTextAsync(user.UserId(), VaultId(user), path, ct)).Content;
 		offset = Math.Clamp(offset, 0, text.Length);
 		var end = Math.Min(text.Length, offset + PageLength);
 		if (offset == 0 && end == text.Length)
@@ -100,7 +100,7 @@ public class VaultTools(VaultService vaults, SuggestionService suggestions)
 	private Task<string> SuggestAsync(ClaimsPrincipal user, string path, bool isNew, string? oldText, string newText, string? reason,
 		CancellationToken ct) => RunAsync(async () =>
 	{
-		var saved = await suggestions.SuggestAsync(UserId(user), VaultId(user), KeyId(user),
+		var saved = await suggestions.SuggestAsync(user.UserId(), VaultId(user), KeyId(user),
 			path, isNew, oldText, newText, reason, ct);
 		return $"Suggested for {saved}. It waits for the user to accept or reject it in Quanta.";
 	});

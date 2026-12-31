@@ -25,14 +25,14 @@ public static class ShareEndpoints
 		var shares = app.MapGroup("/api/vaults/{vaultId:guid}/shares").RequireAuthorization().WithTags("Public sharing").NotInDemo();
 
 		shares.MapGet("/", (Guid vaultId, ClaimsPrincipal user, ShareService svc, CancellationToken ct) =>
-			svc.ListAsync(VaultEndpoints.UserId(user), vaultId, ct));
+			svc.ListAsync(user.UserId(), vaultId, ct));
 
 		shares.MapPut("/", (Guid vaultId, ShareRequest body, ClaimsPrincipal user, ShareService svc, CancellationToken ct) =>
-			svc.SaveAsync(VaultEndpoints.UserId(user), vaultId, body, ct));
+			svc.SaveAsync(user.UserId(), vaultId, body, ct));
 
 		shares.MapDelete("/", async (Guid vaultId, string? path, ClaimsPrincipal user, ShareService svc, CancellationToken ct) =>
 		{
-			await svc.RemoveAsync(VaultEndpoints.UserId(user), vaultId, path, ct);
+			await svc.RemoveAsync(user.UserId(), vaultId, path, ct);
 			return Results.NoContent();
 		});
 

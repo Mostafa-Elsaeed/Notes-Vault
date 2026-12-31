@@ -119,7 +119,7 @@ public class SuggestionService(NotesDbContext db, VaultService vaults, TimeProvi
 			.OrderBy(s => s.CreatedAt)
 			.Select(s => new { s.Id, Path = s.Entry != null ? s.Entry.Path : s.Path, IsNew = s.EntryId == null, s.Reason, s.App, s.CreatedAt, s.Action })
 			.ToListAsync(ct);
-		return rows.Select(s => new SuggestionDto(s.Id, s.Path, s.IsNew, s.Reason, s.App, McpKeyService.Ms(s.CreatedAt), s.Action)).ToList();
+		return rows.Select(s => new SuggestionDto(s.Id, s.Path, s.IsNew, s.Reason, s.App, s.CreatedAt.ToUnixMs(), s.Action)).ToList();
 	}
 
 	public async Task<SuggestionReviewDto> ReviewAsync(Guid userId, Guid vaultId, Guid id, CancellationToken ct) =>

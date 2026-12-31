@@ -32,22 +32,22 @@ public static class CalendarEndpoints
 	{
 		var api = app.MapGroup("/api/calendars").RequireAuthorization().WithTags("Calendars").RequireFeature(Features.Calendars).NotInDemo();
 
-		api.MapGet("/", (ClaimsPrincipal user, CalendarService svc, CancellationToken ct) => svc.ListAsync(VaultEndpoints.UserId(user), ct));
+		api.MapGet("/", (ClaimsPrincipal user, CalendarService svc, CancellationToken ct) => svc.ListAsync(user.UserId(), ct));
 
 		api.MapPost("/", (AddCalendarRequest body, ClaimsPrincipal user, CalendarService svc, CancellationToken ct) =>
-			svc.AddAsync(VaultEndpoints.UserId(user), body, ct)).RequireRateLimiting(AddPolicy);
+			svc.AddAsync(user.UserId(), body, ct)).RequireRateLimiting(AddPolicy);
 
 		api.MapPut("/{id:guid}", (Guid id, ChangeCalendarRequest body, ClaimsPrincipal user, CalendarService svc, CancellationToken ct) =>
-			svc.ChangeAsync(VaultEndpoints.UserId(user), id, body, ct));
+			svc.ChangeAsync(user.UserId(), id, body, ct));
 
 		api.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal user, CalendarService svc, CancellationToken ct) =>
 		{
-			await svc.RemoveAsync(VaultEndpoints.UserId(user), id, ct);
+			await svc.RemoveAsync(user.UserId(), id, ct);
 			return Results.NoContent();
 		});
 
 		api.MapGet("/events", (DateOnly from, DateOnly to, ClaimsPrincipal user, CalendarService svc, CancellationToken ct) =>
-			svc.GetEventsAsync(VaultEndpoints.UserId(user), from, to, ct));
+			svc.GetEventsAsync(user.UserId(), from, to, ct));
 
 		return app;
 	}

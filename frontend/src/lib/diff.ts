@@ -20,10 +20,8 @@ export function commonLengths(a: string[], b: string[]): ((i: number, j: number)
   return (i, j) => common[i * width + j];
 }
 
-/** Line-by-line difference between two versions of a note (longest common subsequence). */
-export function diffLines(before: string, after: string): DiffLine[] {
-  const a = before.split(/\r?\n/);
-  const b = after.split(/\r?\n/);
+/** What is left without the same beginning and the same end, of two texts or two lists of lines. */
+export function changedPart(a: ArrayLike<string>, b: ArrayLike<string>) {
   let start = 0;
   while (start < a.length && start < b.length && a[start] === b[start]) start++;
   let endA = a.length;
@@ -32,6 +30,14 @@ export function diffLines(before: string, after: string): DiffLine[] {
     endA--;
     endB--;
   }
+  return { start, endA, endB };
+}
+
+/** Line-by-line difference between two versions of a note (longest common subsequence). */
+export function diffLines(before: string, after: string): DiffLine[] {
+  const a = before.split(/\r?\n/);
+  const b = after.split(/\r?\n/);
+  const { start, endA, endB } = changedPart(a, b);
 
   const line = (type: DiffLine["type"]) => (text: string): DiffLine => ({ type, text });
   return [

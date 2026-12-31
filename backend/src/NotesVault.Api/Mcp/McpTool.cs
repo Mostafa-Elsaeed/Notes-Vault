@@ -9,8 +9,6 @@ public static class McpTool
 {
 	public const string ReasonHelp = "One sentence that tells the user why, shown with the suggestion.";
 
-	public static Guid UserId(ClaimsPrincipal user) => VaultEndpoints.UserId(user);
-
 	public static Guid VaultId(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(McpKeyHandler.VaultClaim)!);
 
 	public static Guid KeyId(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(McpKeyHandler.KeyClaim)!);

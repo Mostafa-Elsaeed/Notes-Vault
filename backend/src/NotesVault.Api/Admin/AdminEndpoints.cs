@@ -19,7 +19,7 @@ public static class AdminEndpoints
 		admin.MapPatch("/users/{userId:guid}", async (Guid userId, AdminUserUpdate body, ClaimsPrincipal user,
 			AdminService svc, CancellationToken ct) =>
 		{
-			await svc.UpdateUserAsync(VaultEndpoints.UserId(user), userId, body, ct);
+			await svc.UpdateUserAsync(user.UserId(), userId, body, ct);
 			return Results.NoContent();
 		});
 
@@ -33,7 +33,7 @@ public static class AdminEndpoints
 		admin.MapDelete("/users/{userId:guid}", async (Guid userId, ClaimsPrincipal user, AdminService svc,
 			CancellationToken ct) =>
 		{
-			await svc.DeleteUserAsync(VaultEndpoints.UserId(user), userId, ct);
+			await svc.DeleteUserAsync(user.UserId(), userId, ct);
 			return Results.NoContent();
 		});
 
