@@ -2,7 +2,7 @@
 
 // What the command prompt can do with files, and how it lays them out in tiles.
 
-import { Columns2, Copy, FilePlus, FileText, FolderInput, Folder, Pencil, Trash2 } from "@/components/ui/appIcons";
+import { Columns2, Copy, FilePlus, FileText, FolderInput, Folder, Pencil, TOOL_ICONS, Trash2 } from "@/components/ui/appIcons";
 import { isBoard } from "@/lib/board/file";
 import { isOn, useFeatures } from "@/lib/features";
 import { fuzzyScore, matchesWords, roomIn, shaped, shapeIn, type TileName, tilesIn } from "@/lib/prompt";
@@ -10,7 +10,7 @@ import { keyOf } from "@/lib/promptOwn";
 import { useSettings } from "@/lib/settings";
 import { addTile, arrange, type Direction, layOut, type Leaf, newLeaf, putAtSide, shown, sizeTo, type Tiles } from "@/lib/tiles";
 import { basename, isMarkdown, isSameOrInside, join, parentOf, stem, validateName } from "@/lib/vault/paths";
-import { viewsNow, viewTitle } from "@/lib/viewTab";
+import { viewFeature, viewsNow, viewTitle } from "@/lib/viewTab";
 import type { Step, Suggestion } from "./PromptBox";
 import { askToDelete, UNDO_AFTER } from "./promptTasks";
 import { useUndo } from "./useUndo";
@@ -22,6 +22,13 @@ const RECENT = 5;
 const TABS = 4;
 
 export const nameOf = (path: string) => (isMarkdown(path) || isBoard(path) ? stem(path) : basename(path));
+
+/** What a file or a page looks like in a list. */
+export function FileIcon({ path }: { path: string }) {
+  const tool = isBoard(path) ? "board" : viewFeature(path);
+  const Icon = tool ? TOOL_ICONS[tool] : FileText;
+  return <Icon size={16} />;
+}
 
 /** The tiles as they will be, small. */
 export function Picture({ tiles }: { tiles: Tiles }) {
@@ -53,11 +60,11 @@ export function usePromptFiles() {
       })
       .sort((a, b) => a.score - b.score || b.f.mtime - a.f.mtime)
       .slice(0, 50)
-      .map(({ f, score }) => ({ id: f.path, own: ownKey(f.path), preview: f.path, title: nameOf(f.path), note: parentOf(f.path), score, run: (inNewLeaf: boolean) => ws.openFile(f.path, { newLeaf: inNewLeaf }) }));
+      .map(({ f, score }) => ({ id: f.path, own: ownKey(f.path), preview: f.path, icon: <FileIcon path={f.path} />, title: nameOf(f.path), note: parentOf(f.path), score, run: (inNewLeaf: boolean) => ws.openFile(f.path, { newLeaf: inNewLeaf }) }));
     if (fits) return files;
     const views = viewsNow(features).flatMap(({ path, title }) => {
       const score = fuzzyScore(query, title);
-      return score === null ? [] : [{ id: path, own: ownKey(path), title, note: "Page", score, run: (inNewLeaf: boolean) => ws.openFile(path, { newLeaf: inNewLeaf }) }];
+      return score === null ? [] : [{ id: path, own: ownKey(path), icon: <FileIcon path={path} />, title, note: "Page", score, run: (inNewLeaf: boolean) => ws.openFile(path, { newLeaf: inNewLeaf }) }];
     });
     // The last notes come first; what was typed decides otherwise.
     return query.trim() ? [...views.filter((v) => v.score < 0), ...files] : [...files.slice(0, RECENT), ...views, ...files.slice(RECENT)];
@@ -119,7 +126,7 @@ export function usePromptFiles() {
   const row = (path: string): Suggestion | null => {
     const title = viewsNow(features).find((v) => v.path === path)?.title;
     if (!title && vault.getEntry(path)?.kind !== "file") return null;
-    return { id: path, own: ownKey(path), preview: path, title: title ?? nameOf(path), note: title ? "Page" : parentOf(path), icon: <FileText size={16} />, group: "Open", step: stepOf(path), run: (inNewLeaf) => ws.openFile(path, { newLeaf: inNewLeaf }) };
+    return { id: path, own: ownKey(path), preview: path, title: title ?? nameOf(path), note: title ? "Page" : parentOf(path), icon: <FileIcon path={path} />, group: "Open", step: stepOf(path), run: (inNewLeaf) => ws.openFile(path, { newLeaf: inNewLeaf }) };
   };
 
   // ---------- tiles ----------
@@ -152,7 +159,7 @@ export function usePromptFiles() {
     );
     const at: TileName | undefined = columns.flat().find((t) => cursor >= t.from && cursor <= t.to);
     const isExact = !!at && called(at.name)?.title.toLowerCase() === at.name.toLowerCase();
-    const completions: Suggestion[] = !at || isExact ? [] : find(at.name).slice(0, 8).map((f) => ({ id: `complete ${f.id}`, title: f.title, note: f.note, icon: <FileText size={16} />, group: "Complete", complete: f.title, run: () => {} }));
+    const completions: Suggestion[] = !at || isExact ? [] : find(at.name).slice(0, 8).map((f) => ({ id: `complete ${f.id}`, title: f.title, note: f.note, icon: f.icon, group: "Complete", complete: f.title, run: () => {} }));
     const title = found.filter((c) => c.length).map((c) => c.map((l) => viewTitle(l.path) ?? nameOf(l.path!)).join(" above ")).join(" | ");
     return { row: used.length > 1 ? tiles("tiles named", title, found) : null, at, completions, isOpenEnd: !!at && !isExact };
   };
@@ -179,5 +186,5 @@ export function usePromptFiles() {
     return [{ id: "tile room", title, note: query.trim(), icon: <Picture tiles={next.tiles ?? next.activeId} />, group: "Arrange the tiles", stays: true, run: () => ws.setLayout(to) }];
   };
 
-  return { active, find, row, room, renameStep, moveStep, deleteStep, stepOf, folders, renamed, named, shape, toDelete: (text: string): Suggestion[] => (text.trim() ? find(text).filter((f) => f.score < 0 && !viewTitle(f.id)).slice(0, 5).map((f) => ({ id: f.id, title: f.title, note: f.note, icon: <FileText size={16} />, group: "Delete", step: deleteStep(f.id) })) : []) };
+  return { active, find, row, room, renameStep, moveStep, deleteStep, stepOf, folders, renamed, named, shape, toDelete: (text: string): Suggestion[] => (text.trim() ? find(text).filter((f) => f.score < 0 && !viewTitle(f.id)).slice(0, 5).map((f) => ({ id: f.id, title: f.title, note: f.note, icon: f.icon, group: "Delete", step: deleteStep(f.id) })) : []) };
 }

@@ -232,6 +232,8 @@ What is still to come is in [future-features.md](future-features.md).
   names: `!Priority:High, @Date:29/12/2026, @Time:6:00pm, ^Reminder:20m`. Written like this, they are the same coloured labels in every note, also outside tasks, but not in code. `%doing` sets the box. `~Home` puts the task into that list: it gets a note there, and the line stays as a box with a link, which is ticked together with it.
   Words without a symbol stay as they are, as do lines that are no task.
 - **Settings → Symbols** shows all that can be written, for tasks and in Markdown, with what it looks like. It is only there to look things up.
+- **One look everywhere:** the menu of the settings, an empty tab, the quick switcher and the page with templates look like the tasks and habits: lines with an icon, the chosen one in the accent colour,
+  and the shortcuts beside them. On a phone, hints about keys are left out. The settings are in groups: *General*, *Features* (tasks, habits, calendars and so on), *Vaults and account*, and the server for admins.
 - **Places at the side:** All tasks, Today (with what is late), Next 7 days (day by day), each list, each tag, and what is done, with the number of open tasks. On a narrow
   page they are in a field above the list. Each list has a colour, which can be chosen. A new task gets the day, the list or the tag of the place it is written at. The page can also be filtered by words.
 - **A task opens beside the list** when there is room, and in a window otherwise. Beside the list there is no button to save: changes are written by themselves. Subtasks can be

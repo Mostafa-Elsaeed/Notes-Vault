@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { ArrowLeft, ArrowRight, BookOpen, Code, Copy, FilePlus, Globe, History, LayoutTemplate, Lock, MoreHorizontal, Pencil, PencilLine, Search, Sparkles, Table2, Trash2, X } from "@/components/ui/appIcons";
+import { ArrowLeft, ArrowRight, BookOpen, Code, Copy, FilePlus, Globe, History, LayoutTemplate, Lock, MoreHorizontal, Pencil, PencilLine, Search, Sparkles, Table2, TOOL_ICONS, Trash2, X } from "@/components/ui/appIcons";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { formatAsCode, runInEditor } from "@/components/editor/codeFormat";
 import { type EditorHandle, MarkdownEditor } from "@/components/editor/MarkdownEditor";
@@ -31,6 +31,7 @@ import type { EntryStat } from "@/lib/api";
 import { AiDialog, type AiSource } from "./Ai";
 import { useTaskFolders, useVaultSnapshot } from "./hooks";
 import { BoardView } from "./BoardView";
+import { EmptyAction } from "./EmptyAction";
 import { LockedView } from "./FolderLock";
 import { PageView } from "./PageView";
 import { PdfView } from "./PdfView";
@@ -59,7 +60,6 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
   const entry = path ? vault.getEntry(path) : undefined;
   const visible = ws.panes.includes(leaf.id);
   const features = useFeatures();
-  const { hint } = useKeyHint();
 
   if (path === TASKS_TAB) {
     return (
@@ -96,21 +96,14 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
           <div className="empty-state-container">
             <div className="empty-state-title">{path ? "This file no longer exists" : "No file is open"}</div>
             <div className="empty-state-action-list">
-              <div className="empty-state-action" onClick={() => ws.newNote(undefined, {})}>
-                Create new note{hint("file-explorer:new-file")}
-              </div>
-              <div className="empty-state-action" onClick={() => ws.openPrompt("switcher")}>
-                Go to file{hint("switcher:open")}
-              </div>
+              <EmptyAction icon={<TOOL_ICONS.note size={18} />} name="Create new note" command="file-explorer:new-file" onClick={() => ws.newNote(undefined, {})} />
+              <EmptyAction icon={<Search size={18} />} name="Go to file" command="switcher:open" onClick={() => ws.openPrompt("switcher")} />
+              {viewsNow(features).map(({ path: view, title, feature, command }) => {
+                const Icon = TOOL_ICONS[feature];
+                return <EmptyAction key={view} icon={<Icon size={18} />} name={title} command={command} onClick={() => ws.openFile(view)} />;
+              })}
               <TileActions />
-              {viewsNow(features).map((v) => (
-                <div key={v.path} className="empty-state-action" onClick={() => ws.openFile(v.path)}>
-                  {v.title}
-                </div>
-              ))}
-              <div className="empty-state-action" onClick={() => ws.closeLeaf(leaf.id)}>
-                Close
-              </div>
+              <EmptyAction icon={<X size={18} />} name="Close" command="workspace:close" onClick={() => ws.closeLeaf(leaf.id)} />
             </div>
           </div>
         </div>

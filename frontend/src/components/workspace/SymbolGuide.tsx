@@ -5,7 +5,6 @@
 import { useMemo } from "react";
 import { useHasTasks } from "@/lib/features";
 import { renderMarkdown } from "@/lib/markdown";
-import { useScreen } from "@/lib/screen";
 import { type GuideEntry, MARKDOWN_GUIDE, TASK_GUIDE } from "@/lib/symbolGuide";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -49,28 +48,30 @@ function Rendered({ source }: { source: string }) {
 
 export function SymbolGuide() {
   const tasksOn = useHasTasks();
-  const phone = useScreen() === "phone";
   return (
-    <div className={`symbol-guide${phone ? " is-phone" : ""}`}>
-      <p className="setting-item-description">All that you can write in a note. This page is only to look things up.</p>
-      {tasksOn && (
-        <Group title="Tasks" note="In the line of any task, such as - [ ] Call mom @today 6pm ^20m !high ~Home, and in the field for a new task. In a note, they take effect when you leave the line. Written with their names, they are labels in any text. Quanta writes two itself: @Done, the day it was done, and @Spent, the time from the focus timer.">
-          {TASK_GUIDE.map((entry) => (
-            <Entry key={entry.write} {...entry}>
-              <Rendered source={entry.write} />
-            </Entry>
-          ))}
-        </Group>
-      )}
-      {MARKDOWN_GUIDE.map(({ title, entries }) => (
-        <Group key={title} title={title}>
-          {entries.map((entry) => (
-            <Entry key={entry.write} {...entry}>
-              <Rendered source={entry.write} />
-            </Entry>
-          ))}
-        </Group>
-      ))}
-    </div>
+    <>
+      <h2>Symbols</h2>
+      <div className="symbol-guide">
+        <p className="setting-item-description">All that you can write in a note. This page is only to look things up.</p>
+        {tasksOn && (
+          <Group title="Tasks" note="In the line of any task, such as - [ ] Call mom @today 6pm ^20m !high ~Home, and in the field for a new task. In a note, they take effect when you leave the line. Written with their names, they are labels in any text. Quanta writes two itself: @Done, the day it was done, and @Spent, the time from the focus timer.">
+            {TASK_GUIDE.map((entry) => (
+              <Entry key={entry.write} {...entry}>
+                <Rendered source={entry.write} />
+              </Entry>
+            ))}
+          </Group>
+        )}
+        {MARKDOWN_GUIDE.map(({ title, entries }) => (
+          <Group key={title} title={title}>
+            {entries.map((entry) => (
+              <Entry key={entry.write} {...entry}>
+                <Rendered source={entry.write} />
+              </Entry>
+            ))}
+          </Group>
+        ))}
+      </div>
+    </>
   );
 }

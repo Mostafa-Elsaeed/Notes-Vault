@@ -62,14 +62,17 @@ export function TemplatesView() {
 
   return (
     <div className="templates-view">
-      <header>
-        <p>
-          In any note, type <code>#</code> and the name of a template to insert it.
-        </p>
+      <header className="tasks-head">
+        <h1>
+          Templates <span className="tree-item-flair">{templates.length}</span>
+        </h1>
         <button className="mod-cta" onClick={() => void nameAndAddTemplate(ws, settings.folder)}>
           <Plus size={16} /> New template
         </button>
       </header>
+      <p>
+        In any note, type <code>#</code> and the name of a template to insert it.
+      </p>
       {templates.length > 0 && (
         <section aria-label="Your templates">
           <h2>Your templates</h2>

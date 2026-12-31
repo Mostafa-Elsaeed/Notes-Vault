@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Moon, Puzzle, Sun, X, SECTION_ICONS } from "@/components/ui/appIcons";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Select } from "@/components/ui/Select";
 import { useScreen } from "@/lib/screen";
 import { setFingerprint, useFingerprint } from "@/lib/androidApp";
@@ -29,13 +29,13 @@ import { Modal, Setting, Toggle } from "./ui";
 import { CommunityPluginSettings, PluginSettingTabView, usePluginHost } from "./plugins";
 import { ShortcutSettings } from "./ShortcutSettings";
 import { ToolSettings } from "./ToolSettings";
-import { ADMIN_SECTIONS, type Section, type SectionInfo, sectionsOf } from "./settingsSections";
+import { ADMIN_SECTIONS, type Section, type SectionInfo, sectionGroups } from "./settingsSections";
 import { useWorkspace } from "./WorkspaceContext";
 
-function SectionIcon({ of }: { of: Section }) {
+function SectionIcon({ of, size = 18 }: { of: Section; size?: number }) {
   // A plugin has none of its own.
   const Icon = Object.hasOwn(SECTION_ICONS, of) ? SECTION_ICONS[of as keyof typeof SECTION_ICONS] : Puzzle;
-  return <Icon size={18} />;
+  return <Icon size={size} />;
 }
 
 export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClose: () => void; initial?: Section; vaultId?: string }) {
@@ -45,7 +45,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
   // On phones, plain "open settings" starts at the list of sections; a link to a section opens it directly.
   const [listOpen, setListOpen] = useState(initial === "editor");
   const features = useFeatures();
-  const sections = sectionsOf(features, useServerFeatures());
+  const ownGroups = sectionGroups(features, useServerFeatures());
   const adminSections = ws.isAdmin ? ADMIN_SECTIONS : [];
   // Plugins with options get their own section, as in Obsidian.
   const pluginHost = usePluginHost();
@@ -54,6 +54,12 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
         .map((tab) => ({ id: `plugin:${tab.id}` as Section, label: tab.name }))
         .sort((a, b) => a.label.localeCompare(b.label))
     : [];
+
+  const groups = [
+    ...ownGroups,
+    { title: "Community plugins", items: pluginSections },
+    { title: "Server (admin)", items: adminSections },
+  ].filter((g) => g.items.length > 0);
 
   const content = (
     <>
@@ -93,29 +99,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
   );
 
   if (phone) {
-    const current = [...sections, ...pluginSections, ...adminSections].find((x) => x.id === section);
-    const group = (title: string, items: SectionInfo[]) =>
-      items.length > 0 && (
-        <div className="mobile-settings-group">
-          <div className="mobile-settings-group-title">{title}</div>
-          <div className="mobile-settings-list">
-            {items.map((x) => (
-              <button
-                key={x.id}
-                className="mobile-settings-row"
-                onClick={() => {
-                  setSection(x.id);
-                  setListOpen(false);
-                }}
-              >
-                <span className="mobile-settings-icon"><SectionIcon of={x.id} /></span>
-                <span className="mobile-settings-label">{x.label}</span>
-                <ChevronRight size={18} className="mobile-settings-chevron" />
-              </button>
-            ))}
-          </div>
-        </div>
-      );
+    const current = groups.flatMap((g) => g.items).find((x) => x.id === section);
     return (
       <Modal onClose={onClose} className="mod-settings mod-mobile-settings">
         <div className="mobile-settings">
@@ -134,11 +118,27 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
           </div>
           <div className="mobile-settings-body" data-scroll="y">
             {listOpen ? (
-              <>
-                {group("Options", sections)}
-                {group("Community plugins", pluginSections)}
-                {group("Server (admin)", adminSections)}
-              </>
+              groups.map(({ title, items }) => (
+                <div key={title} className="mobile-settings-group">
+                  <div className="mobile-settings-group-title">{title}</div>
+                  <div className="mobile-settings-list">
+                    {items.map((x) => (
+                      <button
+                        key={x.id}
+                        className="mobile-settings-row"
+                        onClick={() => {
+                          setSection(x.id);
+                          setListOpen(false);
+                        }}
+                      >
+                        <span className="mobile-settings-icon"><SectionIcon of={x.id} /></span>
+                        <span className="mobile-settings-label">{x.label}</span>
+                        <ChevronRight size={18} className="mobile-settings-chevron" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))
             ) : (
               content
             )}
@@ -151,31 +151,22 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
   return (
     <Modal onClose={onClose} className="mod-settings">
       <div className="vertical-tabs-container">
-        <div className="vertical-tab-header">
-          <div className="vertical-tab-header-group-title">Options</div>
-          {sections.map((s) => (
-            <NavItem key={s.id} label={s.label} active={section === s.id} onClick={() => setSection(s.id)} />
+        <nav className="vertical-tab-header" aria-label="Settings">
+          {groups.map(({ title, items }) => (
+            <Fragment key={title}>
+              <div className="vertical-tab-header-group-title">{title}</div>
+              {items.map((x) => (
+                <button key={x.id} className={`task-place vertical-tab-nav-item${section === x.id ? " is-active" : ""}`} aria-current={section === x.id || undefined} onClick={() => setSection(x.id)}>
+                  <SectionIcon of={x.id} size={16} />
+                  <span className="task-place-name">{x.label}</span>
+                </button>
+              ))}
+            </Fragment>
           ))}
-          {pluginSections.length > 0 && <div className="vertical-tab-header-group-title">Community plugins</div>}
-          {pluginSections.map((s) => (
-            <NavItem key={s.id} label={s.label} active={section === s.id} onClick={() => setSection(s.id)} />
-          ))}
-          {adminSections.length > 0 && <div className="vertical-tab-header-group-title">Server (admin)</div>}
-          {adminSections.map((s) => (
-            <NavItem key={s.id} label={s.label} active={section === s.id} onClick={() => setSection(s.id)} />
-          ))}
-        </div>
+        </nav>
         <div className="vertical-tab-content" data-scroll="y">{content}</div>
       </div>
     </Modal>
-  );
-}
-
-function NavItem({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
-  return (
-    <div className={`vertical-tab-nav-item${active ? " is-active" : ""}`} onClick={onClick}>
-      {label}
-    </div>
   );
 }
 

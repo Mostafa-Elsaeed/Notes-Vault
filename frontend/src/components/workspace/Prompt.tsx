@@ -59,7 +59,7 @@ function Switcher({ onClose }: PromptProps) {
   });
   const { called, learned } = own.first(query);
   // Here they are only opened, as the rest of the list.
-  const first = [...called, ...learned.slice(0, LEARNED)].map((s) => ({ ...s, icon: undefined, group: undefined, step: undefined }));
+  const first = [...called, ...learned.slice(0, LEARNED)].map((s) => ({ ...s, group: undefined, step: undefined }));
   const items: Suggestion[] = once([...first, ...files.find(query)]);
   const name = query.trim();
   if (name && !ws.vault.getFiles(showHidden).some((f) => stem(f.path).toLowerCase() === name.toLowerCase())) {
@@ -282,7 +282,7 @@ function Commands({ onClose }: PromptProps) {
       .find(query)
       .filter((f) => f.score < 0 && !(found.length && there.paths.has(f.id)))
       .slice(0, FILES)
-      .map((f): Suggestion => own.withOwn({ ...f, icon: <FileText size={16} />, group: "Open", step: files.stepOf(f.id) }));
+      .map((f): Suggestion => own.withOwn({ ...f, group: "Open", step: files.stepOf(f.id) }));
     // A list or a routine has a file, too. Its page is what is meant.
     const { called, learned } = doing ? { called: [], learned: [] } : own.first(query);
     const before = learned.filter((s) => !there.paths.has(s.id)).slice(0, LEARNED);

@@ -100,7 +100,7 @@ the smoke test of the image in CI.
 4. **API client:** types and calls in `frontend/src/lib/api.ts`.
 5. **Logic** in `frontend/src/lib/`, with a test next to it. **UI** in `components/workspace/`, hidden with `useFeature("myFeature")`.
    - A command: the `commands` array in `Workspace.tsx`, or `ws/commands.ts`, with `available` for the switch and `keys` for its first shortcut. The user can change the keys, so show them with `useKeyHint`.
-   - A settings page: `SettingsModal.tsx` (the `Section` type, the list, and the content).
+   - A settings page: `SettingsModal.tsx` (its content) and `settingsSections.ts` (the `Section` type, and its place in one of the groups).
 6. **Check** locked folders, other users, phone size, both themes, two devices at once, and what happens when the switch is off.
 7. **Tests:** API tests with `ApiFactory` (`UserClientAsync()`, `AdminClientAsync()`); external services are replaced by the `Fake…` classes.
 8. **Docs:** `finished-features.md`, `future-features.md`, the README for something visible, and the feature map in [architecture.md](architecture.md).
