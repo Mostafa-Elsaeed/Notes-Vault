@@ -73,7 +73,7 @@ export function Modal({
 }) {
   useEffect(() => {
     // With a menu open, a card in the hand, or keys or an icon being chosen, Escape is for that. It is asked first (capture), while they are still there.
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector(".menu, .is-recording, .icon-tiles .folder-icon-picker, body.is-dragging-card") && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector(".menu, .is-recording, .settings-search input:focus:not(:placeholder-shown), .icon-tiles .folder-icon-picker, body.is-dragging-card") && onClose();
     window.addEventListener("keydown", onKey, { capture: true });
     return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, [onClose]);
@@ -166,8 +166,6 @@ export function Setting({ name, description, children }: { name: string; descrip
 
 export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label?: string }) {
   return (
-    <div className={`checkbox-container${value ? " is-enabled" : ""}`} role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)}>
-      <input type="checkbox" checked={value} readOnly tabIndex={-1} />
-    </div>
+    <button type="button" className={`checkbox-container${value ? " is-enabled" : ""}`} role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)} />
   );
 }

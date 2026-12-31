@@ -38,6 +38,15 @@ describe("features", () => {
     vi.unstubAllGlobals();
   });
 
+  it("that a user has turned off look the same to the AI buttons as when the admin did it", () => {
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+    setFeatures({});
+    turnOwn("ai", false);
+    expect([isOn("ai"), isOn("chat"), isOn("agent"), isAllowed("ai"), isOn("mcp")]).toEqual([false, false, false, true, true]);
+    turnOwn("ai", true);
+    vi.unstubAllGlobals();
+  });
+
   it("are the same as on the server", () => {
     const server = readFileSync("../backend/src/NotesVault.Api/Admin/Features.cs", "utf8");
     const there = [...server.matchAll(/(?:Named|= new)\("(\w+)"/g)].map((m) => m[1]);

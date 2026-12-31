@@ -654,7 +654,22 @@ export class VaultStore extends Events {
     return stat;
   }
 
+  /** While something is on its way to another place: whoever writes by itself waits, or the old folder would come back. */
+  get isMoving() {
+    return this.moves > 0;
+  }
+  private moves = 0;
+
   async rename(from: string, to: string) {
+    this.moves++;
+    try {
+      return await this.renameWithAll(from, to);
+    } finally {
+      this.moves--;
+    }
+  }
+
+  private async renameWithAll(from: string, to: string) {
     // What is written on a PDF goes first, so it is there when the PDF opens at its new place.
     const ink = this.inkOf(from);
     const target = inkPath(to);

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NotesVault.Api.Admin;
 using NotesVault.Api.Demo;
+using NotesVault.Api.Preferences;
 using NotesVault.Api.Vaults;
 using NotesVault.Data;
 
@@ -63,9 +64,10 @@ public class GitHubSyncScheduler(IServiceScopeFactory scopes, IConfiguration con
 			var now = Time.GetUtcNow().UtcDateTime;
 			var links = await db.GitHubLinks.AsNoTracking()
 				.Where(l => l.IntervalMinutes > 0)
-				.Select(l => new { l.VaultId, l.IntervalMinutes, l.LastSyncAt })
+				.Select(l => new { l.VaultId, l.Vault!.OwnerId, l.IntervalMinutes, l.LastSyncAt })
 				.ToListAsync(ct);
-			due = links.Where(l => l.LastSyncAt is null || l.LastSyncAt.Value.AddMinutes(l.IntervalMinutes) <= now)
+			var isOff = await db.WhoTurnedOffAsync(Features.GitHub, ct);
+			due = links.Where(l => !isOff.Contains(l.OwnerId) && (l.LastSyncAt is null || l.LastSyncAt.Value.AddMinutes(l.IntervalMinutes) <= now))
 				.Select(l => l.VaultId)
 				.ToList();
 		}

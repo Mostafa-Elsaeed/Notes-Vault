@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { NoteShare } from "@/lib/api";
 import { copyText, removeShare, saveShare, shareAround, shareUrl, useShares } from "@/lib/shares";
 import { basename, isHidden, isMarkdown, isSameOrInside, key, stem } from "@/lib/vault/paths";
+import { OwnFeature } from "./OwnFeature";
 import { Modal, Setting } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -173,8 +174,7 @@ export function SharedNotesSettings() {
   };
 
   return (
-    <>
-      <h2>Shared notes</h2>
+    <OwnFeature id="sharing" title="Shared notes" name="Enable shared notes" description="Notes and folders with a public link. When off, sharing is hidden from the menus. Links that are there already keep working: stop them first if they should not.">
       <p className="setting-item-description">
         Notes and folders in &quot;{ws.vault.name}&quot; that have a public link. To share one, right-click it in the file list, or hold it with a finger, and choose{" "}
         <b>Share to web</b>.
@@ -193,6 +193,6 @@ export function SharedNotesSettings() {
           <ShareLink share={share} />
         </div>
       ))}
-    </>
+    </OwnFeature>
   );
 }

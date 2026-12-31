@@ -20,12 +20,12 @@ export function OwnSetting({ id, description, name = `Enable ${id}` }: OwnSettin
 }
 
 /** A page of the settings about one of them. The rest of it is only there while it is on. */
-export function OwnFeature({ id, title, description, children }: OwnSettingProps & { title: string; children: ReactNode }) {
+export function OwnFeature({ id, title, description, name, children }: OwnSettingProps & { title: string; children: ReactNode }) {
   const on = useFeature(id);
   return (
     <>
       <h2>{title}</h2>
-      <OwnSetting id={id} description={description} />
+      <OwnSetting id={id} name={name} description={description} />
       {on && children}
     </>
   );

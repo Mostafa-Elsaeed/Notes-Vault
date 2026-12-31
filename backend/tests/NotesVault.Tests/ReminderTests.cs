@@ -176,6 +176,30 @@ public sealed class ReminderTests(ApiFactory server) : IClassFixture<ApiFactory>
 		(await admin.PutAsJsonAsync("/api/admin/features/reminders", new { on = true })).EnsureSuccessStatusCode();
 	}
 
+	[Fact]
+	public async Task Who_has_turned_reminders_off_gets_none()
+	{
+		using var browser = new Browser();
+		var user = await server.UserClientAsync();
+		var vault = await VaultAsync(user);
+		(await user.PostAsJsonAsync("/api/push/devices", browser.SignUp)).EnsureSuccessStatusCode();
+		await SetAsync(user, vault, (In(TimeSpan.FromMilliseconds(200)), "Now"), (In(TimeSpan.FromHours(1)), "Later"));
+		(await user.PutAsJsonAsync("/api/preferences/turnedOff", new { value = new[] { "reminders" } })).EnsureSuccessStatusCode();
+		await Task.Delay(300);
+
+		var sent = Listen();
+		await SendDueAsync();
+		Assert.DoesNotContain(sent, s => s.Url == browser.Endpoint);
+		Assert.Empty((await user.GetFromJsonAsync<List<ReminderDto>>("/api/reminders"))!);
+
+		// Other things that are off, and what is no list at all, change nothing.
+		foreach (var value in new object[] { new[] { "habits" }, new { reminders = true }, "reminders" })
+		{
+			(await user.PutAsJsonAsync("/api/preferences/turnedOff", new { value })).EnsureSuccessStatusCode();
+			Assert.Equal(["Later"], (await user.GetFromJsonAsync<List<ReminderDto>>("/api/reminders"))!.Select(r => r.Title));
+		}
+	}
+
 	[Theory]
 	[InlineData("http://push.example/a")]
 	[InlineData("file:///etc/passwd")]

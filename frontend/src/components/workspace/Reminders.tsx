@@ -20,7 +20,7 @@ import { TASK_SETTINGS } from "@/lib/tasks/settings";
 import type { TaskItem } from "@/lib/tasks/vault";
 import { readSettings } from "@/lib/vault/edit";
 import { useVaultSettings } from "./hooks";
-import { OwnSetting } from "./OwnFeature";
+import { OwnFeature, OwnSetting } from "./OwnFeature";
 import { Setting, Toggle } from "./ui";
 import { useTaskItems } from "./useTaskItems";
 import { useWorkspace } from "./WorkspaceContext";
@@ -143,7 +143,9 @@ export function ReminderSettings() {
   const why = WHY[state];
   return (
     <>
-      <h2>Reminders</h2>
+      {!isAllowed("reminders") && <h2>Reminders</h2>}
+      {isAllowed("reminders") && (
+        <OwnFeature id="reminders" title="Reminders" description="Notifications of tasks, habits and the focus timer. When off, none of your devices gets one.">
       <Setting name="Reminders on this device" description={why ?? "A notification at the time of a task, also when Quanta is closed. Each device has its own switch."}>
         {!why && <Toggle label="Reminders on this device" value={state === "on"} onChange={(on) => !busy && void run(() => (on ? turnOn(email) : turnOff()))} />}
       </Setting>
@@ -153,9 +155,6 @@ export function ReminderSettings() {
             Send a test
           </button>
         </Setting>
-      )}
-      {isAllowed("missed") && (tasksOn || habitsOn) && (
-        <OwnSetting id="missed" name="Bell for what was missed" description="A bell at the side with a number: tasks whose time has passed, habits that were not done, and reminders that came." />
       )}
       <h3>What reminds you</h3>
       <p className="setting-item-description">For this vault, on all your devices. It changes nothing for other people on this server.</p>
@@ -179,6 +178,14 @@ export function ReminderSettings() {
         A task with a time reminds you at that time. Write <kbd>^10m</kbd>, <kbd>^1h30m</kbd> or <kbd>^1mo2d</kbd> in a new task for a reminder before it, or <kbd>^every:15m</kbd> for one every 15 minutes until it is done, until 22:00 each day. A task with only a day reminds you when you ask for it, at 9 in the morning. Tasks in locked folders do not remind you:
         the server cannot read them.
       </p>
+        </OwnFeature>
+      )}
+      {isAllowed("missed") && (tasksOn || habitsOn) && (
+        <>
+          <h3>What was missed</h3>
+          <OwnSetting id="missed" name="Bell for what was missed" description="A bell at the side with a number: tasks whose time has passed, habits that were not done, and reminders that came." />
+        </>
+      )}
     </>
   );
 }

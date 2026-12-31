@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using NotesVault.Api.Admin;
+using NotesVault.Api.Preferences;
 using NotesVault.Api.Vaults;
 using NotesVault.Data;
 
@@ -66,6 +68,11 @@ public class ReminderService(NotesDbContext db, VaultService vaults, PushSender 
 	/// <summary>What is still to come in all vaults, for the Android app, which shows them by itself.</summary>
 	public async Task<List<ReminderDto>> ListAsync(Guid userId, CancellationToken ct)
 	{
+		if ((await db.WhoTurnedOffAsync(Features.Reminders, ct)).Contains(userId))
+		{
+			return [];
+		}
+
 		var now = Now;
 		var found = await db.Reminders.AsNoTracking().Where(r => r.Vault!.OwnerId == userId && r.At > now).OrderBy(r => r.At).ThenBy(r => r.Id)
 			.Take(MaxPerVault).ToListAsync(ct);
@@ -132,7 +139,8 @@ public class ReminderService(NotesDbContext db, VaultService vaults, PushSender 
 		due.ForEach(r => r.SentAt = now);
 		await db.SaveChangesAsync(ct);
 		var owners = due.Select(r => r.Vault!.OwnerId).Distinct().ToList();
-		var devices = (await db.PushDevices.Where(d => owners.Contains(d.UserId)).ToListAsync(ct)).ToLookup(d => d.UserId);
+		var isOff = await db.WhoTurnedOffAsync(Features.Reminders, ct);
+		var devices = (await db.PushDevices.Where(d => owners.Contains(d.UserId)).ToListAsync(ct)).Where(d => !isOff.Contains(d.UserId)).ToLookup(d => d.UserId);
 		foreach (var r in due.Where(r => r.At > now - Late))
 		{
 			foreach (var device in devices[r.Vault!.OwnerId].Where(d => db.Entry(d).State != EntityState.Deleted))
