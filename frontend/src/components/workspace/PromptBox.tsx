@@ -7,7 +7,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { comboOf, keyLabel } from "@/lib/shortcuts";
 import type { Quick } from "@/lib/tasks/quick";
 import { PromptPreview } from "./PromptPreview";
-import { Coloured } from "./TaskAdd";
+import { Coloured } from "./Coloured";
 import { useWorkspace } from "./WorkspaceContext";
 
 export interface Suggestion {

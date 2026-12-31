@@ -4,6 +4,7 @@ import { Plus } from "@/components/ui/appIcons";
 import { useState } from "react";
 import { MonthBar, MonthDays } from "@/components/ui/Month";
 import { useSome } from "@/components/ui/useSome";
+import { showTime } from "@/lib/clock";
 import type { OtherCalendar } from "@/lib/api";
 import type { EventOnDay } from "@/lib/calendar/events";
 import { useOtherEvents } from "@/lib/calendar/feeds";
@@ -125,7 +126,7 @@ function Event({ item, drag, actions }: Moving & { item: TaskItem }) {
       onPointerDown={(e) => drag(e, id)}
       onContextMenu={(e) => actions.menu(item, e)}
     >
-      {item.task.time && <time>{item.task.time}</time>} <span dir="auto">{item.title}</span>
+      {item.task.time && <time>{showTime(item.task.time)}</time>} <span dir="auto">{item.title}</span>
     </div>
   );
 }

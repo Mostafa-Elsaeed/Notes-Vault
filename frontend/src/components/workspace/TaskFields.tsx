@@ -3,7 +3,9 @@
 // What a task has beside its text. In the window of a task, and beside the list.
 
 import { CircleCheck, RotateCcw } from "@/components/ui/appIcons";
+import { DayField } from "@/components/ui/DayPicker";
 import { type Option, Select } from "@/components/ui/Select";
+import { TimeField } from "@/components/ui/TimePicker";
 import { isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
 import { PRIORITIES, priorityOf, statusesFor } from "@/lib/tasks/board";
@@ -83,14 +85,14 @@ export function TaskFields({ item, task, status, list, onTask, onStatus, onList 
           <Select aria-label="Status" value={status} options={statusesFor(item, statuses).map(({ value, label, colour }) => ({ value, label, icon: <Dot colour={colour} /> }))} onChange={onStatus} />
         </div>
       )}
-      <label>
+      <div>
         Day
-        <input type="date" value={task.due ?? ""} onChange={(e) => onTask(withDue(task, e.target.value || null))} />
-      </label>
-      <label>
+        <DayField aria-label="Day" canClear value={task.due} onChange={(day) => onTask(withDue(task, day))} />
+      </div>
+      <div>
         Time
-        <input type="time" step={task.time && task.time.length > 5 ? 1 : undefined} value={task.time ?? ""} disabled={!task.due} onChange={(e) => onTask({ time: e.target.value || null })} />
-      </label>
+        <TimeField aria-label="Time" canClear value={task.time} disabled={!task.due} onChange={(time) => onTask({ time })} />
+      </div>
       <div>
         Reminder
         <Select

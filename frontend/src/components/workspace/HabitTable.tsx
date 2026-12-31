@@ -2,46 +2,28 @@
 
 // The habits with the last seven days, how each went, and how the last month was.
 
-import { Check, CircleCheck, Flame, Minus, MoreVertical, Pencil, Timer } from "@/components/ui/appIcons";
+import { Check, CircleCheck, Minus, MoreVertical, Pencil, Timer } from "@/components/ui/appIcons";
 import { useState } from "react";
 import { useWidth } from "@/components/ui/useWidth";
-import { addDays, dayLabel, firstWeekday, isoDay } from "@/lib/days";
+import { addDays, dayLabel, firstWeekday, isoDay, longDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
 import { askForFocus } from "@/lib/focus/store";
 import { levelOf, scoreOf } from "@/lib/tasks/habitPlaces";
-import { type HabitDays, habitLabel, isDoneToday, isWaiting, lastWeeks } from "@/lib/tasks/habits";
+import { lastWeeks } from "@/lib/tasks/habits";
 import { detailsOf } from "@/lib/tasks/note";
-import { isByClock, isDayOf } from "@/lib/tasks/repeat";
-import { idOf, setHabitDay, type TaskItem } from "@/lib/tasks/vault";
-import { longDay } from "./HabitForm";
+import { isDayOf } from "@/lib/tasks/repeat";
+import { idOf } from "@/lib/tasks/vault";
 import { Dot } from "./Dot";
+import { count, type HabitRow, Streak, TodayCheck, useToday, whenOf } from "./HabitToday";
 import { type LookOf } from "./TaskList";
 import type { TaskActions } from "./useTaskActions";
 import { useWorkspace } from "./WorkspaceContext";
-
-export interface HabitRow {
-  item: TaskItem;
-  repeat: string;
-  days: HabitDays;
-}
 
 /** The width of a week in the picture, with its gap. */
 const WEEK_WIDTH = 17;
 const MOST_WEEKS = 53;
 const MONTH = 30;
-const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 const last = (n: number) => Array.from({ length: n }, (_, i) => addDays(new Date(), i - n + 1));
-
-/** Ticking today. What comes back on the same day counts once more with each tap. */
-function useToday({ item, repeat, days }: HabitRow, actions: TaskActions) {
-  const ws = useWorkspace();
-  const today = isoDay(new Date());
-  const byClock = isByClock(repeat);
-  const times = days.counts.get(today) ?? 0;
-  const isDone = isDoneToday(item, days);
-  const set = (day: string, done: boolean) => void actions.run(item, () => setHabitDay(ws, item, day, done));
-  return { byClock, times, isDone, set, tick: () => set(today, byClock || !isDone), less: () => set(today, false) };
-}
 
 interface HabitTableProps {
   rows: HabitRow[];
@@ -81,11 +63,8 @@ export function HabitTable({ rows, ...rest }: HabitTableProps) {
 function Habit({ row, actions, lookOf, chosen, hasPane }: Omit<HabitTableProps, "rows"> & { row: HabitRow }) {
   const { item, repeat, days } = row;
   const [isOpen, setOpen] = useState(false);
-  const { byClock, times, isDone, set, tick, less } = useToday(row, actions);
-  const now = new Date();
-  const today = isoDay(now);
-  const { time, due } = item.task;
-  const when = time && (byClock ? `${isWaiting(item, now) ? "since" : "next"} ${due === today ? "" : `${dayLabel(due!, now)} `}${time}` : time);
+  const { byClock, times, isDone, set, less } = useToday(row, actions);
+  const today = isoDay(new Date());
   const isShown = isOpen && !hasPane;
   return (
     <li className={`habit${isDone ? " is-done" : ""}${hasPane && chosen === idOf(item.path, item.index) ? " is-chosen" : ""}`} onContextMenu={(e) => actions.menu(item, e)}>
@@ -94,19 +73,14 @@ function Habit({ row, actions, lookOf, chosen, hasPane }: Omit<HabitTableProps, 
           <Dot colour={item.tags.length ? lookOf(item.tags[0]).colour : "none"} />
           <span>
             <b dir="auto">{item.title}</b>
-            <small>{[habitLabel(repeat), when, ...item.tags].filter(Boolean).join(" · ")}</small>
+            <small>{[whenOf(row), ...item.tags].join(" · ")}</small>
           </span>
         </button>
         <div className="habit-days" role="group" aria-label={`Last days of ${item.title}`}>
           {last(7).map((date) => {
             const day = isoDay(date);
             const isFree = isDayOf(repeat, date) ? "" : " is-free";
-            if (day === today)
-              return (
-                <button key={day} className={`habit-check${isFree}`} aria-pressed={isDone} aria-label={`${item.title}: ${byClock ? "done once more" : "done today"}`} title={byClock ? "Done once more" : isDone ? "Done today" : "Check in today"} disabled={actions.isBusy(item)} onClick={tick}>
-                  {byClock && times ? <b>{times}</b> : <Check size={18} />}
-                </button>
-              );
+            if (day === today) return <TodayCheck key={day} row={row} actions={actions} className={isFree} />;
             const wasDone = days.done.has(day);
             return (
               <button key={day} className={isFree} aria-pressed={wasDone} aria-label={`${longDay(date)}, ${dayLabel(day)}`} title={`${dayLabel(day)}: ${wasDone ? "done" : "not done"}`} disabled={actions.isBusy(item)} onClick={() => set(day, !wasDone)}>
@@ -115,10 +89,7 @@ function Habit({ row, actions, lookOf, chosen, hasPane }: Omit<HabitTableProps, 
             );
           })}
         </div>
-        <span className={`habit-streak${days.streak ? " is-on" : ""}`} title={`${count(days.streak, "time")} in a row`} role="img" aria-label={`${count(days.streak, "time")} in a row`}>
-          <Flame size={16} />
-          {days.streak}
-        </span>
+        <Streak days={days} />
         {byClock && times > 0 && (
           <button className="clickable-icon habit-less" aria-label={`${item.title}: once less today`} title="Once less today" disabled={actions.isBusy(item)} onClick={less}>
             <Minus size={16} />

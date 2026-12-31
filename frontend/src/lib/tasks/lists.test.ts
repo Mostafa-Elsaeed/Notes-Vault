@@ -15,7 +15,7 @@ describe("the lists of the habits", () => {
   it("are in a folder of their own, beside lists of tasks with the same names", async () => {
     const { notes, where, vault, items } = start({ "Tasks/Home/Clean.md": "%Status:Todo\n" });
     await addAsNote(where, ":Home", run);
-    expect(notes["Habits/Home/Run.md"]).toBe("@Date:30/12/2026, @Repeat:every day, ~List:Home\n");
+    expect(notes["Habits/Home/Run.md"]).toBe("@Date:30/12/2026, *Repeat:every day, ~List:Home\n");
     expect(notes["Habits/Home.md"]).toBe("- [ ] [[Habits/Home/Run|Run]]\n");
     expect([listNames(vault), listNames(vault, true)]).toEqual([["Inbox", "Home"], [":Inbox", ":Home"]]);
     expect(items().map((t) => [t.title, t.list])).toEqual([["Clean", "Home"], ["Run", ":Home"]]);
@@ -42,16 +42,16 @@ describe("the lists of the habits", () => {
 describe("habits from before they had a folder", () => {
   const old = () =>
     start({
-      "Tasks/Habits/Run.md": "---\ndone: [2026-12-28]\n---\n%Status:Todo, @Date:30/12/2026, @Repeat:every day, ~List:Habits #health\n\nSlowly\n",
+      "Tasks/Habits/Run.md": "---\ndone: [2026-12-28]\n---\n%Status:Todo, @Date:30/12/2026, *Repeat:every day, ~List:Habits #health\n\nSlowly\n",
       "Tasks/Habits.md": "- [ ] [[Tasks/Habits/Run|Run]]\n",
-      "Tasks/Home/Bins.md": "%Status:Todo, @Date:30/12/2026, @Repeat:every week, ~List:Home\n",
+      "Tasks/Home/Bins.md": "%Status:Todo, @Date:30/12/2026, *Repeat:every week, ~List:Home\n",
       "Plan.md": "- [ ] [[Tasks/Habits/Run|Run]]\n",
     });
   it("go there once, with all that is in them", async () => {
     const { notes, keeper } = old();
     await keeper.run();
     await keeper.run();
-    expect(notes["Habits/Inbox/Run.md"]).toBe("---\ndone: [2026-12-28]\n---\n@Date:30/12/2026, @Repeat:every day, ~List:Inbox #health\n\nSlowly\n");
+    expect(notes["Habits/Inbox/Run.md"]).toBe("---\ndone: [2026-12-28]\n---\n@Date:30/12/2026, *Repeat:every day, ~List:Inbox #health\n\nSlowly\n");
     expect(notes["Habits/Inbox.md"]).toBe("- [ ] [[Habits/Inbox/Run|Run]]\n");
     expect(notes["Plan.md"]).toBe("- [ ] [[Habits/Inbox/Run|Run]]\n");
     expect(Object.keys(notes).filter((p) => p.startsWith("Tasks/"))).toEqual(expect.arrayContaining(["Tasks/Home/Bins.md"]));

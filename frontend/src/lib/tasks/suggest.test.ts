@@ -23,24 +23,24 @@ describe("the symbol at the cursor", () => {
 
 describe("suggestions", () => {
   it("have days and times after an @", () => {
-    expect(titles("a @")).toEqual(["Today", "Tomorrow", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "Next week", "Next month", "09:00", "12:00", "15:00", "18:00", "21:00"]);
+    expect(titles("a @")).toEqual(["Today", "Tomorrow", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "Next week", "Next month", "9:00 AM", "12:00 PM", "3:00 PM", "6:00 PM", "9:00 PM"]);
     expect(at("a @tom")).toEqual([{ kind: "day", title: "Tomorrow", note: undefined, insert: "@tomorrow" }]);
     expect(titles("a @next f")).toEqual(["Next friday"]);
-    expect(titles("a @5")).toEqual(["05:00", "17:00", "In 5 days"]);
+    expect(titles("a @5")).toEqual(["5:00 AM", "5:00 PM", "In 5 days"]);
     expect(titles("a @in 2 w")).toEqual(["In 2 weeks"]);
   });
 
   it("do not offer a second day", () => {
-    expect(titles("a tomorrow @")).toEqual(["09:00", "12:00", "15:00", "18:00", "21:00"]);
+    expect(titles("a tomorrow @")).toEqual(["9:00 AM", "12:00 PM", "3:00 PM", "6:00 PM", "9:00 PM"]);
     expect(titles("a 5pm @t")).toEqual(["Today", "Tomorrow", "Thursday", "Tuesday", "Next tuesday", "Next thursday"]);
   });
 
   it("have only times, from the next hour on, when a time is asked for", () => {
     const times = (text: string, at = now) => suggest(symbolAt(text, text.length)!, { quick: parseQuick(text, at), lists, tags, only: "time", now: at }).map((s) => s.title);
-    expect(times("a today @").slice(0, 2)).toEqual(["13:00", "14:00"]);
+    expect(times("a today @").slice(0, 2)).toEqual(["1:00 PM", "2:00 PM"]);
     expect(times("a tomorrow @")).toHaveLength(16);
-    expect(times("a today @", new Date(2026, 11, 28, 23, 30))[0]).toBe("07:00");
-    expect(times("a today @6")).toEqual(["06:00", "18:00"]);
+    expect(times("a today @", new Date(2026, 11, 28, 23, 30))[0]).toBe("7:00 AM");
+    expect(times("a today @6")).toEqual(["6:00 AM", "6:00 PM"]);
   });
 
   it("have reminders after a ^", () => {

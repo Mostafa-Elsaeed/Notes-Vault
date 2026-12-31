@@ -1,13 +1,15 @@
 "use client";
 
-// What the page with the tasks and the one with the habits have in common: the head, the full screen, and the task that opens at the side.
+// What the page with the tasks and the one with the habits have in common: the title, the tools, the full screen, and the task that opens at the side.
 
-import { Maximize2, Minimize2, Search } from "@/components/ui/appIcons";
+import { CalendarDays, Grid2x2, Maximize2, Minimize2, Rows3, Search, SquareKanban } from "@/components/ui/appIcons";
 import { type ReactNode, type Ref, useState } from "react";
+import { type Option, Select } from "@/components/ui/Select";
+import type { PageKind } from "@/lib/tasks/look";
 import { follow } from "@/lib/tasks/places";
 import { idOf, partsOf, type TaskItem } from "@/lib/tasks/vault";
 import { TaskDetail } from "./TaskDetail";
-import type { LookOf } from "./TaskList";
+import { ListButtons, type ListEditing, type LookOf } from "./TaskList";
 import { type TaskActions, useTaskActions } from "./useTaskActions";
 
 /** The task that is open beside the page. Without room for it, tasks open in a window.
@@ -36,12 +38,67 @@ export function useTaskPane(items: TaskItem[], lookOf: LookOf, hasRoom: boolean,
   return { actions, pane, chosen: hasRoom && shown ? idOf(shown.path, shown.index) : undefined };
 }
 
-export const TaskFilter = ({ of, value, onChange }: { of: string; value: string; onChange: (text: string) => void }) => (
-  <label className="tasks-filter">
-    <Search size={16} />
-    <input type="search" aria-label={`Filter ${of}`} placeholder={`Filter ${of}`} value={value} onChange={(e) => onChange(e.target.value)} />
-  </label>
+const KINDS: { id: PageKind; name: string; icon: ReactNode }[] = [
+  { id: "list", name: "List", icon: <Rows3 size={16} /> },
+  { id: "board", name: "Board", icon: <SquareKanban size={16} /> },
+  { id: "matrix", name: "Matrix", icon: <Grid2x2 size={16} /> },
+  { id: "calendar", name: "Calendar", icon: <CalendarDays size={16} /> },
+];
+
+interface PageToolsProps {
+  /** "tasks" or "habits". */
+  of: string;
+  filter: string;
+  onFilter: (text: string) => void;
+  kind: PageKind;
+  onKind: (kind: PageKind) => void;
+  /** More to choose, for some of them. */
+  children?: ReactNode;
+}
+
+/** What is shown, and how. */
+export const PageTools = ({ of, filter, onFilter, kind, onKind, children }: PageToolsProps) => (
+  <div className="tasks-bar" role="toolbar" aria-label="View">
+    <label className="tasks-filter">
+      <Search size={16} />
+      <input type="search" aria-label={`Filter ${of}`} placeholder={`Filter ${of}`} value={filter} onChange={(e) => onFilter(e.target.value)} />
+    </label>
+    {children}
+    <div className="tasks-kinds">
+      {KINDS.map(({ id, name, icon }) => (
+        <button key={id} aria-pressed={kind === id} title={name} aria-label={name} onClick={() => onKind(id)}>
+          {icon}
+          <span>{name}</span>
+        </button>
+      ))}
+    </div>
+  </div>
 );
+
+interface PageTitleProps {
+  name: string;
+  /** Behind it, such as how many there are. */
+  hint: string;
+  /** The places to choose from, where they have no room at the side. */
+  places: Option<string>[] | null;
+  place: string;
+  onPlace: (id: string) => void;
+  /** The list that is shown, which can be changed. */
+  list: string | null;
+  editing: ListEditing;
+}
+
+export const PageTitle = ({ name, hint, places, place, onPlace, list, editing }: PageTitleProps) =>
+  places ? (
+    <div className="tasks-where">
+      <Select className="tasks-show" aria-label="Show" value={place} options={places} onChange={onPlace} />
+      <ListButtons list={list} editing={editing} />
+    </div>
+  ) : (
+    <h1 dir="auto">
+      {name} <span className="tree-item-flair">{hint}</span>
+    </h1>
+  );
 
 interface TaskPageProps {
   /** For its width. */
@@ -50,29 +107,27 @@ interface TaskPageProps {
   /** Beside it, at the left. */
   side?: ReactNode;
   title: ReactNode;
-  /** In the bar at the top. */
-  tools?: ReactNode;
   pane: ReactNode;
+  /** The field for a new one, the tools, and what is shown. */
   children: ReactNode;
 }
 
-export function TaskPage({ measure, kind, side, title, tools, pane, children }: TaskPageProps) {
+export function TaskPage({ measure, kind, side, title, pane, children }: TaskPageProps) {
   /** Over everything else in the window. */
   const [full, setFull] = useState(false);
   return (
     <div ref={measure} className={`tasks-view is-${kind}${full ? " is-full" : ""}`} onKeyDown={(e) => e.key === "Escape" && setFull(false)}>
       {side}
       <div className="tasks-main" data-scroll="y">
-        <header className="tasks-head">
-          {title}
-          <div className="tasks-bar" role="toolbar" aria-label="View">
-            {tools}
+        <div className="tasks-page">
+          <header className="tasks-head">
+            {title}
             <button className="clickable-icon tasks-full" aria-pressed={full} aria-label="Full screen" title={full ? "Leave full screen (Escape)" : "Full screen"} onClick={() => setFull((f) => !f)}>
               {full ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
             </button>
-          </div>
-        </header>
-        <div className="tasks-page">{children}</div>
+          </header>
+          {children}
+        </div>
       </div>
       {pane}
     </div>

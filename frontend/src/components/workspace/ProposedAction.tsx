@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import type { Kind } from "@/lib/agent/actions";
 import type { Plan } from "@/lib/agent/plan";
 import { DiffView } from "./DiffView";
-import { TaskChips } from "./TaskAdd";
+import { TaskChips } from "./TaskChips";
 
 const ICONS: Record<Kind, ReactNode> = {
   task: <CirclePlus size={16} />,

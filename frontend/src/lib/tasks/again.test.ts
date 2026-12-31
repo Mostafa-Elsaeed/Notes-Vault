@@ -2,13 +2,20 @@ import { describe, expect, it } from "vitest";
 import { againOf, readEarly, understandEarly } from "./early";
 import { fieldsIn, shownValue } from "./fields";
 import { parseTask, writeTask } from "./format";
-import { newHabit } from "./habits";
+import { habitOf } from "./habits";
 import { headOf, noteFor } from "./note";
 import { parseQuick } from "./quick";
 import { remindersOf } from "./reminders";
 import { remindLabel, suggest, symbolAt } from "./suggest";
 import { convertSymbols } from "./symbols";
 import type { TaskItem } from "./vault";
+
+/** Written in one line, with what is chosen for the rest. */
+const newHabit = (text: string, chosen: string | null, time: string | null, now: Date) => {
+  const quick = parseQuick(text, now);
+  const repeat = quick.repeat ?? chosen;
+  return quick.title && repeat ? habitOf(quick, repeat, time, now) : null;
+};
 
 const now = new Date(2026, 11, 30, 10, 20);
 
@@ -67,8 +74,8 @@ describe("its times", () => {
   it("are only on the days of a habit, each from its time on", () => {
     const { remind, repeat, due, time } = newHabit("Drink water ^every:2h", "every day", null, now)!;
     expect({ remind, repeat, due, time }).toEqual({ remind: "every 2h", repeat: "every day", due: "2026-12-30", time: null });
-    expect(times("Drink @Date:30/12/2026, @Repeat:every day, ^Every:4h", ":Inbox").slice(0, 5)).toEqual(["30 13:00", "30 17:00", "30 21:00", "31 9:00", "31 13:00"]);
-    expect(times("Run @Date:31/12/2026, @Time:6:00pm, @Repeat:every week, ^Every:2h", ":Inbox").slice(0, 4)).toEqual(["31 18:00", "31 20:00", "31 22:00", "7 18:00"]);
+    expect(times("Drink @Date:30/12/2026, *Repeat:every day, ^Every:4h", ":Inbox").slice(0, 5)).toEqual(["30 13:00", "30 17:00", "30 21:00", "31 9:00", "31 13:00"]);
+    expect(times("Run @Date:31/12/2026, @Time:6:00pm, *Repeat:every week, ^Every:2h", ":Inbox").slice(0, 4)).toEqual(["31 18:00", "31 20:00", "31 22:00", "7 18:00"]);
     expect(newHabit("Drink water at 8am ^every:2h", "every day", null, now)).toMatchObject({ time: "08:00" });
   });
 });

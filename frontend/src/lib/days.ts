@@ -35,6 +35,8 @@ export function dayLabel(day: string, now = new Date()) {
   return date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", ...(date.getFullYear() !== now.getFullYear() && { year: "numeric" }) });
 }
 
+export const longDay = (day: Date) => day.toLocaleDateString(undefined, { weekday: "long" });
+
 /** The same day of another month, or its last one when it is shorter. */
 export function addMonths(d: Date, n: number) {
   const last = new Date(d.getFullYear(), d.getMonth() + n + 1, 0);

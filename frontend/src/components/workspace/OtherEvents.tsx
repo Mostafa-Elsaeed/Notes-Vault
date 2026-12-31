@@ -3,6 +3,7 @@
 // How events of other calendars look, in the small calendar and in the one of the tasks.
 
 import { ExternalLink } from "@/components/ui/appIcons";
+import { showTime } from "@/lib/clock";
 import type { OtherCalendar } from "@/lib/api";
 import { type EventOnDay, linkOf, whenOf } from "@/lib/calendar/events";
 
@@ -50,7 +51,7 @@ function EventCard({ on, calendars }: Shown) {
   const title = [event.title, whenOf(event), event.place, calendar?.name].filter(Boolean).join("\n");
   return (
     <div className="task-event is-other" title={title} style={{ "--task-mark": colorOf(calendar) } as React.CSSProperties} onClick={(e) => e.stopPropagation()}>
-      {time && <time>{time}</time>} <span dir="auto">{event.title}</span>
+      {time && <time>{showTime(time)}</time>} <span dir="auto">{event.title}</span>
     </div>
   );
 }

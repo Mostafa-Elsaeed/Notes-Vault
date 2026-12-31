@@ -127,5 +127,7 @@ export const plain = (body: string) =>
       .replace(/\*\*|__|~~|==|`/g, ""),
   );
 
+/** Without its tags. */
+export const stripTags = (body: string) => body.replace(/(?:^|\s)#[^\s#]+/g, "").trim();
 export const tagsOf = (body: string) => [...body.matchAll(TAG)].map((m) => m[1]);
 export const withoutTags = (body: string) => tidy(body.replace(TAG, " "));

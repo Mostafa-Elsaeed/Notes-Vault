@@ -4,6 +4,7 @@
 
 import { Bell, X } from "@/components/ui/appIcons";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { TimeField } from "@/components/ui/TimePicker";
 import { appReminders, tellAppReminders } from "@/lib/androidApp";
 import { api } from "@/lib/api";
 import { useFeature } from "@/lib/features";
@@ -166,7 +167,7 @@ export function ReminderSettings() {
       )}
       {habitsOn && choices.habits && (
         <Setting name="Quiet while you sleep" description="Habits do not remind you in this time. What would have come waits until you are up. A habit with a time that you have chosen, such as a prayer at 5:00, still comes at that time.">
-          <SleepTimes key={`${choices.sleep.from} ${choices.sleep.to}`} sleep={choices.sleep} onChange={(sleep) => choose({ sleep })} />
+          <SleepTimes sleep={choices.sleep} onChange={(sleep) => choose({ sleep })} />
         </Setting>
       )}
       <h3>When they come</h3>
@@ -179,12 +180,7 @@ export function ReminderSettings() {
 }
 
 function SleepTimes({ sleep, onChange }: { sleep: Sleep; onChange: (sleep: Sleep) => void }) {
-  const [typed, setTyped] = useState(sleep);
-  // A time is saved once it is whole and one goes on: not after each number.
-  const save = () => typed.from && typed.to && (typed.from !== sleep.from || typed.to !== sleep.to) && onChange({ ...sleep, from: typed.from, to: typed.to });
-  const field = (of: "from" | "to", label: string) => (
-    <input type="time" aria-label={label} value={typed[of]} onChange={(e) => setTyped({ ...typed, [of]: e.target.value })} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} />
-  );
+  const field = (of: "from" | "to", label: string) => <TimeField aria-label={label} value={sleep[of]} onChange={(time) => time && onChange({ ...sleep, [of]: time })} />;
   return (
     <div className="sleep-times">
       {sleep.on && (

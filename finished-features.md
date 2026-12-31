@@ -194,14 +194,19 @@ What is still to come is in [future-features.md](future-features.md).
     dots show the days with tasks, and the tasks of the chosen day are below.
 - Cards move with a mouse, a finger or a pen; the menu of a task does the same without moving. Ticking, changing or deleting a task changes the note it is in.
 - **Quick entry** on that page, from anywhere with Alt+A, or right in a column, a field of the matrix or a day: `Call Omar tomorrow 5pm !high #work ~Clients` gets a date, a time, a priority,
-  a tag and a list. It can be said, too: "Call Omar today on 6pm and remind me 20 min before, high priority, in home list". **Symbols bring suggestions**: `@` a day or time, `^` a reminder, `!` a priority, `~` a list, `#` a tag. Enter or Tab takes one, and buttons below the field
-  write the symbols: Day, Time, Reminder, Repeat, Priority, List and Tag. What was understood is coloured in the text and shown below it, where a cross takes it out.
+  a tag and a list. It can be said, too: "Call Omar today on 6pm and remind me 20 min before, high priority, in home list". **Symbols bring suggestions**: `@` a day or time, `^` a reminder, `!` a priority, `~` a list, `#` a tag. `*` how often. Enter or Tab takes one. What was understood is coloured in the text and stays there.
+  - Below the field is the whole task as **one expression** that can be copied, and what it means **in plain words**: "“Call Omar” tomorrow at 7:00 PM, then every month. Reminds you
+    10 minutes before: tomorrow at 6:50 PM." It says when a reminder has already passed, and which symbols it did not understand.
+  - The **buttons** Day, Time, Reminder, Repeat, Priority, List and Tag open their choices right there and write the symbol. Each shows what is chosen; *Clear* takes it out.
+  - The **note of a task or habit** says the same under its title, while it is edited and while it is read. It follows the symbols at once and is not written into the
+    file, so that it can never say something else than they do.
+- **Choosing a time or a day** looks the same everywhere: an hour and the minutes with one press each, or written ("6:15 am"), and a month for the day. Times are shown in the way of your device.
 - The plus of a column opens the **field in that column**, without a window. Enter adds the task and the field is ready for the next one; Escape, or leaving it
   empty, closes it. A text that is not added yet stays. A press on a day of the calendar does the same on that day.
 - It understands English words, with or without `@`: today, tomorrow, friday, next friday, in 3 days, next week, 5 jan, 2027-01-05, 1/2/2027 (the day first), 17:00, 9am.
   A list with spaces is written `~"New house"`. Several lines that are pasted become several tasks.
-- **Tasks that repeat:** `@every monday`, or "every day at 9am", "every 2 weeks", "every month on the 5th", "every weekday"; `every 3 days when done` counts from the day it was done.
-  Or any **length of time**: `@Repeat:30m`, `@Repeat:1h30m`, up to `@Repeat:1y1mo1d1h1m1s` (`m` is a minute, `mo` a month), or in words, "every 30 minutes". What is written stays in the file, and everywhere it is shown in words: *Every day* for `@Repeat:1d`, *10 minutes before* for `^10m`. In a note a press on it shows the expression again; in the entry field it becomes a label below the text, and a press on that writes it again. Such a task comes back on
+- **Tasks that repeat:** `*monday`, `*daily`, `*2w`, or in words, "every day at 9am", "every 2 weeks", "every month on the 5th", "every weekday"; `every 3 days when done` counts from the day it was done.
+  Or any **length of time**: `*30m`, `*1h30m`, up to `*1y1mo1d1h1m1s` (`m` is a minute, `mo` a month), or in words, "every 30 minutes". In the note it is `*Repeat:30m`; `@Repeat:30m` from before is still understood. It is shown in words: *Every day* for `*Repeat:1d`, *10 minutes before* for `^10m`. In a note a press on it shows the expression again. Such a task comes back on
   the same day at its next time; what was missed in between is left out. Its reminder comes each time, at most once a minute.
   Without a day it starts on the first such day. The field *Repeat* of a task does the same. A repeating task that is ticked comes back on its next day, with its subtasks
   open and its reminder on the new day; days that were missed are left out. It works wherever it is ticked: on the page, in a list, in the editor or in the reading view.
@@ -234,17 +239,17 @@ What is still to come is in [future-features.md](future-features.md).
 - Notes in locked folders are left out.
 
 ## Habits
-- **Habits** has its own icon and page (`Alt+Shift+H`), apart from the tasks, for what is done every day or on some days of the week.
-- Each habit is a line with the **last seven days**: one tap on a day says that it was done, another one takes that back. Today has a stronger border, days that a habit is not for a dashed one. At the end is its streak: how often it was
+- **Habits** has its own icon and page (`Alt+Shift+H`), apart from the tasks but with the same look: the same field for a new one, and *List*, *Board* (by the time of the day), *Matrix* (the last seven days) and *Calendar* (how much was done on each day), for what is done every day or on some days of the week.
+- In the matrix, each habit is a line with the **last seven days**: one tap on a day says that it was done, another one takes that back. Today has a stronger border, days that a habit is not for a dashed one. At the end is its streak: how often it was
   done in a row. Days that it is not for do not break it, and neither does today while it can still be done.
 - At the side are the **times of the day** (morning until noon, afternoon until 17:00, evening, or any time), worked out from the time of each habit, and **areas**, which are its tags: `#health`. Below them is how much of today is done. On narrow screens, a choice at the top has the same places.
-- A new one is **written like a task**, `Read every day 9pm #learning`, with the same symbols and suggestions; without a rule, it is for every day. Or **New habit** opens a form to choose its days, its time and its area. Added at a time of the day, in a routine or in an area, it gets what that place stands for.
+- A new one is **written like a task**, `Read every day 9pm #learning`, with the same symbols and suggestions; without a rule, it is for every day. The buttons below the field choose its days, its time, its reminder, its routine and its area. Added at a time of the day, in a routine or in an area, it gets what that place stands for.
 - A habit can be there **more than once a day**: "Drink water every 45 minutes", or a choice in *Repeat*, which is the same one that tasks have. Each tap counts once more and
   sets the next time; the minus takes one back. The note keeps the count (`done: [2026-12-29x3]`), and the streak still counts days.
 - A click on a habit shows how it went: its streak, the best one, how often it was done in all, the time of the focus timer, and a square for each day of the past months. With enough room it opens at the side, where all its fields and its notes can be changed.
 - *Consistency* shows the last 30 days of the habits on the page: the more of a day was done, the stronger its colour. A habit counts there from the first day it was done.
 - **Routines** are groups of habits that you make yourself, such as "Gym days", with a name, a colour and an icon: the + beside *Routines* at the side makes one. On the page of a routine, a habit written above is
-  added to it, and those you have already are offered below, one press each. `~Gym` in a habit, a choice in the form or *Routine* in its details puts it there, too. A habit is in one routine or in none.
+  added to it, and those you have already are offered below, one press each. `~Gym` in a habit, the button *Routine* or *Routine* in its details puts it there, too. A habit is in one routine or in none.
 - **Habits have their own folder**, `Habits` at first; *Settings → Habits* changes it. Each routine has a file there (`Habits/Gym days.md`) and a folder with its habits; those in no routine are in `Habits/Inbox`.
   Lists of tasks are not shown there, and can have the same names. Habits from before, in `Tasks/Habits`, move to `Habits/Inbox` by themselves when the vault is opened; other notes there stay.
 - A habit has **no status**: it is done on days. One from before loses the `%Status:Todo` in its note with its next change.
@@ -277,7 +282,7 @@ What is still to come is in [future-features.md](future-features.md).
 
 - **Again and again:** `^every:15m` reminds every 15 minutes from the time of a task until it is done: `Drink water ^every:15m`, "remind me every 15 minutes", or a choice in *Reminder*.
   Without a day it begins now. It pauses from 22:00 until 9:00, unless the task begins later than that (for habits, from when you sleep). A habit is reminded of like this on each of its days, from its time (or 9:00) on, until it is ticked for that day.
-  That is not the same as `@Repeat:15m`, where each tick counts once and the habit is there again 15 minutes later. The next 100 of a task are planned; opening Quanta plans more.
+  That is not the same as `*15m`, where each tick counts once and the habit is there again 15 minutes later. The next 100 of a task are planned; opening Quanta plans more.
 - A **notification at the time of a task**, on every device where it is turned on (*Settings → Reminders*, or the hint on the tasks page), also while Quanta is closed. Pressing it opens the note.
 - **What reminds you** is chosen in *Settings → Reminders*, for a vault and on all devices: *Tasks* and *Habits* have their own switch, which changes nothing for other people on the server.
 - **Quiet while you sleep:** habits do not remind you from 22:00 to 7:00, or at other times that you choose. What would have come in the night comes once in the morning. A habit with its own time, such as a prayer at 5:00, still comes then.

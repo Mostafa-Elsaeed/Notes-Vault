@@ -4959,9 +4959,10 @@ a.calendar-entry {
   overflow-y: auto;
 }
 .tasks-side {
-  flex: 0 0 200px;
-  padding: 16px 8px 48px;
+  flex: 0 0 240px;
+  padding: 18px 12px 48px;
   overflow-y: auto;
+  background: var(--background-secondary);
   border-inline-end: 1px solid var(--background-modifier-border);
 }
 .tasks-side h2:first-child {
@@ -5013,6 +5014,7 @@ a.calendar-entry {
   padding: 0 10px;
   color: var(--text-muted);
   font-size: var(--font-ui-small);
+  font-weight: 500;
   text-align: start;
   background: none;
   border: 0;
@@ -5026,7 +5028,7 @@ a.calendar-entry {
 .task-place[aria-current] {
   color: var(--text-normal);
   font-weight: 500;
-  background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+  background: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
 }
 .task-place > svg {
   flex: none;
@@ -5048,7 +5050,8 @@ a.calendar-entry {
 }
 .task-place-open {
   color: var(--text-faint);
-  font-size: var(--font-ui-smaller);
+  font-family: var(--font-monospace);
+  font-size: 11px;
   font-weight: 400;
 }
 .task-place.is-due .task-place-open {
@@ -5150,7 +5153,6 @@ a.calendar-entry {
 }
 /* A field of a task, "!Priority:High", in any note. */
 .task-field {
-  --mark: var(--interactive-accent);
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
@@ -5160,12 +5162,12 @@ a.calendar-entry {
   font-size: 0.86em;
   line-height: 1.6;
   white-space: nowrap;
-  background: color-mix(in srgb, var(--mark) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--mark) 45%, transparent);
+  background: color-mix(in srgb, var(--mark, var(--interactive-accent)) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mark, var(--interactive-accent)) 45%, transparent);
   border-radius: 999px;
 }
 .task-field-name {
-  color: color-mix(in srgb, var(--mark) 70%, var(--text-normal));
+  color: color-mix(in srgb, var(--mark, var(--interactive-accent)) 70%, var(--text-normal));
   font-size: 0.88em;
   font-weight: 600;
 }
@@ -5173,25 +5175,35 @@ a.calendar-entry {
   cursor: pointer;
 }
 .cm-content .task-field:hover {
-  background: color-mix(in srgb, var(--mark) 28%, transparent);
+  background: color-mix(in srgb, var(--mark, var(--interactive-accent)) 28%, transparent);
 }
-:is(.task-field, .cm-task-symbol).is-high {
-  --mark: var(--color-red);
+/* Each kind has one colour: in a note, in the entry field, on its button and in the expression. */
+:is(.task-field, .cm-task-symbol, .add-pill, .task-add-colours mark, .task-add-expression span):is(.is-day, .is-spent) {
+  --mark: #818cf8;
 }
-:is(.task-field, .cm-task-symbol):is(.is-priority:not(.is-high, .is-low), .is-time) {
-  --mark: var(--color-orange);
+:is(.task-field, .cm-task-symbol, .add-pill, .task-add-colours mark, .task-add-expression span).is-time {
+  --mark: #60a5fa;
 }
-:is(.task-field, .cm-task-symbol):is(.is-low, .is-list, .is-doing) {
-  --mark: var(--color-blue);
+:is(.task-field, .cm-task-symbol, .add-pill, .task-add-colours mark, .task-add-expression span).is-remind {
+  --mark: #c084fc;
 }
-:is(.task-field, .cm-task-symbol):is(.is-done, .is-repeat, .is-spent) {
-  --mark: var(--color-green);
+:is(.task-field, .cm-task-symbol, .add-pill, .task-add-colours mark, .task-add-expression span).is-repeat {
+  --mark: #a78bfa;
 }
-:is(.task-field, .cm-task-symbol).is-remind {
-  --mark: var(--color-yellow);
+:is(.task-field, .cm-task-symbol, .add-pill, .task-add-colours mark, .task-add-expression span):is(.is-list, .is-done) {
+  --mark: #22c55e;
 }
-:is(.task-field, .cm-task-symbol).is-todo {
-  --mark: var(--text-muted);
+:is(.task-field, .cm-task-symbol, .add-pill, .task-add-colours mark, .task-add-expression span):is(.is-tag, .is-todo) {
+  --mark: #94a3b8;
+}
+:is(.task-field, .cm-task-symbol, .add-pill, .task-add-colours mark, .task-add-expression span):is(.is-priority, .is-doing) {
+  --mark: #f59e0b;
+}
+:is(.task-field, .cm-task-symbol, .add-pill, .task-add-colours mark, .task-add-expression span).is-high {
+  --mark: #ef4444;
+}
+:is(.task-field, .cm-task-symbol, .add-pill, .task-add-colours mark, .task-add-expression span).is-low {
+  --mark: #3b82f6;
 }
 .task-field-add {
   width: 24px;
@@ -5305,16 +5317,17 @@ a.calendar-entry {
   display: none;
 }
 .tasks-page {
+  display: flex;
   flex: 1 0 auto;
+  flex-direction: column;
+  gap: 16px;
   width: 100%;
-  max-width: 900px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 16px 16px 64px;
+  padding: 20px 24px 64px;
 }
 /* The board and the matrix fill the page, and their columns scroll. */
 .tasks-view:is(.is-board, .is-matrix) .tasks-page {
-  display: flex;
-  flex-direction: column;
   flex: 1 1 0;
   max-width: none;
   min-height: 420px;
@@ -5329,6 +5342,9 @@ a.calendar-entry {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.tasks-kinds {
+  margin-inline-start: auto;
 }
 .task-add-field {
   position: relative;
@@ -5361,21 +5377,11 @@ a.calendar-entry {
   border-color: transparent;
 }
 .task-add-colours mark {
-  --mark: var(--interactive-accent);
   padding: 3px 0;
   color: transparent;
-  background: color-mix(in srgb, var(--mark) 28%, transparent);
+  background: color-mix(in srgb, var(--mark, var(--interactive-accent)) 28%, transparent);
   border-radius: 4px;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mark) 28%, transparent);
-}
-.task-add-colours .is-priority {
-  --mark: var(--color-orange);
-}
-.task-add-colours .is-list {
-  --mark: var(--color-blue);
-}
-.task-add-colours .is-tag {
-  --mark: var(--color-green);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mark, var(--interactive-accent)) 28%, transparent);
 }
 .symbol-guide h3 {
   margin: 22px 0 6px;
@@ -5439,20 +5445,25 @@ a.calendar-entry {
   padding-top: 0;
 }
 .cm-task-symbol {
-  --mark: var(--interactive-accent);
   padding: 2px 0;
-  background: color-mix(in srgb, var(--mark) 24%, transparent);
+  background: color-mix(in srgb, var(--mark, var(--interactive-accent)) 24%, transparent);
   border-radius: 4px;
 }
 .task-add-row > button {
   height: 42px;
 }
-.task-add-icon {
-  flex: none;
-  color: var(--text-accent);
+.task-add:not(.is-small) .task-add-field > * {
+  padding-inline: 2px;
 }
-.task-add-row:has(.task-add-icon) .task-add-field > * {
-  padding-inline-start: 4px;
+.task-add-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--interactive-accent);
+  border: 2px solid var(--interactive-accent);
+  border-radius: 50%;
 }
 .task-add-symbol {
   display: inline-flex;
@@ -5514,44 +5525,195 @@ a.calendar-entry {
   line-height: 1.5;
   resize: vertical;
 }
-.tasks-page > .task-add {
-  width: 100%;
-  max-width: none;
-  margin-bottom: 14px;
-  padding: 8px 10px 10px;
+/* The card for a new task or habit: the text, the expression, and the buttons that write it. */
+.task-add:not(.is-small) {
+  flex: none;
+  overflow: hidden;
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-l);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  transition: border-color 0.12s;
 }
-.tasks-page > .task-add:focus-within {
-  border-color: var(--interactive-accent);
+.task-add:not(.is-small):focus-within {
+  border-color: color-mix(in srgb, var(--interactive-accent) 60%, transparent);
 }
-.tasks-page > .task-add .task-add-field,
-.tasks-page > .task-add .task-add-field > input {
+.task-add:not(.is-small) .task-add-row {
+  gap: 10px;
+  padding: 10px 12px 10px 16px;
+}
+.task-add:not(.is-small) :is(.task-add-field, .task-add-field > input) {
   background: none;
   border-color: transparent;
   box-shadow: none;
 }
-.tasks-page > .task-add .task-add-row > button {
-  height: 36px;
+.task-add:not(.is-small) .task-add-row > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 12px;
 }
-.tasks-page > .task-add .task-add-marks {
-  margin-top: 6px;
-  padding-top: 10px;
+.task-add-expression {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 2px 12px 2px 16px;
+  color: var(--text-faint);
+  font-size: 11px;
+  background: color-mix(in srgb, var(--background-secondary-alt) 60%, var(--background-secondary));
+  border-block: 1px solid var(--background-modifier-border);
+}
+.task-add-sentence {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 16px;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.task-add-sentence svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-accent);
+}
+.task-add-sentence p {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.task-add-sentence em {
+  color: var(--color-orange);
+  font-style: normal;
+}
+.is-small .task-add-sentence {
+  padding: 6px 10px;
+  border: 0;
+}
+/* The same under the title of a task's note. */
+.task-note-says {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-medium);
+  line-height: 1.5;
+}
+.task-note-says svg {
+  flex: none;
+  margin-top: 4px;
+  color: var(--text-accent);
+}
+.task-note-says p {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.markdown-source-view-container > .task-note-says {
+  padding: 0 32px;
+}
+.task-add-expression b {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.task-add-expression code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font-family: var(--font-monospace);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+}
+.task-add-expression span {
+  margin-inline-end: 0.7em;
+  color: color-mix(in srgb, var(--mark, var(--text-normal)) 80%, var(--text-normal));
+}
+.task-add-expression button {
+  height: 24px;
+  padding: 0 8px;
+  color: var(--text-muted);
+  font-size: 11px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.task-add-expression button:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+.task-add-pills,
+.add-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 10px 16px;
+}
+.add-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  height: 30px;
+  padding: 0 10px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: none;
+}
+.add-pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.add-pill kbd {
+  padding: 0;
+  color: var(--mark);
+  font-family: var(--font-monospace);
+  font-size: 13px;
+  font-weight: 600;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.add-pill:hover,
+.add-pill[aria-expanded="true"] {
+  color: var(--text-normal);
+  border-color: var(--text-faint);
+}
+.add-pill.is-set {
+  color: var(--text-normal);
+  background: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--interactive-accent) 50%, transparent);
+}
+.add-picker {
+  padding-block: 12px;
+  background: var(--background-primary);
   border-top: 1px solid var(--background-modifier-border);
+  animation: menu-in 0.16s ease-out;
 }
-/* One line, which can be pushed aside: the tasks are more important than the buttons. */
-@container (max-width: 640px) {
-  .tasks-page > .task-add .task-add-marks {
-    flex-wrap: nowrap;
-    margin-inline: -10px;
-    padding-inline: 10px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .tasks-page > .task-add .task-add-marks > * {
-    flex: none;
-  }
+.add-picker input.choice {
+  width: 190px;
+  color: var(--text-normal);
+}
+.add-picker .dropdown {
+  color: var(--text-muted);
+}
+.choice.is-clear {
+  color: var(--text-error);
 }
 .task-add-marks {
   display: flex;
@@ -5580,19 +5742,6 @@ a.calendar-entry {
   color: var(--text-normal);
   background: color-mix(in srgb, var(--interactive-accent) 26%, transparent);
   border-radius: var(--radius-m);
-}
-.task-chip-edit {
-  height: auto;
-  min-height: 0;
-  padding: 0;
-  color: inherit;
-  font: inherit;
-  background: none;
-  border: 0;
-  border-bottom: 1px dotted currentColor;
-  border-radius: 0;
-  box-shadow: none;
-  cursor: pointer;
 }
 .task-chip .clickable-icon {
   width: 24px;
@@ -5624,17 +5773,9 @@ button.task-chip,
   color: var(--color-blue);
 }
 .tasks-head {
-  position: sticky;
-  z-index: 3;
-  top: 0;
   display: flex;
-  flex: none;
-  flex-wrap: wrap;
   align-items: center;
   gap: 10px 16px;
-  padding: 12px 16px;
-  background: var(--background-primary);
-  border-bottom: 1px solid var(--background-modifier-border);
 }
 .tasks-head h1 {
   display: flex;
@@ -5642,15 +5783,21 @@ button.task-chip,
   align-items: center;
   gap: 10px;
   margin: 0;
-  font-size: 1.4em;
-  font-weight: 600;
+  font-size: 1.45em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   line-height: 1.3;
 }
 .tasks-head h1 .tree-item-flair,
 .task-group h2 .tree-item-flair,
 .task-column header .tree-item-flair {
-  padding: 2px 8px;
+  padding: 2px 9px;
+  color: var(--text-muted);
+  font-size: 11px;
   font-weight: 500;
+  letter-spacing: normal;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
   border-radius: 20px;
 }
 .tasks-where {
@@ -5665,7 +5812,7 @@ button.task-chip,
   display: flex;
   flex: 1 1 130px;
   align-items: center;
-  max-width: 240px;
+  max-width: 260px;
 }
 .tasks-filter svg {
   position: absolute;
@@ -5992,7 +6139,8 @@ button.task-chip,
 .tasks-kinds {
   display: flex;
   padding: 2px;
-  background: var(--background-modifier-hover);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
 }
 .tasks-kinds button {
@@ -6010,10 +6158,11 @@ button.task-chip,
   cursor: pointer;
 }
 .tasks-kinds button[aria-pressed="true"] {
-  color: var(--text-normal);
-  background: color-mix(in srgb, var(--interactive-accent) 30%, var(--background-primary));
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
 }
 .tasks-bar input {
+  border-radius: var(--radius-m);
   width: 100%;
   height: 34px;
   padding-inline-start: 32px;
@@ -6102,46 +6251,12 @@ button.task-chip,
 .habit-evening {
   color: var(--color-purple);
 }
-.habit-new,
-.habit-form .mod-cta,
 .habit-buttons button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.habit-new {
-  white-space: nowrap;
-}
-.habit-form {
-  display: grid;
-  gap: 14px;
-  margin-bottom: 14px;
-  padding: 14px;
-  background: var(--background-secondary);
-  border: 1px solid var(--interactive-accent);
-  border-radius: var(--radius-l);
-}
-.habit-form > input {
-  width: 100%;
-  height: 42px;
-  font-size: 16px;
-}
-.habit-field {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.habit-field > span:first-child {
-  flex: 0 0 84px;
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
-}
-.habit-field input {
-  width: 130px;
-  height: 32px;
-}
-.habit-choice {
+.choice {
   height: 32px;
   padding: 0 12px;
   color: var(--text-muted);
@@ -6151,20 +6266,20 @@ button.task-chip,
   border-radius: var(--radius-m);
   box-shadow: none;
 }
-.habit-choice:hover {
+.choice:hover {
   color: var(--text-normal);
   border-color: var(--text-faint);
 }
-.habit-choice[aria-pressed="true"] {
+.choice[aria-pressed="true"] {
   color: var(--text-normal);
   background: color-mix(in srgb, var(--interactive-accent) 26%, transparent);
   border-color: var(--interactive-accent);
 }
-.habit-weekdays {
+.weekdays {
   display: flex;
   gap: 4px;
 }
-.habit-weekdays button {
+.weekdays button {
   width: 32px;
   height: 32px;
   padding: 0;
@@ -6173,16 +6288,6 @@ button.task-chip,
   border: 1px solid var(--background-modifier-border);
   border-radius: 50%;
   box-shadow: none;
-}
-.habit-form footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.habit-form footer > span {
-  flex: 1;
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
 }
 .habit-add-to {
   margin-top: 16px;
@@ -6196,7 +6301,7 @@ button.task-chip,
   font-size: var(--font-ui-small);
   font-weight: 600;
 }
-.habit-add-to .habit-choice {
+.habit-add-to .choice {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -6210,15 +6315,13 @@ button.task-chip,
   justify-content: center;
   gap: 8px;
 }
-.tasks-view.is-habits .tasks-page {
-  max-width: 1040px;
-}
 .habit-table,
-.habit-month {
+.habit-month,
+.habit-calendar {
   overflow: hidden;
-  background: var(--background-primary);
+  background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-l);
+  border-radius: 16px;
 }
 .habit-table ul {
   margin: 0;
@@ -6229,7 +6332,7 @@ button.task-chip,
   border-top: 1px solid var(--background-modifier-border);
 }
 .habit:hover {
-  background: var(--background-secondary);
+  background: var(--background-modifier-hover);
 }
 .habit.is-chosen {
   background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-secondary));
@@ -6326,7 +6429,7 @@ button.habit-text {
   color: var(--text-faint);
   border-color: var(--interactive-accent);
 }
-:is(.habit-days, .habit-weekdays) button[aria-pressed="true"] {
+:is(.habit-days, .weekdays) button[aria-pressed="true"] {
   color: var(--text-on-accent);
   background: var(--interactive-accent);
   border: 1px solid var(--interactive-accent);
@@ -6348,7 +6451,8 @@ button.habit-text {
   font-variant-numeric: tabular-nums;
 }
 .habit-streak.is-on {
-  color: var(--text-normal);
+  color: var(--color-orange);
+  font-weight: 600;
 }
 .habit-streak.is-on svg {
   color: var(--color-orange);
@@ -6425,7 +6529,6 @@ button.habit-text {
   background: var(--interactive-accent);
 }
 .habit-month {
-  margin-top: 16px;
   padding: 14px 16px 16px;
 }
 .habit-month header {
@@ -6482,6 +6585,130 @@ button.habit-text {
   color: var(--text-on-accent);
   background: var(--interactive-accent);
 }
+/* The other ways to look at the habits. */
+.habit-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.habit-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: transparent;
+  background: var(--background-modifier-form-field);
+  border: 1px solid var(--text-faint);
+  border-radius: 7px;
+  box-shadow: none;
+}
+.habit-check:hover {
+  color: var(--text-faint);
+  border-color: var(--interactive-accent);
+}
+.habit-check[aria-pressed="true"] {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+:is(.habit-list, .task-card) .habit-check svg {
+  width: 14px;
+  height: 14px;
+}
+.habit-list .task-title {
+  display: grid;
+}
+.task-title small,
+.habit-card-foot small {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.task-board.is-habits {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+.is-habits .task-column {
+  max-width: none;
+}
+.habit-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+.habit-calendar {
+  padding: 14px 16px 16px;
+}
+.habit-calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.habit-calendar-days .month-weekday {
+  text-align: center;
+}
+.habit-calendar-day {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 62px;
+  padding: 7px 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+}
+.habit-calendar-day.is-outside {
+  opacity: 0.45;
+}
+.habit-calendar-day.is-today {
+  color: var(--text-accent);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--interactive-accent) 60%, transparent);
+}
+.habit-calendar-day small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+}
+.habit-calendar-day i {
+  width: 7px;
+  height: 7px;
+  background: var(--background-modifier-border);
+  border-radius: 50%;
+}
+.habit-calendar-day i:is(.is-1, .is-2) {
+  background: color-mix(in srgb, var(--interactive-accent) 55%, var(--background-primary));
+}
+.habit-calendar-day i.is-3 {
+  background: var(--interactive-accent);
+}
+@container (max-width: 480px) {
+  .habit-calendar {
+    padding: 10px;
+  }
+  .habit-calendar-days {
+    gap: 3px;
+  }
+  .habit-calendar-day {
+    min-height: 50px;
+    padding: 4px 5px;
+    border-radius: var(--radius-m);
+  }
+  .habit-calendar-day i {
+    display: none;
+  }
+}
 /* The days get their own line. */
 @container (max-width: 600px) {
   .habit-row {
@@ -6522,9 +6749,6 @@ button.habit-text {
   .habit-head > :not(.habit-days) {
     display: none;
   }
-  .habit-field > span:first-child {
-    flex-basis: 100%;
-  }
   .habit-month > div {
     grid-template-columns: repeat(10, minmax(0, 1fr));
   }
@@ -6543,7 +6767,7 @@ button.habit-text {
   text-align: center;
 }
 .task-group h2 {
-  margin: 18px 0 4px;
+  margin: 0 0 8px;
 }
 .task-group h2 button {
   display: flex;
@@ -6566,6 +6790,13 @@ button.habit-text {
 .task-group h2 svg.is-open {
   transform: rotate(90deg);
 }
+.dropdown-value.is-empty {
+  color: var(--text-muted);
+}
+.menu.is-panel {
+  min-width: 0;
+  outline: none;
+}
 .task-group ul {
   margin: 0;
   padding: 0;
@@ -6578,19 +6809,42 @@ button.habit-text {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 44px;
-  margin-bottom: 4px;
-  padding: 4px 6px 4px 12px;
+  min-height: 50px;
+  margin-bottom: 8px;
+  padding: 6px 8px 6px 16px;
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-l);
+  transition: border-color 0.12s;
 }
-.task-row:hover {
-  background: var(--background-modifier-hover);
-}
-.task-row .task-list-item-checkbox {
+/* The box of a task: round corners, and green when it is done. */
+:is(.task-row, .task-card) .task-list-item-checkbox {
+  appearance: none;
+  display: grid;
   flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
   margin: 0;
+  background-color: transparent;
+  border: 1.5px solid var(--text-faint);
+  border-radius: 5px;
+}
+:is(.task-row, .task-card) .task-list-item-checkbox:hover {
+  border-color: var(--interactive-accent);
+}
+:is(.task-row, .task-card) .task-list-item-checkbox:checked {
+  background: var(--color-green);
+  border-color: var(--color-green);
+}
+:is(.task-row, .task-card) .task-list-item-checkbox:checked::after {
+  width: 5px;
+  height: 9px;
+  margin-top: -2px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  content: "";
 }
 .task-title {
   flex: 1 1 auto;
@@ -6668,9 +6922,12 @@ button.habit-text {
   display: none;
 }
 @container (max-width: 620px) {
-  .tasks-head .tasks-bar {
+  .tasks-bar {
     flex-wrap: wrap;
-    width: 100%;
+  }
+  .tasks-page {
+    gap: 12px;
+    padding: 12px 12px 48px;
   }
 }
 @container (max-width: 480px) {
@@ -6678,15 +6935,15 @@ button.habit-text {
     max-width: none;
   }
   /* In a narrow tile, the ways to look at the tasks share the line with the button for the whole screen. */
-  .tasks-head .tasks-kinds {
+  .tasks-bar .tasks-kinds {
     flex: 1 0 230px;
   }
-  .tasks-head .tasks-kinds button {
+  .tasks-bar .tasks-kinds button {
     flex: 1 0 auto;
     justify-content: center;
     padding: 0 6px;
   }
-  .tasks-head .tasks-kinds svg {
+  .tasks-bar .tasks-kinds svg {
     display: none;
   }
 }
@@ -6749,9 +7006,16 @@ button.habit-text {
   flex: 1;
   gap: 12px;
   min-height: 0;
-  margin: 0 -16px;
-  padding: 2px 16px 16px;
+  margin: 0 -24px;
+  padding: 2px 24px 16px;
   overflow-x: auto;
+}
+/* As wide as the space at the sides of the page. */
+@container (max-width: 620px) {
+  .task-board {
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
 }
 .task-column {
   display: flex;
@@ -6760,7 +7024,8 @@ button.habit-text {
   max-width: 460px;
   min-height: 0;
   background: var(--background-secondary);
-  border-radius: var(--radius-l);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 16px;
 }
 .task-column header {
   display: flex;
@@ -6812,6 +7077,7 @@ button.habit-text {
   flex: 0 0 200px;
   align-self: flex-start;
   background: none;
+  border: 0;
 }
 .task-column.is-new:has(form) {
   flex-basis: min(300px, 80vw);
@@ -6871,7 +7137,7 @@ button.habit-text {
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
   border-inline-start: 3px solid var(--task-mark, var(--background-modifier-border));
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-l);
   cursor: pointer;
   user-select: none;
   -webkit-touch-callout: none;
@@ -6885,10 +7151,7 @@ button.habit-text {
   gap: 8px;
 }
 .task-card .task-list-item-checkbox {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin: 5px 0 0;
+  margin-top: 4px;
 }
 .task-card-title {
   flex: 1;
@@ -7126,6 +7389,15 @@ button.habit-text {
   .task-add-symbol {
     height: 34px;
     padding: 0 12px;
+  }
+  .add-pill,
+  .choice {
+    height: 36px;
+    padding-inline: 12px;
+  }
+  .weekdays button {
+    width: 36px;
+    height: 36px;
   }
 }
 
@@ -7738,7 +8010,7 @@ body {
   max-width: min(460px, calc(100vw - 20px));
   padding: 8px 10px;
   background: var(--background-secondary);
-  border: 1px solid color-mix(in srgb, var(--mark) 45%, var(--background-modifier-border));
+  border: 1px solid color-mix(in srgb, var(--mark, var(--interactive-accent)) 45%, var(--background-modifier-border));
   border-radius: 16px;
   box-shadow: var(--shadow);
   transform: translateX(-50%);
@@ -7755,10 +8027,10 @@ body {
   place-items: center;
   width: 42px;
   height: 42px;
-  color: color-mix(in srgb, var(--mark) 75%, var(--text-normal));
+  color: color-mix(in srgb, var(--mark, var(--interactive-accent)) 75%, var(--text-normal));
   background:
     radial-gradient(closest-side, var(--background-secondary) calc(100% - 4px), transparent calc(100% - 3px)),
-    conic-gradient(var(--mark) calc(var(--part) * 1turn), color-mix(in srgb, var(--mark) 20%, transparent) 0);
+    conic-gradient(var(--mark, var(--interactive-accent)) calc(var(--part) * 1turn), color-mix(in srgb, var(--mark, var(--interactive-accent)) 20%, transparent) 0);
   border-radius: 50%;
 }
 .focus-text {

@@ -22,7 +22,7 @@ import { usePromptCommands } from "./promptCommands";
 import { usePromptLayouts } from "./promptLayouts";
 import { usePromptOwn } from "./promptOwn";
 import { usePromptTasks } from "./promptTasks";
-import { ICONS, TaskChips } from "./TaskAdd";
+import { ICONS, TaskChips } from "./TaskChips";
 import { useAgent } from "./useAgent";
 import { type AddKind, habitKind, useQuickAdd } from "./useQuickAdd";
 import { useKeyHint } from "./useShortcuts";

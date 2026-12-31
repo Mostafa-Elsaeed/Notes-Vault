@@ -2,14 +2,14 @@
 
 // All tasks of the vault on one page: as a list by day, as a board, as a matrix, or on the days of a month.
 
-import { CalendarDays, ChevronRight, Columns3, Grid2x2, PartyPopper, Rows3, SquareKanban } from "@/components/ui/appIcons";
+import { ChevronRight, Columns3, PartyPopper } from "@/components/ui/appIcons";
 import { useMemo, useState } from "react";
 import { type Option, Select } from "@/components/ui/Select";
 import { useSome } from "@/components/ui/useSome";
 import { useWidth } from "@/components/ui/useWidth";
 import { useFeature } from "@/lib/features";
 import { type BoardBy, columnsOf, matrixOf } from "@/lib/tasks/board";
-import { setTasksLook, type TasksKind, useTasksLook } from "@/lib/tasks/look";
+import { tasksLook } from "@/lib/tasks/look";
 import { DONE, type Group as TaskGroup, groupsAt, placeIn, placesOf, presetOf, tasksAt } from "@/lib/tasks/places";
 import { idOf, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
@@ -19,18 +19,12 @@ import { useLists } from "./useQuickAdd";
 import { StatusBoard, TaskBoard } from "./TaskBoard";
 import { TaskCalendar } from "./TaskCalendar";
 import { TaskRow, type TaskShown } from "./TaskParts";
-import { TaskFilter, TaskPage, useTaskPane } from "./TaskPage";
-import { ListButtons, useListEditor, useListLooks } from "./TaskList";
+import { PageTitle, PageTools, TaskPage, useTaskPane } from "./TaskPage";
+import { useListEditor, useListLooks } from "./TaskList";
 import { placeName, placeOptions, TaskSide } from "./TaskSide";
 import { useStatuses } from "./useStatuses";
 import { useTaskItems } from "./useTaskItems";
 
-const KINDS: { id: TasksKind; name: string; icon: React.ReactNode }[] = [
-  { id: "list", name: "List", icon: <Rows3 size={16} /> },
-  { id: "board", name: "Board", icon: <SquareKanban size={16} /> },
-  { id: "matrix", name: "Matrix", icon: <Grid2x2 size={16} /> },
-  { id: "calendar", name: "Calendar", icon: <CalendarDays size={16} /> },
-];
 const COLUMNS: Option<BoardBy>[] = [
   { value: "status", label: "Status", icon: <Columns3 size={16} /> },
   { value: "priority", label: "Priority", icon: <Columns3 size={16} /> },
@@ -46,7 +40,7 @@ const WIDE_DETAIL_FROM = 1250;
 
 export function TasksView() {
   const [filter, setFilter] = useState("");
-  const { kind, by, place: wantedPlace } = useTasksLook();
+  const { kind, by, place: wantedPlace } = tasksLook.use();
   const remindersOn = useFeature("reminders");
   const [measure, width] = useWidth();
   const hasSide = width >= (kind === "list" ? SIDE_FROM : WIDE_SIDE_FROM);
@@ -56,7 +50,7 @@ export function TasksView() {
   const lists = useLists();
   const places = useMemo(() => placesOf(items, lists), [items, lists]);
   const place = placeIn(places, wantedPlace);
-  const setPlace = (id: string) => setTasksLook({ place: id });
+  const setPlace = (id: string) => tasksLook.set({ place: id });
   const list = lists.includes(place) ? place : null;
   const wanted = useMemo(() => {
     const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
@@ -82,36 +76,14 @@ export function TasksView() {
       measure={measure}
       kind={kind}
       side={hasSide && <TaskSide places={places} place={place} lookOf={lookOf} onPlace={setPlace} editing={editing} />}
-      title={
-        hasSide ? (
-          <h1 dir="auto">
-            {title} <span className="tree-item-flair">{`${open} ${open === 1 ? "task" : "tasks"}`}</span>
-          </h1>
-        ) : (
-          <div className="tasks-where">
-            <Select className="tasks-show" aria-label="Show" value={place} options={placeOptions(places, lookOf)} onChange={setPlace} />
-            <ListButtons list={list} editing={editing} />
-          </div>
-        )
-      }
-      tools={
-        <>
-          <TaskFilter of="tasks" value={filter} onChange={setFilter} />
-          {kind === "board" && <Select aria-label="Columns" value={by} options={COLUMNS} onChange={(value) => setTasksLook({ by: value })} />}
-          <div className="tasks-kinds">
-            {KINDS.map(({ id, name, icon }) => (
-              <button key={id} aria-pressed={kind === id} title={name} aria-label={name} onClick={() => setTasksLook({ kind: id })}>
-                {icon}
-                <span>{name}</span>
-              </button>
-            ))}
-          </div>
-        </>
-      }
+      title={<PageTitle name={title} hint={`${open} ${open === 1 ? "task" : "tasks"}`} places={hasSide ? null : placeOptions(places, lookOf)} place={place} onPlace={setPlace} list={list} editing={editing} />}
       pane={pane}
     >
       <TaskAdd key={`add ${place}`} preset={preset} />
       {remindersOn && <ReminderHint items={all} />}
+      <PageTools of="tasks" filter={filter} onFilter={setFilter} kind={kind} onKind={(kind) => tasksLook.set({ kind })}>
+        {kind === "board" && <Select aria-label="Columns" value={by} options={COLUMNS} onChange={(by) => tasksLook.set({ by })} />}
+      </PageTools>
       {kind === "board" && by === "status" ? (
         <StatusBoard items={whole} columns={columnsOf(whole, by, [], statuses)} preset={preset} {...shown} />
       ) : kind === "board" ? (

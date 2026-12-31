@@ -1,0 +1,93 @@
+.picker {
+  display: grid;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  width: 292px;
+  max-width: 100%;
+  padding: 8px;
+}
+:global(.is-sheet) .picker {
+  width: 100%;
+}
+.picker h3 {
+  margin: 4px 0 -2px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.head {
+  display: flex;
+  gap: 8px;
+}
+.head input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.head input[aria-invalid="true"] {
+  border-color: var(--text-error);
+}
+.halves {
+  display: flex;
+  padding: 3px;
+  background: var(--background-modifier-form-field);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.halves button,
+.cells button {
+  padding: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.halves button {
+  width: 40px;
+  height: 100%;
+  border-radius: 6px;
+}
+.cells {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.cells button {
+  height: 34px;
+  color: var(--text-normal);
+  border-radius: var(--radius-m);
+}
+:global(.is-sheet) .cells button {
+  height: 44px;
+  font-size: 15px;
+}
+.halves button:hover,
+.cells button:hover {
+  background: var(--background-modifier-hover);
+}
+.halves button[aria-pressed="true"],
+.cells button[aria-pressed="true"] {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+.picker footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+.picker footer button {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--radius-m);
+}
+:global(.is-sheet) .picker footer button {
+  height: 44px;
+}
