@@ -7,7 +7,8 @@ import { habitOf, isHabit } from "@/lib/tasks/habits";
 import type { TaskItems } from "@/lib/tasks/items";
 import { habitList, INBOX, listCalled, listLabel, listName } from "@/lib/tasks/lists";
 import { parseQuick, type Quick } from "@/lib/tasks/quick";
-import { addAsNote, type NewTask, removeTask, saveTask, setHabitDay, setStatus, type TaskItem, type Where } from "@/lib/tasks/vault";
+import { type NewTask, removeTask, saveTask, setHabitDay, setStatus, type TaskItem, type Where } from "@/lib/tasks/vault";
+import { addDescribed } from "@/lib/tasks/description";
 import { ensurePeriodNote } from "@/lib/templates";
 import { editNote } from "@/lib/vault/edit";
 import { isHidden, isMarkdown, key, parentOf, stem, validateName } from "@/lib/vault/paths";
@@ -171,7 +172,7 @@ function planNew(action: Action, there: There, ofHabits: boolean): Plan {
     // The first day of a habit says nothing that its rule does not say.
     task: { ...task, due: ofHabits ? null : task.due, tags: tagsOf(title), newList: isInbox || lists.includes(list) ? null : listName(list) },
     text: action.fields.details?.trim() ? { before: "", after: action.fields.details.trim() } : undefined,
-    run: (where) => addAsNote(where, list, task, action.fields.details?.trim()),
+    run: (where) => addDescribed(where, list, task, action.fields.details?.trim()),
   };
 }
 

@@ -200,6 +200,10 @@ What is still to come is in [future-features.md](future-features.md).
   - The **buttons** Day, Time, Reminder, Repeat, Priority, List and Tag open their choices right there and write the symbol. Each shows what is chosen; *Clear* takes it out.
   - The **note of a task or habit** says the same under its title, while it is edited and while it is read. It follows the symbols at once and is not written into the
     file, so that it can never say something else than they do.
+- The **backlinks** of a note also list the whiteboards that link to it, and links in tables. What was typed can still be undone after a note gets another name.
+- The **description** of a new task or habit begins with what it is, in plain words: "“Playing” on Thursday, December 31, 2026 at 9:00 PM. Reminds you
+  15 minutes before: …". It is saved in the file with the day written out, because "today" would be wrong tomorrow. It follows when the task changes,
+  until you change or delete that line.
 - **Done** lists what was done by day, also each day of the last month on which a task that repeats was done.
 - Two tiles with tasks, or with habits, can each be looked at in their own way, and stay like that.
 - **Choosing a time or a day** looks the same everywhere: an hour and the minutes with one press each, or written ("6:15 am"), and a month for the day. Times are shown in the way of your device.

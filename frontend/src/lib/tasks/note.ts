@@ -210,7 +210,7 @@ export function nameFor(body: string): string {
 export function noteFor(task: Parameters<typeof headFor>[0], status: Status, details = "", list: string | null = null): { name: string; text: string } {
   const name = nameFor(task.body);
   const full = withoutTags(task.body);
-  return { name, text: withDetails(writeHead(headFor(task, status, list)), [full !== name && full, details.trim()].filter(Boolean).join("\n\n")) };
+  return { name, text: withDetails(writeHead(headFor(task, status, list)), [full !== name && !details.includes(full) && full, details.trim()].filter(Boolean).join("\n\n")) };
 }
 
 /** The line with "tomorrow" or "friday" as a date, which stays right on the next day; null when there is nothing to change. */

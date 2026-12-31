@@ -206,4 +206,17 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 		Assert.Empty(await Search("gone"));
 		Assert.Null(Assert.Single(await Search("broken")).Snippet);
 	}
+
+	[Fact]
+	public async Task Many_first_files_at_once_in_a_new_folder_are_all_saved()
+	{
+		var client = await SignedInClientAsync();
+		var vault = await CreateVaultAsync(client);
+		for (var round = 0; round < 5; round++)
+		{
+			var answers = await Task.WhenAll(Enumerable.Range(0, 8).Select(i =>
+				client.PutAsJsonAsync($"/api/vaults/{vault.Id}/files", new { path = $"New {round}/Inside/{i}.md", content = "x" })));
+			Assert.All(answers, a => Assert.Equal(System.Net.HttpStatusCode.OK, a.StatusCode));
+		}
+	}
 }

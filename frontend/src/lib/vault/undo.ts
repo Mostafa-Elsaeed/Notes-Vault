@@ -4,7 +4,7 @@ import { inkPath } from "@/lib/pdf/files";
 import type { EntryStat } from "@/lib/api";
 import { createStore } from "@/lib/store";
 import { editNote } from "./edit";
-import { isMarkdown, key } from "./paths";
+import { isMarkdown, isSameOrInside, key } from "./paths";
 import type { SaveQueue } from "./SaveQueue";
 import type { VaultStore } from "./VaultStore";
 
@@ -28,6 +28,8 @@ function textsOf(vault: VaultStore) {
   return new Map(vault.getMarkdownFiles().map(({ path }) => [key(path), { path, text: vault.cachedRead(path) }]));
 }
 
+const foldersOf = (vault: VaultStore) => vault.getAllEntries().filter((e) => e.kind === "folder").map((e) => e.path);
+
 /**
  * Does something with a note, which may also change others, such as the file of its list.
  * @returns What takes it back; null when nothing was changed.
@@ -36,6 +38,7 @@ export async function withUndo(where: Where, note: string, work: () => Promise<u
   const { vault, saves } = where;
   await saves.flush();
   const before = textsOf(vault);
+  const foldersBefore = new Set(foldersOf(vault).map(key));
   const moves: { from: string; to: string }[] = [];
   const ref = vault.on("rename", (entry: EntryStat, from: string) => void moves.push({ from, to: entry.path }));
   try {
@@ -53,6 +56,7 @@ export async function withUndo(where: Where, note: string, work: () => Promise<u
     return now?.text === was.text ? [] : [{ path: was.path, text: was.text, then: now?.text }];
   });
   const made = [...after.values()].filter(({ path }) => !comeFrom.has(key(path)));
+  const newFolders = foldersOf(vault).filter((path) => !foldersBefore.has(key(path)) && !moves.some((m) => key(m.to) === key(path)));
   if (!changed.length && !made.length && !moves.length) return null;
 
   return async () => {
@@ -66,6 +70,10 @@ export async function withUndo(where: Where, note: string, work: () => Promise<u
       else await editNote(vault, saves, path, (now) => (now === text || (now !== then && key(path) !== key(note)) ? null : text));
     }
     for (const { path, text } of made) if (vault.cachedRead(path) === text) await vault.delete(path);
+    // The inner ones first. One with something else in it stays.
+    for (const path of newFolders.sort((a, b) => b.length - a.length)) {
+      if (vault.exists(path) && !vault.getAllEntries().some((e) => key(e.path) !== key(path) && isSameOrInside(e.path, path))) await vault.delete(path);
+    }
   };
 }
 

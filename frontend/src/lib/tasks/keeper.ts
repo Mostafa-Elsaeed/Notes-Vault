@@ -1,10 +1,11 @@
 // Keeps the files of the lists and the notes of the tasks the same, whoever changed them: this app, another device or another editor.
 
 import { editNote, readSettings } from "@/lib/vault/edit";
-import { key } from "@/lib/vault/paths";
+import { key, stem } from "@/lib/vault/paths";
 import { isoDay } from "@/lib/days";
 import { isOn } from "@/lib/features";
 import { doneDays } from "./doneDays";
+import { describeAgain } from "./description";
 import { isWaiting } from "./habits";
 import { inBox, type Status, tasksOf } from "./lines";
 import { noteOfLine, syncList } from "./listFile";
@@ -57,10 +58,21 @@ export class ListKeeper {
     for (const path of gone) this.forget(path);
     // A list was renamed, or a note came to it. Later, another list in its text is a wish: see taskHead.
     for (const { path } of all) if (!this.lists.has(key(path))) await writeListIn(this.where, path);
+    for (const { path, list } of all) await this.describe(path, list!);
     for (const n of all) {
       this.same.set(key(n.path), status.get(n)!);
       this.lists.set(key(n.path), n.list!);
     }
+  }
+
+  /** The sentence in the description says what the first line does, whoever changed that. */
+  private async describe(path: string, list: string) {
+    const { vault, saves } = this.where;
+    const again = (source: string) => {
+      const next = describeAgain(source, stem(path), list);
+      return next === source ? null : next;
+    };
+    if (vault.lockOf(path) === null && again(vault.cachedRead(path) ?? "") !== null) await editNote(vault, saves, path, again);
   }
 
   private forget(path: string) {
