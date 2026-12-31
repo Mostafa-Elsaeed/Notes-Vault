@@ -1,6 +1,6 @@
 "use client";
 
-// All tasks of the vault on one page: as a list by day, as a board, as a matrix, or on the days of a month.
+// All tasks of the vault on one page: as a list by day, as a board, as a matrix, or in a calendar.
 
 import { ChevronRight, Columns3, PartyPopper } from "@/components/ui/appIcons";
 import { useMemo, useState } from "react";
@@ -42,7 +42,7 @@ const WIDE_DETAIL_FROM = 1250;
 
 export function TasksView({ tile }: { tile: string }) {
   const [filter, setFilter] = useState("");
-  const { kind, by, place: wantedPlace } = tasksLook.use(tile);
+  const { kind, by, span, place: wantedPlace } = tasksLook.use(tile);
   const remindersOn = useFeature("reminders");
   const [measure, width] = useWidth();
   const hasSide = width >= (kind === "list" ? SIDE_FROM : WIDE_SIDE_FROM);
@@ -96,7 +96,7 @@ export function TasksView({ tile }: { tile: string }) {
       ) : kind === "matrix" ? (
         <TaskBoard items={whole} columns={matrixOf(whole)} isMatrix preset={preset} {...shown} />
       ) : kind === "calendar" ? (
-        <TaskCalendar items={whole} preset={preset} {...shown} />
+        <TaskCalendar items={whole} preset={preset} span={span} onSpan={(span) => tasksLook.set(tile, { span })} {...shown} />
       ) : (
         <TaskGroups key={`list ${place}`} items={wanted} repeating={repeating} place={place} filtered={!!filter} shown={shown} />
       )}

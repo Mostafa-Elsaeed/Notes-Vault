@@ -74,4 +74,12 @@ export function movedBy({ start, end, allDay }: EventTimes, days: number): Event
   return { start: move(start), end: move(end), allDay };
 }
 
+/** At another time of that day, and as long as it was. A whole day has no time to change. */
+export function movedTo(event: EventTimes, days: number, time?: string): EventTimes {
+  const moved = movedBy(event, days);
+  if (event.allDay || !time) return moved;
+  const start = at(isoDay(new Date(moved.start)), time);
+  return { ...moved, start: utc(start), end: utc(new Date(start.getTime() + new Date(event.end).getTime() - new Date(event.start).getTime())) };
+}
+
 export const daysBetween = (from: string, to: string) => Math.round((dateOf(to).getTime() - dateOf(from).getTime()) / (24 * HOUR));

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { changesOf, daysBetween, draftOf, movedBy, newDraft, timesOf, withStart } from "./editing";
+import { changesOf, daysBetween, draftOf, movedBy, movedTo, newDraft, timesOf, withStart } from "./editing";
 import type { CalendarEvent } from "./events";
 
 const local = (day: string, time: string) => new Date(`${day}T${time}`).toISOString().replace(".000", "");
@@ -21,6 +21,12 @@ it("shows the last day of whole days, and sends the one after", () => {
 it("stays as long as it was when its start moves", () => {
   expect(withStart(draftOf(lunch), { time: "23:00" })).toMatchObject({ time: "23:00", lastDay: "2026-12-31", endTime: "00:30" });
   expect(withStart(draftOf(trip), { day: "2026-12-30" })).toMatchObject({ day: "2026-12-30", lastDay: "2027-01-01" });
+});
+
+it("goes to another time of a day, as long as it was", () => {
+  expect(movedTo(lunch, 1, "23:00")).toEqual({ start: local("2026-12-31", "23:00"), end: local("2027-01-01", "00:30"), allDay: false });
+  expect(movedTo(lunch, 1)).toEqual(movedBy(lunch, 1));
+  expect(movedTo(trip, 1, "10:00")).toEqual(movedBy(trip, 1));
 });
 
 it("cannot end before it starts", () => {

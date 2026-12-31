@@ -1,14 +1,17 @@
 "use client";
 
-// What every calendar in the app has: the bar to go through the months, and the days of one.
+// What every calendar in the app has: the bar to go through the months, weeks or days, and the days of one.
 
 import { ChevronLeft, ChevronRight } from "@/components/ui/appIcons";
 import { Fragment, type ReactNode } from "react";
-import { addMonths, firstWeekday, isoDay, monthDays } from "@/lib/days";
+import { daysOf, type Span, stepBy } from "@/lib/calendar/hours";
+import { firstWeekday, isoDay, monthDays } from "@/lib/days";
 
 interface MonthBarProps {
   shown: Date;
-  onShow: (month: Date) => void;
+  /** What is shown at once. */
+  span?: Span;
+  onShow: (date: Date) => void;
   onToday: () => void;
   /** Makes the name of the month a button. */
   onMonth?: { label: string; press: (e: React.MouseEvent) => void };
@@ -16,11 +19,20 @@ interface MonthBarProps {
   children?: ReactNode;
 }
 
-export function MonthBar({ shown, onShow, onToday, onMonth, children }: MonthBarProps) {
-  const name = shown.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+const NAMES: Record<Span, string> = { month: "Month", week: "Week", day: "Day" };
+
+function nameOf(shown: Date, span: Span) {
+  if (span === "month") return shown.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  if (span === "day") return shown.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "long", year: "numeric" });
+  const week = daysOf(shown, span, firstWeekday(navigator.language));
+  return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" }).formatRange(week[0], week[6]);
+}
+
+export function MonthBar({ shown, span = "month", onShow, onToday, onMonth, children }: MonthBarProps) {
+  const name = nameOf(shown, span);
   return (
     <div className="month-bar">
-      <button className="clickable-icon" aria-label="Month before" onClick={() => onShow(addMonths(shown, -1))}>
+      <button className="clickable-icon" aria-label={`${NAMES[span]} before`} onClick={() => onShow(stepBy(shown, span, -1))}>
         <ChevronLeft size={18} />
       </button>
       <h2 aria-live="polite">
@@ -32,7 +44,7 @@ export function MonthBar({ shown, onShow, onToday, onMonth, children }: MonthBar
           name
         )}
       </h2>
-      <button className="clickable-icon" aria-label="Next month" onClick={() => onShow(addMonths(shown, 1))}>
+      <button className="clickable-icon" aria-label={`Next ${span}`} onClick={() => onShow(stepBy(shown, span, 1))}>
         <ChevronRight size={18} />
       </button>
       <button onClick={onToday}>Today</button>

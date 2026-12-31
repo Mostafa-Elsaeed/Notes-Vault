@@ -13,6 +13,7 @@ export type BoardBy = "status" | "priority" | "list";
 /** What a new task gets from the place where it is added. */
 export interface Preset {
   day?: string;
+  time?: string;
   list?: string;
   priority?: Priority;
   tag?: string;

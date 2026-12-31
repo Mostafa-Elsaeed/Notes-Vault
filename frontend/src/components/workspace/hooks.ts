@@ -30,12 +30,15 @@ export function useVaultSettings(vault: VaultStore, path: string) {
   return text;
 }
 
-/** Draws again every minute, for what depends on the time. @returns Another number each time. */
-export function useMinute() {
-  const [minute, setMinute] = useState(0);
+/** The time, which goes on every minute. */
+export function useNow() {
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const timer = setInterval(() => setMinute((n) => n + 1), 60_000);
+    const timer = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(timer);
   }, []);
-  return minute;
+  return now;
 }
+
+/** Draws again every minute, for what depends on the time. @returns Another number each time. */
+export const useMinute = () => useNow().getTime();

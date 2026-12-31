@@ -7719,6 +7719,162 @@ button.missed-name {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
+/* the hours of a week or a day */
+.task-month > .month-bar {
+  flex-wrap: wrap;
+}
+.task-month > .task-add-here {
+  margin-bottom: 8px;
+}
+.hours {
+  --times: 58px;
+  --hour: 48px;
+  position: relative;
+  height: calc(100dvh - 250px);
+  min-height: 340px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+}
+.hours-head,
+.hours-body {
+  display: grid;
+  grid-template-columns: var(--times) repeat(var(--days), minmax(0, 1fr));
+}
+.hours-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.hours-corner,
+.hours-times {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 2;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  text-align: end;
+  background: var(--background-secondary);
+}
+.hours-corner {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 6px;
+  line-height: 1.2;
+}
+.hours-whole {
+  min-width: 0;
+  padding: 4px;
+  background: var(--background-secondary);
+  border-inline-start: 1px solid var(--background-modifier-border);
+  cursor: pointer;
+}
+.hours-name {
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+.hours-name:hover {
+  background: var(--background-modifier-hover);
+}
+.hours-name b {
+  display: inline-block;
+  min-width: 26px;
+  color: var(--text-normal);
+  line-height: 26px;
+  text-align: center;
+  border-radius: 13px;
+}
+.is-today > .hours-name b {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+.hours-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 24px;
+  max-height: 108px;
+  overflow-y: auto;
+}
+.hours-times {
+  display: grid;
+  grid-auto-rows: var(--hour);
+}
+.hours-times time {
+  padding-inline-end: 6px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  transform: translateY(-6px);
+}
+.hours-day {
+  position: relative;
+  min-width: 0;
+  border-inline-start: 1px solid var(--background-modifier-border);
+}
+.hours-day.is-today {
+  background: color-mix(in srgb, var(--interactive-accent) 5%, transparent);
+}
+.hours-slot {
+  height: calc(var(--hour) / 2);
+  cursor: pointer;
+}
+.hours-slot:nth-child(even) {
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.hours-slot:hover {
+  background: var(--background-modifier-hover);
+}
+.hours :is(.hours-slot, .hours-whole).is-chosen {
+  background: color-mix(in srgb, var(--interactive-accent) 25%, var(--background-primary));
+}
+.hours-block {
+  position: absolute;
+  padding: 0 2px 1px;
+}
+.hours-block > .task-event {
+  height: 100%;
+  padding-block: 2px;
+}
+/* The place says when it is, and a week has little room. */
+.is-week .hours-block time {
+  display: none;
+}
+/* What is under the cards is where one goes. */
+.is-dragging-card .hours-block {
+  pointer-events: none;
+}
+.hours-now {
+  position: absolute;
+  z-index: 1;
+  width: 100%;
+  border-top: 2px solid var(--color-red);
+  pointer-events: none;
+}
+.is-small .hours {
+  --times: 52px;
+}
+.is-small .is-week > :is(.hours-head, .hours-body) {
+  width: max-content;
+  grid-template-columns: var(--times) repeat(var(--days), 104px);
+}
+.is-small > .task-undated {
+  position: static;
+  max-height: none;
+  min-height: 0;
+  margin-top: 12px;
+}
 /* Beside open sidebars, the days need all the room. */
 @container (max-width: 900px) {
   .task-calendar:not(.is-small) {
