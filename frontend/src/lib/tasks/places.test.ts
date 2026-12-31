@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseTask, plain, tagsOf } from "./format";
-import { ALL, DONE, emojiOf, follow, groupsAt, placesOf, presetOf, tasksAt, TODAY, WEEK } from "./places";
+import { ALL, DONE, doneGroups, emojiOf, follow, groupsAt, placesOf, presetOf, tasksAt, TODAY, WEEK } from "./places";
 import type { TaskItem } from "./vault";
 
 // A Tuesday.
@@ -49,7 +49,12 @@ describe("places", () => {
     expect(titles(ALL)).toEqual(["Late", "Today", "Upcoming", "No day", "Done"]);
     expect(titles(WEEK).slice(0, 2)).toEqual(["Late", "Today"]);
     expect(titles(WEEK)).toHaveLength(3);
-    expect(titles(DONE)[0]).toBe("Today");
+  });
+
+  it("list what was done by day, with tasks that repeat on each of theirs", () => {
+    const water = item("water 🔁 every day", 8);
+    const groups = doneGroups(tasksAt(items, DONE, now), [water], () => ["2026-10-01", "2026-12-28", "2026-12-29"], now);
+    expect(groups.map((g) => [g.title, g.items.length, g.again?.length])).toEqual([["Today", 1, 1], ["Yesterday", 0, 1], ["Tue, Dec 1", 1, 0]]);
   });
 });
 

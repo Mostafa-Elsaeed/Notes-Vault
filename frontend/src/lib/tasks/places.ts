@@ -88,22 +88,29 @@ export function presetOf(place: string, now = new Date()): Preset {
 export interface Group {
   title: string;
   items: TaskItem[];
+  /** Tasks that repeat and were done on this day. They are open again, so they cannot be ticked here. */
+  again?: TaskItem[];
   isLate?: boolean;
   /** Only its title is shown at first. */
   closed?: boolean;
 }
 
-/** The headings of the list at a place. */
+/** How long ago tasks that repeat are still listed as done: a daily one would fill the page. */
+const DAYS_BACK = 30;
+
+/** What was done, by day, the last first. @param daysOf The days on which a task that repeats was done. */
+export function doneGroups(items: TaskItem[], repeating: TaskItem[], daysOf: (item: TaskItem) => string[], now = new Date()): Group[] {
+  const first = isoDay(addDays(now, -DAYS_BACK));
+  const days = new Map<string, Required<Pick<Group, "items" | "again">>>();
+  const at = (day: string) => days.get(day) ?? days.set(day, { items: [], again: [] }).get(day)!;
+  for (const item of wholeTasks(items).whole.sort(byFinish)) at(item.task.finished ?? "").items.push(item);
+  for (const item of repeating) for (const day of daysOf(item)) if (day >= first) at(day).again.push(item);
+  return [...days].sort(([a], [b]) => b.localeCompare(a)).map(([day, of]) => ({ title: day ? dayLabel(day, now) : "Before", ...of }));
+}
+
+/** The headings of the list at a place that is not {@link DONE}. */
 export function groupsAt(items: TaskItem[], place: string, now = new Date()): Group[] {
   const today = isoDay(now);
-  if (place === DONE) {
-    const days = new Map<string, TaskItem[]>();
-    for (const item of wholeTasks(items).whole.sort(byFinish)) {
-      const day = item.task.finished ? dayLabel(item.task.finished, now) : "Before";
-      days.set(day, [...(days.get(day) ?? []), item]);
-    }
-    return [...days].map(([title, of]) => ({ title, items: of }));
-  }
   const { late, today: dueToday, upcoming, undated, done } = groupTasks(items, today);
   const days = new Map<string, TaskItem[]>();
   // A week is looked at day by day.

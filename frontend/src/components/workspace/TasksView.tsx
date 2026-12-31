@@ -9,21 +9,23 @@ import { useSome } from "@/components/ui/useSome";
 import { useWidth } from "@/components/ui/useWidth";
 import { useFeature } from "@/lib/features";
 import { type BoardBy, columnsOf, matrixOf } from "@/lib/tasks/board";
+import { doneDays } from "@/lib/tasks/doneDays";
 import { tasksLook } from "@/lib/tasks/look";
-import { DONE, type Group as TaskGroup, groupsAt, placeIn, placesOf, presetOf, tasksAt } from "@/lib/tasks/places";
-import { idOf, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
+import { DONE, type Group as TaskGroup, doneGroups, groupsAt, placeIn, placesOf, presetOf, tasksAt } from "@/lib/tasks/places";
+import { idOf, isWhole, type TaskItem, wholeTasks } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
 import { ReminderHint } from "./Reminders";
 import { TaskAdd } from "./TaskAdd";
 import { useLists } from "./useQuickAdd";
 import { StatusBoard, TaskBoard } from "./TaskBoard";
 import { TaskCalendar } from "./TaskCalendar";
-import { TaskRow, type TaskShown } from "./TaskParts";
+import { DoneAgainRow, TaskRow, type TaskShown } from "./TaskParts";
 import { PageTitle, PageTools, TaskPage, useTaskPane } from "./TaskPage";
 import { useListEditor, useListLooks } from "./TaskList";
 import { placeName, placeOptions, TaskSide } from "./TaskSide";
 import { useStatuses } from "./useStatuses";
 import { useTaskItems } from "./useTaskItems";
+import { useWorkspace } from "./WorkspaceContext";
 
 const COLUMNS: Option<BoardBy>[] = [
   { value: "status", label: "Status", icon: <Columns3 size={16} /> },
@@ -38,9 +40,9 @@ const WIDE_SIDE_FROM = 1000;
 const DETAIL_FROM = 1000;
 const WIDE_DETAIL_FROM = 1250;
 
-export function TasksView() {
+export function TasksView({ tile }: { tile: string }) {
   const [filter, setFilter] = useState("");
-  const { kind, by, place: wantedPlace } = tasksLook.use();
+  const { kind, by, place: wantedPlace } = tasksLook.use(tile);
   const remindersOn = useFeature("reminders");
   const [measure, width] = useWidth();
   const hasSide = width >= (kind === "list" ? SIDE_FROM : WIDE_SIDE_FROM);
@@ -50,15 +52,18 @@ export function TasksView() {
   const lists = useLists();
   const places = useMemo(() => placesOf(items, lists), [items, lists]);
   const place = placeIn(places, wantedPlace);
-  const setPlace = (id: string) => tasksLook.set({ place: id });
+  const setPlace = (id: string) => tasksLook.set(tile, { place: id });
   const list = lists.includes(place) ? place : null;
-  const wanted = useMemo(() => {
+  const hasWords = useMemo(() => {
     const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
-    return tasksAt(items, place).filter((i) => {
+    return (i: TaskItem) => {
       const text = `${i.task.body} ${stem(i.path)}`.toLowerCase();
       return words.every((w) => text.includes(w));
-    });
-  }, [items, place, filter]);
+    };
+  }, [filter]);
+  const wanted = useMemo(() => tasksAt(items, place).filter(hasWords), [items, place, hasWords]);
+  /** The days on which they were done are in their notes. */
+  const repeating = useMemo(() => (place === DONE ? items.filter((i) => isWhole(i) && !i.done && i.task.repeat && hasWords(i)) : []), [items, place, hasWords]);
   const { whole, parts } = useMemo(() => wholeTasks(wanted), [wanted]);
 
   const lookOf = useListLooks();
@@ -81,8 +86,8 @@ export function TasksView() {
     >
       <TaskAdd key={`add ${place}`} preset={preset} />
       {remindersOn && <ReminderHint items={all} />}
-      <PageTools of="tasks" filter={filter} onFilter={setFilter} kind={kind} onKind={(kind) => tasksLook.set({ kind })}>
-        {kind === "board" && <Select aria-label="Columns" value={by} options={COLUMNS} onChange={(by) => tasksLook.set({ by })} />}
+      <PageTools of="tasks" filter={filter} onFilter={setFilter} kind={kind} onKind={(kind) => tasksLook.set(tile, { kind })}>
+        {kind === "board" && <Select aria-label="Columns" value={by} options={COLUMNS} onChange={(by) => tasksLook.set(tile, { by })} />}
       </PageTools>
       {kind === "board" && by === "status" ? (
         <StatusBoard items={whole} columns={columnsOf(whole, by, [], statuses)} preset={preset} {...shown} />
@@ -93,14 +98,15 @@ export function TasksView() {
       ) : kind === "calendar" ? (
         <TaskCalendar items={whole} preset={preset} {...shown} />
       ) : (
-        <TaskGroups key={`list ${place}`} items={wanted} place={place} filtered={!!filter} shown={shown} />
+        <TaskGroups key={`list ${place}`} items={wanted} repeating={repeating} place={place} filtered={!!filter} shown={shown} />
       )}
     </TaskPage>
   );
 }
 
-function TaskGroups({ items, place, filtered, shown }: { items: TaskItem[]; place: string; filtered: boolean; shown: TaskShown }) {
-  const groups = useMemo(() => groupsAt(items, place), [items, place]);
+function TaskGroups({ items, repeating, place, filtered, shown }: { items: TaskItem[]; repeating: TaskItem[]; place: string; filtered: boolean; shown: TaskShown }) {
+  const { vault } = useWorkspace();
+  const groups = useMemo(() => (place === DONE ? doneGroups(items, repeating, (i) => doneDays(vault.cachedRead(i.path) ?? "")) : groupsAt(items, place)), [items, repeating, place, vault]);
   const empty = groups.every((g) => g.closed);
   return (
     <>
@@ -112,7 +118,7 @@ function TaskGroups({ items, place, filtered, shown }: { items: TaskItem[]; plac
   );
 }
 
-function Group({ title, items, shown, closed, isLate }: TaskGroup & { shown: TaskShown }) {
+function Group({ title, items, again = [], shown, closed, isLate }: TaskGroup & { shown: TaskShown }) {
   const [open, setOpen] = useState(!closed);
   const { some, more } = useSome(items, 100);
   return (
@@ -120,7 +126,7 @@ function Group({ title, items, shown, closed, isLate }: TaskGroup & { shown: Tas
       <h2>
         <button aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <ChevronRight size={16} className={open ? "is-open" : ""} />
-          {title} <span className="tree-item-flair">{items.length}</span>
+          {title} <span className="tree-item-flair">{items.length + again.length}</span>
         </button>
       </h2>
       {open && (
@@ -128,6 +134,9 @@ function Group({ title, items, shown, closed, isLate }: TaskGroup & { shown: Tas
           <ul>
             {some.map((item) => (
               <TaskRow key={idOf(item.path, item.index)} item={item} {...shown} />
+            ))}
+            {again.map((item) => (
+              <DoneAgainRow key={`again ${item.path}`} item={item} {...shown} />
             ))}
           </ul>
           {more}

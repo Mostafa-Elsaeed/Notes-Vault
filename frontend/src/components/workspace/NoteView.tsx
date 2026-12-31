@@ -65,7 +65,7 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
     return (
       <div className="workspace-leaf-content" data-type="tasks">
         <ViewHeader leaf={leaf} title="Tasks" />
-        {isOn("tasks", features) ? <TasksView /> : <TurnedOff what="The page with all tasks is" own="tasks" safe="The tasks are safe in the notes." />}
+        {isOn("tasks", features) ? <TasksView tile={leaf.id} /> : <TurnedOff what="The page with all tasks is" own="tasks" safe="The tasks are safe in the notes." />}
       </div>
     );
   }
@@ -74,7 +74,7 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
     return (
       <div className="workspace-leaf-content" data-type="habits">
         <ViewHeader leaf={leaf} title="Habits" />
-        {isOn("habits", features) ? <HabitsPage /> : <TurnedOff what="The page with the habits is" own="habits" safe="The habits are safe in their notes." />}
+        {isOn("habits", features) ? <HabitsPage tile={leaf.id} /> : <TurnedOff what="The page with the habits is" own="habits" safe="The habits are safe in their notes." />}
       </div>
     );
   }

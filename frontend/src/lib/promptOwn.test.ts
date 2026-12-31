@@ -60,11 +60,11 @@ it("does not grow without an end", () => {
 
 it("follows files and folders to their new names, in their own vault", () => {
   const own = { favourites: [file("Trips/Rome.md"), file("Trips/Rome.md", "v2"), command("x")], names: { [file("Trips/Rome.md")]: "r" } };
-  const after = ownAfterRename(own, "v1", "Trips", "Travel");
+  const after = ownAfterRename(own, "v1", { kind: "file", from: "Trips", to: "Travel" });
   expect(after).toEqual({ favourites: [file("Travel/Rome.md"), file("Trips/Rome.md", "v2"), command("x")], names: { [file("Travel/Rome.md")]: "r" } });
-  expect(ownAfterRename(own, "v1", "Trip", "Travel")).toBe(own);
+  expect(ownAfterRename(own, "v1", { kind: "file", from: "Trip", to: "Travel" })).toBe(own);
   const used = withUse({}, file("Trips/Rome.md"), "ro", 1);
-  expect(learned(usedAfterRename(used, "v1", "Trips/Rome.md", "Trips/Naples.md"), "ro", 1)).toEqual([file("Trips/Naples.md")]);
+  expect(learned(usedAfterRename(used, "v1", { kind: "file", from: "Trips/Rome.md", to: "Trips/Naples.md" }), "ro", 1)).toEqual([file("Trips/Naples.md")]);
 });
 
 it("keeps layouts with a name, which follow their files", () => {
@@ -72,7 +72,7 @@ it("keeps layouts with a name, which follow their files", () => {
   let own = withLayout(withLayout(NOTHING, layout), { ...layout, vault: "v2" });
   own = withLayout(own, { ...layout, name: "work", tiles: { dir: "row", share: 0.5, a: "0", b: "1" } });
   expect([own.layouts!.length, layoutsIn(own, "v1").map((l) => l.name)]).toEqual([2, ["work"]]);
-  own = ownAfterRename(own, "v1", "Trips", "Travel");
+  own = ownAfterRename(own, "v1", { kind: "file", from: "Trips", to: "Travel" });
   expect(own.layouts!.map((l) => l.paths[0])).toEqual(["Travel/Rome.md", "Trips/Rome.md"]);
   const key = keyOf({ kind: "layout", vault: "v1", id: "work" });
   expect(withoutLayout(withShortName(withFavourite(own, key, true), key, "w"), layoutsIn(own, "v1")[0])).toEqual({ favourites: [], names: {}, layouts: [own.layouts![1]] });
@@ -80,4 +80,11 @@ it("keeps layouts with a name, which follow their files", () => {
 
 it("remembers what was typed, once each", () => {
   expect(["a", "b ", "a", " "].reduce(withTyped, [] as string[])).toEqual(["a", "b"]);
+});
+
+it("lets the favourite of a list follow, and leaves lists of the other kind alone", () => {
+  const list = (kind: "tasks" | "habits", id: string) => keyOf({ kind, vault: "v1", id });
+  const own = { favourites: [list("tasks", "Home"), list("tasks", "Home/Garden"), list("habits", ":Home"), list("tasks", "/today")], names: { [list("tasks", "Home")]: "h" } };
+  const after = ownAfterRename(own, "v1", { kind: "tasks", from: "Home", to: "House" });
+  expect(after).toEqual({ favourites: [list("tasks", "House"), list("tasks", "House/Garden"), list("habits", ":Home"), list("tasks", "/today")], names: { [list("tasks", "House")]: "h" } });
 });
