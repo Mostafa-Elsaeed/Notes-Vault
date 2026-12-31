@@ -84,7 +84,7 @@ public class ApiFactory : WebApplicationFactory<Program>
 			services.AddHttpClient(WebClipper.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new AnsweringHandler(r => Clipped(r)));
 			services.AddHttpClient(PushSender.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new AnsweringHandler(r => Pushed(r)));
 			services.AddHttpClient(CalendarService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new AnsweringHandler(r => Calendars(r)));
-			services.AddHttpClient(PeerSyncService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() =>
+			services.AddHttpClient(PeerClients.HttpClientName).ConfigurePrimaryHttpMessageHandler(() =>
 				PeerHandler?.Invoke() ?? throw new HttpRequestException("No linked server in this test."));
 		});
 	}
