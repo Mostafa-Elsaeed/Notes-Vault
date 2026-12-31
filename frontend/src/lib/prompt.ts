@@ -3,7 +3,8 @@
 import { calculate } from "@/lib/formulas";
 import { tagsOf, type Task, withDue } from "@/lib/tasks/format";
 import { habitOf, isHabit } from "@/lib/tasks/habits";
-import type { Mark, Quick } from "@/lib/tasks/quick";
+import type { Quick } from "@/lib/tasks/quick";
+import type { Mark } from "@/lib/tasks/typedText";
 import { SYMBOLS, type Typed } from "@/lib/tasks/suggest";
 import type { TaskItem } from "@/lib/tasks/vault";
 import type { Direction, Side } from "@/lib/tiles";

@@ -1,6 +1,6 @@
 // What can be written in a note, to look it up in the settings. The page shows each example as the app itself shows it.
 
-import type { Mark } from "@/lib/tasks/quick";
+import type { Mark } from "@/lib/tasks/typedText";
 
 export interface GuideEntry {
   /** What is typed. */
