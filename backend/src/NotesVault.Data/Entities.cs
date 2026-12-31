@@ -490,14 +490,43 @@ public class CalendarFeed
 	/// <summary>One of the colours of the app.</summary>
 	public required string Color { get; set; }
 
-	/// <summary>Whoever has the address can read the calendar.</summary>
-	public required string EncryptedUrl { get; set; }
+	/// <summary>Whoever has the address can read the calendar. Null for those of a connected account.</summary>
+	public string? EncryptedUrl { get; set; }
+
+	public Guid? AccountId { get; set; }
+
+	/// <summary>The id of the calendar at the provider of the account.</summary>
+	public string? RemoteId { get; set; }
+
+	/// <summary>Whether the account may change its events.</summary>
+	public bool CanChange { get; set; }
 
 	/// <summary>For people, to tell calendars apart: "calendar.google.com".</summary>
 	public required string Host { get; set; }
 
 	/// <summary>Whether its events are shown.</summary>
 	public bool IsOn { get; set; } = true;
+
+	public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>An account at Google or Microsoft that a user has connected, for its calendars.</summary>
+public class CalendarAccount
+{
+	public Guid Id { get; set; }
+	public Guid UserId { get; set; }
+
+	/// <summary>"google" or "microsoft".</summary>
+	public required string Provider { get; set; }
+
+	/// <summary>Its email address.</summary>
+	public required string Name { get; set; }
+
+	/// <summary>With it, this server can read and change the calendars until the user takes it back.</summary>
+	public required string EncryptedToken { get; set; }
+
+	/// <summary>The provider does not take the token any more.</summary>
+	public bool NeedsSignIn { get; set; }
 
 	public DateTime CreatedAt { get; set; }
 }

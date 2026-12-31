@@ -45,6 +45,7 @@ import { createSaves } from "@/lib/vault/saves";
 import { entryActions } from "./entryActions";
 import { ReminderKeeper } from "./Reminders";
 import { MissedButton } from "./Missed";
+import { EventDialogs } from "./EventDialogs";
 import { TaskDialogs } from "./TaskDialogs";
 import { TemplateDialogs } from "./TemplateDialogs";
 import { usePullDown } from "./usePullDown";
@@ -306,6 +307,7 @@ export function Workspace({
 
       <VoicePanel />
       <CalendarPanel />
+      <EventDialogs />
       <TaskDialogs />
       {/* Also without tasks and habits: the server has to forget those that were there. */}
       {isOn("reminders", features) && <ReminderKeeper />}

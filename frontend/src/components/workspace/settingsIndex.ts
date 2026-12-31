@@ -14,7 +14,7 @@ export const SETTINGS: Partial<Record<Section, Record<string, string>>> = {
   files: { "Show hidden folders": "dot tasks habits templates" },
   tasks: { "Enable tasks": "turn on off", "Folder for tasks": "list location" },
   habits: { "Enable habits": "turn on off", "Folder for habits": "list location", "Prayer times": "islamic fajr dhuhr asr maghrib isha salah", "Remind me before": "prayer", Country: "prayer", City: "prayer", Method: "prayer", Asr: "prayer" },
-  calendars: { "Enable calendar": "turn on off small month", "Add a calendar": "google outlook ical events address" },
+  calendars: { "Enable calendar": "turn on off small month", "Google and Outlook": "connect account sign in change events", "Add a calendar": "google outlook ical events address" },
   reminders: {
     "Enable reminders": "turn on off notifications",
     "Reminders on this device": "notifications push",
@@ -32,6 +32,7 @@ export const SETTINGS: Partial<Record<Section, Record<string, string>>> = {
   account: { "Signed in as": "log out sign out email", Fingerprint: "biometric android app", "Export vaults": "zip backup download", "Import vaults": "zip restore upload" },
   "admin-settings": { "Server name": "address", "Allow sign-ups": "registration accounts", Features: "turn on off everyone" },
   "admin-ai": { "Who provides the AI key": "provider openai anthropic claude gemini" },
+  "admin-calendars": { "Client ID": "google microsoft outlook calendar oauth", "Client secret": "google microsoft outlook calendar oauth", "Address to come back to": "redirect uri" },
   "admin-voice": { "Voice notes": "speech recording", "Speech model": "whisper download" },
 };
 

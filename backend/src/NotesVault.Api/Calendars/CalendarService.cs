@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using NotesVault.Api.Calendars.Accounts;
 using NotesVault.Api.Clipper;
 using NotesVault.Api.Vaults;
 using NotesVault.Data;
@@ -9,7 +10,8 @@ using NotesVault.Data;
 namespace NotesVault.Api.Calendars;
 
 /// <summary>Without the address, which is as good as a password. <c>Host</c> tells where it leads.</summary>
-public record CalendarDto(Guid Id, string Name, string Color, string Host, bool IsOn);
+/// <param name="Account">The connected account it belongs to, or null for one that was added by its address.</param>
+public record CalendarDto(Guid Id, string Name, string Color, string Host, bool IsOn, Guid? Account = null, bool CanChange = false);
 
 public record AddCalendarRequest(string? Url, string? Name, string? Color);
 
@@ -19,8 +21,11 @@ public record ChangeCalendarRequest(string? Name, string? Color, bool? IsOn);
 /// <param name="Problems">By the id of the calendar.</param>
 public record CalendarEventsDto(List<CalendarEventDto> Events, Dictionary<Guid, string> Problems);
 
-/// <summary>Calendars that a user has elsewhere. They are read from the address that Google, Outlook and others give for it; nothing is written there.</summary>
-public class CalendarService(NotesDbContext db, IHttpClientFactory http, IMemoryCache cache, IDataProtectionProvider protection, IConfiguration config, TimeProvider time)
+/// <summary>
+/// Calendars that a user has elsewhere. Some are read from an address that Google, Outlook and others give for it, where nothing can be
+/// written. The others belong to an account that was connected: see <see cref="AccountEvents"/>.
+/// </summary>
+public class CalendarService(NotesDbContext db, AccountEvents accounts, IHttpClientFactory http, IMemoryCache cache, IDataProtectionProvider protection, IConfiguration config, TimeProvider time)
 {
 	public const string HttpClientName = "calendars";
 	public const int MaxCalendars = 20;
@@ -38,7 +43,7 @@ public class CalendarService(NotesDbContext db, IHttpClientFactory http, IMemory
 	/// <summary>After a problem, so that a server that is down is not asked with every look.</summary>
 	private static readonly TimeSpan TryAgainAfter = TimeSpan.FromMinutes(1);
 
-	private static readonly HashSet<string> Colors = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"];
+	public static readonly string[] Colors = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"];
 
 	/// <summary>What was downloaded last. After a problem the older events stay.</summary>
 	private record Kept(CalendarReader? Reader, string? Problem, DateTimeOffset NextAt);
@@ -47,12 +52,12 @@ public class CalendarService(NotesDbContext db, IHttpClientFactory http, IMemory
 
 	public Task<List<CalendarDto>> ListAsync(Guid userId, CancellationToken ct) =>
 		db.CalendarFeeds.AsNoTracking().Where(f => f.UserId == userId).OrderBy(f => f.CreatedAt)
-			.Select(f => new CalendarDto(f.Id, f.Name, f.Color, f.Host, f.IsOn)).ToListAsync(ct);
+			.Select(f => new CalendarDto(f.Id, f.Name, f.Color, f.Host, f.IsOn, f.AccountId, f.CanChange)).ToListAsync(ct);
 
 	public async Task<CalendarDto> AddAsync(Guid userId, AddCalendarRequest request, CancellationToken ct)
 	{
 		var url = ParseUrl(request.Url);
-		if (await db.CalendarFeeds.CountAsync(f => f.UserId == userId, ct) >= MaxCalendars)
+		if (await db.CalendarFeeds.CountAsync(f => f.UserId == userId && f.AccountId == null, ct) >= MaxCalendars)
 		{
 			throw Bad($"You can have {MaxCalendars} calendars. Remove one first.");
 		}
@@ -106,9 +111,18 @@ public class CalendarService(NotesDbContext db, IHttpClientFactory http, IMemory
 		}
 
 		var feeds = await db.CalendarFeeds.AsNoTracking().Where(f => f.UserId == userId && f.IsOn).OrderBy(f => f.CreatedAt).ToListAsync(ct);
-		var all = await Task.WhenAll(feeds.Select(async f => (f.Id, Kept: await GetAsync(f, ct))));
 		var events = new List<CalendarEventDto>();
 		var problems = new Dictionary<Guid, string>();
+		foreach (var (id, found, problem) in await accounts.GetAsync(feeds.Where(f => f.AccountId is not null).ToList(), from, to, ct))
+		{
+			events.AddRange(found);
+			if (problem is not null)
+			{
+				problems[id] = problem;
+			}
+		}
+
+		var all = await Task.WhenAll(feeds.Where(f => f.AccountId is null).Select(async f => (f.Id, Kept: await GetAsync(f, ct))));
 		foreach (var (id, kept) in all)
 		{
 			if (kept.Problem is not null)
@@ -141,7 +155,7 @@ public class CalendarService(NotesDbContext db, IHttpClientFactory http, IMemory
 			return before;
 		}
 
-		var url = Decrypt(feed.EncryptedUrl);
+		var url = feed.EncryptedUrl is null ? null : Decrypt(feed.EncryptedUrl);
 		var (reader, problem) = url is null ? (null, "Add this calendar again: the server cannot read its address any more.") : await DownloadAsync(url, ct);
 		return Keep(feed.Id, new Kept(reader ?? before?.Reader, problem, now + (problem is null ? FreshFor : TryAgainAfter)));
 	}
@@ -219,7 +233,7 @@ public class CalendarService(NotesDbContext db, IHttpClientFactory http, IMemory
 
 	private static string? ColorOf(string? color) => color is null ? null : Colors.Contains(color) ? color : throw Bad("Unknown colour.");
 
-	private static CalendarDto ToDto(CalendarFeed f) => new(f.Id, f.Name, f.Color, f.Host, f.IsOn);
+	private static CalendarDto ToDto(CalendarFeed f) => new(f.Id, f.Name, f.Color, f.Host, f.IsOn, f.AccountId, f.CanChange);
 
 	private static VaultException Bad(string message) => new(VaultError.BadRequest, message);
 }

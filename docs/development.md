@@ -127,6 +127,7 @@ AspNetUsers 1─0..1 ai_connections (plus one row shared by all users)
 server_settings (key/value, set from the admin panel)
 peer_links 1─* peer_entry_bases · sync_tombstones · peer_user_aliases (server sync)
 AspNetUsers 1─* kept_files (removed by one-way sync, for 30 days) · vaults 1─* voice_jobs
+AspNetUsers 1─* calendar_accounts (Google, Outlook) 1─* calendar_feeds (those added by address have no account)
 AspNetUsers 1─* user_preferences · AspNetUsers 1─* push_devices · vaults 1─* reminders (sent when due; the list comes from the app)
 ```
 
@@ -166,6 +167,12 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | GET | `/api/ai` | Whether AI is available, and the user's own connection (without its key) |
 | PUT/DELETE | `/api/ai/connection` | The user's own provider, key and model |
 | POST | `/api/ai/models` · `/api/ai/run` | List a provider's models · run an action (streamed as JSON lines) |
+| GET/POST/PUT/DELETE | `/api/calendars` · `/{id}` | Calendars from elsewhere: list / add by address / change name, colour, shown / remove |
+| GET | `/api/calendars/events?from=&to=` | The events of all that are shown |
+| POST/PATCH/DELETE | `/api/calendars/{id}/events?event=` | Add / change / delete an event of a connected account |
+| GET/DELETE | `/api/calendars/accounts` · `/{accountId}` | Connected accounts, and where one can sign in · disconnect |
+| POST | `/api/calendars/accounts/connect` · `/finish` | The page of Google or Microsoft to sign in · what they sent back |
+| GET/PUT/DELETE | `/api/admin/calendars` · `/{provider}` | The registrations of the server (without the secret) |
 | POST | `/api/clip/page` | Download a web page for the clipper |
 | POST | `/api/vaults/{id}/clip/image` | Download an image into the vault |
 | POST | `/api/vaults/{id}/clip/saved-page` · `/update` | Save a whole page as one HTML file · replace it by the page as it is now |

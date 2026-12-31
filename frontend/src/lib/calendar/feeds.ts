@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { api, type OtherCalendar } from "@/lib/api";
 import { addDays, isoDay } from "@/lib/days";
-import { useFeature } from "@/lib/features";
+import { isOn, useFeature } from "@/lib/features";
 import { createStore } from "@/lib/store";
 import { type CalendarEvent, eventsByDay, type EventOnDay } from "./events";
 
@@ -57,6 +57,31 @@ export async function changeCalendars(work: () => Promise<unknown>) {
   }
 }
 
+/** Changes an event at its provider. It looks changed at once, and is read again then, also when it did not work.
+ *  @param after How it looks then, or null when it is gone. */
+export async function changeEvent(work: () => Promise<unknown>, event?: CalendarEvent, after?: CalendarEvent | null) {
+  const isSame = (e: CalendarEvent) => e.id === event!.id && e.calendar === event!.calendar;
+  const now = after ? [after] : [];
+  if (event && after !== undefined) months.set(Object.fromEntries(Object.entries(months.get()).map(([name, m]) => [name, { ...m, events: m.events.flatMap((e) => (isSame(e) ? now : [e])) }])));
+  try {
+    await work();
+  } finally {
+    changes++;
+    loading.clear();
+    months.set(Object.fromEntries(Object.entries(months.get()).map(([name, m]) => [name, { ...m, loadedAt: 0 }])));
+  }
+}
+
+const isOwn = (c: OtherCalendar) => c.canChange && c.isOn;
+export const hasOwnCalendars = () => isOn("calendars") && (calendars.get() ?? []).some(isOwn);
+
+/** Those where events can be added. */
+export function useOwnCalendars() {
+  const on = useFeature("calendars");
+  const list = calendars.use();
+  return useMemo(() => (on ? (list ?? []).filter(isOwn) : []), [on, list]);
+}
+
 /** The list of the calendars, null until it is known. */
 export function useCalendars() {
   const on = useFeature("calendars");
@@ -75,7 +100,7 @@ export function useOtherEvents(shown: Date): { days: Map<string, EventOnDay[]>; 
   const name = isoDay(shown).slice(0, 7);
   const month = months.use()[name];
   const list = calendars.use();
-  const isMissing = !month;
+  const isOld = !month?.loadedAt;
   useEffect(() => {
     if (!on) return;
     const look = () => {
@@ -90,7 +115,7 @@ export function useOtherEvents(shown: Date): { days: Map<string, EventOnDay[]>; 
       clearInterval(timer);
       document.removeEventListener("visibilitychange", look);
     };
-  }, [on, name, isMissing]);
+  }, [on, name, isOld]);
 
   const { events, problems } = month ?? NONE;
   const days = useMemo(() => {

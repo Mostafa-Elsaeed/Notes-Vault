@@ -1,18 +1,20 @@
 "use client";
 
-import { Plus } from "@/components/ui/appIcons";
+import { EventPlus, Plus } from "@/components/ui/appIcons";
 import { useState } from "react";
 import { MonthBar, MonthDays } from "@/components/ui/Month";
 import { useSome } from "@/components/ui/useSome";
 import { showTime } from "@/lib/clock";
 import type { OtherCalendar } from "@/lib/api";
-import type { EventOnDay } from "@/lib/calendar/events";
-import { useOtherEvents } from "@/lib/calendar/feeds";
+import { colorOf, type EventOnDay } from "@/lib/calendar/events";
+import { useOtherEvents, useOwnCalendars } from "@/lib/calendar/feeds";
+import { daysBetween } from "@/lib/calendar/editing";
 import { dateOf, isoDay } from "@/lib/days";
 import { useScreen } from "@/lib/screen";
 import type { Preset } from "@/lib/tasks/board";
 import { byDay, idOf, type TaskItem } from "@/lib/tasks/vault";
-import { eventCards, colorOf, EventLines } from "./OtherEvents";
+import { askForEvent, editEvent, useMoveEvent } from "./EventDialogs";
+import { eventCards, eventOfCard, EventLines } from "./OtherEvents";
 import { type Drag, TaskRow, type TaskShown } from "./TaskParts";
 import { useAddHere } from "./useAddHere";
 import { useCardDrag } from "./useCardDrag";
@@ -31,14 +33,26 @@ export function TaskCalendar({ items, preset, ...shown }: TaskShown & { items: T
   const isPhone = useScreen() === "phone";
   const { actions } = shown;
   const other = useOtherEvents(month);
+  const canAddEvent = useOwnCalendars().length > 0;
+  const moveEvent = useMoveEvent();
   const days = Map.groupBy(items.filter((i) => i.task.due).sort((a, b) => Number(a.done) - Number(b.done) || byDay(a, b)), (i) => i.task.due!);
   const undated = items.filter((i) => !i.task.due && !i.done).sort(byDay);
   const drag = useCardDrag((id, day) => {
+    const card = eventOfCard(id, other.days);
+    if (card) return day ? moveEvent(card.event, daysBetween(card.day, day)) : undefined;
     const item = items.find((i) => idOf(i.path, i.index) === id);
     if (item && (item.task.due ?? "") !== day) actions.setDay(item, day || null);
   });
   const show = (date: Date) => (setMonth(date), setChosen(isoDay(date)));
-  const bar = <MonthBar shown={month} onShow={setMonth} onToday={() => show(new Date())} />;
+  const bar = (
+    <MonthBar shown={month} onShow={setMonth} onToday={() => show(new Date())}>
+      {canAddEvent && (
+        <button className="mod-icon-text" onClick={() => askForEvent(isPhone ? chosen : undefined)}>
+          <EventPlus size={16} /> Event
+        </button>
+      )}
+    </MonthBar>
+  );
 
   if (isPhone) {
     const here = days.get(chosen) ?? [];
@@ -79,7 +93,7 @@ export function TaskCalendar({ items, preset, ...shown }: TaskShown & { items: T
             </button>
           </h2>
           {field}
-          <EventLines list={events} calendars={other.calendars} />
+          <EventLines list={events} calendars={other.calendars} onEdit={editEvent} />
           {here.length ? rows(here) : !field && !events.length && <p className="tasks-empty">Nothing on this day.</p>}
         </section>
         {undated.length > 0 && (
@@ -145,7 +159,7 @@ function Day({ date, day, state, items, events, calendars, preset, ...moving }: 
   const [open, setOpen] = useState(false);
   const { ask, field } = useAddHere({ ...preset, day });
   // A line that says "1 more" takes as much room as that one.
-  const all = [...eventCards(events, calendars), ...items.map((item) => <Event key={idOf(item.path, item.index)} item={item} {...moving} />)];
+  const all = [...eventCards(events, { calendars, day, drag: moving.drag }), ...items.map((item) => <Event key={idOf(item.path, item.index)} item={item} {...moving} />)];
   const some = open || all.length <= MOST ? all : all.slice(0, MOST - 1);
   const name = date.toLocaleDateString(undefined, { day: "numeric", month: "long" });
   return (

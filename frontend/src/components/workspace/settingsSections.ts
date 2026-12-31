@@ -2,7 +2,7 @@
 
 import { type FeatureId, type FeatureStates, isAllowed, type OwnSwitch } from "@/lib/features";
 
-export type Section = "editor" | "appearance" | "icons" | "shortcuts" | "symbols" | "tools" | "files" | "tasks" | "habits" | "reminders" | "calendars" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
+export type Section = "editor" | "appearance" | "icons" | "shortcuts" | "symbols" | "tools" | "files" | "tasks" | "habits" | "reminders" | "calendars" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-calendars" | "admin-servers" | `plugin:${string}`;
 
 export type SectionInfo = { id: Section; label: string };
 /** One of these has to be on. What the user has turned off counts as on: here is where it is turned on again. */
@@ -73,5 +73,6 @@ export const ADMIN_SECTIONS: SectionInfo[] = [
   { id: "admin-settings", label: "Server settings" },
   { id: "admin-ai", label: "AI" },
   { id: "admin-voice", label: "Voice notes" },
+  { id: "admin-calendars", label: "Google and Outlook" },
   { id: "admin-servers", label: "Linked servers" },
 ];

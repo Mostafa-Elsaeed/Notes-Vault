@@ -12,9 +12,11 @@ interface MonthBarProps {
   onToday: () => void;
   /** Makes the name of the month a button. */
   onMonth?: { label: string; press: (e: React.MouseEvent) => void };
+  /** More buttons at the end. */
+  children?: ReactNode;
 }
 
-export function MonthBar({ shown, onShow, onToday, onMonth }: MonthBarProps) {
+export function MonthBar({ shown, onShow, onToday, onMonth, children }: MonthBarProps) {
   const name = shown.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   return (
     <div className="month-bar">
@@ -34,6 +36,7 @@ export function MonthBar({ shown, onShow, onToday, onMonth }: MonthBarProps) {
         <ChevronRight size={18} />
       </button>
       <button onClick={onToday}>Today</button>
+      {children}
     </div>
   );
 }

@@ -34,6 +34,7 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<Reminder> Reminders => Set<Reminder>();
 	public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
 	public DbSet<CalendarFeed> CalendarFeeds => Set<CalendarFeed>();
+	public DbSet<CalendarAccount> CalendarAccounts => Set<CalendarAccount>();
 
 	/// <summary>
 	/// Set while applying changes received from a linked server: rows written are marked as coming from that link,
@@ -307,6 +308,16 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.Property(x => x.Name).HasMaxLength(100);
 			e.Property(x => x.Color).HasMaxLength(20);
 			e.Property(x => x.Host).HasMaxLength(255);
+			e.HasIndex(x => x.UserId);
+			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+			e.HasOne<CalendarAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<CalendarAccount>(e =>
+		{
+			e.ToTable("calendar_accounts");
+			e.Property(x => x.Provider).HasMaxLength(20);
+			e.Property(x => x.Name).HasMaxLength(255);
 			e.HasIndex(x => x.UserId);
 			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
 		});

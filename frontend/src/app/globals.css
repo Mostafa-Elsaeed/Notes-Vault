@@ -4747,7 +4747,7 @@ body.is-dragging-card * {
 /* Always as tall, so that the panel does not jump from day to day. */
 .calendar-agenda {
   flex: none;
-  height: 176px;
+  height: clamp(176px, 100vh - 620px, 260px);
   margin-top: 8px;
   padding-top: 8px;
   overflow-y: auto;
@@ -4860,6 +4860,41 @@ a.calendar-entry {
 .other-calendar-where summary {
   padding: 4px 0;
   cursor: pointer;
+}
+/* One card for an account with its calendars */
+.calendar-account {
+  margin: 10px 0 14px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+}
+:is(.vertical-tab-content, .mobile-settings-body) .calendar-account .setting-item {
+  margin: 0;
+  background: none;
+  border: 0;
+}
+.calendar-account .other-calendar {
+  padding-inline: 16px;
+}
+.other-calendar > .dropdown {
+  flex: none;
+  width: 126px;
+}
+.dropdown .event-dot {
+  margin: 0 3px;
+}
+.task-edit-details > :is(input, textarea) {
+  font-weight: 400;
+}
+.setting-item input:is([aria-label^="Client"]) {
+  width: min(300px, 100%);
+}
+.event-all-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 0 12px;
+  font-size: var(--font-ui-small);
 }
 .calendar-entry.is-late svg {
   color: var(--text-error);
