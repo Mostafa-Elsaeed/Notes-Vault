@@ -310,6 +310,14 @@ What is still to come is in [future-features.md](future-features.md).
 - The times are worked out by the app when it is open: a task that was changed only on the server (GitHub sync, a connected AI app) counts once Quanta was opened somewhere.
   The Android app looks for changes about every 15 minutes. Tasks in locked folders do not remind you, and a reminder that was missed for 12 hours is left out.
 
+## Settings
+
+- One window with a menu, a **search over all settings** (Enter opens the first one and marks it on its page), and cards. On a phone, the menu and the page are two screens.
+- **A switch for every feature** at the top of its page: tasks, habits, calendar, reminders, AI, shared notes, GitHub sync and community plugins. It is only for that user, on all
+  their devices. When off, its button, commands and the rest of the page are hidden, and the menu says *Off*. The page stays, to turn it on again. Nothing is deleted.
+- What the server does by itself stops, too: no reminders are sent, and vaults do not sync with GitHub until it is on again. Public links keep working until they are stopped.
+- **Reset** puts the settings of *Editor* and *Appearance* back to the usual ones.
+
 ## Missed tasks and habits
 
 - A **bell with a number** at the side, and on phones above the notes when there is something (`Alt+Shift+B`, or *Show what was missed* in the command prompt).

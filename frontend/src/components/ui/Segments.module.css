@@ -1,0 +1,33 @@
+.segments {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--background-secondary-alt);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.segments button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.segments button:hover {
+  color: var(--text-normal);
+}
+.segments button[aria-pressed="true"] {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+@media (pointer: coarse) {
+  .segments button {
+    height: 36px;
+  }
+}

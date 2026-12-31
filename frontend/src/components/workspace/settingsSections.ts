@@ -1,12 +1,27 @@
 // The sections of the settings, for their window and for the command prompt.
 
-import { type FeatureId, type FeatureStates, isAllowed, isOn } from "@/lib/features";
+import { type FeatureId, type FeatureStates, isAllowed, type OwnSwitch } from "@/lib/features";
 
 export type Section = "editor" | "appearance" | "icons" | "shortcuts" | "symbols" | "tools" | "files" | "tasks" | "habits" | "reminders" | "calendars" | "vaults" | "account" | "plugins" | "github" | "shares" | "ai" | "admin-overview" | "admin-users" | "admin-settings" | "admin-ai" | "admin-voice" | "admin-servers" | `plugin:${string}`;
 
 export type SectionInfo = { id: Section; label: string };
-const NEEDS: Partial<Record<Section, FeatureId>> = { tools: "arrangeTools", reminders: "reminders", shortcuts: "shortcuts", icons: "ownIcons", github: "github", shares: "sharing", plugins: "plugins" };
-interface SectionGroup {
+/** One of these has to be on. What the user has turned off counts as on: here is where it is turned on again. */
+const NEEDS: Partial<Record<Section, FeatureId[]>> = {
+  icons: ["ownIcons"],
+  shortcuts: ["shortcuts"],
+  tools: ["arrangeTools"],
+  tasks: ["tasks"],
+  habits: ["habits"],
+  calendars: ["calendars", "calendar"],
+  reminders: ["reminders", "missed"],
+  ai: ["ai", "mcp"],
+  shares: ["sharing"],
+  github: ["github"],
+  plugins: ["plugins"],
+};
+/** The switch at the top of the page, so that the menu can say what is off. */
+export const SWITCH_OF: Partial<Record<Section, OwnSwitch>> = { tasks: "tasks", habits: "habits", reminders: "reminders", ai: "ai", shares: "sharing", github: "github", plugins: "plugins" };
+export interface SectionGroup {
   title: string;
   items: SectionInfo[];
 }
@@ -46,19 +61,11 @@ const GROUPS: SectionGroup[] = [
   },
 ];
 
-/** Those of tasks and habits stay when the user has turned them off: that is where they are turned on again.
- *  @param allowed As the admin has chosen. */
-const isThere = ({ id }: SectionInfo, features?: FeatureStates, allowed?: FeatureStates) => {
-  if (id === "tasks" || id === "habits") return isAllowed(id, allowed);
-  if (id === "ai") return isOn("ai", features) || isOn("mcp", features);
-  // It is about the small calendar, too.
-  if (id === "calendars") return isOn("calendars", features) || isAllowed("calendar", allowed);
-  const needed = NEEDS[id];
-  return !needed || isOn(needed, features);
-};
+/** @param allowed As the admin has chosen. */
+const isThere = ({ id }: SectionInfo, allowed?: FeatureStates) => NEEDS[id]?.some((feature) => isAllowed(feature, allowed)) ?? true;
 
-export const sectionGroups = (features?: FeatureStates, allowed?: FeatureStates): SectionGroup[] => GROUPS.map(({ title, items }) => ({ title, items: items.filter((s) => isThere(s, features, allowed)) }));
-export const sectionsOf = (features?: FeatureStates, allowed?: FeatureStates): SectionInfo[] => sectionGroups(features, allowed).flatMap((g) => g.items);
+export const sectionGroups = (allowed?: FeatureStates): SectionGroup[] => GROUPS.map(({ title, items }) => ({ title, items: items.filter((s) => isThere(s, allowed)) }));
+export const sectionsOf = (allowed?: FeatureStates): SectionInfo[] => sectionGroups(allowed).flatMap((g) => g.items);
 
 export const ADMIN_SECTIONS: SectionInfo[] = [
   { id: "admin-overview", label: "Overview" },

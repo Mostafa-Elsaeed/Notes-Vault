@@ -100,7 +100,7 @@ the smoke test of the image in CI.
 4. **API client:** types and calls in `frontend/src/lib/api.ts`.
 5. **Logic** in `frontend/src/lib/`, with a test next to it. **UI** in `components/workspace/`, hidden with `useFeature("myFeature")`.
    - A command: the `commands` array in `Workspace.tsx`, or `ws/commands.ts`, with `available` for the switch and `keys` for its first shortcut. The user can change the keys, so show them with `useKeyHint`.
-   - A settings page: `SettingsModal.tsx` (its content) and `settingsSections.ts` (the `Section` type, and its place in one of the groups).
+   - A settings page: `SettingsModal.tsx` (its content) and `settingsSections.ts` (the `Section` type, and its place in one of the groups). Add its settings to `settingsIndex.ts`, so that the search finds them. A feature that users can turn off for themselves is in `OWN_SWITCHES` (`lib/features.ts`), and its page starts with `OwnFeature`; what the server does by itself for it asks `WhoTurnedOffAsync`.
 6. **Check** locked folders, other users, phone size, both themes, two devices at once, and what happens when the switch is off.
    What a stranger may call gets `OnlySmallRequests()`. Something large is read in the endpoint, after the key was checked, never as its parameter.
 7. **Tests:** API tests with `ApiFactory` (`UserClientAsync()`, `AdminClientAsync()`); external services are replaced by the `Fake…` classes.

@@ -76,3 +76,26 @@ it("knows which list got another name with its file or its folder", () => {
   expect(listRenamed(vault, "Tasks/Home.md", "Old/Home.md")).toBeNull();
   expect(listRenamed(vault, "Plan.md", "Trip.md")).toBeNull();
 });
+
+it("does not bring a folder back that is moved while the lists are written", async () => {
+  const notes: Record<string, string> = { "Tasks/A/One.md": "~List:A\n", "Tasks/B/Two.md": "~List:B\n" };
+  const where = vaultOf(notes);
+  const vault = where.vault as unknown as { create: (path: string, text: string) => Promise<void>; rename: (from: string, to: string) => Promise<void>; isMoving?: boolean };
+  const create = vault.create;
+  vault.create = async (path, text) => {
+    await create(path, text);
+    await vault.rename("Tasks", ".tasks");
+  };
+  await new ListKeeper(where).run();
+  expect(Object.keys(notes).filter((path) => path.startsWith("Tasks/"))).toEqual([]);
+
+  // On its way: the server has moved it, and here it is still in the old place.
+  const others: Record<string, string> = { "Tasks/A/One.md": "~List:A\n" };
+  const moving = vaultOf(others);
+  Object.assign(moving.vault, { isMoving: true });
+  await new ListKeeper(moving).run();
+  expect(others["Tasks/A.md"]).toBeUndefined();
+  Object.assign(moving.vault, { isMoving: false });
+  await new ListKeeper(moving).run();
+  expect(others["Tasks/A.md"]).toContain("One");
+});

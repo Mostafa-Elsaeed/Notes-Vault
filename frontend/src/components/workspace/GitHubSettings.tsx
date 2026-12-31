@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/Select";
 import { api, type GitHubLink } from "@/lib/api";
 import { intervalLabel, setGitHubLink, refreshGitHub, SYNC_INTERVALS, syncGitHub, useGitHub } from "@/lib/githubSync";
 import { formatAgo } from "./AdminSettings";
+import { OwnFeature } from "./OwnFeature";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
 
 /**
@@ -37,8 +38,7 @@ export function GitHubSettings() {
   const vault = ws.vaults.find((v) => v.id === selected) ?? ws.vault;
 
   return (
-    <>
-      <h2>GitHub sync</h2>
+    <OwnFeature id="github" title="GitHub sync" name="Enable GitHub sync" description="Vaults in GitHub repositories. When off, its button and commands are hidden, and your vaults do not sync by themselves. The links are kept.">
       <p className="setting-item-description">
         Keep a vault in a GitHub repository and edit it anywhere, including from Obsidian with the Obsidian Git plugin.
         Changes go both ways. <b>Each vault has its own repository</b>, so &quot;Work&quot; and &quot;Personal&quot; can
@@ -52,7 +52,7 @@ export function GitHubSettings() {
       </div>
 
       <GitHubVaultPanel key={vault.id} vaultId={vault.id} vaultName={vault.name} />
-    </>
+    </OwnFeature>
   );
 }
 
