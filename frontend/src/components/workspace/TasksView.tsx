@@ -53,11 +53,7 @@ export function TasksView() {
   const hasDetail = width >= (kind === "list" ? DETAIL_FROM : WIDE_DETAIL_FROM);
 
   const { tasks: items, all } = useTaskItems();
-  const own = useLists();
-  const ofHabits = useLists(true);
-  const habitsOn = useFeature("habits");
-  // Without their page, habits are tasks, too, and so are their lists.
-  const lists = useMemo(() => (habitsOn ? own : [...own, ...ofHabits.filter((l) => items.some((i) => i.list === l))]), [own, ofHabits, habitsOn, items]);
+  const lists = useLists();
   const places = useMemo(() => placesOf(items, lists), [items, lists]);
   const place = placeIn(places, wantedPlace);
   const setPlace = (id: string) => setTasksLook({ place: id });

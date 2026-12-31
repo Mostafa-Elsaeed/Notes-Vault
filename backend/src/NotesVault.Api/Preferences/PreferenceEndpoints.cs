@@ -14,7 +14,7 @@ public static class PreferenceEndpoints
 	/// <summary>Own icons are small pictures, and there can be many.</summary>
 	public const int MaxLength = 3 * 1024 * 1024;
 
-	private static readonly HashSet<string> Names = ["tools", "chatPlace", "shortcuts", "ownIcons", "prompt"];
+	private static readonly HashSet<string> Names = ["tools", "chatPlace", "shortcuts", "ownIcons", "prompt", "turnedOff"];
 
 	public static IEndpointRouteBuilder MapPreferences(this IEndpointRouteBuilder app)
 	{

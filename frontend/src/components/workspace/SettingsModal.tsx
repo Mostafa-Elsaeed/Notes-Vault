@@ -7,7 +7,7 @@ import { Select } from "@/components/ui/Select";
 import { useScreen } from "@/lib/screen";
 import { setFingerprint, useFingerprint } from "@/lib/androidApp";
 import { api } from "@/lib/api";
-import { isOn, useFeature, useFeatures } from "@/lib/features";
+import { isOn, useFeature, useFeatures, useServerFeatures } from "@/lib/features";
 import { signOut } from "@/lib/signOut";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { KeptFiles } from "./KeptFiles";
@@ -45,7 +45,7 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
   // On phones, plain "open settings" starts at the list of sections; a link to a section opens it directly.
   const [listOpen, setListOpen] = useState(initial === "editor");
   const features = useFeatures();
-  const sections = sectionsOf(features);
+  const sections = sectionsOf(features, useServerFeatures());
   const adminSections = ws.isAdmin ? ADMIN_SECTIONS : [];
   // Plugins with options get their own section, as in Obsidian.
   const pluginHost = usePluginHost();

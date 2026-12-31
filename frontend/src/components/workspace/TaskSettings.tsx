@@ -5,13 +5,13 @@
 import { useEffect, useRef, useState } from "react";
 import { keepPrayerTimes } from "@/lib/prayers/habits";
 import { ListKeeper } from "@/lib/tasks/keeper";
-import { isOn, useFeature } from "@/lib/features";
+import { isOn, type OwnSwitch, turnOwn, useFeature } from "@/lib/features";
 import { OWN_FOLDERS } from "@/lib/ownFolders";
 import type { TaskFolders } from "@/lib/tasks/settings";
 import { key, validateName } from "@/lib/vault/paths";
 import { useTaskFolders, useVaultSnapshot } from "./hooks";
 import { PrayerSettings } from "./PrayerSettings";
-import { Setting } from "./ui";
+import { Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
 const WAIT_MS = 1500;
@@ -104,26 +104,38 @@ function FolderField({ of, name, description }: FolderFieldProps) {
   );
 }
 
-export function TaskSettings() {
+/** What each user can turn on and off for themselves, with the rest of its settings below it. */
+function OwnFeature({ id, title, description, children }: { id: OwnSwitch; title: string; description: string; children: React.ReactNode }) {
+  const on = useFeature(id);
   return (
     <>
-      <h2>Tasks</h2>
+      <h2>{title}</h2>
+      <Setting name={`Enable ${id}`} description={`${description} Only for you, on all your devices.`}>
+        <Toggle label={`Enable ${id}`} value={on} onChange={(value) => turnOwn(id, value)} />
+      </Setting>
+      {on && children}
+    </>
+  );
+}
+
+export function TaskSettings() {
+  return (
+    <OwnFeature id="tasks" title="Tasks" description="The page with your tasks, its button at the side, and reminders of tasks. When off, they are hidden there and do not remind you, and stay in your notes.">
       <FolderField
         of="tasks"
         name="Folder for tasks"
         description="Each list is a file in it, with a line for each task. Beside it is a folder with the same name, where each task is a note with its details. Another name moves the folder with all that is in it."
       />
-    </>
+    </OwnFeature>
   );
 }
 
 export function HabitSettings() {
   const prayersOn = useFeature("prayers");
   return (
-    <>
-      <h2>Habits</h2>
+    <OwnFeature id="habits" title="Habits" description="The page with your habits, its button at the side, their reminders, and prayer times. When off, they are hidden there and do not remind you, and stay in your notes with their days.">
       <FolderField of="habits" name="Folder for habits" description="Your routines are kept in it: a file for each one, and a folder with a note for each of its habits. A habit in no routine is in the folder Inbox. Another name moves it." />
       {prayersOn && <PrayerSettings />}
-    </>
+    </OwnFeature>
   );
 }

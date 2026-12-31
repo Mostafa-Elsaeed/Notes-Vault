@@ -57,6 +57,8 @@ export interface AppSettings {
   ownIcons?: OwnIcons;
   /** Favourites and short names in the command prompt. */
   prompt?: PromptOwn;
+  /** Features that the user does not want: see lib/features. */
+  turnedOff?: string[];
   /** Where clipped web pages go. */
   clipFolder: string;
   clipImages: boolean;

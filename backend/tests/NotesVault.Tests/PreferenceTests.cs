@@ -22,9 +22,11 @@ public sealed class PreferenceTests(ApiFactory server) : IClassFixture<ApiFactor
 		(await SetAsync(computer, "shortcuts", new { open = new[] { "Alt+J" } })).EnsureSuccessStatusCode();
 		(await SetAsync(computer, "chatPlace", "left")).EnsureSuccessStatusCode();
 		(await SetAsync(phone, "chatPlace", null)).EnsureSuccessStatusCode();
+		(await SetAsync(phone, "turnedOff", new[] { "habits" })).EnsureSuccessStatusCode();
 
 		var found = (await GetAsync(computer))!;
 		Assert.Equal("Alt+J", found["shortcuts"].GetProperty("open")[0].GetString());
+		Assert.Equal("habits", found["turnedOff"][0].GetString());
 		// Going back to the usual one is a choice, too, and not the same as never having chosen.
 		Assert.Equal(JsonValueKind.Null, found["chatPlace"].ValueKind);
 	}
