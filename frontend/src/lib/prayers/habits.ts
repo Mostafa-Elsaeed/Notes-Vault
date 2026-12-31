@@ -17,11 +17,16 @@ const OTHER_NAMES: Record<Prayer, string> = { fajr: "الفجر subh fajer", dhu
 const ROUTINE = habitList("Prayers");
 /** More is a mistake, and not a mosque that waits a little. */
 export const MOST_ADJUST = 60;
+/** Minutes before a prayer: at first, and at most, so that it still comes after the prayer before it. */
+export const USUAL_EARLY = 10;
+export const MOST_EARLY = 60;
 
 export interface PrayerChoices extends Rules {
   on: boolean;
   country: string;
   city: string;
+  /** How many minutes before each prayer there is a reminder, too; 0 for none. */
+  early: number;
 }
 
 const isBetween = (value: unknown, most: number): value is number => typeof value === "number" && Math.abs(value) <= most;
@@ -35,17 +40,18 @@ const isZone = (zone: unknown): zone is string => {
 
 /** What the vault has chosen; null when nothing was, or what is written cannot be used. */
 export function readPrayers(text: string): PrayerChoices | null {
-  const { on, country, city, lat, lng, zone, method, hanafi, adjust } = (parseTaskSettings(text).prayers ?? {}) as Record<string, unknown>;
+  const { on, country, city, lat, lng, zone, method, hanafi, adjust, early } = (parseTaskSettings(text).prayers ?? {}) as Record<string, unknown>;
   if (!isBetween(lat, 90) || !isBetween(lng, 180) || !isZone(zone) || !Object.hasOwn(METHODS, String(method))) return null;
   const minutes = PRAYERS.flatMap((p) => {
     const n = (adjust as Record<string, unknown> | undefined)?.[p];
     return isBetween(n, MOST_ADJUST) && n ? [[p, Math.round(n)]] : [];
   });
-  return { on: on === true, country: String(country ?? ""), city: String(city ?? ""), lat, lng, zone, method: method as MethodId, hanafi: hanafi === true, adjust: Object.fromEntries(minutes) };
+  return { on: on === true, country: String(country ?? ""), city: String(city ?? ""), lat, lng, zone, method: method as MethodId, hanafi: hanafi === true, adjust: Object.fromEntries(minutes), early: isBetween(early, MOST_EARLY) && early >= 0 ? Math.round(early) : USUAL_EARLY };
 }
 export const changePrayers = (vault: VaultStore, prayers: PrayerChoices) => changeTaskSettings(vault, (was) => ({ ...was, prayers }));
 
-const prayersOf = (vault: Pick<VaultStore, "cachedRead">) => {
+/** Null while they are off. */
+export const prayersOf = (vault: Pick<VaultStore, "cachedRead">) => {
   const chosen = readPrayers(vault.cachedRead(TASK_SETTINGS) ?? "{}");
   return chosen?.on ? chosen : null;
 };

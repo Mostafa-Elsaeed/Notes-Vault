@@ -6039,7 +6039,7 @@ button.task-chip,
 .prayer-times td:nth-child(2) {
   font-variant-numeric: tabular-nums;
 }
-.prayer-times input {
+.prayers input.minutes {
   width: 72px;
 }
 .sleep-times {

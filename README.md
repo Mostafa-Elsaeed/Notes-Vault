@@ -76,7 +76,7 @@ To update: `docker compose pull && docker compose up -d`.
 - **Tasks** as a list, a board, a matrix or a calendar. Write them as you would say them: `Call Omar tomorrow 5pm !high #work ~Clients`. They can repeat, have
   subtasks, and get statuses of your own.
 - **Habits** with one tap for each day, streaks, and routines such as "Gym days".
-- **Prayer times**: choose your country and city, and the five daily prayers are habits with the times of each day.
+- **Prayer times**: choose your country and city, and the five daily prayers are habits with the times of each day, with a reminder some minutes before.
 - **Reminders** on your devices, also while Quanta is closed, and quiet for habits while you sleep.
 - A **focus timer** for a task or habit, with breaks. The time is added to the task.
 - All of them are plain Markdown notes in your vault.
