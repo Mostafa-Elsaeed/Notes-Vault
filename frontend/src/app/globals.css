@@ -2116,43 +2116,6 @@ select.dropdown {
   background: var(--background-modifier-hover);
   border-radius: 999px;
 }
-button.settings-who {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  width: 100%;
-  height: auto;
-  padding: 10px 20px;
-  text-align: start;
-  background: none;
-  border: 0;
-  border-top: 1px solid var(--background-modifier-border);
-  border-radius: 0;
-  box-shadow: none;
-}
-button.settings-who:hover {
-  background: var(--background-modifier-hover);
-}
-.settings-who .sidebar-account-avatar {
-  width: 28px;
-  height: 28px;
-}
-.settings-who > :last-child {
-  min-width: 0;
-}
-.settings-who :is(b, small) {
-  display: block;
-  overflow: hidden;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.settings-who small {
-  color: var(--text-muted);
-  font-weight: 400;
-}
 .settings-page {
   display: flex;
   flex: 1;

@@ -72,7 +72,6 @@ function useWanted(section: Section) {
 }
 
 export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClose: () => void; initial?: Section; vaultId?: string }) {
-  const ws = useWorkspace();
   const [section, setSection] = useState<Section>(initial);
   const [query, setQuery] = useState("");
   const phone = useScreen() === "phone";
@@ -199,15 +198,6 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
               </Fragment>
             ))}
           </nav>
-          <button className="settings-who" title="Account" onClick={() => go("account")}>
-            <span className="sidebar-account-avatar" aria-hidden="true">
-              {ws.email[0]?.toUpperCase()}
-            </span>
-            <span>
-              <b dir="auto">{ws.vault.name}</b>
-              <small>{ws.email}</small>
-            </span>
-          </button>
         </div>
         <div className="settings-page">
           <header>
