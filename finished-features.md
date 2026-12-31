@@ -234,6 +234,8 @@ What is still to come is in [future-features.md](future-features.md).
 - **The same symbols in every note:** `- [ ] Call mom @today 6pm ^20m !high ~Home #family`. They bring the same suggestions and are coloured while writing. When the line is left, they get their
   names: `!Priority:High, @Date:29/12/2026, @Time:6:00pm, ^Reminder:20m`. Written like this, they are the same coloured labels in every note, also outside tasks, but not in code. `%doing` sets the box. `~Home` puts the task into that list: it gets a note there, and the line stays as a box with a link, which is ticked together with it.
   Words without a symbol stay as they are, as do lines that are no task.
+- **Without symbols:** *Settings → Tasks* and *Settings → Habits* have a switch *Symbols while typing*, for one user on all their devices. When it is off, `@`, `^`, `*`, `!`, `%`, `~` and words such as "tomorrow"
+  are plain text in the field for a new one: no suggestions and no expression. Everything is chosen with the buttons, which then show icons, and tags still work. The command prompt and notes understand the symbols as before.
 - **Settings → Symbols** shows all that can be written, for tasks and in Markdown, with what it looks like. It is only there to look things up.
 - **One look everywhere:** the menu of the settings, an empty tab, the quick switcher and the page with templates look like the tasks and habits: lines with an icon, the chosen one in the accent colour,
   and the shortcuts beside them. On a phone, hints about keys are left out. The settings are in groups: *General*, *Features* (tasks, habits, calendars and so on), *Vaults and account*, and the server for admins.

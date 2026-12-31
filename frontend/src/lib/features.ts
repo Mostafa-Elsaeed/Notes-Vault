@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
-import { getSettings, subscribeSettings, updateSettings } from "@/lib/settings";
+import { getSettings, subscribeSettings, updateSettings, useSettings } from "@/lib/settings";
 
 // Which parts of the app the admin has turned on, for everyone. The server refuses what it can refuse; the rest is only
 // hidden here. Some can also be turned off by each user, only for themselves. Nothing is ever deleted by turning a feature off.
@@ -103,7 +103,10 @@ export const setFeatures = (next: FeatureStates = {}) => update(next);
 // Also when it was changed on another device.
 subscribeSettings(() => update(server));
 
-export function turnOwn(id: OwnSwitch, on: boolean) {
+/** What a user can turn off that is a part of a feature. The admin has no switch for them. */
+export type OwnPart = "taskSymbols" | "habitSymbols";
+
+export function turnOwn(id: OwnSwitch | OwnPart, on: boolean) {
   const others = (getSettings().turnedOff ?? []).filter((other) => other !== id);
   const turnedOff = on ? others : [...others, id];
   updateSettings({ turnedOff: turnedOff.length ? turnedOff : undefined });
@@ -122,6 +125,7 @@ export const isAllowed = (id: FeatureId, all: FeatureStates = server) => isOn(id
 export const hasTasks = (all?: FeatureStates) => isOn("tasks", all) || isOn("habits", all);
 
 export const useFeature = (id: FeatureId) => useSyncExternalStore(subscribeFeatures, () => isOn(id), () => true);
+export const useOwnPart = (id: OwnPart) => !useSettings().turnedOff?.includes(id);
 export const useHasTasks = () => useSyncExternalStore(subscribeFeatures, () => hasTasks(), () => true);
 export const useFeatures = () => useSyncExternalStore(subscribeFeatures, () => states, () => states);
 /** Without what the user has turned off for themselves. */

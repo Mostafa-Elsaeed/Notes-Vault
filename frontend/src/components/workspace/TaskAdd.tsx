@@ -8,12 +8,14 @@ import { type ClipboardEvent, type FocusEvent, useId, useRef, useState } from "r
 import { Popup } from "@/components/ui/Popup";
 import { showTime } from "@/lib/clock";
 import { dayLabel } from "@/lib/days";
+import { useOwnPart } from "@/lib/features";
 import { copyText } from "@/lib/shares";
 import { type Preset, PRIORITIES } from "@/lib/tasks/board";
 import { expressionOf } from "@/lib/tasks/expression";
 import { tagsOf } from "@/lib/tasks/format";
 import { habitLabel } from "@/lib/tasks/habits";
 import { INBOX, listName } from "@/lib/tasks/lists";
+import { isInText, readPlain } from "@/lib/tasks/plain";
 import { type Quick, taskLines } from "@/lib/tasks/quick";
 import { lookOfStatus } from "@/lib/tasks/statuses";
 import { notUnderstood, sentenceOf } from "@/lib/tasks/sentence";
@@ -43,6 +45,7 @@ export function TaskAdd({ as, preset = {}, start = "", autoFocus, onAdded, onLea
   const ws = useWorkspace();
   const { lists, names, tags, statuses, read, resolve, problemOf, save } = useQuickAdd(as, preset);
   const name = as?.name ?? "task";
+  const hasSymbols = useOwnPart(as?.ofHabits ? "habitSymbols" : "taskSymbols");
   const pills = as?.pills ?? TASK_PILLS;
   const id = useId();
   const [field, setField] = useState<HTMLInputElement | null>(null);
@@ -52,7 +55,7 @@ export function TaskAdd({ as, preset = {}, start = "", autoFocus, onAdded, onLea
   /** One after the other. The field is free for the next task at once. */
   const saving = useRef<Promise<void>>(Promise.resolve());
   const form = useRef<HTMLFormElement>(null);
-  const line = useAddText({ field, start, read, names, tags, statuses });
+  const line = useAddText({ field, start, hasSymbols, read, names, tags, statuses });
   const { text, quick, typed, found } = line;
   const items = found.map(({ kind, title, note }) => ({ title, hint: note, icon: ICONS[kind] }));
 
@@ -71,16 +74,15 @@ export function TaskAdd({ as, preset = {}, start = "", autoFocus, onAdded, onLea
     if (!tasks.length) return;
     const problem = problemOf(tasks);
     if (problem) return ws.notice(problem);
-    const was = text;
-    line.clear();
+    const bringBack = line.clear();
     setOpen(null);
     saving.current = saving.current.then(async () => {
       try {
         await save(tasks);
         onAdded?.();
       } catch (error) {
-        // To try again, unless the next one is being written already.
-        line.setText((now) => now || was);
+        // To try again.
+        bringBack();
         ws.notice((error as Error).message);
       }
     });
@@ -93,7 +95,7 @@ export function TaskAdd({ as, preset = {}, start = "", autoFocus, onAdded, onLea
     await saving.current;
     // React has to show that text first.
     await new Promise((done) => setTimeout(done));
-    if (form.current && !isInside() && !field?.value) onLeave();
+    if (form.current && !isInside() && !field?.value && !quick.marks.length) onLeave();
   };
   /** Several lines are several tasks. */
   const paste = async (e: ClipboardEvent) => {
@@ -101,7 +103,7 @@ export function TaskAdd({ as, preset = {}, start = "", autoFocus, onAdded, onLea
     if (lines.length < 2) return;
     e.preventDefault();
     const some = lines.slice(0, 5).map((l) => `"${l}"`).join(", ");
-    if (await ws.askConfirm(`Add ${lines.length} ${name}s`, `Make a ${name} of each line: ${some}${lines.length > 5 ? ", …" : ""}?`, "Add")) add(lines.map((l) => read(l)));
+    if (await ws.askConfirm(`Add ${lines.length} ${name}s`, `Make a ${name} of each line: ${some}${lines.length > 5 ? ", …" : ""}?`, "Add")) add(lines.map((l) => (hasSymbols ? read(l) : readPlain(l, "", read))));
   };
 
   /** What a button says instead of its name. */
@@ -120,10 +122,14 @@ export function TaskAdd({ as, preset = {}, start = "", autoFocus, onAdded, onLea
     (!onLeave || quick.marks.length > 0) && (
       <Sentence
         text={sentenceOf({ ...task, title: task.body, list: listHere, isNewList, status: status?.label, isHabit: !!as })}
-        unread={notUnderstood(text, quick.marks, isTyping ? typed!.from : null)}
+        unread={!hasSymbols ? [] : notUnderstood(text, quick.marks, isTyping ? typed!.from : null)}
       />
     )
   ) : null;
+  /** Whether its symbol does something in the text. */
+  const canType = (kind: PillKind) => hasSymbols || isInText(kind);
+  const titleOf = (kind: PillKind, name: string) => (canType(kind) ? `${name}: type ${SYMBOL_OF[kind]}` : name);
+  const toggle = (kind: PillKind) => setOpen((now) => (now === kind ? null : kind));
   const chosen = pills.find((p) => p.kind === open);
   const put = (kind: PillKind) => (insert: string) => {
     line.put(kind, insert);
@@ -152,7 +158,7 @@ export function TaskAdd({ as, preset = {}, start = "", autoFocus, onAdded, onLea
           </span>
         )}
         <div className="task-add-field">
-          <Coloured text={text} marks={quick.marks} at={typed?.from ?? null} setAt={setAt} field={field} />
+          <Coloured text={text} marks={line.marks} at={typed?.from ?? null} setAt={setAt} field={field} />
           <input
             ref={setField}
             autoFocus={autoFocus}
@@ -184,14 +190,14 @@ export function TaskAdd({ as, preset = {}, start = "", autoFocus, onAdded, onLea
           <TaskChips {...task} list={listHere} isNewList={isNewList} tags={tagsHere} written={written} onRemove={line.remove} />
           {pills.filter((p) => p.kind === "tag" || !written(p.kind)).map(({ kind, name }) => (
             // The field keeps the focus, and with it the keyboard on the screen.
-            <button key={kind} type="button" className="task-add-symbol" title={`${name}: type ${SYMBOL_OF[kind]}`} onMouseDown={(e) => e.preventDefault()} onClick={() => line.putSymbol(kind)}>
+            <button key={kind} type="button" className="task-add-symbol" title={titleOf(kind, name)} onMouseDown={(e) => e.preventDefault()} onClick={() => (canType(kind) ? line.putSymbol(kind) : toggle(kind))}>
               {ICONS[kind]} <span>{name}</span>
             </button>
           ))}
         </div>
       ) : (
         <>
-          <ExpressionLine quick={text.trim() ? { ...quick, due: isDaySaid ? quick.due : null, repeat: task.repeat } : null} />
+          {hasSymbols && <ExpressionLine quick={text.trim() ? { ...quick, due: isDaySaid ? quick.due : null, repeat: task.repeat } : null} />}
           {sentence}
           <div className="task-add-pills">
             {pills.map(({ kind, name }) => (
@@ -201,19 +207,19 @@ export function TaskAdd({ as, preset = {}, start = "", autoFocus, onAdded, onLea
                 className={`add-pill is-${kind}${kind === "priority" && task.priority ? ` is-${task.priority}` : ""}${values[kind] ? " is-set" : ""}`}
                 aria-expanded={open === kind}
                 aria-label={values[kind] ? `${name}: ${values[kind]}` : name}
-                title={`${name}: type ${SYMBOL_OF[kind]}`}
-                onClick={() => setOpen((now) => (now === kind ? null : kind))}
+                title={titleOf(kind, name)}
+                onClick={() => toggle(kind)}
               >
-                <kbd aria-hidden="true">{SYMBOL_OF[kind]}</kbd>
+                {canType(kind) ? <kbd aria-hidden="true">{SYMBOL_OF[kind]}</kbd> : ICONS[kind]}
                 <span dir="auto">{values[kind] ?? name}</span>
               </button>
             ))}
             {status && <Chip className="is-set">{status.label}</Chip>}
           </div>
-          {chosen && (
-            <AddPicker key={chosen.kind} pill={chosen} quick={quick} repeat={task.repeat} names={names} tags={tags} onPut={put(chosen.kind)} onClear={written(chosen.kind) ? () => (line.remove(chosen.kind), setOpen(null)) : null} onClose={() => setOpen(null)} />
-          )}
         </>
+      )}
+      {chosen && (
+        <AddPicker key={chosen.kind} pill={chosen} quick={quick} repeat={task.repeat} names={names} tags={tags} onPut={put(chosen.kind)} onClear={written(chosen.kind) ? () => (line.remove(chosen.kind), setOpen(null)) : null} onClose={() => setOpen(null)} />
       )}
     </form>
   );
