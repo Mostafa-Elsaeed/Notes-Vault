@@ -213,4 +213,32 @@ public class GitHubSyncTests
 		Assert.Contains("turned off", await response.Content.ReadAsStringAsync());
 		Assert.Empty(factory.GitHub.Files());
 	}
+
+	[Theory]
+	[InlineData("a.md")]
+	[InlineData("new.md")]
+	[InlineData("gone.md")]
+	public async Task What_is_written_during_a_sync_is_not_lost(string path)
+	{
+		using var factory = new ApiFactory();
+		var (client, vault) = await VaultWithFilesAsync(factory, new() { ["a.md"] = "A1", ["gone.md"] = "G1", ["z.md"] = "Z1" });
+		await LinkAsync(client, vault);
+		await SyncAsync(client, vault);
+
+		factory.GitHub.Commit(new() { ["a.md"] = "A2", ["new.md"] = "N2", ["gone.md"] = null, ["z.md"] = "Z2" });
+		factory.GitHub.BeforeNextBlob = () => WriteAsync(client, vault, path, "written meanwhile");
+		await SyncAsync(client, vault);
+
+		var local = await LocalFilesAsync(client, vault);
+		Assert.Equal("written meanwhile", local[path]);
+		Assert.Equal("Z2", local["z.md"]);
+		if (path != "gone.md")
+		{
+			// What came from GitHub is beside it.
+			Assert.Contains(local, f => f.Key.Contains("(conflict") && f.Value == (path == "a.md" ? "A2" : "N2"));
+		}
+
+		await SyncAsync(client, vault);
+		Assert.Equal("written meanwhile", factory.GitHub.Files()[path]);
+	}
 }

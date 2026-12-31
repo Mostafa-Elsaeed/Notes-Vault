@@ -115,7 +115,8 @@ export function GitHubVaultPanel({ vaultId, vaultName }: { vaultId: string; vaul
             </a>
           </li>
           <li>
-            <b>Enter both below.</b> The first sync copies the vault to the repository, or the repository into the vault.
+            <b>Enter both below.</b> The first sync copies the vault to the repository, or the repository into the vault. Whoever can write to
+            the repository can change your notes, and also your community plugins, so only share it with people you trust.
           </li>
         </ol>
         <LinkForm vaultId={vaultId} link={link} onDone={() => setEditing(false)} />
