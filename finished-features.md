@@ -28,6 +28,7 @@ What is still to come is in [future-features.md](future-features.md).
 - Notes that the AI writes about a recording can not load anything by themselves: pictures and HTML in them become plain text.
 - Converted copies of recordings that wait on the server have a limit for each user, so nobody can fill its disk.
 - What works without an account, such as signing in, takes only small requests. Linked servers have to show their key before anything they send is read.
+- Behind an HTTPS proxy the sign-in cookie is marked for HTTPS only, without a setting. Other sites cannot show the app in a frame; only shared notes can be shown elsewhere.
 
 ## Demo accounts
 

@@ -66,6 +66,7 @@ if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath
 
 var app = builder.Build();
 
+app.UseBrowserSafety();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseWebApp();

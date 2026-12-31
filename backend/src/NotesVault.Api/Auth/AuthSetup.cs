@@ -49,8 +49,7 @@ public static class AuthSetup
 			};
 		});
 
-		// Behind an HTTPS reverse proxy the API only sees plain HTTP from the Next.js server,
-		// so "SameAsRequest" never marks the cookie Secure. Auth__SecureCookie=true forces it.
+		// "SameAsRequest" also knows about most proxies: see BrowserSafety. Auth__SecureCookie=true forces it.
 		services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme)
 			.Configure<IConfiguration>((o, config) =>
 			{
