@@ -96,7 +96,11 @@ An edit wins over a delete.
 
 | File | Task |
 | --- | --- |
-| `PeerSyncService` | Links, keys, and the run itself. The *outgoing* end (it was given the key) does all the work; the *incoming* end only answers |
+| `PeerSyncService`, `PeerSyncRun` | The *outgoing* end (it was given the key) does all the work: when to sync, and one run with its steps pull, push and compare |
+| `PeerResponder` | The *incoming* end (it issued the key) only answers |
+| `PeerClient` | The requests to the other server, split when they are too large. `PeerClients` opens one for a link |
+| `PeerLinkService`, `PeerIdentity` | What an admin does with links; the id and name of this server |
+| `PeerBases` | What both ends last agreed on, and the direction of a link |
 | `PeerFeed` | Pages of changed rows since a stamp. Folders come before their files, deleted files before their folders |
 | `PeerApplier` | Applies a change for two-way sync |
 | `PeerMirror` | The same class, for the receiving server of one-way sync: held local changes, revert |

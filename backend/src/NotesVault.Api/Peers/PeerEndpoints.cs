@@ -10,9 +10,14 @@ public static class PeerEndpoints
 {
 	public static IServiceCollection AddPeerSync(this IServiceCollection services)
 	{
-		services.AddHttpClient(PeerSyncService.HttpClientName, client => client.Timeout = TimeSpan.FromMinutes(5));
+		services.AddHttpClient(PeerClients.HttpClientName, client => client.Timeout = TimeSpan.FromMinutes(5));
 		services.AddScoped<PeerFeed>();
 		services.AddScoped<PeerApplier>();
+		services.AddScoped<PeerBases>();
+		services.AddScoped<PeerIdentity>();
+		services.AddScoped<PeerClients>();
+		services.AddScoped<PeerLinkService>();
+		services.AddScoped<PeerResponder>();
 		services.AddScoped<PeerSyncService>();
 		services.AddScoped<KeptFileService>();
 		services.AddSingleton<PeerRequests>();
@@ -26,69 +31,44 @@ public static class PeerEndpoints
 		// What linked servers call. A key issued on this server is the only way in; it gives full access to all data.
 		var peer = app.MapGroup("/api/peer").AllowAnonymous().WithTags("Server sync (server to server)");
 
-		peer.MapPost("/hello", async (PeerHello caller, HttpRequest request, PeerSyncService svc, CancellationToken ct) =>
-			!await svc.EnabledAsync(ct)
-				? PeerSyncService.TurnedOff()
-				: await svc.AuthenticateAsync(request, ct) is { } link
-				? Results.Ok(await svc.GreetAsync(link, caller, ct))
-				: Results.Unauthorized());
+		peer.MapPost("/hello", (PeerHello caller, [AsParameters] PeerCall call) =>
+			call.AnswerAsync(link => call.Responder.GreetAsync(link, caller, call.Ct)));
 
-		peer.MapGet("/changes", async (PeerTable table, long since, bool? all, HttpRequest request, PeerSyncService svc,
-			CancellationToken ct) =>
-			!await svc.EnabledAsync(ct)
-				? PeerSyncService.TurnedOff()
-				: await svc.AuthenticateAsync(request, ct) is { } link
-				? Results.Ok(await svc.ChangesAsync(link, table, since, all == true, ct))
-				: Results.Unauthorized());
+		peer.MapGet("/changes", (PeerTable table, long since, bool? all, [AsParameters] PeerCall call) =>
+			call.AnswerAsync(link => call.Responder.ChangesAsync(link, table, since, all == true, call.Ct)));
 
-		peer.MapPost("/apply", async (PeerApplyRequest body, HttpRequest request, PeerSyncService svc, CancellationToken ct) =>
-			!await svc.EnabledAsync(ct)
-				? PeerSyncService.TurnedOff()
-				: await svc.AuthenticateAsync(request, ct) is { } link
-				? Results.Ok(await svc.ReceiveAsync(link, body, ct))
-				: Results.Unauthorized())
+		peer.MapPost("/apply", (PeerApplyRequest body, [AsParameters] PeerCall call) =>
+			call.AnswerAsync(link => call.Responder.ReceiveAsync(link, body, call.Ct)))
 			.WithMetadata(new RequestSizeLimitAttribute(256L * 1024 * 1024)); // a page can carry one large attachment
 
-		peer.MapGet("/entry", async (Guid id, HttpRequest request, PeerSyncService svc, CancellationToken ct) =>
-			!await svc.EnabledAsync(ct)
-				? PeerSyncService.TurnedOff()
-				: await svc.AuthenticateAsync(request, ct) is { } link
-				? Results.Ok(await svc.EntryAsync(link, id, ct))
-				: Results.Unauthorized());
+		peer.MapGet("/entry", (Guid id, [AsParameters] PeerCall call) =>
+			call.AnswerAsync(link => call.Responder.EntryAsync(link, id, call.Ct)));
 
-		peer.MapPost("/finish", async (PeerFinishRequest body, HttpRequest request, PeerSyncService svc, CancellationToken ct) =>
-			!await svc.EnabledAsync(ct)
-				? PeerSyncService.TurnedOff()
-				: await svc.AuthenticateAsync(request, ct) is { } link
-				? Results.Ok(await svc.FinishAsync(link, body, ct))
-				: Results.Unauthorized());
+		peer.MapPost("/finish", (PeerFinishRequest body, [AsParameters] PeerCall call) =>
+			call.AnswerAsync(link => call.Responder.FinishAsync(link, body, call.Ct)));
 
-		peer.MapPost("/news", async (PeerNewsRequest body, HttpRequest request, PeerSyncService svc, CancellationToken ct) =>
-			!await svc.EnabledAsync(ct)
-				? PeerSyncService.TurnedOff()
-				: await svc.AuthenticateAsync(request, ct) is { } link
-				? Results.Ok(await svc.TellNewsAsync(link, body, ct))
-				: Results.Unauthorized());
+		peer.MapPost("/news", (PeerNewsRequest body, [AsParameters] PeerCall call) =>
+			call.AnswerAsync(link => call.Responder.TellNewsAsync(link, body, call.Ct)));
 
 		// The admin panel's "Servers" section.
 		var admin = app.MapGroup("/api/admin/peers").RequireAuthorization(Roles.AdminPolicy).WithTags("Admin");
 
-		admin.MapGet("/", (ClaimsPrincipal user, PeerSyncService svc, CancellationToken ct) =>
+		admin.MapGet("/", (ClaimsPrincipal user, PeerLinkService svc, CancellationToken ct) =>
 			svc.OverviewAsync(ct, user.UserId()));
 
-		admin.MapPut("/name", (ServerNameRequest body, PeerSyncService svc, CancellationToken ct) =>
+		admin.MapPut("/name", (ServerNameRequest body, PeerLinkService svc, CancellationToken ct) =>
 			svc.RenameServerAsync(body.Name, ct));
 
-		admin.MapPost("/keys", (CreateKeyRequest body, PeerSyncService svc, CancellationToken ct) =>
+		admin.MapPost("/keys", (CreateKeyRequest body, PeerLinkService svc, CancellationToken ct) =>
 			svc.CreateKeyAsync(body.Name, ct));
 
-		admin.MapPost("/connect", (ConnectRequest body, PeerSyncService svc, CancellationToken ct) =>
+		admin.MapPost("/connect", (ConnectRequest body, PeerLinkService svc, CancellationToken ct) =>
 			svc.ConnectAsync(body, ct));
 
-		admin.MapPatch("/{id:guid}", (Guid id, UpdatePeerRequest body, PeerSyncService svc, CancellationToken ct) =>
+		admin.MapPatch("/{id:guid}", (Guid id, UpdatePeerRequest body, PeerLinkService svc, CancellationToken ct) =>
 			svc.UpdateAsync(id, body, ct));
 
-		admin.MapDelete("/{id:guid}", async (Guid id, PeerSyncService svc, CancellationToken ct) =>
+		admin.MapDelete("/{id:guid}", async (Guid id, PeerLinkService svc, CancellationToken ct) =>
 		{
 			await svc.DeleteAsync(id, ct);
 			return Results.NoContent();
@@ -97,19 +77,33 @@ public static class PeerEndpoints
 		admin.MapPost("/{id:guid}/sync", (Guid id, PeerSyncService svc, CancellationToken ct) => svc.SyncAsync(id, ct));
 
 		// For the app: a first sync can take minutes, longer than web proxies let a request wait.
-		admin.MapPost("/{id:guid}/sync/start", async (Guid id, PeerSyncService svc, PeerSyncJobs jobs, PeerRequests requests,
+		admin.MapPost("/{id:guid}/sync/start", async (Guid id, PeerLinkService svc, PeerSyncJobs jobs, PeerRequests requests,
 			CancellationToken ct) => Results.Accepted(value: await svc.IsIncomingAsync(id, ct) ? requests.Ask(id) : jobs.Start(id)));
-		admin.MapPost("/{id:guid}/revert", async (Guid id, PeerSyncService svc, PeerSyncJobs jobs, PeerRequests requests,
+		admin.MapPost("/{id:guid}/revert", async (Guid id, PeerLinkService svc, PeerSyncJobs jobs, PeerRequests requests,
 			CancellationToken ct) =>
 		{
 			await svc.EnsureReceivesAsync(id, ct);
 			return Results.Accepted(value: await svc.IsIncomingAsync(id, ct) ? requests.Ask(id, revert: true) : jobs.Start(id, revert: true));
 		});
-		admin.MapGet("/{id:guid}/sync/status", async (Guid id, PeerSyncService svc, PeerSyncJobs jobs, PeerRequests requests,
+		admin.MapGet("/{id:guid}/sync/status", async (Guid id, PeerLinkService svc, PeerSyncJobs jobs, PeerRequests requests,
 			CancellationToken ct) => await svc.IsIncomingAsync(id, ct) ? requests.Status(id) : jobs.Status(id));
 
 		app.MapKeptFiles();
 		return app;
+	}
+}
+
+/// <summary>A request of a linked server. Only the key of a link gets an answer, and only while server sync is on.</summary>
+public record struct PeerCall(HttpRequest Request, PeerIdentity Server, PeerResponder Responder, CancellationToken Ct)
+{
+	public readonly async Task<IResult> AnswerAsync<T>(Func<PeerLink, Task<T>> answer)
+	{
+		if (!await Server.EnabledAsync(Ct))
+		{
+			return PeerIdentity.TurnedOff();
+		}
+
+		return await Responder.AuthenticateAsync(Request, Ct) is { } link ? Results.Ok(await answer(link)) : Results.Unauthorized();
 	}
 }
 
@@ -140,7 +134,7 @@ public class PeerSyncScheduler(IServiceScopeFactory scopes, IConfiguration confi
 		List<Guid> due, asking;
 		await using (var scope = scopes.CreateAsyncScope())
 		{
-			if (!await scope.ServiceProvider.GetRequiredService<PeerSyncService>().EnabledAsync(ct))
+			if (!await scope.ServiceProvider.GetRequiredService<PeerIdentity>().EnabledAsync(ct))
 			{
 				return;
 			}

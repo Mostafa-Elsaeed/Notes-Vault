@@ -137,7 +137,21 @@ public record UpdatePeerRequest(string? Name, int? IntervalMinutes, string? Flow
 
 /// <param name="Accounts">Emails of accounts that were on both servers with different passwords: the other server's counts now.</param>
 public record PeerSyncResult(int Received, int Sent, int Conflicts, List<string> Warnings, string Message, List<string> Accounts,
-	bool Reverted = false);
+	bool Reverted = false)
+{
+	public static string Describe(int received, int sent, int conflicts, int skipped)
+	{
+		var message = received == 0 && sent == 0 && conflicts == 0
+			? "Already up to date"
+			: string.Join(", ", new[]
+			{
+				received > 0 ? $"{received} received" : null,
+				sent > 0 ? $"{sent} sent" : null,
+				conflicts > 0 ? $"{conflicts} conflict{(conflicts == 1 ? "" : "s")}" : null,
+			}.Where(s => s is not null));
+		return skipped > 0 ? $"{message} ({skipped} skipped)" : message;
+	}
+}
 
 /// <summary>A sync that runs on its own, for a browser to ask about.</summary>
 public record PeerSyncStatus(bool Running, int Received, int Sent, PeerSyncResult? Result = null, string? Error = null);
