@@ -5731,6 +5731,9 @@ a.calendar-entry {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.add-pill > svg {
+  color: var(--mark);
+}
 .add-pill kbd {
   padding: 0;
   color: var(--mark);
@@ -5756,6 +5759,12 @@ a.calendar-entry {
   background: var(--background-primary);
   border-top: 1px solid var(--background-modifier-border);
   animation: menu-in 0.16s ease-out;
+}
+.task-add.is-small > .add-picker {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
 }
 .add-picker input.choice {
   width: 190px;

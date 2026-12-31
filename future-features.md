@@ -10,11 +10,8 @@ it moves to [finished-features.md](finished-features.md).
 
 ## Then: new features
 
-2. **Turn the symbols on or off.** *(Size: small to medium.)* A switch in *Settings → Tasks* and one in *Settings → Habits*. When it is off, `@`, `^`, `*`, `!`, `%` and `~`
-   are plain text in the field for a new one: no suggestions, no expression, and everything is chosen with the buttons. What is written in notes already
-   stays understood.
-3. **Notification center for missed habits and tasks.** *(Size: medium.)* A bell with a number, on every screen size. It lists what was missed: tasks whose
+2. **Notification center for missed habits and tasks.** *(Size: medium.)* A bell with a number, on every screen size. It lists what was missed: tasks whose
    day or time has passed, habits that were not done on their day, and reminders that came while Quanta was closed. Each can be ticked, moved to
    another day, opened or put away there.
-4. **Change Google and Outlook events from Quanta.** *(Size: large.)* Their events are shown already. To add, move and delete them, Quanta has
+3. **Change Google and Outlook events from Quanta.** *(Size: large.)* Their events are shown already. To add, move and delete them, Quanta has
    to be registered as an app with Google and Microsoft by whoever runs the server, and everyone signs in there.
