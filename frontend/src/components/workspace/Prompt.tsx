@@ -1,8 +1,8 @@
 "use client";
 
-import { Calculator, CalendarDays, CirclePlus, CornerDownLeft, FilePlus, FileText, Flame, Keyboard, Search, Terminal, Undo2 } from "@/components/ui/appIcons";
+import { Calculator, CalendarDays, CirclePlus, CornerDownLeft, FilePlus, FileText, Flame, Keyboard, Search, Sparkles, Terminal, Undo2 } from "@/components/ui/appIcons";
 import { useState } from "react";
-import { useFeatures, isOn } from "@/lib/features";
+import { isAllowed, isOn, useFeatures } from "@/lib/features";
 import { type Doing, fuzzyScore, hasSymbol, isFinished, layoutToSave, matchesWords, readPrompt, sumOf, wordsOf } from "@/lib/prompt";
 import { keyOf, knownOf } from "@/lib/promptOwn";
 import { useSettings } from "@/lib/settings";
@@ -22,7 +22,8 @@ import { usePromptCommands } from "./promptCommands";
 import { usePromptLayouts } from "./promptLayouts";
 import { usePromptOwn } from "./promptOwn";
 import { usePromptTasks } from "./promptTasks";
-import { ICONS, TaskChips } from "./TaskAdd";
+import { ICONS, TaskChips } from "./TaskChips";
+import { useAgent } from "./useAgent";
 import { type AddKind, habitKind, useQuickAdd } from "./useQuickAdd";
 import { useKeyHint } from "./useShortcuts";
 import { useUndo } from "./useUndo";
@@ -58,7 +59,7 @@ function Switcher({ onClose }: PromptProps) {
   });
   const { called, learned } = own.first(query);
   // Here they are only opened, as the rest of the list.
-  const first = [...called, ...learned.slice(0, LEARNED)].map((s) => ({ ...s, icon: undefined, group: undefined, step: undefined }));
+  const first = [...called, ...learned.slice(0, LEARNED)].map((s) => ({ ...s, group: undefined, step: undefined }));
   const items: Suggestion[] = once([...first, ...files.find(query)]);
   const name = query.trim();
   if (name && !ws.vault.getFiles(showHidden).some((f) => stem(f.path).toLowerCase() === name.toLowerCase())) {
@@ -76,6 +77,8 @@ function useMaking() {
   const features = useFeatures();
   const tasks = useQuickAdd();
   const habits = useQuickAdd(HABIT);
+  const agent = useAgent();
+  const chat = ws.commands.find((c) => c.id === "ai:chat" && c.available?.());
 
   const add = (as: AddKind | undefined, q: Quick): Suggestion => {
     const by = as ? habits : tasks;
@@ -119,7 +122,7 @@ function useMaking() {
           await ws.openLink(text, "", newLeaf);
         },
       },
-      ...(isOn("calendar", features) && {
+      ...(isAllowed("calendar") && {
         today: {
           id: "do today",
           title: text,
@@ -131,6 +134,18 @@ function useMaking() {
             const note = await ensurePeriodNote(vault, "day", new Date());
             await editNote(vault, saves, note, (now) => append(now, text));
             ws.notice("Written in today's note.");
+          },
+        },
+      }),
+      ...(chat && {
+        ask: {
+          id: "do ask",
+          title: text,
+          icon: <Sparkles size={18} />,
+          group: agent.isOn ? "Ask the AI, or let it do this" : "Ask the AI",
+          run: () => {
+            chat.run();
+            void agent.ask(text);
           },
         },
       }),
@@ -249,7 +264,7 @@ function Commands({ onClose }: PromptProps) {
 
     const made = making(rest, doing);
     const chosen = doing && made[doing] ? [made[doing]] : [];
-    const more = (["task", "habit", "note", "today", "search"] as const).flatMap((d) => (made[d] && d !== doing ? [made[d]] : []));
+    const more = (["task", "habit", "note", "today", "search", "ask"] as const).flatMap((d) => (made[d] && d !== doing ? [made[d]] : []));
     const isAdd = (s: Suggestion) => s.id === "do task" || s.id === "do habit";
     // A symbol, or the start of one, is never in a command.
     if (symbols || typed) return [...(chosen.length ? chosen : more.filter(isAdd)), ...completions, ...(typed ? [] : more.filter((a) => !isAdd(a)))];
@@ -267,7 +282,7 @@ function Commands({ onClose }: PromptProps) {
       .find(query)
       .filter((f) => f.score < 0 && !(found.length && there.paths.has(f.id)))
       .slice(0, FILES)
-      .map((f): Suggestion => own.withOwn({ ...f, icon: <FileText size={16} />, group: "Open", step: files.stepOf(f.id) }));
+      .map((f): Suggestion => own.withOwn({ ...f, group: "Open", step: files.stepOf(f.id) }));
     // A list or a routine has a file, too. Its page is what is meant.
     const { called, learned } = doing ? { called: [], learned: [] } : own.first(query);
     const before = learned.filter((s) => !there.paths.has(s.id)).slice(0, LEARNED);

@@ -103,16 +103,16 @@ describe("a length of time", () => {
 
   it("begins at its time, or after the first length", () => {
     expect([firstMoment("30m", null, now), firstMoment("30m", "18:00", now), firstMoment("1h", "09:30", now)].map((m) => m.time)).toEqual(["12:30", "18:00", "12:30"]);
-    expect(parseQuick("Stretch @Repeat:1h30m", now)).toMatchObject({ title: "Stretch", repeat: "1h30m", due: "2026-12-29", time: "13:30" });
+    expect(parseQuick("Stretch *Repeat:1h30m", now)).toMatchObject({ title: "Stretch", repeat: "1h30m", due: "2026-12-29", time: "13:30" });
     expect(parseQuick("Stretch every 20 minutes", now)).toMatchObject({ title: "Stretch", repeat: "20m", time: "12:20" });
-    expect(parseQuick("Stretch @tomorrow @Repeat:2h", now)).toMatchObject({ due: "2026-12-30", time: "09:00" });
+    expect(parseQuick("Stretch @tomorrow *Repeat:2h", now)).toMatchObject({ due: "2026-12-30", time: "09:00" });
     expect(parseQuick("Enjoy every minute", now)).toMatchObject({ title: "Enjoy every minute", repeat: null });
   });
 
   it("is kept in the line of a task, and comes back on the same day", () => {
-    const line = "Stretch @Date:29/12/2026, @Time:11:45am, @Repeat:30m";
+    const line = "Stretch @Date:29/12/2026, @Time:11:45am, *Repeat:30m";
     expect(writeTask(parseTask(line))).toBe(line);
-    expect(tickLine(`- [ ] ${line}`, 0, now)).toBe("- [ ] Stretch @Date:29/12/2026, @Time:12:15pm, @Repeat:30m\n- [x] Stretch @Date:29/12/2026, @Time:11:45am, @Done:29/12/2026");
+    expect(tickLine(`- [ ] ${line}`, 0, now)).toBe("- [ ] Stretch @Date:29/12/2026, @Time:12:15pm, *Repeat:30m\n- [x] Stretch @Date:29/12/2026, @Time:11:45am, @Done:29/12/2026");
     const signs = "Stretch ⏰ 11:45:30 🔁 1h10s 📅 2026-12-29";
     expect(writeTask(parseTask(signs))).toBe(signs);
     expect(tickLine(`- [ ] ${signs}`, 0, now)).toContain("- [ ] Stretch ⏰ 12:45:40 🔁 1h10s 📅 2026-12-29\n");

@@ -1,10 +1,10 @@
-// The symbols of tasks while writing in any note: suggestions after "@", "^", "!", "%", "~" and "#" in the line of a task, and in the
+// The symbols of tasks while writing in any note: suggestions after "@", "^", "*", "!", "%", "~" and "#" in the line of a task, and in the
 // first line of a note that is one; colours for what is understood; and fields in their place when the line is left.
 
 import { type Completion, type CompletionContext, type CompletionResult, startCompletion } from "@codemirror/autocomplete";
 import type { EditorState, Extension } from "@codemirror/state";
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
-import { endWithComma, fieldClass, fieldsIn, type FieldKind, missingFields, writeField } from "@/lib/tasks/fields";
+import { endWithComma, fieldClass, fieldsIn, type FieldKind, missingFields, SIGNS, writeField } from "@/lib/tasks/fields";
 import { boxOf } from "@/lib/tasks/lines";
 import { headOf } from "@/lib/tasks/note";
 import { parseQuick } from "@/lib/tasks/quick";
@@ -30,11 +30,12 @@ function taskAt(state: EditorState, pos: number) {
   return task && { ...task, from: line.from + task.from, to: line.to };
 }
 
+const HEAD_START = new RegExp(String.raw`^\s*[${SIGNS}]\p{L}*:?`, "u");
 /** The first line of a note that is a task, or can become one while it is written. */
 function headAt(state: EditorState, pos: number) {
   const head = headIn(state);
   if (pos < head.from || pos > head.to) return null;
-  return fieldsIn(head.text).length || headOf(state.doc.toString(), new Date()) || /^\s*[!%@^~]\p{L}*:?/u.test(head.text) ? head : null;
+  return fieldsIn(head.text).length || headOf(state.doc.toString(), new Date()) || HEAD_START.test(head.text) ? head : null;
 }
 
 /** "@tomorrow" is written with its name and its date at once. A tag is only itself. */

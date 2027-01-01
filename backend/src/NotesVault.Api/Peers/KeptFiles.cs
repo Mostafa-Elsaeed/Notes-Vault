@@ -18,7 +18,7 @@ public class KeptFileService(NotesDbContext db, VaultService vaults, TimeProvide
 		var rows = await db.KeptFiles.AsNoTracking().Where(k => k.OwnerId == userId)
 			.OrderByDescending(k => k.KeptAt).ThenBy(k => k.Path)
 			.Select(k => new { k.Id, k.VaultName, k.Path, k.Size, k.KeptAt, k.Reason }).ToListAsync(ct);
-		return rows.Select(k => new KeptFileDto(k.Id, k.VaultName, k.Path, k.Size, Ms(k.KeptAt), Ms(k.KeptAt + PeerApplier.KeepFor),
+		return rows.Select(k => new KeptFileDto(k.Id, k.VaultName, k.Path, k.Size, k.KeptAt.ToUnixMs(), (k.KeptAt + PeerApplier.KeepFor).ToUnixMs(),
 			k.Reason == KeptReason.Reverted ? "reverted" : "deleted")).ToList();
 	}
 
@@ -31,13 +31,9 @@ public class KeptFileService(NotesDbContext db, VaultService vaults, TimeProvide
 			await BringLockAsync(userId, vaultId, file, ct);
 		}
 
-		var path = file.Path;
-		for (var n = 2; await vaults.FindEntryAsync(vaultId, path, ct) is not null; n++)
-		{
-			var folder = VaultPath.Parent(file.Path);
-			var name = $"{Path.GetFileNameWithoutExtension(file.Path)} ({n}){Path.GetExtension(file.Path)}";
-			path = folder is null ? name : $"{folder}/{name}";
-		}
+		var path = await VaultPath.Numbered(file.Path).Prepend(file.Path)
+			.ToAsyncEnumerable()
+			.FirstAsync(async (candidate, token) => await vaults.FindEntryAsync(vaultId, candidate, token) is null, ct);
 
 		await WriteAsync(userId, vaultId, path, file, ct);
 		return new RestoredDto(vaultId, path);
@@ -112,9 +108,6 @@ public class KeptFileService(NotesDbContext db, VaultService vaults, TimeProvide
 		await db.KeptFiles.AsNoTracking().FirstOrDefaultAsync(k => k.Id == id && k.OwnerId == userId, ct) ?? throw NotFound();
 
 	private static VaultException NotFound() => new(VaultError.NotFound, "This file is not kept any more.");
-
-	private static long Ms(DateTime value) =>
-		new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
 }
 
 public static class KeptFileEndpoints
@@ -122,15 +115,13 @@ public static class KeptFileEndpoints
 	public static void MapKeptFiles(this IEndpointRouteBuilder app)
 	{
 		var kept = app.MapGroup("/api/kept").RequireAuthorization().WithTags("Kept files");
-		kept.MapGet("/", (ClaimsPrincipal user, KeptFileService svc, CancellationToken ct) => svc.ListAsync(UserId(user), ct));
+		kept.MapGet("/", (ClaimsPrincipal user, KeptFileService svc, CancellationToken ct) => svc.ListAsync(user.UserId(), ct));
 		kept.MapPost("/{id:guid}/restore", (Guid id, ClaimsPrincipal user, KeptFileService svc, CancellationToken ct) =>
-			svc.RestoreAsync(UserId(user), id, ct));
+			svc.RestoreAsync(user.UserId(), id, ct));
 		kept.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal user, KeptFileService svc, CancellationToken ct) =>
 		{
-			await svc.DeleteAsync(UserId(user), id, ct);
+			await svc.DeleteAsync(user.UserId(), id, ct);
 			return Results.NoContent();
 		});
 	}
-
-	private static Guid UserId(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }

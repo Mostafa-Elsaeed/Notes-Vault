@@ -4,19 +4,23 @@
 
 import { Bell, X } from "@/components/ui/appIcons";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { TimeField } from "@/components/ui/TimePicker";
 import { appReminders, tellAppReminders } from "@/lib/androidApp";
 import { api } from "@/lib/api";
-import { useFeature } from "@/lib/features";
+import { isAllowed, useFeature } from "@/lib/features";
 import { useFocus } from "@/lib/focus/store";
 import { focusReminders } from "@/lib/focus/timer";
 import { addressOf, takeWanted } from "@/lib/opened";
 import { type PushState, sendTest, startPush, turnOff, turnOn, usePushState } from "@/lib/push";
+import { timeOnDays } from "@/lib/prayers/habits";
+import { earlyPrayers } from "@/lib/prayers/reminders";
 import { changeChoices, readChoices, type ReminderChoices, type Sleep } from "@/lib/tasks/reminderChoices";
 import { remindersOf } from "@/lib/tasks/reminders";
 import { TASK_SETTINGS } from "@/lib/tasks/settings";
 import type { TaskItem } from "@/lib/tasks/vault";
 import { readSettings } from "@/lib/vault/edit";
 import { useVaultSettings } from "./hooks";
+import { OwnFeature, OwnSetting } from "./OwnFeature";
 import { Setting, Toggle } from "./ui";
 import { useTaskItems } from "./useTaskItems";
 import { useWorkspace } from "./WorkspaceContext";
@@ -37,6 +41,7 @@ export function ReminderKeeper() {
   const { vault, email } = ws;
   const { all } = useTaskItems();
   const focusOn = useFeature("focus");
+  const prayersOn = useFeature("prayers");
   const { timer: focus } = useFocus();
   const choices = useChoices();
   const sent = useRef<string | null>(null);
@@ -50,7 +55,9 @@ export function ReminderKeeper() {
     const send = async () => {
       // At the start, what the vault has chosen may not be there yet.
       const chosen = readChoices(await readSettings(vault, TASK_SETTINGS));
-      const items = remindersOf(all, new Date(), chosen, focusOn ? focusReminders(focus, vault.id) : []);
+      const now = new Date();
+      const more = [...(focusOn ? focusReminders(focus, vault.id) : []), ...(prayersOn ? earlyPrayers(vault, all, now, chosen) : [])];
+      const items = remindersOf(all, now, chosen, more, timeOnDays(vault));
       const text = JSON.stringify(items);
       if (text === sent.current) return;
       sent.current = text;
@@ -66,7 +73,7 @@ export function ReminderKeeper() {
       clearTimeout(timer);
       clearInterval(again);
     };
-  }, [vault, all, focus, focusOn, choices]);
+  }, [vault, all, focus, focusOn, prayersOn, choices]);
 
   useEffect(() => startPush(email), [email]);
 
@@ -136,7 +143,9 @@ export function ReminderSettings() {
   const why = WHY[state];
   return (
     <>
-      <h2>Reminders</h2>
+      {!isAllowed("reminders") && <h2>Reminders</h2>}
+      {isAllowed("reminders") && (
+        <OwnFeature id="reminders" title="Reminders" description="Notifications of tasks, habits and the focus timer. When off, none of your devices gets one.">
       <Setting name="Reminders on this device" description={why ?? "A notification at the time of a task, also when Quanta is closed. Each device has its own switch."}>
         {!why && <Toggle label="Reminders on this device" value={state === "on"} onChange={(on) => !busy && void run(() => (on ? turnOn(email) : turnOff()))} />}
       </Setting>
@@ -161,7 +170,7 @@ export function ReminderSettings() {
       )}
       {habitsOn && choices.habits && (
         <Setting name="Quiet while you sleep" description="Habits do not remind you in this time. What would have come waits until you are up. A habit with a time that you have chosen, such as a prayer at 5:00, still comes at that time.">
-          <SleepTimes key={`${choices.sleep.from} ${choices.sleep.to}`} sleep={choices.sleep} onChange={(sleep) => choose({ sleep })} />
+          <SleepTimes sleep={choices.sleep} onChange={(sleep) => choose({ sleep })} />
         </Setting>
       )}
       <h3>When they come</h3>
@@ -169,17 +178,20 @@ export function ReminderSettings() {
         A task with a time reminds you at that time. Write <kbd>^10m</kbd>, <kbd>^1h30m</kbd> or <kbd>^1mo2d</kbd> in a new task for a reminder before it, or <kbd>^every:15m</kbd> for one every 15 minutes until it is done, until 22:00 each day. A task with only a day reminds you when you ask for it, at 9 in the morning. Tasks in locked folders do not remind you:
         the server cannot read them.
       </p>
+        </OwnFeature>
+      )}
+      {isAllowed("missed") && (tasksOn || habitsOn) && (
+        <>
+          <h3>What was missed</h3>
+          <OwnSetting id="missed" name="Bell for what was missed" description="A bell at the side with a number: tasks whose time has passed, habits that were not done, and reminders that came." />
+        </>
+      )}
     </>
   );
 }
 
 function SleepTimes({ sleep, onChange }: { sleep: Sleep; onChange: (sleep: Sleep) => void }) {
-  const [typed, setTyped] = useState(sleep);
-  // A time is saved once it is whole and one goes on: not after each number.
-  const save = () => typed.from && typed.to && (typed.from !== sleep.from || typed.to !== sleep.to) && onChange({ ...sleep, from: typed.from, to: typed.to });
-  const field = (of: "from" | "to", label: string) => (
-    <input type="time" aria-label={label} value={typed[of]} onChange={(e) => setTyped({ ...typed, [of]: e.target.value })} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} />
-  );
+  const field = (of: "from" | "to", label: string) => <TimeField aria-label={label} value={sleep[of]} onChange={(time) => time && onChange({ ...sleep, [of]: time })} />;
   return (
     <div className="sleep-times">
       {sleep.on && (

@@ -3,13 +3,16 @@
 import { ArrowUp, Copy, RotateCcw, Square, SquarePen } from "@/components/ui/appIcons";
 import { useEffect, useMemo, useRef } from "react";
 import { Select } from "@/components/ui/Select";
+import { readAnswer } from "@/lib/agent/actions";
 import { unavailableText, useAiStatus } from "@/lib/ai";
-import { ask, type ChatScope, type ChatTurn, clearChat, retry, stopChat, updateChat, useChat } from "@/lib/chat";
+import { type ChatScope, type ChatTurn, clearChat, retry, stopChat, updateChat, useChat } from "@/lib/chat";
 import { useCodeColors } from "@/lib/code/useCodeColors";
 import { renderAnswer } from "@/lib/markdown";
 import { copyText } from "@/lib/shares";
-import { isMarkdown, stem } from "@/lib/vault/paths";
+import { stem } from "@/lib/vault/paths";
+import { ChatActions } from "./ChatActions";
 import { useVaultSnapshot } from "./hooks";
+import { useAgent } from "./useAgent";
 import { useWorkspace } from "./WorkspaceContext";
 
 /** The chat panel. It can be in either sidebar: see lib/tools.ts. */
@@ -17,11 +20,12 @@ export function ChatView() {
   const ws = useWorkspace();
   const { vault } = ws;
   const status = useAiStatus();
+  const agent = useAgent();
   const chat = useChat(vault.id);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const following = useRef(true);
-  const openPath = ws.activeLeaf.path && isMarkdown(ws.activeLeaf.path) ? (vault.getEntry(ws.activeLeaf.path)?.path ?? null) : null;
+  const { openPath } = agent;
 
   // Follows the answer, unless the user has scrolled up to read.
   useEffect(() => {
@@ -50,12 +54,8 @@ export function ChatView() {
   const canSend = chat.draft.trim() !== "" && !chat.running && !noNote && vault.loaded;
   const send = async () => {
     if (!canSend) return;
-    const question = chat.draft.trim();
     following.current = true;
-    updateChat(vault.id, { draft: "" });
-    // What was typed a moment ago is part of the notes too.
-    await ws.saves.flush().catch(() => {});
-    await ask(vault, question, openPath);
+    await agent.ask(chat.draft.trim());
   };
 
   const onLink = (event: React.MouseEvent) => {
@@ -81,15 +81,18 @@ export function ChatView() {
       >
         {chat.turns.length === 0 && (
           <div className="pane-empty">
-            Ask something about your notes. The open note, notes that fit your question and a few recent ones are sent to your AI provider with it.
+            {agent.isOn
+              ? "Ask something about your notes, or say what to do, such as “Plan my trip to Rome in May”. You accept each note, task or change before it is made. The open note, notes that fit your question, a few recent ones, and the names of your tasks, habits, lists and folders are sent to your AI provider with it."
+              : "Ask something about your notes. The open note, notes that fit your question and a few recent ones are sent to your AI provider with it."}
           </div>
         )}
         {chat.turns.map((turn, i) => (
           <Turn
             key={i}
             turn={turn}
+            index={i}
             running={chat.running && i === chat.turns.length - 1}
-            onRetry={!chat.running && i === chat.turns.length - 1 ? () => retry(vault, openPath) : undefined}
+            onRetry={!chat.running && i === chat.turns.length - 1 ? () => retry(vault, openPath, agent.knows()) : undefined}
           />
         ))}
       </div>
@@ -105,7 +108,7 @@ export function ChatView() {
           rows={1}
           dir="auto"
           aria-label="Question"
-          placeholder="Ask about your notes…"
+          placeholder={agent.isOn ? "Ask, or say what to do…" : "Ask about your notes…"}
           maxLength={20_000}
           value={chat.draft}
           onChange={(e) => updateChat(vault.id, { draft: e.target.value })}
@@ -147,12 +150,13 @@ export function ChatView() {
   );
 }
 
-function Turn({ turn, running, onRetry }: { turn: ChatTurn; running: boolean; onRetry?: () => void }) {
+function Turn({ turn, index, running, onRetry }: { turn: ChatTurn; index: number; running: boolean; onRetry?: () => void }) {
   const ws = useWorkspace();
   const { vault } = ws;
   const snapshot = useVaultSnapshot(vault); // a link may point to a note that was created since
+  const said = useMemo(() => readAnswer(turn.answer, running), [turn.answer, running]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const html = useMemo(() => renderAnswer(turn.answer, vault), [turn.answer, vault, snapshot]);
+  const html = useMemo(() => renderAnswer(said.text, vault), [said.text, vault, snapshot]);
   const answer = useRef<HTMLDivElement>(null);
   useCodeColors(answer, running ? "" : html, true);
   return (
@@ -161,8 +165,10 @@ function Turn({ turn, running, onRetry }: { turn: ChatTurn; running: boolean; on
         {turn.question}
       </div>
       <div className="chat-answer">
-        {turn.answer && <div ref={answer} className="markdown-rendered" dir="auto" dangerouslySetInnerHTML={{ __html: html }} />}
+        {said.text && <div ref={answer} className="markdown-rendered" dir="auto" dangerouslySetInnerHTML={{ __html: html }} />}
         {running && !turn.answer && <div className="chat-hint">Thinking…</div>}
+        {said.isOpen && <div className="chat-hint">Preparing what to do…</div>}
+        {!running && !turn.partial && <ChatActions said={said} outcomes={turn.outcomes} index={index} />}
         {turn.error && <p className="setting-error">{turn.error}</p>}
         {!running && turn.partial && !turn.error && <div className="chat-hint">Stopped.</div>}
         {!running && (
@@ -184,7 +190,7 @@ function Turn({ turn, running, onRetry }: { turn: ChatTurn; running: boolean; on
                 aria-label="Copy answer"
                 title="Copy answer"
                 onClick={() =>
-                  copyText(turn.answer).then(
+                  copyText(said.text).then(
                     () => ws.notice("Answer copied."),
                     (e) => ws.notice(e.message),
                   )

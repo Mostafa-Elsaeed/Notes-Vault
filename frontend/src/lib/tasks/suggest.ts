@@ -1,4 +1,4 @@
-// What can follow a symbol in the field for a new task: "@" a day or time, "^" a reminder, "!" a priority, "%" a status, "~" a list, "#" a tag.
+// What can follow a symbol in the field for a new task: "@" a day or time, "^" a reminder, "*" how often, "!" a priority, "%" a status, "~" a list, "#" a tag.
 
 import { writeField } from "./fields";
 import { isOwnStatus } from "./lines";
@@ -6,10 +6,12 @@ import { type StatusLook, STATUSES } from "./statuses";
 import { dayLabel, isoDay } from "@/lib/days";
 import { againOf, AT_ITS_TIME, beforeLabel, endings, readEarly } from "./early";
 import { endings as lengthEndings, sayEvery } from "./length";
-import { type Mark, parseQuick, type Quick } from "./quick";
-import { readRepeat, repeatLabel } from "./repeat";
+import { parseQuick, type Quick } from "./quick";
+import type { Mark } from "./typedText";
+import { showTime } from "@/lib/clock";
+import { readRepeat, repeatLabel, writeShort } from "./repeat";
 
-export const SYMBOLS = ["@", "^", "!", "%", "~", "#"] as const;
+export const SYMBOLS = ["@", "^", "*", "!", "%", "~", "#"] as const;
 export type Symbol = (typeof SYMBOLS)[number];
 
 export interface Typed {
@@ -22,7 +24,7 @@ export interface Typed {
 
 /** The symbol that is being written at the cursor. Days and lists can have spaces, so those do not end it. */
 export function symbolAt(text: string, cursor: number): Typed | null {
-  const m = /(?:^|\s)([@^!%~#])((?:(?!\s[@^!%~#]).)*)$/u.exec(text.slice(0, cursor));
+  const m = /(?:^|\s)([@^*!%~#])((?:(?!\s[@^*!%~#]).)*)$/u.exec(text.slice(0, cursor));
   if (!m || /^\s/.test(m[2])) return null;
   return { symbol: m[1] as Symbol, from: cursor - m[2].length - 1, query: m[2] };
 }
@@ -66,8 +68,7 @@ function repeats(query: string): string[] {
 }
 
 /** Days and times, for what is typed so far. */
-function moments(query: string, now: Date): { word: string; kind: "day" | "time" | "repeat" }[] {
-  if (/^ev?e?r?y?\b/.test(query)) return repeats(query).map((word) => ({ word, kind: "repeat" as const }));
+function moments(query: string, now: Date): { word: string; kind: "day" | "time" }[] {
   const days = (words: string[]) => words.map((word) => ({ word, kind: "day" as const }));
   const times = (words: string[]) => words.map((word) => ({ word, kind: "time" as const }));
   if (/^\d{1,2}$/.test(query)) {
@@ -110,16 +111,32 @@ interface Around {
   now?: Date;
 }
 
+/** After a "*": what is typed, with or without "every" and its name, "*Repeat:". */
+function suggestRepeats(typed: string, now: Date): Suggestion[] {
+  const said = typed.replace(/^repeat:\s?/i, "").toLowerCase();
+  const query = /^ev?e?r?y?$/.test(said) ? "every" : said.startsWith("every ") ? said : `every ${said}`;
+  const rules = repeats(query.trimEnd()).map((word) => ({ word, short: writeShort(word) }));
+  // "Daily" is found by its name, too.
+  const byName = rules.filter(({ short }) => said && short.startsWith(`*${said}`));
+  if (byName.some(({ short }) => short === `*${said}`)) return [];
+  const found = matching(rules, query.trimEnd() === "every" ? "every " : query);
+  return [...new Set([...found, ...byName])].map(({ word, short }) => {
+    const { due } = parseQuick(short, now);
+    return { kind: "repeat", title: repeatLabel(readRepeat(word)!), note: due ? `${short} · ${dayLabel(due, now)}` : short, insert: short };
+  });
+}
+
 /** "@Date:tom" is "@tom", but only for days. */
 function unnamed(typed: string, only: Around["only"]) {
   const [, name, query] = /^(\p{L}+):\s?(.*)$/u.exec(typed) ?? [];
   if (!name) return { query: typed, only };
-  if (/^repeat$/i.test(name)) return { query: /^e/i.test(query) ? query : `every ${query}`, only, isRepeat: true };
   return { query, only: /^(?:date|day)$/i.test(name) ? ("day" as const) : /^time$/i.test(name) ? ("time" as const) : only };
 }
 
 export function suggest({ symbol, from, query: typed }: Typed, { quick, lists, tags, statuses = STATUSES, only: asked, now = new Date() }: Around): Suggestion[] {
-  const { query, only, isRepeat } = unnamed(typed, asked);
+  // It was written with an "@" before.
+  if (symbol === "*" || (symbol === "@" && !asked && /^(?:ev|repeat:)/i.test(typed))) return quick.marks.some((m) => m.kind === "repeat" && m.from !== from) ? [] : suggestRepeats(typed, now);
+  const { query, only } = unnamed(typed, asked);
   if (symbol === "%") {
     const words = statuses.map(({ value, label }) => ({ word: value, title: label }));
     return matching(words, query.replace(/^"/, "")).map(({ word, title }) => ({ kind: "status", title, insert: isOwnStatus(word) ? writeField("status", word) : `%${word}` }));
@@ -141,7 +158,7 @@ export function suggest({ symbol, from, query: typed }: Typed, { quick, lists, t
     return matching(words, query.replace(/^"/, "")).slice(0, MOST).map(({ word }) => ({ kind: "list", title: word, insert: /^[\p{L}\p{N}_-]+$/u.test(word) ? `~${word}` : `~"${word}"` }));
   }
   if (symbol === "#") return matching(tags.map((word) => ({ word })), query).slice(0, MOST).map(({ word }) => ({ kind: "tag", title: word, insert: `#${word}` }));
-  // A day or a time that is written already is not offered again. "Every mon" is one, and can still become "every month".
+  // A day or a time that is written already is not offered again.
   const has = (kind: string) => quick.marks.some((m) => m.kind === kind && m.from !== from);
   const today = !quick.due || quick.due === isoDay(now);
   const options = only === "time" && !query ? hoursOf(today, now).map((word) => ({ word, kind: only })) : moments(query.toLowerCase(), now);
@@ -150,12 +167,7 @@ export function suggest({ symbol, from, query: typed }: Typed, { quick, lists, t
     .map(({ word, kind }) => {
       const { due, time } = parseQuick(`@${word}`, now);
       const note = due ? dayLabel(due, now) : undefined;
-      if (kind === "repeat") {
-        const rule = readRepeat(word)!;
-        // With its name, a length is short: "@Repeat:30m".
-        return { kind, title: repeatLabel(rule), note, insert: isRepeat && !rule.startsWith("every") ? `@Repeat:${rule}` : `@${word}` };
-      }
-      if (kind === "time") return { kind, title: time!, note: has("day") ? undefined : note, insert: `@${word}` };
+      if (kind === "time") return { kind, title: showTime(time!), note: has("day") ? undefined : note, insert: `@${word}` };
       return { kind, title: capital(word), note: note === capital(word) ? undefined : note, insert: `@${word}` };
     });
 }

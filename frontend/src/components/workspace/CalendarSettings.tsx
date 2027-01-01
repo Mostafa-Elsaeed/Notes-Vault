@@ -3,60 +3,44 @@
 // Calendars of Google, Outlook and others, whose events are shown beside the notes and tasks.
 
 import { useState } from "react";
-import { Trash2 } from "@/components/ui/appIcons";
 import { Select } from "@/components/ui/Select";
-import { api, CALENDAR_COLORS, type OtherCalendar } from "@/lib/api";
+import { api, CALENDAR_COLORS } from "@/lib/api";
 import { changeCalendars, useCalendars, useOtherEvents } from "@/lib/calendar/feeds";
-import { colorOf } from "./OtherEvents";
-import { Setting, Toggle } from "./ui";
-import { useWorkspace } from "./WorkspaceContext";
+import { isAllowed, useFeature } from "@/lib/features";
+import { ConnectedAccounts } from "./ConnectedAccounts";
+import { COLORS, OneCalendar } from "./OneCalendar";
+import { OwnSetting } from "./OwnFeature";
+import { Setting } from "./ui";
 
-const COLORS = CALENDAR_COLORS.map((color) => ({ value: color, label: color[0].toUpperCase() + color.slice(1), icon: <i className="event-dot" style={{ background: colorOf({ color }) }} /> }));
 
 export function CalendarSettings() {
-  const calendars = useCalendars();
-  const [now] = useState(() => new Date());
-  const { problems } = useOtherEvents(now);
+  const hasOthers = useFeature("calendars");
   return (
     <>
       <h2>Calendars</h2>
-      <p className="setting-item-description">Events of your other calendars, in the small calendar and in the calendar of the tasks. They are only shown here: you change them where they are from.</p>
-      {calendars?.map((c) => <OneCalendar key={c.id} calendar={c} problem={problems[c.id]} />)}
-      <h3>Add a calendar</h3>
-      <AddCalendar next={CALENDAR_COLORS[(calendars?.length ?? 0) % CALENDAR_COLORS.length]} key={calendars?.length ?? 0} />
-      <Where />
+      {isAllowed("calendar") && (
+        <OwnSetting id="calendar" description="The small calendar and its button at the side. When off, they are hidden. Your daily notes, tasks and other calendars stay." />
+      )}
+      {hasOthers && <OtherCalendars />}
     </>
   );
 }
 
-function OneCalendar({ calendar, problem }: { calendar: OtherCalendar; problem?: string }) {
-  const { notice } = useWorkspace();
-  const [name, setName] = useState(calendar.name);
-  const [isSure, setSure] = useState(false);
-  const run = (work: () => Promise<unknown>) => void changeCalendars(work).catch((e: Error) => notice(e.message));
-  const change = (patch: Partial<Pick<OtherCalendar, "name" | "color" | "isOn">>) => run(() => api.calendars.change(calendar.id, patch));
-  const rename = () => {
-    if (!name.trim()) return setName(calendar.name);
-    if (name.trim() !== calendar.name) change({ name: name.trim() });
-  };
+function OtherCalendars() {
+  const calendars = useCalendars();
+  const [now] = useState(() => new Date());
+  const { problems } = useOtherEvents(now);
+  const byAddress = (calendars ?? []).filter((c) => !c.account);
   return (
-    <div className="other-calendar">
-      <Select aria-label={`Colour of ${calendar.name}`} value={calendar.color} options={COLORS} onChange={(color) => change({ color })} />
-      <div className="other-calendar-name">
-        <input aria-label="Name of the calendar" dir="auto" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
-        <small className={problem ? "is-problem" : undefined}>{problem ?? calendar.host}</small>
-      </div>
-      <Toggle label={`Show ${calendar.name}`} value={calendar.isOn} onChange={(isOn) => change({ isOn })} />
-      {isSure ? (
-        <button className="mod-warning" onClick={() => run(() => api.calendars.remove(calendar.id))} onBlur={() => setSure(false)} autoFocus>
-          Remove?
-        </button>
-      ) : (
-        <button className="clickable-icon" aria-label={`Remove ${calendar.name}`} title="Remove from Quanta" onClick={() => setSure(true)}>
-          <Trash2 size={16} />
-        </button>
-      )}
-    </div>
+    <>
+      <ConnectedAccounts calendars={calendars ?? []} problems={problems} />
+      <h3>Calendars by address</h3>
+      <p className="setting-item-description">Events of any other calendar, in the small calendar and in the calendar of the tasks. They are only shown here: you change them where they are from.</p>
+      {byAddress.map((c) => <OneCalendar key={c.id} calendar={c} problem={problems[c.id]} />)}
+      <h3>Add a calendar</h3>
+      <AddCalendar next={CALENDAR_COLORS[(calendars?.length ?? 0) % CALENDAR_COLORS.length]} key={calendars?.length ?? 0} />
+      <Where />
+    </>
   );
 }
 

@@ -1,10 +1,14 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using NotesVault.Api.Vaults;
 using NotesVault.Data;
 
 namespace NotesVault.Api.Mcp;
 
-public record SuggestionDto(Guid Id, string Path, bool IsNew, string? Reason, string App, long CreatedAt);
+/// <param name="Action">What the browser does when it is accepted, as JSON; null for a change of a note.</param>
+public record SuggestionDto(Guid Id, string Path, bool IsNew, string? Reason, string App, long CreatedAt, string? Action = null);
 
 /// <param name="Version">The note's version this review is based on; accepting only works while it is still current.</param>
 /// <param name="Problem">Why the suggestion can no longer be used; null when it can.</param>
@@ -18,6 +22,11 @@ public class SuggestionService(NotesDbContext db, VaultService vaults, TimeProvi
 	public const int MaxPending = 100;
 	public const int MaxTextLength = 1_000_000;
 	public const int MaxReasonLength = 500;
+	public const int MaxTitleLength = 300;
+	public const int MaxActionLength = 100_000;
+
+	/// <summary>Arabic and other letters stay as they are. It is only ever read as JSON, and never put into a page.</summary>
+	private static readonly JsonSerializerOptions ReadableJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
 	// ---------- for AI apps ----------
 
@@ -34,12 +43,7 @@ public class SuggestionService(NotesDbContext db, VaultService vaults, TimeProvi
 			throw new VaultException(VaultError.BadRequest, $"The text is longer than {MaxTextLength:N0} characters.");
 		}
 
-		if (await db.EditSuggestions.CountAsync(s => s.VaultId == vaultId, ct) >= MaxPending)
-		{
-			throw new VaultException(VaultError.BadRequest,
-				"Too many suggestions are waiting. Ask the user to review them in Quanta first.");
-		}
-
+		await EnsureRoomAsync(vaultId, ct);
 		Guid? entryId = null;
 		if (isNew)
 		{
@@ -57,21 +61,43 @@ public class SuggestionService(NotesDbContext db, VaultService vaults, TimeProvi
 			entryId = await db.Entries.Where(e => e.VaultId == vaultId && e.PathKey == VaultPath.Key(path)).Select(e => e.Id).FirstAsync(ct);
 		}
 
-		reason = reason?.Trim();
-		db.EditSuggestions.Add(new EditSuggestion
-		{
-			Id = Guid.NewGuid(),
-			VaultId = vaultId,
-			EntryId = entryId,
-			Path = path,
-			OldText = oldText,
-			NewText = newText,
-			Reason = string.IsNullOrEmpty(reason) ? null : reason[..Math.Min(reason.Length, MaxReasonLength)],
-			App = await db.McpKeys.Where(k => k.Id == keyId).Select(k => k.Name).FirstAsync(ct),
-			CreatedAt = time.GetUtcNow().UtcDateTime,
-		});
-		await db.SaveChangesAsync(ct);
+		await AddAsync(new EditSuggestion { Path = path, VaultId = vaultId, EntryId = entryId, OldText = oldText, NewText = newText, App = "" }, keyId, reason, ct);
 		return path;
+	}
+
+	/// <summary>Files something that is not a text of a note, such as a new task. Only the browser knows tasks, so it checks and does it.</summary>
+	/// <param name="title">What it is about, for the list of suggestions.</param>
+	public async Task SuggestActionAsync(Guid vaultId, Guid keyId, string title, JsonObject action, string? reason, CancellationToken ct)
+	{
+		title = title.ReplaceLineEndings(" ").Trim();
+		var json = action.ToJsonString(ReadableJson);
+		if (title.Length is 0 or > MaxTitleLength || json.Length > MaxActionLength)
+		{
+			throw new VaultException(VaultError.BadRequest, $"Give a title of up to {MaxTitleLength} characters, and at most {MaxActionLength:N0} characters in all.");
+		}
+
+		await EnsureRoomAsync(vaultId, ct);
+		await AddAsync(new EditSuggestion { Path = title, VaultId = vaultId, NewText = "", Action = json, App = "" }, keyId, reason, ct);
+	}
+
+	private async Task EnsureRoomAsync(Guid vaultId, CancellationToken ct)
+	{
+		if (await db.EditSuggestions.CountAsync(s => s.VaultId == vaultId, ct) >= MaxPending)
+		{
+			throw new VaultException(VaultError.BadRequest,
+				"Too many suggestions are waiting. Ask the user to review them in Quanta first.");
+		}
+	}
+
+	private async Task AddAsync(EditSuggestion suggestion, Guid keyId, string? reason, CancellationToken ct)
+	{
+		reason = reason?.Trim();
+		suggestion.Id = Guid.NewGuid();
+		suggestion.Reason = string.IsNullOrEmpty(reason) ? null : reason[..Math.Min(reason.Length, MaxReasonLength)];
+		suggestion.App = await db.McpKeys.Where(k => k.Id == keyId).Select(k => k.Name).FirstAsync(ct);
+		suggestion.CreatedAt = time.GetUtcNow().UtcDateTime;
+		db.EditSuggestions.Add(suggestion);
+		await db.SaveChangesAsync(ct);
 	}
 
 	/// <summary>AI apps only see notes: hidden folders hold plugin code and settings.</summary>
@@ -91,9 +117,9 @@ public class SuggestionService(NotesDbContext db, VaultService vaults, TimeProvi
 	{
 		var rows = await Mine(userId, vaultId).AsNoTracking()
 			.OrderBy(s => s.CreatedAt)
-			.Select(s => new { s.Id, Path = s.Entry != null ? s.Entry.Path : s.Path, IsNew = s.EntryId == null, s.Reason, s.App, s.CreatedAt })
+			.Select(s => new { s.Id, Path = s.Entry != null ? s.Entry.Path : s.Path, IsNew = s.EntryId == null, s.Reason, s.App, s.CreatedAt, s.Action })
 			.ToListAsync(ct);
-		return rows.Select(s => new SuggestionDto(s.Id, s.Path, s.IsNew, s.Reason, s.App, McpKeyService.Ms(s.CreatedAt))).ToList();
+		return rows.Select(s => new SuggestionDto(s.Id, s.Path, s.IsNew, s.Reason, s.App, s.CreatedAt.ToUnixMs(), s.Action)).ToList();
 	}
 
 	public async Task<SuggestionReviewDto> ReviewAsync(Guid userId, Guid vaultId, Guid id, CancellationToken ct) =>
@@ -133,6 +159,11 @@ public class SuggestionService(NotesDbContext db, VaultService vaults, TimeProvi
 
 	private static SuggestionReviewDto Review(EditSuggestion s)
 	{
+		if (s.Action is not null)
+		{
+			return new SuggestionReviewDto(s.Id, s.Path, "", null, 0, "This is done by the app itself. Update Quanta on this device.");
+		}
+
 		if (s.Entry is null)
 		{
 			return new SuggestionReviewDto(s.Id, s.Path, "", s.NewText, 0, null);

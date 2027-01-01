@@ -2,8 +2,9 @@
 
 // One task: as a row of a list, as a card on the board, and the marks that both have.
 
-import { Bell, ChevronRight, FileText, Flag, MoreVertical, Repeat, Timer } from "@/components/ui/appIcons";
+import { Bell, Check, ChevronRight, FileText, Flag, MoreVertical, Repeat, Timer } from "@/components/ui/appIcons";
 import { useState } from "react";
+import { showTime } from "@/lib/clock";
 import { dayLabel, isoDay } from "@/lib/days";
 import { useFeature } from "@/lib/features";
 import { inBox, isOwnStatus, type Status } from "@/lib/tasks/lines";
@@ -12,7 +13,7 @@ import { lookOfStatus } from "@/lib/tasks/statuses";
 import { remindLabel } from "@/lib/tasks/suggest";
 import { idOf, isWhole, type TaskItem, placeOf } from "@/lib/tasks/vault";
 import { Dot } from "./Dot";
-import { Chip } from "./TaskAdd";
+import { Chip } from "./TaskChips";
 import { openTask } from "./TaskDialogs";
 import { ListMark, type LookOf } from "./TaskList";
 import type { TaskActions } from "./useTaskActions";
@@ -70,7 +71,7 @@ function TaskMarks({ item, onTag, inOneNote, hasStatusPlace, lookOf }: Pick<Task
       {due && (
         <Chip className={!item.done && due < isoDay(new Date()) ? "is-late" : ""}>
           {dayLabel(due)}
-          {time && ` ${time}`}
+          {time && ` ${showTime(time)}`}
           {remind !== null && !item.done && <Bell size={12} role="img" aria-label={`Reminder: ${remindLabel(remind, !!time)}`} />}
           {repeat && <Repeat size={12} role="img" aria-label={repeatLabel(repeat)} />}
         </Chip>
@@ -94,6 +95,24 @@ function TaskMarks({ item, onTag, inOneNote, hasStatusPlace, lookOf }: Pick<Task
 }
 
 const doneOf = (parts: TaskItem[]) => `${parts.filter((p) => p.done).length}/${parts.length}`;
+
+/** A day on which a task that repeats was done. It is open again since then: a press opens it, and there is nothing to tick. */
+export function DoneAgainRow({ item, actions, chosen }: Pick<TaskShown, "actions" | "chosen"> & { item: TaskItem }) {
+  return (
+    <li>
+      <div className={`task-row is-done${chosen === idOf(item.path, item.index) ? " is-chosen" : ""}`} onContextMenu={(e) => actions.menu(item, e)}>
+        <Check size={18} className="task-done-again" role="img" aria-label="Done" />
+        <button className="task-title" dir="auto" onClick={() => actions.open(item)}>
+          {item.title}
+        </button>
+        <span className="task-marks">
+          <Chip icon={<Repeat size={12} />}>{repeatLabel(item.task.repeat!)}</Chip>
+        </span>
+        <MoreButton item={item} actions={actions} />
+      </div>
+    </li>
+  );
+}
 
 export function TaskRow({ item, ...shown }: TaskShown & { item: TaskItem }) {
   const { actions, parts } = shown;

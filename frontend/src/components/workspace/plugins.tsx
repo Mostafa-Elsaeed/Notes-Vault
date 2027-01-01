@@ -8,7 +8,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { api, ApiError, type PluginListing } from "@/lib/api";
 import { setIcon, type Menu as PluginMenu } from "@/lib/plugins/obsidian";
 import { type PluginHost, pluginsAllowedHere } from "@/lib/plugins/PluginHost";
-import type { MenuItem } from "./ui";
+import { OwnFeature } from "./OwnFeature";
+import { type MenuItem, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
 const noHost = () => () => {};
@@ -139,8 +140,7 @@ export function CommunityPluginSettings({ openTab }: { openTab: (id: string) => 
 
   const installed = plugins.list();
   return (
-    <>
-      <h2>Community plugins</h2>
+    <OwnFeature id="plugins" title="Community plugins" name="Enable community plugins" description="Obsidian plugins in your vaults. When off, none runs from the next time the app is opened, and they are hidden here. They stay installed.">
       <div className="setting-item">
         <div className="setting-item-info">
           <div className="setting-item-name">Turn on community plugins in this browser</div>
@@ -150,14 +150,7 @@ export function CommunityPluginSettings({ openTab }: { openTab: (id: string) => 
           </div>
         </div>
         <div className="setting-item-control">
-          <div
-            className={`checkbox-container${allowed ? " is-enabled" : ""}`}
-            role="switch"
-            aria-checked={allowed}
-            aria-label="Turn on community plugins in this browser"
-            tabIndex={0}
-            onClick={() => run("allowed", () => plugins.setAllowedHere(!allowed))}
-          />
+          <Toggle label="Turn on community plugins in this browser" value={allowed} onChange={(on) => void run("allowed", () => plugins.setAllowedHere(on))} />
         </div>
       </div>
       <div className="setting-item">
@@ -228,19 +221,12 @@ export function CommunityPluginSettings({ openTab }: { openTab: (id: string) => 
               >
                 <Trash2 size={16} />
               </button>
-              <div
-                className={`checkbox-container${p.enabled ? " is-enabled" : ""}`}
-                role="switch"
-                aria-checked={p.enabled}
-                aria-label={`Turn ${p.manifest.name} ${p.enabled ? "off" : "on"}`}
-                tabIndex={0}
-                onClick={() => busy === null && run(id, () => (p.enabled ? plugins.disable(id) : plugins.enable(id)))}
-              />
+              <Toggle label={`Turn ${p.manifest.name} ${p.enabled ? "off" : "on"}`} value={p.enabled} onChange={(on) => busy === null && void run(id, () => (on ? plugins.enable(id) : plugins.disable(id)))} />
             </div>
           </div>
         );
       })}
-    </>
+    </OwnFeature>
   );
 }
 

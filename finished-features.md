@@ -25,6 +25,10 @@ What is still to come is in [future-features.md](future-features.md).
   same on every device and on linked servers. New vaults come last. Belongs to the switch "Arrange tools".
 - Disabled accounts are signed out within about a minute.
 - Attachments are served with a sandbox Content-Security-Policy.
+- Notes that the AI writes about a recording can not load anything by themselves: pictures and HTML in them become plain text.
+- Converted copies of recordings that wait on the server have a limit for each user, so nobody can fill its disk.
+- What works without an account, such as signing in, takes only small requests. Linked servers have to show their key before anything they send is read.
+- Behind an HTTPS proxy the sign-in cookie is marked for HTTPS only, without a setting. Other sites cannot show the app in a frame; only shared notes can be shown elsewhere.
 
 ## Demo accounts
 
@@ -45,9 +49,9 @@ What is still to come is in [future-features.md](future-features.md).
   version, uptime, and GitHub links (with how many are failing).
 - **Users**: list with created and last-seen dates, vaults, files and storage per user. The admin can make or remove
   admins, disable or enable accounts, reset passwords and delete accounts. An admin cannot lock themselves out.
-- **Server settings**: allow sign-ups, and a switch for each of its features, for everyone on the server: calendar, tasks, reminders, templates, tables while writing, formulas in tables, version
+- **Server settings**: allow sign-ups, and a switch for each of its features, for everyone on the server: calendar, tasks, habits, prayer times, reminders, missed tasks and habits, templates, tables while writing, formulas in tables, version
   history, split view, tiles and workspaces, arranging tools, own keyboard shortcuts, research and cite, web clipper, locked folders, recognise code, pull down for commands, whiteboards, writing on PDFs,
-  save as PDF, search in handwriting, AI, AI chat, AI on whiteboards, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
+  save as PDF, search in handwriting, AI, AI chat, AI agent, AI on whiteboards, connected AI apps, voice notes, live updates, GitHub sync, linked servers,
   public sharing, community plugins, and demo accounts.
 - Turning a feature off hides it and never deletes anything: boards, keys, links and fields are there when it is turned on
   again, and locked folders can still be opened. Other open devices follow when they are looked at again.
@@ -66,7 +70,9 @@ What is still to come is in [future-features.md](future-features.md).
 - **Tiles and workspaces**, with the keyboard, in the manner of the window manager Hyprland. Alt + Enter opens a note in a new tile, which splits the
   active one. Alt with the arrows or H J K L goes to another tile, with Shift it swaps them. Alt + Q closes, F shows only one, S turns a split, = and -
   change the size, 0 makes all the same. Alt + 1 to 9 are workspaces with their own tabs and tiles; with Shift the tile goes along.
-  Alt + / lists the keys, and everything is in the command palette. The lines between tiles can be dragged. With one tile, Alt + ←/→ still go back and
+  Alt + / lists the keys, and everything is in the command palette. The lines between tiles can be dragged.
+  **A tile moves by its bar**: drag it with the mouse, or hold it with a finger or pen, and drop it at the edge of another tile to put it there, or in the middle to swap the two.
+  On a phone, the tiles go below each other, and their menu has *Move up* and *Move down*. With one tile, Alt + ←/→ still go back and
   forward. Saved per device and vault.
 - **Tasks, Habits and Templates in tiles:** they are tabs like notes. The quick switcher and Alt + Enter offer them; their icons open them in a new tab (Ctrl or middle
   button) or beside what is open (right press, or hold); an empty tab has them, and so do the ⋯ menus. They are split, moved, resized and kept as any note.
@@ -169,10 +175,17 @@ What is still to come is in [future-features.md](future-features.md).
 - **Monthly note:** press the name of the month, or the line below its days, to open or create one note for the whole month, such as `2026-12`. The small
   button beside the line has the template and the folder of monthly notes; that of the daily note has the same. (Kept in `.obsidian/monthly-notes.json`.)
 - While its button is moved to another place or to the other side, the open calendar goes along.
+- *Settings → Calendars → Enable calendar* hides the small calendar, its button and its shortcut, for one user on all their devices. Daily and monthly notes still open from the command prompt; the admin's
+  switch turns these off as well.
 - **Google, Outlook and other calendars:** their events are on the days of the small calendar and of the tasks' calendar, each calendar in its
-  own colour. Add one in *Settings → Calendars* with its address in iCal format; the settings say where Google and Outlook show it. Events that
+  own colour. Connect an account in *Settings → Calendars*, or add any calendar with its address in iCal format; the settings say where Google and Outlook show it. Events that
   repeat, last several days or come from another time zone are on the right days. A press on one with a page or a video call opens that.
-  - Events are only shown: they are changed where they are from. Changes come within 10 minutes of the other calendar giving them out, which
+  - **With a Google or Outlook account connected**, a press on an event opens it, to change its title, time, place or day, or to delete it. *Add event* in the small calendar, *Event* above the
+    tasks' calendar and the command *Calendar: New event* write a new one. In the month of the tasks, a card can be moved to another day, with *Undo*. Of events that repeat, only that one
+    changes. Guests get a message from Google or Outlook, and before a card with guests is moved, Quanta asks. Meetings of other people and calendars that are only shared for reading stay as they are.
+  - The admin first registers the server with Google or Microsoft, under *Settings → Google and Outlook*: see [integrations](docs/integrations.md#google-and-outlook-calendars). The server keeps the permission
+    of each account encrypted. *Remove* deletes it, and nothing at Google or Outlook. An account is connected in a browser; it works in the Android app then, too.
+  - Calendars added by their address are only shown: they are changed where they are from. Changes come within 10 minutes of the other calendar giving them out, which
     Google and Outlook can take longer to do.
   - Whoever has such an address can read the calendar, so the server keeps it encrypted, shows it to nobody and does not log it. The events
     themselves are not stored.
@@ -192,22 +205,36 @@ What is still to come is in [future-features.md](future-features.md).
     *Do first* or *Do quickly* gives it today, to *Plan* or *Later* a day a week from now, and its priority follows. What fits the field already is not changed.
   - **Calendar**: a month with the tasks on their days, and those without a day beside it. Moving a task changes its day; a press on a day adds one. On a phone,
     dots show the days with tasks, and the tasks of the chosen day are below.
+    *Week* and *Day* have the hours: a task is at its time, and one without a time is above them, with the events of other calendars. Dragged to an hour, a task gets that time (every half
+    hour is a place); dragged to the top, it loses it. The same moves an event of a connected calendar, which stays as long as it was. A press on an empty hour adds a task there. Things at the same time
+    are beside each other, a line shows what time it is, and the name of a day in the week opens it. On a phone the week goes sideways. Each tile remembers what it shows.
 - Cards move with a mouse, a finger or a pen; the menu of a task does the same without moving. Ticking, changing or deleting a task changes the note it is in.
 - **Quick entry** on that page, from anywhere with Alt+A, or right in a column, a field of the matrix or a day: `Call Omar tomorrow 5pm !high #work ~Clients` gets a date, a time, a priority,
-  a tag and a list. It can be said, too: "Call Omar today on 6pm and remind me 20 min before, high priority, in home list". **Symbols bring suggestions**: `@` a day or time, `^` a reminder, `!` a priority, `~` a list, `#` a tag. Enter or Tab takes one, and buttons below the field
-  write the symbols: Day, Time, Reminder, Repeat, Priority, List and Tag. What was understood is coloured in the text and shown below it, where a cross takes it out.
+  a tag and a list. It can be said, too: "Call Omar today on 6pm and remind me 20 min before, high priority, in home list". **Symbols bring suggestions**: `@` a day or time, `^` a reminder, `!` a priority, `~` a list, `#` a tag. `*` how often. Enter or Tab takes one. What was understood is coloured in the text and stays there.
+  - Below the field is the whole task as **one expression** that can be copied, and what it means **in plain words**: "“Call Omar” tomorrow at 7:00 PM, then every month. Reminds you
+    10 minutes before: tomorrow at 6:50 PM." It says when a reminder has already passed, and which symbols it did not understand.
+  - The **buttons** Day, Time, Reminder, Repeat, Priority, List and Tag open their choices right there and write the symbol. Each shows what is chosen; *Clear* takes it out.
+  - The **note of a task or habit** says the same under its title, while it is edited and while it is read. It follows the symbols at once and is not written into the
+    file, so that it can never say something else than they do.
+- The **backlinks** of a note also list the whiteboards that link to it, and links in tables. What was typed can still be undone after a note gets another name.
+- **Human conversion**: a box of its own beside a task or habit, and under the title of its note, says in plain words what it is: "“Playing” today at 9:00 PM.
+  Reminds you 15 minutes before: today at 8:45 PM. Low priority." It is worked out from the task each time, so it is always right, and the description
+  is only for the user's own words.
+- **Done** lists what was done by day, also each day of the last month on which a task that repeats was done.
+- Two tiles with tasks, or with habits, can each be looked at in their own way, and stay like that.
+- **Choosing a time or a day** looks the same everywhere: an hour and the minutes with one press each, or written ("6:15 am"), and a month for the day. Times are shown in the way of your device.
 - The plus of a column opens the **field in that column**, without a window. Enter adds the task and the field is ready for the next one; Escape, or leaving it
   empty, closes it. A text that is not added yet stays. A press on a day of the calendar does the same on that day.
 - It understands English words, with or without `@`: today, tomorrow, friday, next friday, in 3 days, next week, 5 jan, 2027-01-05, 1/2/2027 (the day first), 17:00, 9am.
   A list with spaces is written `~"New house"`. Several lines that are pasted become several tasks.
-- **Tasks that repeat:** `@every monday`, or "every day at 9am", "every 2 weeks", "every month on the 5th", "every weekday"; `every 3 days when done` counts from the day it was done.
-  Or any **length of time**: `@Repeat:30m`, `@Repeat:1h30m`, up to `@Repeat:1y1mo1d1h1m1s` (`m` is a minute, `mo` a month), or in words, "every 30 minutes". What is written stays in the file, and everywhere it is shown in words: *Every day* for `@Repeat:1d`, *10 minutes before* for `^10m`. In a note a press on it shows the expression again; in the entry field it becomes a label below the text, and a press on that writes it again. Such a task comes back on
+- **Tasks that repeat:** `*monday`, `*daily`, `*2w`, or in words, "every day at 9am", "every 2 weeks", "every month on the 5th", "every weekday"; `every 3 days when done` counts from the day it was done.
+  Or any **length of time**: `*30m`, `*1h30m`, up to `*1y1mo1d1h1m1s` (`m` is a minute, `mo` a month), or in words, "every 30 minutes". In the note it is `*Repeat:30m`; `@Repeat:30m` from before is still understood. It is shown in words: *Every day* for `*Repeat:1d`, *10 minutes before* for `^10m`. In a note a press on it shows the expression again. Such a task comes back on
   the same day at its next time; what was missed in between is left out. Its reminder comes each time, at most once a minute.
   Without a day it starts on the first such day. The field *Repeat* of a task does the same. A repeating task that is ticked comes back on its next day, with its subtasks
   open and its reminder on the new day; days that were missed are left out. It works wherever it is ticked: on the page, in a list, in the editor or in the reading view.
   - The note of a task stays the same note, and its properties keep the days on which it was done (`done: [2026-12-28, 2026-12-29]`).
   - A line gets the next one above it, and stays below as done, as Obsidian's Tasks plugin does it. Rules of the plugin that Quanta does not know are kept as text.
-- **Lists are files, and tasks are notes.** The folder for tasks (*Settings → Tasks and habits*, `Tasks` at first) has a file for each list, such as `Home.md`, with a line for each task: a box and its
+- **Lists are files, and tasks are notes.** The folder for tasks (*Settings → Tasks*, `Tasks` at first) has a file for each list, such as `Home.md`, with a line for each task: a box and its
   title, which is a link. The folder `Home` beside it has a note for each of these tasks, with all its details. Ticking the line ticks the task, and the other way round,
   also when it is done on another device or in another editor. Other text in the file of a list stays, and a line that is deleted there comes back: the task is still there.
 - Boxes in the note of a task are its subtasks. Every new task is a note of its own; boxes that you write into the file of a list are tasks, too. Boxes in other notes are not on this page; they still remind you when they have a time, and `~Home` in one moves it to that list. *Make it a note* in the menu of
@@ -220,7 +247,11 @@ What is still to come is in [future-features.md](future-features.md).
 - **The same symbols in every note:** `- [ ] Call mom @today 6pm ^20m !high ~Home #family`. They bring the same suggestions and are coloured while writing. When the line is left, they get their
   names: `!Priority:High, @Date:29/12/2026, @Time:6:00pm, ^Reminder:20m`. Written like this, they are the same coloured labels in every note, also outside tasks, but not in code. `%doing` sets the box. `~Home` puts the task into that list: it gets a note there, and the line stays as a box with a link, which is ticked together with it.
   Words without a symbol stay as they are, as do lines that are no task.
+- **Without symbols:** *Settings → Tasks* and *Settings → Habits* have a switch *Symbols while typing*, for one user on all their devices. When it is off, `@`, `^`, `*`, `!`, `%`, `~` and words such as "tomorrow"
+  are plain text in the field for a new one: no suggestions and no expression. Everything is chosen with the buttons, which then show icons, and tags still work. The command prompt and notes understand the symbols as before.
 - **Settings → Symbols** shows all that can be written, for tasks and in Markdown, with what it looks like. It is only there to look things up.
+- **One look everywhere:** the menu of the settings, an empty tab, the quick switcher and the page with templates look like the tasks and habits: lines with an icon, the chosen one in the accent colour,
+  and the shortcuts beside them. On a phone, hints about keys are left out. The settings are in groups: *General*, *Features* (tasks, habits, calendars and so on), *Vaults and account*, and the server for admins.
 - **Places at the side:** All tasks, Today (with what is late), Next 7 days (day by day), each list, each tag, and what is done, with the number of open tasks. On a narrow
   page they are in a field above the list. Each list has a colour, which can be chosen. A new task gets the day, the list or the tag of the place it is written at. The page can also be filtered by words.
 - **A task opens beside the list** when there is room, and in a window otherwise. Beside the list there is no button to save: changes are written by themselves. Subtasks can be
@@ -234,24 +265,34 @@ What is still to come is in [future-features.md](future-features.md).
 - Notes in locked folders are left out.
 
 ## Habits
-- **Habits** has its own icon and page (`Alt+Shift+H`), apart from the tasks, for what is done every day or on some days of the week.
-- Each habit is a line with the **last seven days**: one tap on a day says that it was done, another one takes that back. Today has a stronger border, days that a habit is not for a dashed one. At the end is its streak: how often it was
+- **Habits** has its own icon and page (`Alt+Shift+H`), apart from the tasks but with the same look: the same field for a new one, and *List*, *Board* (by the time of the day), *Matrix* (the last seven days) and *Calendar* (how much was done on each day), for what is done every day or on some days of the week.
+- In the matrix, each habit is a line with the **last seven days**: one tap on a day says that it was done, another one takes that back. Today has a stronger border, days that a habit is not for a dashed one. At the end is its streak: how often it was
   done in a row. Days that it is not for do not break it, and neither does today while it can still be done.
 - At the side are the **times of the day** (morning until noon, afternoon until 17:00, evening, or any time), worked out from the time of each habit, and **areas**, which are its tags: `#health`. Below them is how much of today is done. On narrow screens, a choice at the top has the same places.
-- A new one is **written like a task**, `Read every day 9pm #learning`, with the same symbols and suggestions; without a rule, it is for every day. Or **New habit** opens a form to choose its days, its time and its area. Added at a time of the day, in a routine or in an area, it gets what that place stands for.
+- A new one is **written like a task**, `Read every day 9pm #learning`, with the same symbols and suggestions; without a rule, it is for every day. The buttons below the field choose its days, its time, its reminder, its routine and its area. Added at a time of the day, in a routine or in an area, it gets what that place stands for.
 - A habit can be there **more than once a day**: "Drink water every 45 minutes", or a choice in *Repeat*, which is the same one that tasks have. Each tap counts once more and
   sets the next time; the minus takes one back. The note keeps the count (`done: [2026-12-29x3]`), and the streak still counts days.
 - A click on a habit shows how it went: its streak, the best one, how often it was done in all, the time of the focus timer, and a square for each day of the past months. With enough room it opens at the side, where all its fields and its notes can be changed.
 - *Consistency* shows the last 30 days of the habits on the page: the more of a day was done, the stronger its colour. A habit counts there from the first day it was done.
 - **Routines** are groups of habits that you make yourself, such as "Gym days", with a name, a colour and an icon: the + beside *Routines* at the side makes one. On the page of a routine, a habit written above is
-  added to it, and those you have already are offered below, one press each. `~Gym` in a habit, a choice in the form or *Routine* in its details puts it there, too. A habit is in one routine or in none.
-- **Habits have their own folder**, `Habits` at first; *Settings → Tasks and habits* changes it. Each routine has a file there (`Habits/Gym days.md`) and a folder with its habits; those in no routine are in `Habits/Inbox`.
+  added to it, and those you have already are offered below, one press each. `~Gym` in a habit, the button *Routine* or *Routine* in its details puts it there, too. A habit is in one routine or in none.
+- **Habits have their own folder**, `Habits` at first; *Settings → Habits* changes it. Each routine has a file there (`Habits/Gym days.md`) and a folder with its habits; those in no routine are in `Habits/Inbox`.
   Lists of tasks are not shown there, and can have the same names. Habits from before, in `Tasks/Habits`, move to `Habits/Inbox` by themselves when the vault is opened; other notes there stay.
 - A habit has **no status**: it is done on days. One from before loses the `%Status:Todo` in its note with its next change.
 - A habit is a task that repeats, with its own note in one of these folders (`Habits/Inbox/Read.md`); the days are in the properties of the note (`done: [2026-12-28, 2026-12-29]`). So it can also be ticked
   in the note or on another device. Habits are not on the page with the tasks. A task that repeats becomes a habit when *Habits* is chosen as its list.
 - A habit that was missed is there again on its next day. Its reminders come on the next days, too, for two weeks after Quanta was last open.
-- Habits and tasks have a switch each, and work without the other. When *Habits* is off, they are tasks that repeat, on the page with the tasks.
+- Habits and tasks have a switch each, and work without the other. The admin has one for everyone (*Server settings*), and each user has one for themselves on all their devices: *Enable tasks* in *Settings → Tasks* and *Enable habits* in *Settings → Habits*.
+  What is off has no page, no button and no reminders; its notes stay, with their days. In other vaults its reminders end when the vault is opened again. AI apps that are connected still see them.
+- **Prayer times** (*Settings → Habits*, off at first): adds Fajr, Dhuhr, Asr, Maghrib and Isha as daily habits in the routine "Prayers". The country and city are guessed
+  from the clock of the device; 243 countries and territories are there, or the location of the device is taken, rounded to about a kilometre.
+  - The times are worked out in the browser for each day, without a service, so they follow the seasons and summer time. Reminders of the next 14 days have the time of their own day.
+  - The usual method of the country is chosen (Egypt, Umm al-Qura, Karachi, Turkey, Muslim World League and 12 others), and can be changed, as can the school for Asr. Minutes can be added
+    or taken away for each prayer, to have those of the mosque.
+  - Far north, Fajr and Isha stay within a seventh of the night from the day. Where the sun does not set or rise, the times of latitude 48 are taken. An Isha after midnight is shown as 23:59.
+  - *Remind me before* gives a second notification before each prayer ("Asr in 10 minutes"), from 1 to 60 minutes ahead; 10 at first, 0 for none. A prayer with a reminder of its own has only that one.
+  - Turning it on adds them at once. A habit that was there already, such as "Fajr" or "الفجر", becomes the prayer and keeps its days.
+  - A prayer keeps its times when it gets another name or routine (`prayer: fajr` in its properties). Turning it off keeps the habits, with the last times.
 
 ## Focus timer
 
@@ -267,7 +308,7 @@ What is still to come is in [future-features.md](future-features.md).
 
 - **Again and again:** `^every:15m` reminds every 15 minutes from the time of a task until it is done: `Drink water ^every:15m`, "remind me every 15 minutes", or a choice in *Reminder*.
   Without a day it begins now. It pauses from 22:00 until 9:00, unless the task begins later than that (for habits, from when you sleep). A habit is reminded of like this on each of its days, from its time (or 9:00) on, until it is ticked for that day.
-  That is not the same as `@Repeat:15m`, where each tick counts once and the habit is there again 15 minutes later. The next 100 of a task are planned; opening Quanta plans more.
+  That is not the same as `*15m`, where each tick counts once and the habit is there again 15 minutes later. The next 100 of a task are planned; opening Quanta plans more.
 - A **notification at the time of a task**, on every device where it is turned on (*Settings → Reminders*, or the hint on the tasks page), also while Quanta is closed. Pressing it opens the note.
 - **What reminds you** is chosen in *Settings → Reminders*, for a vault and on all devices: *Tasks* and *Habits* have their own switch, which changes nothing for other people on the server.
 - **Quiet while you sleep:** habits do not remind you from 22:00 to 7:00, or at other times that you choose. What would have come in the night comes once in the morning. A habit with its own time, such as a prayer at 5:00, still comes then.
@@ -279,6 +320,23 @@ What is still to come is in [future-features.md](future-features.md).
 - With fingerprint sign-in on, the app shows only "Reminder" on the lock screen. Signing out ends the reminders of a device.
 - The times are worked out by the app when it is open: a task that was changed only on the server (GitHub sync, a connected AI app) counts once Quanta was opened somewhere.
   The Android app looks for changes about every 15 minutes. Tasks in locked folders do not remind you, and a reminder that was missed for 12 hours is left out.
+
+## Settings
+
+- One window with a menu, a **search over all settings** (Enter opens the first one and marks it on its page), and cards. On a phone, the menu and the page are two screens.
+- **A switch for every feature** at the top of its page: tasks, habits, calendar, reminders, AI, shared notes, GitHub sync and community plugins. It is only for that user, on all
+  their devices. When off, its button, commands and the rest of the page are hidden, and the menu says *Off*. The page stays, to turn it on again. Nothing is deleted.
+- What the server does by itself stops, too: no reminders are sent (those of tasks, habits, prayers and the focus timer each with their own feature, in all vaults), and vaults do not sync with GitHub until it is on again. Public links keep working until they are stopped.
+- **Reset** puts the settings of *Editor* and *Appearance* back to the usual ones.
+
+## Missed tasks and habits
+
+- A **bell with a number** at the side, and on phones above the notes when there is something (`Alt+Shift+B`, or *Show what was missed* in the command prompt).
+- It lists **tasks** whose day or time has passed, **habits** that were not done on one of their last 7 days, and **reminders** that came before a task that is still to come.
+  A habit counts for today only when its time has passed. Prayers count with their own times.
+- Right there: tick a task or move it to today or tomorrow, say on which day a habit was done after all, open the note, or **put it away**, one or all.
+- What was put away stays away on all devices (`missed` in `.obsidian/quanta-lists.json`), until the task gets another day.
+- Everyone can turn it off in *Settings → Reminders*, and the admin for all.
 
 ## Tables while writing
 
@@ -295,6 +353,7 @@ What is still to come is in [future-features.md](future-features.md).
   - Columns of the same row by their name, `=Limit-Remaining` (`[Total cost (EUR)]` when it has other signs than letters), by their letter, `=B-C`, one cell with `=B2-C2`, and numbers with `+ - * / ^ %`.
   - `sum`, `avg`, `min`, `max` and `count` of a whole column (`=sum(Limit)`) or of cells (`=sum(B2:B5)`). A total does not count itself or other totals of its column. Also `round`, `floor`, `ceil`, `abs`,
     `sqrt`, `if(Used > 100, "High", "OK")`, `and`, `or` and `not`.
+  - A formula that points to an empty cell shows 0, as in Excel.
   - `26,000`, `24.081,70`, `$5`, `15%` and Arabic digits are understood, and results are written the same way as the numbers they come from.
   - Typing `=` shows the columns and functions. Where a value is missing, a press on another cell puts it in. *Use this formula in the whole column* in the menu of a cell fills the empty cells of its column.
   - Sorting goes by the results, and rows with totals, or called "Total", stay below. Cells go along when rows and columns are added, moved, sorted or deleted, and names when the head of a column is changed. A mistake says what is wrong in the cell.
@@ -303,7 +362,8 @@ What is still to come is in [future-features.md](future-features.md).
   - **From a table in another note:** `=[Note1].[Cards]!C5` or `=sum([Note1].Cards!Limit)`. The first letters of a note offer those with
     tables, then the list shows the tables of the note, and its totals and columns. The note is found as for a link (`[Folder/Note1]`
     when two have the same name). Results follow when the other note changes, and the name in the formula when it is renamed or moved.
-    When rows are added above a cell in the other note, the formula still means the same place, here `C5`; a whole column is safer.
+    When rows or columns of the table are added, moved, sorted or deleted, the formulas in the other notes go along, and undoing that brings them back. What is changed in the
+    text of a table, or by another app, they do not follow: a whole column is safer there.
     Cells of a locked note are only for notes in the same locked folder, and a public page shows no results from other notes.
   - Other apps, such as Obsidian, show the formula itself.
 - Bold, links, tags and pictures in cells look as in the rest of the note, and show their Markdown while the cell is written in.
@@ -344,6 +404,10 @@ What is still to come is in [future-features.md](future-features.md).
 
 ## Data safety
 
+- **Undo after deleting**: files, folders with all that is in them, and tasks, wherever they were deleted in Quanta. The message has the button for ten seconds; later, type `undo` in the command prompt.
+  A folder with a locked folder in it, and more than 50 MB at once, cannot come back: Quanta says so before.
+- Undoing a deletion also brings back the older versions of the notes and their public links. The server keeps them for a day; another note with the same
+  name never gets them, and locking a folder removes them.
 - **Version history with a slider**: drag a slider at the top of a note to see it as it was, or what has changed since.
   - A version is kept at most every 2 minutes while a note changes. Older ones are thinned out: one per 15 minutes
     after an hour, one per hour after a day, one per day after a week (400 at most).
@@ -507,7 +571,7 @@ stylus.
 - **Local:** the speech model (Whisper) runs on your server, one recording at a time, in its own low-priority process.
 - **Nothing lost:** the sound is put aside in the browser every few seconds, and offered again after a crash. The text
   is put into the note also when the app is closed.
-- Sound in locked folders is never transcribed.
+- Sound in locked folders is never transcribed. When a folder is locked while a recording waits, the copy of it on the server is deleted within seconds.
 - Admins pick the model (Fast, Balanced, Accurate or Best) or turn voice notes off. The model is downloaded with the first
   recording.
 - Browsers allow the microphone only over HTTPS (or on localhost).
@@ -520,19 +584,28 @@ stylus.
 - With each question go the open note and the parts of other notes that fit it best, found by a word search in the
   browser, plus a few recently changed notes when there is room. *Open note only* limits it to one note. Every answer lists the notes that were sent.
 - Answers link to the notes they come from. Follow-up questions, stop, ask again and copy.
-- It cannot change notes, and nothing in an answer (such as an image) is loaded by itself.
+- **Agent**: say what to do ("Plan my trip to Rome in May"), and it proposes notes, additions, changes of a passage, renaming, tasks, habits, changing,
+  ticking and deleting them, and text for today's note. Each is a card that shows exactly what will be made or changed. Nothing is done before you accept;
+  single ones can be left out, and one *Undo* takes all of them back. It works with every provider, also local models.
+  - What it proposes is checked in the browser: a day it cannot read or a name that fits several tasks is an error on its card, never a guess. Locked and
+    hidden folders are out of reach.
+  - The names of tasks, habits, lists, routines and folders are sent with a question for this, but not with *Open note only*.
+  - `ask …` or `ai …` in the command prompt asks without opening the chat first.
+  - The admin can turn the agent off, and the chat only answers then.
+- Nothing in an answer (such as an image) is loaded by itself.
 - The chat stays in the browser tab: it survives a reload, and is gone when the tab closes or you sign out.
 
 ## Connected AI apps (MCP server)
 
-- Connect **Claude** (web, desktop, phone), **Claude Code**, **Cursor** or another app that supports the Model Context
+- Connect **Claude** (web, desktop, phone), **Claude Code** and **Codex** on your own computer, **Cursor** or another app that supports the Model Context
   Protocol. You use your own subscription in that app; Quanta needs no AI key for it.
-- Create a key under Settings → Connected AI apps. Each key opens **one vault** and is either read-only or may also
+- Under Settings → AI, choose the app: the page gives the command or the settings for it, with the key filled in. Each key opens **one vault** and is either read-only or may also
   suggest changes. Keys are shown once, stored as a hash, and stop working at once when removed.
 - Apps can search, list and read notes. They can **suggest** edits, additions and new notes, but never change anything:
   every suggestion waits until you accept it, shown as added and removed lines. The replaced text stays in the history.
+- They can also list tasks and habits, and suggest new ones, changing, ticking and deleting them. These are the same cards as in the AI chat.
 - Hidden folders (`.obsidian`, where plugin code lives) are never available to apps.
-- The Claude app needs the server on a public https:// address. Claude Code also works with a local one.
+- The Claude app needs the server on a public https:// address. Claude Code and Codex also work with a local one.
 - The admin can turn connected apps off for the whole server.
 
 ## Community plugins
@@ -565,6 +638,8 @@ stylus.
 - You can sync on demand ("Sync now", or the command palette command **GitHub: Sync now**) or automatically, from
   every 5 minutes to once a day.
 - Tokens are stored encrypted and never returned by the API. The image does not need git installed.
+- What is written in the vault **while a sync is running** is never overwritten: the sync looks again, and keeps both versions when both sides changed.
+- The settings say that whoever can write to the repository can also change the community plugins of the vault.
 
 ## Linked servers (server-to-server sync)
 

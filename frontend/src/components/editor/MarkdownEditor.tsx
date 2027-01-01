@@ -27,7 +27,8 @@ export interface EditorHandle {
 
 interface Props {
   /** Changing the path loads a new document (and a fresh undo history). */
-  path: string;
+  /** Another number for another note. */
+  opened: number;
   initialContent: string;
   livePreview: boolean;
   onChange: (content: string) => void;
@@ -106,14 +107,11 @@ export function MarkdownEditor(props: Props) {
   useEffect(() => {
     const editor = view.current;
     if (!editor) return;
-    const { doc, selection } = editor.state;
-    const next = createState(latest.current.initialContent);
-    // Another name for the same note: whoever went on writing after changing the title stays where they are.
-    const sameText = next.doc.eq(doc);
-    editor.setState(sameText ? next.update({ selection }).state : next);
-    if (!sameText) editor.scrollDOM.scrollTop = 0;
+    // Not when the same note gets another name: the cursor and what can be undone stay then.
+    editor.setState(createState(latest.current.initialContent));
+    editor.scrollDOM.scrollTop = 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.path]);
+  }, [props.opened]);
 
   // "Jump to heading" from the outline pane targets the editor of the active tab.
   useEffect(() => {
@@ -132,7 +130,11 @@ export function MarkdownEditor(props: Props) {
   // Plugins can add or remove editor extensions at any time.
   useEffect(() => {
     const source = props.pluginExtensions;
-    if (!source) return;
+    if (!source) {
+      // The note was moved into a locked folder, where plugins see nothing.
+      view.current?.dispatch({ effects: pluginMode.current.reconfigure([]) });
+      return;
+    }
     const apply = () => view.current?.dispatch({ effects: pluginMode.current.reconfigure(pluginExtensionsSafe(source)) });
     apply();
     return source.subscribe(apply);
@@ -151,7 +153,7 @@ export function MarkdownEditor(props: Props) {
     const preview = livePreview({ openLink, isResolved: (l) => latest.current.isResolved(l) });
     const head = latest.current.task ? taskHeadLook : [];
     if (!latest.current.tables) return [preview, head];
-    return [preview, head, tableEditing({ openLink, render: (text) => latest.current.tables?.render(text) ?? "", around: () => latest.current.tables?.around?.() ?? {}, showMenu: (...menu) => latest.current.tables?.showMenu(...menu), notice: (message) => latest.current.notice?.(message) })];
+    return [preview, head, tableEditing({ openLink, render: (text) => latest.current.tables?.render(text) ?? "", around: () => latest.current.tables?.around?.() ?? {}, onMoved: (moved) => latest.current.tables?.onMoved?.(moved), showMenu: (...menu) => latest.current.tables?.showMenu(...menu), notice: (message) => latest.current.notice?.(message) })];
   }
 
   function wikilinkCompletion(context: CompletionContext) {

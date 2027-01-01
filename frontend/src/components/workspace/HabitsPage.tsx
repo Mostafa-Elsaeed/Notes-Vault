@@ -1,10 +1,9 @@
 "use client";
 
-// The page with the habits: routines and areas at the side, the last seven days with one tap each, and how it goes.
+// The page with the habits: routines and areas at the side, and the habits as a list, on a board, with their last seven days, or in a month.
 
 import { Flame, Moon, Plus, Repeat, Sun, Sunrise } from "@/components/ui/appIcons";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { Select } from "@/components/ui/Select";
+import { type ComponentProps, type ReactNode, useMemo, useState } from "react";
 import { useSome } from "@/components/ui/useSome";
 import { useWidth } from "@/components/ui/useWidth";
 import { isoDay } from "@/lib/days";
@@ -12,23 +11,25 @@ import { useFeature } from "@/lib/features";
 import { ALL_HABITS, ANY_TIME, areasOf, byTime, isAt, TIMES } from "@/lib/tasks/habitPlaces";
 import { habitDays, isHabit, isWaiting } from "@/lib/tasks/habits";
 import { habitList, INBOX, isHabitList, listName } from "@/lib/tasks/lists";
-import { setHabitsPlace, useHabitsPlace } from "@/lib/tasks/look";
+import { habitsLook, type PageKind } from "@/lib/tasks/look";
 import { emojiOf } from "@/lib/tasks/places";
 import { idOf, moveToList, placeOf, type TaskItem } from "@/lib/tasks/vault";
 import { HABITS_TAB } from "@/lib/viewTab";
-import { HabitForm, type HabitStart } from "./HabitForm";
-import { HabitMonth, type HabitRow, HabitSummary, HabitTable } from "./HabitTable";
+import { HabitMonth, HabitSummary, HabitTable } from "./HabitTable";
+import type { HabitRow } from "./HabitToday";
+import { HabitBoard, HabitCalendar, HabitRows } from "./HabitViews";
 import { ReminderHint } from "./Reminders";
 import { TaskAdd } from "./TaskAdd";
 import { habitKind, useLists } from "./useQuickAdd";
 import { Dot } from "./Dot";
-import { ListButtons, useListEditor, useListLooks } from "./TaskList";
-import { TaskFilter, TaskPage, useTaskPane } from "./TaskPage";
+import { useListEditor, useListLooks } from "./TaskList";
+import { PageTitle, PageTools, TaskPage, useTaskPane } from "./TaskPage";
 import { iconOf, ListPlaces, PlaceButton } from "./TaskSide";
+import { useMinute } from "./hooks";
 import { useTaskItems } from "./useTaskItems";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
 
-const IDEAS: HabitStart[] = [{ text: "Drink water" }, { text: "Read 20 pages", time: "20:00" }, { text: "Walk", time: "14:00" }, { text: "Plan the day", time: "08:00" }];
+const IDEAS = ["Drink water *daily", "Read 20 pages *daily @8:00pm", "Walk *daily @2:00pm", "Plan the day *weekday @8:00am"];
 const ICONS: Record<string, ReactNode> = {
   [ALL_HABITS]: <Repeat size={16} />,
   morning: <Sunrise size={16} className="habit-morning" />,
@@ -42,16 +43,7 @@ const DETAIL_FROM = 1000;
 
 export const openHabits = (ws: Pick<Workspace, "openFile">) => ws.openFile(HABITS_TAB);
 
-/** What comes back every few minutes is there again while the page is open. */
-function useMinute() {
-  const [, setNow] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => setNow((n) => n + 1), 60_000);
-    return () => clearInterval(timer);
-  }, []);
-}
-
-export function HabitsPage() {
+export function HabitsPage({ tile }: { tile: string }) {
   const ws = useWorkspace();
   const { vault } = ws;
   const { habits: items, all } = useTaskItems();
@@ -66,11 +58,11 @@ export function HabitsPage() {
 
   const habits = useMemo(() => items.filter(isHabit).sort(byTime), [items]);
   const areas = areasOf(habits);
-  const wanted = useHabitsPlace();
-  const setPlace = setHabitsPlace;
+  const { kind, place: wanted } = habitsLook.use(tile);
+  const setPlace = (id: string) => habitsLook.set(tile, { place: id });
   const [filter, setFilter] = useState("");
-  /** The number makes a new form of each that is opened. */
-  const [form, setForm] = useState<{ start: HabitStart; nr: number } | null>(null);
+  /** An idea that was pressed, to be changed and added. */
+  const [idea, setIdea] = useState("");
 
   const place = (id: string, name: string, icon: ReactNode = ICONS[id]) => ({ id, name, icon, open: habits.filter((h) => isAt(h, id)).length });
   const times = [place(ALL_HABITS, "All habits"), ...TIMES.map((r) => place(r.id, r.name)), place(ANY_TIME, "Any time")];
@@ -107,10 +99,8 @@ export function HabitsPage() {
   );
 
   /** What a new one gets so that it is seen here. */
-  const start: HabitStart = {
-    list: isHabitList(here.id) ? here.id : undefined,
-    time: TIMES.find((r) => r.id === here.id)?.time, area: here.id.startsWith("#") ? here.id.slice(1) : undefined };
-  const ask = (from: HabitStart) => setForm((f) => ({ start: from, nr: (f?.nr ?? 0) + 1 }));
+  const start = { list: isHabitList(here.id) ? here.id : undefined, time: TIMES.find((r) => r.id === here.id)?.time, area: here.id.startsWith("#") ? here.id.slice(1) : undefined };
+  const views = { rows: shown, actions, lookOf, chosen };
 
   return (
     <TaskPage
@@ -131,54 +121,53 @@ export function HabitsPage() {
         )
       }
       title={
-        hasSide ? (
-          <h1 dir="auto">
-            {here.name} <span className="tree-item-flair">{now.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</span>
-          </h1>
-        ) : (
-          <div className="tasks-where">
-            <Select className="tasks-show" aria-label="Show" value={here.id} options={places.map((p) => ({ value: p.id, label: p.name, icon: p.icon, hint: p.open || undefined }))} onChange={setPlace} />
-            <ListButtons list={isHabitList(here.id) ? here.id : null} editing={editing} />
-          </div>
-        )
-      }
-      tools={
-        <>
-          <TaskFilter of="habits" value={filter} onChange={setFilter} />
-          <button className="mod-cta habit-new" aria-expanded={!!form} onClick={() => (form ? setForm(null) : ask(start))}>
-            <Plus size={16} /> New habit
-          </button>
-        </>
+        <PageTitle
+          name={here.name}
+          hint={now.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}
+          places={hasSide ? null : places.map((p) => ({ value: p.id, label: p.name, icon: p.icon, hint: p.open || undefined }))}
+          place={here.id}
+          onPlace={setPlace}
+          list={isHabitList(here.id) ? here.id : null}
+          editing={editing}
+        />
       }
       pane={pane}
     >
-      {form ? <HabitForm key={form.nr} start={form.start} areas={areas} lists={lists} onClose={() => setForm(null)} /> : <TaskAdd key={here.id} as={habitKind(start)} />}
+      <TaskAdd key={`${here.id} ${idea}`} as={habitKind(start)} start={idea} autoFocus={!!idea} />
       {remindersOn && <ReminderHint items={habits} what="habits" />}
+      <PageTools of="habits" filter={filter} onFilter={setFilter} kind={kind} onKind={(kind) => habitsLook.set(tile, { kind })} />
       {!hasSide && progress}
       {shown.length > 0 ? (
-        <>
-          <HabitTable rows={shown} actions={actions} lookOf={lookOf} chosen={chosen} hasPane={hasPane} />
-          <HabitMonth rows={shown} />
-        </>
+        <HabitsAs kind={kind} views={views} hasPane={hasPane} />
       ) : habits.length ? (
         <p className="tasks-empty">{isHabitList(here.id) ? "No habits in this routine yet. Write one above, or add one that you have." : "No habits here. Add one above."}</p>
       ) : (
-        !form && (
           <div className="tasks-empty">
             <Flame size={24} />
             What do you want to do every day, or on some days of the week?
             <div className="habit-ideas">
-              {IDEAS.map((idea) => (
-                <button key={idea.text} className="habit-choice" onClick={() => ask(idea)}>
-                  {idea.text}
+              {IDEAS.map((text) => (
+                <button key={text} className="choice" onClick={() => setIdea(`${text} `)}>
+                  {text.split(" *")[0]}
                 </button>
               ))}
             </div>
           </div>
-        )
       )}
       {isHabitList(here.id) && <AddToRoutine key={`to ${here.id}`} name={here.name} habits={habits.filter((h) => !isAt(h, here.id))} onAdd={(habit) => void actions.run(habit, () => moveToList(ws, habit, here.id))} />}
     </TaskPage>
+  );
+}
+
+function HabitsAs({ kind, views, hasPane }: { kind: PageKind; views: ComponentProps<typeof HabitRows>; hasPane: boolean }) {
+  if (kind === "list") return <HabitRows {...views} />;
+  if (kind === "board") return <HabitBoard {...views} />;
+  if (kind === "calendar") return <HabitCalendar rows={views.rows} />;
+  return (
+    <>
+      <HabitTable {...views} hasPane={hasPane} />
+      <HabitMonth rows={views.rows} />
+    </>
   );
 }
 
@@ -191,7 +180,7 @@ function AddToRoutine({ name, habits, onAdd }: { name: string; habits: TaskItem[
       <h2>Add your habits to {name}</h2>
       <div className="habit-ideas">
         {some.map((habit) => (
-          <button key={idOf(habit.path, habit.index)} className="habit-choice" title={`From: ${placeOf(habit)}`} onClick={() => onAdd(habit)}>
+          <button key={idOf(habit.path, habit.index)} className="choice" title={`From: ${placeOf(habit)}`} onClick={() => onAdd(habit)}>
             <Plus size={14} /> {habit.title}
           </button>
         ))}

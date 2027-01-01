@@ -104,4 +104,37 @@ public class WebAppTests(WebAppFactory server) : IClassFixture<WebAppFactory>
 	[InlineData("/pdfjs/cmaps/H.bcmap", "application/octet-stream")]
 	[InlineData("/manifest.webmanifest", "application/manifest+json")]
 	public async Task Files_have_their_type(string url, string type) => Assert.Equal(type, (await GetAsync(url)).Content.Headers.ContentType!.MediaType);
+
+	[Theory]
+	[InlineData("X-Forwarded-Proto", "https", true)]
+	[InlineData("X-Forwarded-Proto", "http", false)]
+	[InlineData("Origin", "https://localhost", true)]
+	[InlineData("Referer", "https://localhost/login", true)]
+	[InlineData("Referer", "https://elsewhere.test/", false)]
+	[InlineData("Origin", "null", false)]
+	public async Task The_sign_in_cookie_is_only_for_https_when_the_browser_uses_it(string header, string value, bool isSecure)
+	{
+		var email = $"cookie-{Guid.NewGuid():N}@example.test";
+		await server.UserClientAsync(email);
+		var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login?useCookies=true")
+		{
+			Content = JsonContent.Create(new { email, password = ApiFactory.Password }),
+		};
+		request.Headers.Add(header, value);
+
+		var cookie = Assert.Single((await _visitor.SendAsync(request)).Headers.GetValues("Set-Cookie"));
+
+		Assert.Equal(isSecure, cookie.Contains("; secure", StringComparison.OrdinalIgnoreCase));
+	}
+
+	[Fact]
+	public async Task Other_sites_cannot_put_the_app_in_a_frame_only_shared_notes()
+	{
+		string? FrameOf(HttpResponseMessage response) => response.Headers.TryGetValues("X-Frame-Options", out var values) ? values.Single() : null;
+
+		Assert.Equal("SAMEORIGIN", FrameOf(await GetAsync("/")));
+		Assert.Equal("SAMEORIGIN", FrameOf(await GetAsync("/api/health")));
+		Assert.Equal("SAMEORIGIN", FrameOf(await GetAsync("/nothing/here")));
+		Assert.Null(FrameOf(await GetAsync("/s/some-token")));
+	}
 }

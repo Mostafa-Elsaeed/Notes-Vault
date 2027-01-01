@@ -110,7 +110,7 @@ describe("a task that is a note of its own", () => {
     const { notes, where, items } = start({ "a.md": "- [ ] top\n  - [/] Call [[Omar]] ⏫ 🔁 every day ^x\n    - [ ] number\n      - deep\n  - [ ] two", "Tasks/Home.md": "- [ ] Clean\n- [ ] Cook\n" });
     await makeNote(where, items()[1]);
     expect(notes["a.md"]).toBe("- [ ] top\n  - [/] [[Tasks/Inbox/Call Omar|Call Omar]] ^x\n  - [ ] two");
-    expect(notes["Tasks/Inbox/Call Omar.md"]).toBe("!Priority:High, %Status:Doing, @Repeat:every day, ~List:Inbox\n\nCall [[Omar]]\n\n- [ ] number\n  - deep\n");
+    expect(notes["Tasks/Inbox/Call Omar.md"]).toBe("!Priority:High, %Status:Doing, *Repeat:every day, ~List:Inbox\n\nCall [[Omar]]\n\n- [ ] number\n  - deep\n");
     await makeNote(where, items().find((i) => i.title === "Clean")!);
     expect(notes["Tasks/Home.md"]).toBe("- [ ] Cook\n- [ ] [[Tasks/Home/Clean|Clean]]\n");
     expect(notes["Tasks/Home/Clean.md"]).toBe("%Status:Todo, ~List:Home\n");
@@ -276,7 +276,7 @@ describe("a task that repeats", () => {
   it("keeps its note, which gets the next day and open parts", async () => {
     const { notes, where, items } = start({ "Tasks/Home/Clean.md": `To do, remind me on ${today} at 09:00, every week #a\n\n- [x] floor ✅ ${today}\n- [x] [[Tasks/Home/Other]]\n` });
     await setStatus(where, items().find(isWhole)!, "done");
-    expect(notes["Tasks/Home/Clean.md"]).toBe(`---\ndone: [${today}]\n---\n%Status:Todo, @Date:${shown(later(7))}, @Time:9:00am, @Repeat:every week, ~List:Home #a\n\n- [ ] floor\n- [x] [[Tasks/Home/Other]]\n`);
+    expect(notes["Tasks/Home/Clean.md"]).toBe(`---\ndone: [${today}]\n---\n%Status:Todo, @Date:${shown(later(7))}, @Time:9:00am, *Repeat:every week, ~List:Home #a\n\n- [ ] floor\n- [x] [[Tasks/Home/Other]]\n`);
     expect(items().find(isWhole)).toMatchObject({ status: "todo", task: { due: later(7), repeat: "every week" } });
   });
 

@@ -119,6 +119,18 @@ public class EntryRevision
 	public DateTime CreatedAt { get; set; }
 }
 
+/// <summary>What belonged to a file that was deleted a short time ago, and is not in the file itself: its versions and its public link.</summary>
+public class DeletedFile
+{
+	public Guid Id { get; set; }
+	public Guid VaultId { get; set; }
+	public required string PathKey { get; set; }
+	public DateTime DeletedAt { get; set; }
+
+	/// <summary>As JSON: nothing but bringing the file back needs it, and so no public link can be found here.</summary>
+	public required string Belongings { get; set; }
+}
+
 /// <summary>A whiteboard, or the ink on a PDF, whose handwriting was turned into text.</summary>
 public class HandwritingFile
 {
@@ -199,6 +211,9 @@ public class EditSuggestion
 	public string? OldText { get; set; }
 
 	public required string NewText { get; set; }
+
+	/// <summary>Something for the browser to do, such as a new task, as JSON; null for a change of a note's text. The path is its title then.</summary>
+	public string? Action { get; set; }
 	public string? Reason { get; set; }
 
 	/// <summary>Name of the key that was used.</summary>
@@ -475,14 +490,43 @@ public class CalendarFeed
 	/// <summary>One of the colours of the app.</summary>
 	public required string Color { get; set; }
 
-	/// <summary>Whoever has the address can read the calendar.</summary>
-	public required string EncryptedUrl { get; set; }
+	/// <summary>Whoever has the address can read the calendar. Null for those of a connected account.</summary>
+	public string? EncryptedUrl { get; set; }
+
+	public Guid? AccountId { get; set; }
+
+	/// <summary>The id of the calendar at the provider of the account.</summary>
+	public string? RemoteId { get; set; }
+
+	/// <summary>Whether the account may change its events.</summary>
+	public bool CanChange { get; set; }
 
 	/// <summary>For people, to tell calendars apart: "calendar.google.com".</summary>
 	public required string Host { get; set; }
 
 	/// <summary>Whether its events are shown.</summary>
 	public bool IsOn { get; set; } = true;
+
+	public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>An account at Google or Microsoft that a user has connected, for its calendars.</summary>
+public class CalendarAccount
+{
+	public Guid Id { get; set; }
+	public Guid UserId { get; set; }
+
+	/// <summary>"google" or "microsoft".</summary>
+	public required string Provider { get; set; }
+
+	/// <summary>Its email address.</summary>
+	public required string Name { get; set; }
+
+	/// <summary>With it, this server can read and change the calendars until the user takes it back.</summary>
+	public required string EncryptedToken { get; set; }
+
+	/// <summary>The provider does not take the token any more.</summary>
+	public bool NeedsSignIn { get; set; }
 
 	public DateTime CreatedAt { get; set; }
 }
@@ -498,6 +542,9 @@ public class Reminder
 
 	/// <summary>The note that the task is in.</summary>
 	public required string Path { get; set; }
+
+	/// <summary>The feature that it is from, such as "tasks", which can be off now. Null when an older app has sent it.</summary>
+	public string? Feature { get; set; }
 
 	/// <summary>Kept for a while, so that a device whose clock is behind does not bring it back.</summary>
 	public DateTime? SentAt { get; set; }

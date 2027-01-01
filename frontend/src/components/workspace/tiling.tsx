@@ -3,11 +3,12 @@
 // Notes as tiles, with the keyboard, in the manner of the window manager Hyprland. The layout itself is in lib/tiles.ts.
 // Alt is the key for it: systems keep the Windows and Command keys for themselves.
 
-import { Columns2, Maximize2 } from "@/components/ui/appIcons";
+import { ArrowDown, ArrowUp, Columns2, Keyboard, Maximize2 } from "@/components/ui/appIcons";
 import { isOn, useFeature } from "@/lib/features";
 import { editorViews } from "@/lib/plugins/editors";
 import { addTile, arrange, closeTab, DESKS, type Direction, evenOut, goToDesk, grow, type Leaf, neighbour, sendToDesk, type Side, swapTiles, tiled, turn, usedDesks } from "@/lib/tiles";
 import { type MenuItem, Modal } from "./ui";
+import { EmptyAction } from "./EmptyAction";
 import { useKeyHint } from "./useShortcuts";
 import { type Command, type Layout, useWorkspace, type Workspace } from "./WorkspaceContext";
 
@@ -156,27 +157,27 @@ export function SplitButton() {
 export function tileItems({ commands, layout }: Pick<Workspace, "commands" | "layout">): MenuItem[] {
   if (!isOn("tiling")) return [];
   const run = (id: string) => () => commands.find((c) => c.id === id)?.run();
+  const isNarrow = room().width < NARROW;
+  // Instead of dragging, which not everyone can. With a keyboard there are shortcuts for it.
+  const canGo = (side: Side) => isNarrow && !layout.zoomed && !!neighbour(layout, layout.activeId, side, true);
   return [
     { title: "Open a note beside this…", icon: <Columns2 size={16} />, onClick: run("tiles:new") },
     ...(layout.tiles ? [{ title: layout.zoomed ? "Show all tiles" : "Show only this tile", icon: <Maximize2 size={16} />, onClick: run("tiles:zoom") }] : []),
+    ...(canGo("up") ? [{ title: "Move up", icon: <ArrowUp size={16} />, onClick: run("tiles:move-up") }] : []),
+    ...(canGo("down") ? [{ title: "Move down", icon: <ArrowDown size={16} />, onClick: run("tiles:move-down") }] : []),
   ];
 }
 
 /** What an empty tab says about tiles. */
 export function TileActions() {
   const { commands } = useWorkspace();
-  const { hint } = useKeyHint();
   const on = useFeature("tiling");
   if (!on) return null;
   const run = (id: string) => commands.find((c) => c.id === id)?.run();
   return (
     <>
-      <div className="empty-state-action" onClick={() => run("tiles:new")}>
-        Open a note in a new tile{hint("tiles:new")}
-      </div>
-      <div className="empty-state-action mod-keyboard" onClick={() => run("tiles:help")}>
-        All shortcuts for tiles{hint("tiles:help")}
-      </div>
+      <EmptyAction icon={<Columns2 size={18} />} name="Open a note in a new tile" command="tiles:new" onClick={() => run("tiles:new")} />
+      <EmptyAction icon={<Keyboard size={18} />} name="All shortcuts for tiles" command="tiles:help" isForKeys onClick={() => run("tiles:help")} />
     </>
   );
 }

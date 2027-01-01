@@ -85,6 +85,7 @@ public class VoiceWorker(IServiceScopeFactory scopes, VoiceQueue queue, ISpeechE
 		while (await timer.WaitForNextTickAsync(ct))
 		{
 			await TryAsync(s => s.ApplyOverdueAsync(ct), ct);
+			await TryAsync(s => s.ForgetLockedAsync(ct), ct);
 		}
 	}
 

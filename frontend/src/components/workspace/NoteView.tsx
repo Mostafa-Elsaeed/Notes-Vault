@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { ArrowLeft, ArrowRight, BookOpen, Code, Copy, FilePlus, Globe, History, LayoutTemplate, Lock, MoreHorizontal, Pencil, PencilLine, Search, Sparkles, Table2, Trash2, X } from "@/components/ui/appIcons";
+import { ArrowLeft, ArrowRight, BookOpen, Code, Copy, FilePlus, Globe, History, LayoutTemplate, Lock, MoreHorizontal, Pencil, PencilLine, Search, Sparkles, Table2, TOOL_ICONS, Trash2, X } from "@/components/ui/appIcons";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { formatAsCode, runInEditor } from "@/components/editor/codeFormat";
 import { type EditorHandle, MarkdownEditor } from "@/components/editor/MarkdownEditor";
@@ -23,14 +23,16 @@ import { editorViews } from "@/lib/plugins/editors";
 import { Component } from "@/lib/plugins/obsidian";
 import { useAiStatus } from "@/lib/ai";
 import { useCodeColors } from "@/lib/code/useCodeColors";
-import { type FeatureId, isOn, useFeature, useFeatures, useHasTasks } from "@/lib/features";
+import { type FeatureId, isAllowed, isOn, type OwnSwitch, turnOwn, useFeature, useFeatures, useHasTasks } from "@/lib/features";
 import { shareAround, useShares } from "@/lib/shares";
 import { getSettings, useSettings } from "@/lib/settings";
+import { type CellsMoved, followCellsElsewhere } from "@/lib/vault/followCells";
 import { basename, extension, isImage, isMarkdown, isSound, join, key, parentOf, stem, validateName } from "@/lib/vault/paths";
 import type { EntryStat } from "@/lib/api";
 import { AiDialog, type AiSource } from "./Ai";
 import { useTaskFolders, useVaultSnapshot } from "./hooks";
 import { BoardView } from "./BoardView";
+import { EmptyAction } from "./EmptyAction";
 import { LockedView } from "./FolderLock";
 import { PageView } from "./PageView";
 import { PdfView } from "./PdfView";
@@ -48,6 +50,7 @@ import { useKeyHint } from "./useShortcuts";
 import { TimeTravel } from "./TimeTravel";
 import { SoundView } from "./Voice";
 import { type Leaf, takeJump, useWorkspace } from "./WorkspaceContext";
+import { TaskSays, useTaskSays } from "./TaskSays";
 
 export function NoteView({ leaf }: { leaf: Leaf }) {
   const ws = useWorkspace();
@@ -58,13 +61,12 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
   const entry = path ? vault.getEntry(path) : undefined;
   const visible = ws.panes.includes(leaf.id);
   const features = useFeatures();
-  const { hint } = useKeyHint();
 
   if (path === TASKS_TAB) {
     return (
       <div className="workspace-leaf-content" data-type="tasks">
         <ViewHeader leaf={leaf} title="Tasks" />
-        {isOn("tasks", features) ? <TasksView /> : <TurnedOff what="The page with all tasks is" safe="The tasks are safe in the notes." />}
+        {isOn("tasks", features) ? <TasksView tile={leaf.id} /> : <TurnedOff what="The page with all tasks is" own="tasks" safe="The tasks are safe in the notes." />}
       </div>
     );
   }
@@ -73,7 +75,7 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
     return (
       <div className="workspace-leaf-content" data-type="habits">
         <ViewHeader leaf={leaf} title="Habits" />
-        {isOn("habits", features) ? <HabitsPage /> : <TurnedOff what="The page with the habits is" safe="The habits are safe in their notes." />}
+        {isOn("habits", features) ? <HabitsPage tile={leaf.id} /> : <TurnedOff what="The page with the habits is" own="habits" safe="The habits are safe in their notes." />}
       </div>
     );
   }
@@ -95,21 +97,14 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
           <div className="empty-state-container">
             <div className="empty-state-title">{path ? "This file no longer exists" : "No file is open"}</div>
             <div className="empty-state-action-list">
-              <div className="empty-state-action" onClick={() => ws.newNote(undefined, {})}>
-                Create new note{hint("file-explorer:new-file")}
-              </div>
-              <div className="empty-state-action" onClick={() => ws.openPrompt("switcher")}>
-                Go to file{hint("switcher:open")}
-              </div>
+              <EmptyAction icon={<TOOL_ICONS.note size={18} />} name="Create new note" command="file-explorer:new-file" onClick={() => ws.newNote(undefined, {})} />
+              <EmptyAction icon={<Search size={18} />} name="Go to file" command="switcher:open" onClick={() => ws.openPrompt("switcher")} />
+              {viewsNow(features).map(({ path: view, title, feature, command }) => {
+                const Icon = TOOL_ICONS[feature];
+                return <EmptyAction key={view} icon={<Icon size={18} />} name={title} command={command} onClick={() => ws.openFile(view)} />;
+              })}
               <TileActions />
-              {viewsNow(features).map((v) => (
-                <div key={v.path} className="empty-state-action" onClick={() => ws.openFile(v.path)}>
-                  {v.title}
-                </div>
-              ))}
-              <div className="empty-state-action" onClick={() => ws.closeLeaf(leaf.id)}>
-                Close
-              </div>
+              <EmptyAction icon={<X size={18} />} name="Close" command="workspace:close" onClick={() => ws.closeLeaf(leaf.id)} />
             </div>
           </div>
         </div>
@@ -200,12 +195,19 @@ export function NoteView({ leaf }: { leaf: Leaf }) {
   );
 }
 
-function TurnedOff({ what, safe }: { what: string; safe: string }) {
+/** @param own What the user can have turned off, and not the admin. */
+function TurnedOff({ what, safe, own }: { what: string; safe: string; own?: OwnSwitch }) {
+  const isOwn = own !== undefined && isAllowed(own);
   return (
     <div className="empty-state">
       <div className="empty-state-container">
-        <div className="empty-state-title">{what} turned off on this server</div>
-        <p>{safe} The admin can turn this on again under Settings → Server settings.</p>
+        <div className="empty-state-title">{what} turned off{!isOwn && " on this server"}</div>
+        <p>{safe} {isOwn ? "You turned this off for yourself." : "The admin can turn this on again under Settings → Server settings."}</p>
+        {isOwn && (
+          <button className="mod-cta" onClick={() => turnOwn(own, true)}>
+            Turn on
+          </button>
+        )}
       </div>
     </div>
   );
@@ -228,6 +230,8 @@ function MarkdownLeaf({
   const { vault, saves } = ws;
   const snapshot = useVaultSnapshot(vault);
   const [loaded, setLoaded] = useState<{ path: string; content: string } | null>(null);
+  /** Goes up when another note is loaded, and stays when this one gets another name. */
+  const [opened, setOpened] = useState(0);
   const draft = useRef<string | null>(null);
   /** The text that the server has, as far as this view knows: what has changed here is told from it. */
   const known = useRef("");
@@ -267,6 +271,7 @@ function MarkdownLeaf({
         known.current = content;
         draft.current = text;
         setLoaded({ path, content: text });
+        setOpened((n) => n + 1);
       },
       (error) => ws.notice(`Could not open ${path}: ${error.message}`),
     );
@@ -322,7 +327,12 @@ function MarkdownLeaf({
   const hasTasks = useHasTasks();
   // The folder is known a moment after the note, and can be changed.
   useTaskFolders(vault);
+  const followElsewhere = async (moved: CellsMoved) => {
+    const failed = await followCellsElsewhere(vault, ws.saves, path, moved);
+    if (failed.length) ws.notice(`The formulas about this table could not be changed in ${failed.map((f) => `"${stem(f)}"`).join(", ")}.`);
+  };
   const canBeTask = hasTasks && !sample && vault.lockOf(path) === null && isList(vault, path);
+  const task = useTaskSays(loaded, { isTask: canBeTask, isHabit: canBeTask && isHabitList(listOfNote(vault, path)), isEditing: leaf.mode === "source" });
   const templatesOn = useFeature("templates");
   const { templates, settings: templateFormats } = useTemplates();
   const html = useMemo(() => {
@@ -470,15 +480,17 @@ function MarkdownLeaf({
         {leaf.mode === "source" ? (
           <div className="markdown-source-view-container">
             {inlineTitle && <InlineTitle path={path} />}
+            <TaskSays>{task.says}</TaskSays>
             {loaded && (
               <MarkdownEditor
-                path={loaded.path}
+                opened={opened}
                 initialContent={loaded.content}
                 livePreview={livePreview}
                 leafId={leaf.id}
                 handle={editorHandle}
                 pluginExtensions={plugins?.extensions}
                 onChange={(text) => {
+                  task.onText(loaded.path, text);
                   if (text === draft.current?.replace(/\r\n?/g, "\n")) return;
                   draft.current = text;
                   if (ownWrites.current.size > 50) ownWrites.current.clear();
@@ -499,7 +511,7 @@ function MarkdownLeaf({
                 detectCode={detectCode}
                 symbols={tasksOn && !sample ? { lists: () => listNames(vault, ofHabits()).map(listName), statuses: () => (ofHabits() ? [] : statusesOf(vault)), tags: () => vault.getTags().map(([tag]) => tag.replace(/^#/, "")), toList } : undefined}
                 task={canBeTask ? taskNote : undefined}
-                tables={tablesOn ? { render: (text) => renderInline(text, path, vault), showMenu: ws.showMenu, around: () => ({ path, notes: notesToChoose(vault) }) } : undefined}
+                tables={tablesOn ? { render: (text) => renderInline(text, path, vault), showMenu: ws.showMenu, around: () => ({ path, notes: notesToChoose(vault) }), onMoved: (moved) => void followElsewhere(moved) } : undefined}
                 vaultVersion={snapshot}
                 toTitle={() => focusTitle(leaf.id)}
                 templates={templatesOn ? templates : []}
@@ -528,6 +540,7 @@ function MarkdownLeaf({
           <div className="markdown-reading-view">
             <div className="markdown-preview-view markdown-rendered" ref={previewRef} onClick={onPreviewClick}>
               {inlineTitle && <div className="inline-title">{title}</div>}
+              <TaskSays>{task.says}</TaskSays>
               <div key={pluginVersion} ref={renderedRef} dangerouslySetInnerHTML={{ __html: html }} />
             </div>
           </div>
@@ -632,9 +645,12 @@ function ViewHeader({ leaf, title, folder, path }: { leaf: Leaf; title: string; 
   const view = viewTitle(leaf.path) !== null;
   const close = { title: "Close", icon: <X size={16} />, onClick: () => ws.closeLeaf(leaf.id) };
   const more = (e: React.MouseEvent) => {
-    if (view) return ws.showMenu(e, [...openItems(ws, leaf.path!).slice(0, 1), ...tileItems(ws), { separator: true }, close]);
+    if (!leaf.path) return;
+    const places = [...openItems(ws, leaf.path).slice(0, 1), ...tileItems(ws), { separator: true }];
+    if (view) return ws.showMenu(e, [...places, close]);
     if (!path) return;
     ws.showMenu(e, [
+      ...places,
       { title: "Rename…", icon: <Pencil size={16} />, onClick: () => ws.renameEntry(path) },
       ...(aiOff || !isMarkdown(path) ? [] : [{ title: "AI…", icon: <Sparkles size={16} />, onClick: () => ws.setNoteTool({ kind: "ai", path }) }]),
       ...(leaf.mode === "source" && isMarkdown(path)

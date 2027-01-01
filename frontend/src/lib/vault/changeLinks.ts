@@ -17,7 +17,7 @@ export function changeLinks(text: string, to: (path: string, line: string) => st
     const { original } = link;
     const next = pathIn(link) ? to(pathIn(link), lines[line]) : null;
     if (next === null || !lines[line].startsWith(original, col)) continue;
-    const changed = /^!?\[\[/.test(original) ? original.replace(/^(!?\[\[)[^#|\]]*/, (_, start: string) => start + next) : original.replace(/\]\([^)#]*/, () => `](${inAddress(next)}`);
+    const changed = /^!?\[\[/.test(original) ? original.replace(/^(!?\[\[)[^#|\]\\]*/, (_, start: string) => start + next) : original.replace(/\]\([^)#]*/, () => `](${inAddress(next)}`);
     lines[line] = lines[line].slice(0, col) + changed + lines[line].slice(col + original.length);
   }
   return lines.join("\n");

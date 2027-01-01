@@ -176,6 +176,65 @@ public sealed class ReminderTests(ApiFactory server) : IClassFixture<ApiFactory>
 		(await admin.PutAsJsonAsync("/api/admin/features/reminders", new { on = true })).EnsureSuccessStatusCode();
 	}
 
+	[Fact]
+	public async Task Who_has_turned_reminders_off_gets_none()
+	{
+		using var browser = new Browser();
+		var user = await server.UserClientAsync();
+		var vault = await VaultAsync(user);
+		(await user.PostAsJsonAsync("/api/push/devices", browser.SignUp)).EnsureSuccessStatusCode();
+		await SetAsync(user, vault, (In(TimeSpan.FromMilliseconds(200)), "Now"), (In(TimeSpan.FromHours(1)), "Later"));
+		(await user.PutAsJsonAsync("/api/preferences/turnedOff", new { value = new[] { "reminders" } })).EnsureSuccessStatusCode();
+		await Task.Delay(300);
+
+		var sent = Listen();
+		await SendDueAsync();
+		Assert.DoesNotContain(sent, s => s.Url == browser.Endpoint);
+		Assert.Empty((await user.GetFromJsonAsync<List<ReminderDto>>("/api/reminders"))!);
+
+		// Other things that are off, and what is no list at all, change nothing.
+		foreach (var value in new object[] { new[] { "habits" }, new { reminders = true }, "reminders" })
+		{
+			(await user.PutAsJsonAsync("/api/preferences/turnedOff", new { value })).EnsureSuccessStatusCode();
+			Assert.Equal(["Later"], (await user.GetFromJsonAsync<List<ReminderDto>>("/api/reminders"))!.Select(r => r.Title));
+		}
+	}
+
+	[Fact]
+	public async Task Reminders_of_tasks_or_habits_that_are_off_are_held_back()
+	{
+		using var browser = new Browser();
+		var admin = await server.AdminClientAsync();
+		var user = await server.UserClientAsync();
+		var vault = await VaultAsync(user);
+		(await user.PostAsJsonAsync("/api/push/devices", browser.SignUp)).EnsureSuccessStatusCode();
+		async Task SetOffAsync(params string[] value) => (await user.PutAsJsonAsync("/api/preferences/turnedOff", new { value })).EnsureSuccessStatusCode();
+		async Task<string> TitlesAsync() => string.Join(" ", (await user.GetFromJsonAsync<List<ReminderDto>>("/api/reminders"))!.Select(r => r.Title));
+		var (soon, later) = (In(TimeSpan.FromMilliseconds(400)), In(TimeSpan.FromHours(1)));
+		// "Old" is from an app that does not say what it is from.
+		var items = new (long At, string Title, string? Feature)[]
+		{
+			(soon, "Due", "tasks"), (soon, "Drink", "habits"), (later, "A", "tasks"), (later + 1, "B", "habits"), (later + 2, "C", "prayers"), (later + 3, "D", "focus"), (later + 4, "Old", null), (later + 5, "E", "nonsense"),
+		};
+		(await user.PutAsJsonAsync($"{vault}/reminders", new { items = items.Select(i => new { at = i.At, title = i.Title, path = "T.md", feature = i.Feature }) })).EnsureSuccessStatusCode();
+
+		await SetOffAsync("tasks");
+		await Task.Delay(500);
+		var sent = Listen();
+		await SendDueAsync();
+		Assert.Contains("Drink", browser.Read(Assert.Single(sent, s => s.Url == browser.Endpoint).Body));
+		Assert.Equal("B C D Old E", await TitlesAsync());
+		await SetOffAsync("habits");
+		Assert.Equal("A D Old E", await TitlesAsync());
+
+		// Nothing was deleted, and what the admin turns off is off for all.
+		await SetOffAsync();
+		Assert.Equal("A B C D Old E", await TitlesAsync());
+		(await admin.PutAsJsonAsync("/api/admin/features/prayers", new { on = false })).EnsureSuccessStatusCode();
+		Assert.Equal("A B D Old E", await TitlesAsync());
+		(await admin.PutAsJsonAsync("/api/admin/features/prayers", new { on = true })).EnsureSuccessStatusCode();
+	}
+
 	[Theory]
 	[InlineData("http://push.example/a")]
 	[InlineData("file:///etc/passwd")]

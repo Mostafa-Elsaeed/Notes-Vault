@@ -29,6 +29,9 @@ export function setFingerprint(on: boolean, email: string) {
   if (read() !== "none") window.prompt(`quanta-app:fingerprint-${on ? "on" : "off"}`, email);
 }
 
+/** Google does not let people sign in inside of an app. */
+export const isAndroidApp = () => !!app();
+
 /** Null in a browser. "old" is a version of the app without reminders. */
 export const appReminders = () => (app() ? (app()!.reminders ?? "old") : null);
 export const onAppChange = subscribe;

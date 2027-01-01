@@ -10,7 +10,7 @@ namespace NotesVault.Api.Vaults;
 /// vaults owned by that user: a vault of someone else is reported as "not found", never as "forbidden",
 /// so ids of other users' vaults cannot be probed.
 /// </summary>
-public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsService settings)
+public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsService settings, DeletedFiles deleted)
 {
 	/// <summary>A new revision of a text file is kept at most this often while it is being edited.</summary>
 	public static readonly TimeSpan RevisionInterval = TimeSpan.FromMinutes(2);
@@ -106,7 +106,7 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 			.Select(e => new { e.Path, e.Kind, e.Size, e.CreatedAt, e.ModifiedAt, e.Version, Binary = e.BinaryContent != null })
 			.ToListAsync(ct);
 
-		return rows.Select(e => new EntryStatDto(e.Path, KindName(e.Kind), e.Size, Ms(e.CreatedAt), Ms(e.ModifiedAt),
+		return rows.Select(e => new EntryStatDto(e.Path, KindName(e.Kind), e.Size, e.CreatedAt.ToUnixMs(), e.ModifiedAt.ToUnixMs(),
 			e.Version, e.Binary)).ToList();
 	}
 
@@ -142,22 +142,10 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 	public async Task<FileContentDto> WriteTextAsync(Guid userId, Guid vaultId, string? rawPath, string? content,
 		int? expectedVersion, CancellationToken ct = default, bool keepRevision = false, long? modified = null)
 	{
-		await GetVaultAsync(userId, vaultId, ct);
-		var path = VaultPath.Normalize(rawPath);
 		content ??= "";
-		await EnsureMayWriteAsync(vaultId, path, LockedFolder.IsEncrypted(content), ct);
-
-		var entry = await FindEntryAsync(vaultId, path, ct);
-		EnsureVersion(entry, path, expectedVersion);
-		if (entry is null)
+		var (entry, isNew) = await OpenForWritingAsync(userId, vaultId, rawPath, LockedFolder.IsEncrypted(content), expectedVersion, ct);
+		if (!isNew)
 		{
-			await EnsureFoldersAsync(vaultId, path, ct);
-			entry = NewEntry(vaultId, path, EntryKind.File);
-			db.Entries.Add(entry);
-		}
-		else
-		{
-			EnsureIsFile(entry);
 			if (entry.Content == content && entry.BinaryContent is null)
 			{
 				return ToContentDto(entry);
@@ -178,21 +166,9 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 	public async Task<EntryStatDto> WriteBinaryAsync(Guid userId, Guid vaultId, string? rawPath, byte[] bytes,
 		CancellationToken ct = default, int? expectedVersion = null, long? modified = null)
 	{
-		await GetVaultAsync(userId, vaultId, ct);
-		var path = VaultPath.Normalize(rawPath);
-		await EnsureMayWriteAsync(vaultId, path, LockedFolder.IsEncrypted(bytes), ct);
-
-		var entry = await FindEntryAsync(vaultId, path, ct);
-		EnsureVersion(entry, path, expectedVersion);
-		if (entry is null)
+		var (entry, isNew) = await OpenForWritingAsync(userId, vaultId, rawPath, LockedFolder.IsEncrypted(bytes), expectedVersion, ct);
+		if (!isNew)
 		{
-			await EnsureFoldersAsync(vaultId, path, ct);
-			entry = NewEntry(vaultId, path, EntryKind.File);
-			db.Entries.Add(entry);
-		}
-		else
-		{
-			EnsureIsFile(entry);
 			entry.Version++;
 		}
 
@@ -202,6 +178,27 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 		entry.ModifiedAt = ModifiedAt(entry, modified);
 		await SaveAsync(ct);
 		return ToStatDto(entry);
+	}
+
+	/// <summary>The file at this path, after all checks. A new one is added, with its folders, and saved together with what is written.</summary>
+	private async Task<(VaultEntry Entry, bool IsNew)> OpenForWritingAsync(Guid userId, Guid vaultId, string? rawPath, bool isEncrypted, int? expectedVersion, CancellationToken ct)
+	{
+		await GetVaultAsync(userId, vaultId, ct);
+		var path = VaultPath.Normalize(rawPath);
+		await EnsureMayWriteAsync(vaultId, path, isEncrypted, ct);
+
+		var entry = await FindEntryAsync(vaultId, path, ct);
+		EnsureVersion(entry, path, expectedVersion);
+		if (entry is not null)
+		{
+			EnsureIsFile(entry);
+			return (entry, false);
+		}
+
+		await EnsureFoldersAsync(vaultId, path, ct);
+		entry = NewEntry(vaultId, path, EntryKind.File);
+		db.Entries.Add(entry);
+		return (entry, true);
 	}
 
 	/// <summary>Somebody else can have written since the app has read the file.</summary>
@@ -249,6 +246,11 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 		var folder = NewEntry(vaultId, path, EntryKind.Folder);
 		db.Entries.Add(folder);
 		await SaveAsync(ct);
+		if (db.Entry(folder).State == EntityState.Detached)
+		{
+			throw new VaultException(VaultError.Conflict, "Folder already exists.");
+		}
+
 		return ToStatDto(folder);
 	}
 
@@ -322,6 +324,7 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 			var children = await db.Entries
 				.Where(e => e.VaultId == vaultId && e.PathKey.StartsWith(prefix))
 				.ToListAsync(ct);
+			await deleted.KeepAsync([entry, .. children], ct);
 			db.Entries.RemoveRange(children);
 		}
 		else if (LockedFolder.IsMarker(entry.PathKey)
@@ -330,8 +333,22 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 			throw new VaultException(VaultError.Conflict,
 				$"'{entry.Path}' holds the key of this folder. Without it, the encrypted files in the folder could never be opened again.");
 		}
+		else
+		{
+			await deleted.KeepAsync([entry], ct);
+		}
 
 		db.Entries.Remove(entry);
+		await SaveAsync(ct);
+	}
+
+	/// <summary>A deleted file or folder was written again to undo that: gives it back its versions and public links, when they are still there.</summary>
+	public async Task BringBackAsync(Guid userId, Guid vaultId, string? rawPath, CancellationToken ct = default)
+	{
+		await GetVaultAsync(userId, vaultId, ct);
+		var path = VaultPath.Normalize(rawPath);
+		var entry = await FindEntryAsync(vaultId, path, ct) ?? throw new VaultException(VaultError.NotFound, $"'{path}' does not exist.");
+		await deleted.BringBackAsync(entry, ct);
 		await SaveAsync(ct);
 	}
 
@@ -346,7 +363,7 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 			.OrderByDescending(r => r.CreatedAt)
 			.Select(r => new { r.Id, r.CreatedAt, r.Content.Length })
 			.ToListAsync(ct);
-		return rows.Select(r => new RevisionDto(r.Id, Ms(r.CreatedAt), r.Length)).ToList();
+		return rows.Select(r => new RevisionDto(r.Id, r.CreatedAt.ToUnixMs(), r.Length)).ToList();
 	}
 
 	public async Task<RevisionContentDto> GetRevisionAsync(Guid userId, Guid vaultId, Guid revisionId,
@@ -357,7 +374,7 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 			.Where(r => r.Id == revisionId && r.Entry!.VaultId == vaultId)
 			.FirstOrDefaultAsync(ct)
 			?? throw new VaultException(VaultError.NotFound, "Revision not found.");
-		return new RevisionContentDto(revision.Id, Ms(revision.CreatedAt), revision.Content);
+		return new RevisionContentDto(revision.Id, revision.CreatedAt.ToUnixMs(), revision.Content);
 	}
 
 	// ---------- search ----------
@@ -455,11 +472,14 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 	/// <summary>Refuses what cannot work on encrypted files: AI apps and public sharing.</summary>
 	public async Task EnsureNotLockedAsync(Guid vaultId, string path, CancellationToken ct = default)
 	{
-		if (await LockOfAsync(vaultId, VaultPath.Key(path), ct) is not null)
+		if (await IsLockedAsync(vaultId, path, ct))
 		{
 			throw new VaultException(VaultError.BadRequest, $"'{path}' is in a locked folder, which is private and encrypted.");
 		}
 	}
+
+	public async Task<bool> IsLockedAsync(Guid vaultId, string path, CancellationToken ct = default) =>
+		await LockOfAsync(vaultId, VaultPath.Key(path), ct) is not null;
 
 	/// <summary>The marker of the locked folder that a path is in, without its content; null when it is in none.</summary>
 	private async Task<string?> LockOfAsync(Guid vaultId, string pathKey, CancellationToken ct)
@@ -555,6 +575,7 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 	/// <param name="prefix">The folder's key, with a slash at the end.</param>
 	private async Task EndFolderSharesAsync(Guid vaultId, string prefix, CancellationToken ct)
 	{
+		await deleted.ForgetInAsync(vaultId, prefix, ct);
 		var folder = prefix.TrimEnd('/');
 		db.PublicShares.RemoveRange(await db.PublicShares
 			.Where(s => s.Entry!.VaultId == vaultId && s.Entry.Kind == EntryKind.Folder && (s.Entry.PathKey == folder || s.Entry.PathKey.StartsWith(prefix)))
@@ -564,10 +585,12 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 	// ---------- sync support (GitHub and server sync; the caller has already checked access) ----------
 
 	/// <summary>Writes a file pulled from a sync source, keeping a revision of overwritten text. Not saved.</summary>
-	public async Task<VaultEntry> ApplySyncedFileAsync(Guid vaultId, string path, string? text, byte[]? bytes,
+	/// <param name="seen">The file as the sync has compared it; null when there was none.</param>
+	public async Task<VaultEntry> ApplySyncedFileAsync(Guid vaultId, string path, string? text, byte[]? bytes, VaultEntry? seen,
 		CancellationToken ct = default)
 	{
 		var entry = await FindEntryAsync(vaultId, path, ct);
+		EnsureAsSeen(entry, seen, path);
 		if (entry is null)
 		{
 			await EnsureFoldersAsync(vaultId, path, ct);
@@ -597,11 +620,21 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 	}
 
 	/// <summary>Deletes a file removed at a sync source. Not saved.</summary>
-	public async Task RemoveSyncedFileAsync(Guid vaultId, string path, CancellationToken ct = default)
+	public async Task RemoveSyncedFileAsync(Guid vaultId, VaultEntry seen, CancellationToken ct = default)
 	{
-		if (await FindEntryAsync(vaultId, path, ct) is { Kind: EntryKind.File } entry)
+		if (await FindEntryAsync(vaultId, seen.Path, ct) is { Kind: EntryKind.File } entry)
 		{
+			EnsureAsSeen(entry, seen, seen.Path);
 			db.Entries.Remove(entry);
+		}
+	}
+
+	/// <summary>Downloading takes a while, and what the user writes in that time must not be overwritten.</summary>
+	private static void EnsureAsSeen(VaultEntry? now, VaultEntry? seen, string path)
+	{
+		if (now?.Kind != EntryKind.Folder && (now?.Id != seen?.Id || now?.Version != seen?.Version))
+		{
+			throw new ChangedDuringSyncException(path);
 		}
 	}
 
@@ -772,9 +805,34 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 		}
 		catch (DbUpdateException)
 		{
-			// Most likely the unique (vault, path) index losing a race with another request.
-			throw new VaultException(VaultError.Conflict, "An item with that path already exists.");
+			if (!await DropFoldersMadeMeanwhileAsync(ct))
+			{
+				// Most likely the unique (vault, path) index losing a race with another request.
+				throw new VaultException(VaultError.Conflict, "An item with that path already exists.");
+			}
+
+			// Each time there are fewer new folders, so this ends.
+			await SaveAsync(ct);
 		}
+	}
+
+	/// <summary>
+	/// Many files that come at once to a new folder all want to make it. Only the first can, and the others use that one.
+	/// </summary>
+	private async Task<bool> DropFoldersMadeMeanwhileAsync(CancellationToken ct)
+	{
+		var dropped = false;
+		foreach (var added in db.ChangeTracker.Entries<VaultEntry>().Where(e => e.State == EntityState.Added && e.Entity.Kind == EntryKind.Folder).ToList())
+		{
+			var folder = added.Entity;
+			if (await db.Entries.AsNoTracking().AnyAsync(e => e.VaultId == folder.VaultId && e.PathKey == folder.PathKey && e.Kind == EntryKind.Folder, ct))
+			{
+				added.State = EntityState.Detached;
+				dropped = true;
+			}
+		}
+
+		return dropped;
 	}
 
 	private static void EnsureIsFile(VaultEntry entry)
@@ -816,12 +874,9 @@ public class VaultService(NotesDbContext db, TimeProvider time, ServerSettingsSe
 
 	private static string KindName(EntryKind kind) => kind == EntryKind.Folder ? "folder" : "file";
 
-	private static long Ms(DateTime value) =>
-		new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
-
 	private static FileContentDto ToContentDto(VaultEntry e) =>
-		new(e.Path, e.Content ?? "", e.Size, Ms(e.CreatedAt), Ms(e.ModifiedAt), e.Version);
+		new(e.Path, e.Content ?? "", e.Size, e.CreatedAt.ToUnixMs(), e.ModifiedAt.ToUnixMs(), e.Version);
 
 	internal static EntryStatDto ToStatDto(VaultEntry e) =>
-		new(e.Path, KindName(e.Kind), e.Size, Ms(e.CreatedAt), Ms(e.ModifiedAt), e.Version, e.BinaryContent is not null);
+		new(e.Path, KindName(e.Kind), e.Size, e.CreatedAt.ToUnixMs(), e.ModifiedAt.ToUnixMs(), e.Version, e.BinaryContent is not null);
 }

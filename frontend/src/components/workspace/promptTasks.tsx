@@ -6,22 +6,22 @@ import { CalendarDays, CircleCheck, CircleDashed, CornerDownLeft, FileText, Flag
 import { addDays, isoDay } from "@/lib/days";
 import { isOn, useFeatures } from "@/lib/features";
 import { askForFocus } from "@/lib/focus/store";
-import { changedBy, hasSymbol, matchesWords } from "@/lib/prompt";
+import { changedItem, hasSymbol, matchesWords } from "@/lib/prompt";
 import { keyOf } from "@/lib/promptOwn";
 import { PRIORITIES, priorityOf, statusesFor } from "@/lib/tasks/board";
 import { backAgain } from "@/lib/tasks/finish";
 import { type Task, tagsOf, withDue } from "@/lib/tasks/format";
 import { ALL_HABITS, ANY_TIME, areasOf, TIMES } from "@/lib/tasks/habitPlaces";
-import { habitDays, habitLabel, habitOf, isDoneToday, isHabit } from "@/lib/tasks/habits";
+import { habitDays, habitLabel, isDoneToday, isHabit } from "@/lib/tasks/habits";
 import { habitList, INBOX, listCalled, listName } from "@/lib/tasks/lists";
-import { setHabitsPlace, setTasksLook } from "@/lib/tasks/look";
+import { habitsLook, tasksLook } from "@/lib/tasks/look";
 import { placesOf } from "@/lib/tasks/places";
 import type { Quick } from "@/lib/tasks/quick";
 import { changeTask, idOf, placeOf, removeTask, saveTask, setHabitDay, setStatus, type TaskItem } from "@/lib/tasks/vault";
 import { Dot } from "./Dot";
 import { openHabits } from "./HabitsPage";
 import type { Step, Suggestion } from "./PromptBox";
-import { TaskChips } from "./TaskAdd";
+import { TaskChips } from "./TaskChips";
 import { openTask, openTasks } from "./TaskDialogs";
 import { useLists } from "./useQuickAdd";
 import { useStatuses } from "./useStatuses";
@@ -78,8 +78,7 @@ export function usePromptTasks() {
     if (!text.trim()) return [];
     const ofHabits = isHabit(item);
     const list = quick.list ? listCalled(quick.list, ofHabits ? routines : own, ofHabits) : (item.list ?? undefined);
-    let task = changedBy(item.task, quick);
-    if (ofHabits && quick.repeat) task = { ...task, due: habitOf(quick, quick.repeat, task.time, now).due };
+    const task = changedItem(item, quick, now);
     const isSaid = quick.marks.length > 0;
     return [
       {
@@ -173,8 +172,8 @@ export function usePromptTasks() {
     icon: p.ofHabits ? <Flame size={16} /> : <ListTodo size={16} />,
     group: "Go to",
     run: () => {
-      if (p.ofHabits) return setHabitsPlace(p.id), openHabits(ws);
-      setTasksLook({ place: p.id });
+      if (p.ofHabits) return habitsLook.set(ws.activeLeaf.id, { place: p.id }), openHabits(ws);
+      tasksLook.set(ws.activeLeaf.id, { place: p.id });
       openTasks(ws);
     },
   });

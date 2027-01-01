@@ -1,11 +1,11 @@
-// The settings that a user has on all devices: own icons, shortcuts, where the tools are, and the favourites of the command prompt. The rest, such as the theme and the size of
+// The settings that a user has on all devices: own icons, shortcuts, where the tools are, the favourites of the command prompt, and what is turned off. The rest, such as the theme and the size of
 // the text, stays with each device. They are still read from the settings of the device, so that they are there at once and without a network.
 
 import { useEffect } from "react";
 import { api } from "./api";
 import { type AppSettings, DEFAULTS, getSettings, subscribeSettings, updateSettings } from "./settings";
 
-const SHARED = ["tools", "chatPlace", "shortcuts", "ownIcons", "prompt"] as const satisfies (keyof AppSettings)[];
+const SHARED = ["tools", "chatPlace", "shortcuts", "ownIcons", "prompt", "turnedOff"] as const satisfies (keyof AppSettings)[];
 type Name = (typeof SHARED)[number];
 
 const KEY = "notesvault.preferences";

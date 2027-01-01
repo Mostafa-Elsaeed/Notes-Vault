@@ -41,31 +41,35 @@ public static class AiEndpoints
 	{
 		var ai = app.MapGroup("/api/ai").RequireAuthorization().WithTags("AI").NotInDemo();
 
-		ai.MapGet("/", (ClaimsPrincipal user, AiService svc, CancellationToken ct) => svc.GetStatusAsync(VaultEndpoints.UserId(user), ct));
+		ai.MapGet("/", (ClaimsPrincipal user, AiService svc, CancellationToken ct) => svc.GetStatusAsync(user.UserId(), ct));
 
 		ai.MapPut("/connection", (AiConnectionRequest body, ClaimsPrincipal user, AiService svc, CancellationToken ct) =>
-			svc.SaveAsync(VaultEndpoints.UserId(user), body, ct));
+			svc.SaveAsync(user.UserId(), body, ct));
 
 		ai.MapDelete("/connection", async (ClaimsPrincipal user, AiService svc, CancellationToken ct) =>
 		{
-			await svc.RemoveAsync(VaultEndpoints.UserId(user), ct);
+			await svc.RemoveAsync(user.UserId(), ct);
 			return Results.NoContent();
 		});
 
 		ai.MapPut("/handwriting", async (AiHandwritingRequest body, ClaimsPrincipal user, AiService svc, CancellationToken ct) =>
 		{
-			await svc.SetReadHandwritingAsync(VaultEndpoints.UserId(user), body.On, ct);
+			await svc.SetReadHandwritingAsync(user.UserId(), body.On, ct);
 			return Results.NoContent();
 		});
 
 		ai.MapPost("/models", (AiConnectionRequest body, ClaimsPrincipal user, AiService svc, AiClient client, CancellationToken ct) =>
-			ModelsAsync(VaultEndpoints.UserId(user), body, svc, client, ct));
+			ModelsAsync(user.UserId(), body, svc, client, ct));
 
 		ai.MapPost("/run", (AiRunRequest body, HttpContext http, AiService svc, AiClient client, ILogger<AiClient> log) =>
 			StreamAsync(AiPrompts.Build(body), http, svc, client, log)).RequireRateLimiting(RunPolicy);
 
-		ai.MapPost("/chat", (AiChatRequest body, HttpContext http, AiService svc, AiClient client, ILogger<AiClient> log) =>
-			StreamAsync(AiPrompts.BuildChat(body), http, svc, client, log)).RequireRateLimiting(RunPolicy).RequireFeature(Features.Chat);
+		ai.MapPost("/chat", async (AiChatRequest body, HttpContext http, AiService svc, AiClient client, ServerSettingsService settings,
+				ILogger<AiClient> log) =>
+			{
+				var mayAct = body.Agent is not null && await settings.IsOnAsync(Features.Agent, http.RequestAborted);
+				await StreamAsync(AiPrompts.BuildChat(mayAct ? body : body with { Agent = null }), http, svc, client, log);
+			}).RequireRateLimiting(RunPolicy).RequireFeature(Features.Chat);
 
 		ai.MapPost("/board", (AiBoardRequest body, HttpContext http, AiService svc, AiClient client, ILogger<AiClient> log) =>
 			StreamAsync(AiPrompts.BuildBoard(body), http, svc, client, log)).RequireRateLimiting(RunPolicy).RequireFeature(Features.BoardAi);
@@ -110,7 +114,7 @@ public static class AiEndpoints
 		Func<string?, Task>? finish = null)
 	{
 		var ct = http.RequestAborted;
-		var target = await svc.GetTargetAsync(VaultEndpoints.UserId(http.User), ct);
+		var target = await svc.GetTargetAsync(http.User.UserId(), ct);
 
 		http.Response.ContentType = "application/x-ndjson";
 		http.Response.Headers.CacheControl = "no-store, no-transform"; // no-transform: compressing would hold the text back

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NotesVault.Api.Admin;
 using NotesVault.Api.Ai;
 using NotesVault.Api.Calendars;
+using NotesVault.Api.Calendars.Accounts;
 using NotesVault.Api.Clipper;
 using NotesVault.Api.GitHub;
 using NotesVault.Api.Peers;
@@ -49,6 +50,9 @@ public class ApiFactory : WebApplicationFactory<Program>
 	/// <summary>The servers with the calendars of the users.</summary>
 	public Func<HttpRequestMessage, HttpResponseMessage> Calendars { get; set; } = _ => new HttpResponseMessage(HttpStatusCode.NotFound);
 
+	/// <summary>Google and Microsoft, with the calendars of connected accounts.</summary>
+	public FakeCalendars Providers { get; } = new();
+
 	/// <summary>What this server hears in recordings.</summary>
 	public FakeSpeech Speech { get; } = new();
 
@@ -70,6 +74,11 @@ public class ApiFactory : WebApplicationFactory<Program>
 		builder.UseSetting("GitHub:BackgroundSync", "false");
 		builder.UseSetting("Peers:BackgroundSync", "false");
 		builder.UseSetting("Reminders:Background", "false");
+		// Tests create many accounts quickly; the sign-in rate limits would wrongly block that. A test that
+		// checks the limits themselves lowers these again through Settings.
+		builder.UseSetting("Auth:RegistrationsPerMinute", "100000");
+		builder.UseSetting("Auth:SignInsPerMinutePerCaller", "100000");
+		builder.UseSetting("Auth:CallsPerMinutePerUser", "100000");
 		foreach (var (key, value) in Settings)
 		{
 			builder.UseSetting(key, value);
@@ -84,7 +93,8 @@ public class ApiFactory : WebApplicationFactory<Program>
 			services.AddHttpClient(WebClipper.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new AnsweringHandler(r => Clipped(r)));
 			services.AddHttpClient(PushSender.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new AnsweringHandler(r => Pushed(r)));
 			services.AddHttpClient(CalendarService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new AnsweringHandler(r => Calendars(r)));
-			services.AddHttpClient(PeerSyncService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() =>
+			services.AddHttpClient(CalendarProvider.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new AnsweringHandler(Providers.Answer));
+			services.AddHttpClient(PeerClients.HttpClientName).ConfigurePrimaryHttpMessageHandler(() =>
 				PeerHandler?.Invoke() ?? throw new HttpRequestException("No linked server in this test."));
 		});
 	}

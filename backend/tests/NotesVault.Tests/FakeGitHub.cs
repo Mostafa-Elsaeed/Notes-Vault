@@ -30,6 +30,9 @@ public class FakeGitHub : HttpMessageHandler
 	/// <summary>Runs right before the next ref update, e.g. to simulate a push from another device.</summary>
 	public Action? BeforeNextRefUpdate { get; set; }
 
+	/// <summary>Runs before the next file is sent, e.g. to simulate that somebody writes in the vault during a sync.</summary>
+	public Func<Task>? BeforeNextBlob { get; set; }
+
 	public int RefUpdates { get; private set; }
 
 	public Dictionary<string, string> Files(string branch = "main")
@@ -92,6 +95,12 @@ public class FakeGitHub : HttpMessageHandler
 		}
 
 		var rest = Uri.UnescapeDataString(path[prefix.Length..].TrimStart('/'));
+		if (request.Method == HttpMethod.Get && rest.StartsWith("git/blobs/") && BeforeNextBlob is { } before)
+		{
+			BeforeNextBlob = null;
+			await before();
+		}
+
 		lock (_gate)
 		{
 			return Handle(request.Method.Method, rest, body);

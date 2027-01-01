@@ -6,15 +6,18 @@ export const TASKS_TAB = "view:tasks";
 export const HABITS_TAB = "view:habits";
 export const TEMPLATES_TAB = "view:templates";
 
-/** The name of the feature is also that of the icon in the bar. */
-const VIEWS: { path: string; title: string; feature: FeatureId }[] = [
-  { path: TASKS_TAB, title: "Tasks", feature: "tasks" },
-  { path: HABITS_TAB, title: "Habits", feature: "habits" },
-  { path: TEMPLATES_TAB, title: "Templates", feature: "templates" },
+/** The name of the feature is also that of the icon in the bar. The command opens it. */
+const VIEWS: { path: string; title: string; feature: FeatureId & ("tasks" | "habits" | "templates"); command: string }[] = [
+  { path: TASKS_TAB, title: "Tasks", feature: "tasks", command: "tasks:open" },
+  { path: HABITS_TAB, title: "Habits", feature: "habits", command: "tasks:habits" },
+  { path: TEMPLATES_TAB, title: "Templates", feature: "templates", command: "templates:open" },
 ];
 
 /** What such a tab is called; null for a file. */
 export const viewTitle = (path: string | null | undefined): string | null => VIEWS.find((v) => v.path === path)?.title ?? null;
+
+/** The feature it belongs to, and with it its icon; undefined for a file. */
+export const viewFeature = (path: string) => VIEWS.find((v) => v.path === path)?.feature;
 
 /** Those that are turned on. */
 export const viewsNow = (states?: FeatureStates) => VIEWS.filter((v) => isOn(v.feature, states));

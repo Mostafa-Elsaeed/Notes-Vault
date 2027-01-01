@@ -106,6 +106,12 @@ export function writeTask(t: Task): string {
 
 const NO_DAY = { time: null, remind: null, repeat: null };
 
+/** @param time Undefined when it stays the same. */
+export const withWhen = (t: Task, due: string | null, time?: string | null): Task => {
+  const next = withDue(t, due);
+  return due === null || time === undefined ? next : { ...next, time };
+};
+
 /** Gives it another day, or none, and then it has no time and does not repeat either. A date in the sentence is changed there. */
 export function withDue(t: Task, due: string | null): Task {
   if (due === t.due) return t;
@@ -127,5 +133,7 @@ export const plain = (body: string) =>
       .replace(/\*\*|__|~~|==|`/g, ""),
   );
 
+/** Without its tags. */
+export const stripTags = (body: string) => body.replace(/(?:^|\s)#[^\s#]+/g, "").trim();
 export const tagsOf = (body: string) => [...body.matchAll(TAG)].map((m) => m[1]);
 export const withoutTags = (body: string) => tidy(body.replace(TAG, " "));

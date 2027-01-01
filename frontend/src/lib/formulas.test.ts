@@ -42,6 +42,11 @@ describe("a formula", () => {
     expect(shown("=round(-2.5)")).toBe("-3");
     expect(shown('=if(Limit-Remaining>1000, "High", "OK")')).toBe("High");
     expect(shown('=if(Used="", "", Limit/Used)')).toBe("");
+    // Nothing to see would look as if the formula was gone.
+    for (const formula of ["=D2", "=Used", "=(D2)", "=if(Limit>0, D2, 5)"]) expect(shown(formula), formula).toBe("0");
+    expect(shown("=if(Limit<0, 5)")).toBe("");
+    expect(shown("=average(Used)")).toBe("");
+    expect(shown('=D2&"x"')).toBe("x");
     expect(shown('=if(and(Limit>=26000, Card="arabi"); 1; 2)')).toBe("1");
     expect(shown("=Limit<>26000")).toBe("No");
   });
@@ -130,6 +135,7 @@ describe("formulas about other tables", () => {
     expect(shownIn("=Credit cards!B4")).toBe("65,000");
     expect(shownIn("=[credit cards]!B4 - 5,000".replace(",", ""))).toBe("60,000");
     expect(shownIn("=Table1!B2*2")).toBe("52,000");
+    expect(calculateAll([{ ...tableOf("a | b", "1 | ", " | "), name: "Salary" }, other("=Salary!B3")])[1].get("1,1")).toEqual({ text: "0", isError: false });
     expect(shownIn("=sum(Table1!Limit)")).toBe("65,000");
     expect(shownIn("=max([Credit cards]!B2:B3)")).toBe("39,000");
     expect(shownIn("=if(Table1!B2 != 3, 1, 2)")).toBe("1");

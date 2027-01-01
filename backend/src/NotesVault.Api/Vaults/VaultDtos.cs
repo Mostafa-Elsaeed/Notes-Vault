@@ -18,6 +18,8 @@ public record WriteFileRequest(string Path, string Content, int? ExpectedVersion
 
 public record FolderRequest(string Path);
 
+public record PathRequest(string Path);
+
 public record RenameRequest(string From, string To);
 
 public record RevisionDto(Guid Id, long CreatedAt, long Size);

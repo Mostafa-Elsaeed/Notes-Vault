@@ -7,14 +7,19 @@ import { useFeature, useHasTasks } from "@/lib/features";
 import { createStore } from "@/lib/store";
 import type { Preset } from "@/lib/tasks/board";
 import { plain, type Task } from "@/lib/tasks/format";
-import { setTasksLook, type TasksKind } from "@/lib/tasks/look";
+import { isHabitList } from "@/lib/tasks/lists";
+import { type PageKind, tasksLook } from "@/lib/tasks/look";
+import { sentenceOfTask } from "@/lib/tasks/sentence";
 import { isWhole, makeNote, readDetails, removeTask, saveTask, type TaskItem, writeDetails } from "@/lib/tasks/vault";
 import { stem } from "@/lib/vault/paths";
+import { offerUndo, withUndo } from "@/lib/vault/undo";
 import { TASKS_TAB } from "@/lib/viewTab";
 import { FocusTimer } from "./FocusTimer";
+import { MissedPanel } from "./Missed";
 import { TaskAdd } from "./TaskAdd";
 import { TaskKeeper } from "./TaskSettings";
 import { HERE, TaskFields } from "./TaskFields";
+import { TaskSays } from "./TaskSays";
 import { Modal } from "./ui";
 import { useWorkspace, type Workspace } from "./WorkspaceContext";
 
@@ -23,8 +28,8 @@ const dialog = createStore<Request | null>(null);
 const close = () => dialog.set(null);
 export const askForTask = (preset?: Preset) => dialog.set({ kind: "add", preset });
 export const editTask = (item: TaskItem) => dialog.set({ kind: "edit", item });
-export function openTasks(ws: Pick<Workspace, "openFile">, kind?: TasksKind) {
-  if (kind) setTasksLook({ kind });
+export function openTasks(ws: Pick<Workspace, "openFile" | "activeLeaf">, kind?: PageKind) {
+  if (kind) tasksLook.set(ws.activeLeaf.id, { kind });
   ws.openFile(TASKS_TAB);
 }
 
@@ -32,10 +37,12 @@ export function TaskDialogs() {
   const request = dialog.use();
   const on = useHasTasks();
   const focusOn = useFeature("focus");
+  const missedOn = useFeature("missed");
   if (!on) return null;
   return (
     <>
       <TaskKeeper />
+      {missedOn && <MissedPanel />}
       {focusOn && <FocusTimer />}
       {request?.kind === "edit" && <EditTask item={request.item} />}
       {request?.kind === "add" && (
@@ -95,6 +102,7 @@ function EditTask({ item }: { item: TaskItem }) {
       >
         <input className="modal-input" dir="auto" aria-label="Text" autoFocus value={task.body} onChange={(e) => set({ body: e.target.value })} />
         <TaskFields item={item} task={task} status={status} list={list} onTask={set} onStatus={setNewStatus} onList={setList} />
+        <TaskSays>{sentenceOfTask({ ...task, title: task.body, status, list: list === HERE ? null : list, isHabit: isHabitList(list) })}</TaskSays>
         {details && (
           <label className="task-edit-details">
             Description
@@ -131,7 +139,7 @@ function EditTask({ item }: { item: TaskItem }) {
 export const openTask = (ws: Pick<Workspace, "openFile">, item: Pick<TaskItem, "path" | "index">, newLeaf = false) => ws.openFile(item.path, { newLeaf, to: isWhole(item) ? undefined : { task: item.index } });
 
 export async function deleteTask(ws: Workspace, item: TaskItem, run: (work: () => Promise<unknown>) => Promise<void>) {
-  const what = isWhole(item) ? `Delete the note "${item.path}" with its details? This cannot be undone.` : `Delete "${plain(item.task.body)}" and what is below it in "${stem(item.path)}"?`;
+  const what = isWhole(item) ? `Delete the note "${item.path}" with its details?` : `Delete "${plain(item.task.body)}" and what is below it in "${stem(item.path)}"?`;
   const sure = await ws.askConfirm("Delete task", what, "Delete");
-  if (sure) await run(() => removeTask(ws, item));
+  if (sure) await run(async () => offerUndo(ws, `"${item.title}" was deleted.`, await withUndo(ws, item.path, () => removeTask(ws, item))));
 }

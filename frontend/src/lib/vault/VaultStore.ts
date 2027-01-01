@@ -13,6 +13,7 @@ import {
   openLock,
 } from "./crypto";
 import { Events } from "./events";
+import { runLimited } from "./limited";
 import { parseLinktext, parseMetadata, type CachedMetadata } from "./metadata";
 import type { SaveQueue } from "./SaveQueue";
 import { moveIcons } from "@/lib/folderIcons";
@@ -32,6 +33,8 @@ export class FolderLocked extends Error {
 export interface FoldersInUse {
   files: string[];
   read: (textOf: (file: string) => string) => string[];
+  /** Called after something was renamed, so that the settings with its path follow. */
+  follow?: (vault: VaultStore, from: string, to: string) => Promise<void>;
 }
 const NONE: FoldersInUse = { files: [], read: () => [] };
 
@@ -651,7 +654,22 @@ export class VaultStore extends Events {
     return stat;
   }
 
+  /** While something is on its way to another place: whoever writes by itself waits, or the old folder would come back. */
+  get isMoving() {
+    return this.moves > 0;
+  }
+  private moves = 0;
+
   async rename(from: string, to: string) {
+    this.moves++;
+    try {
+      return await this.renameWithAll(from, to);
+    } finally {
+      this.moves--;
+    }
+  }
+
+  private async renameWithAll(from: string, to: string) {
     // What is written on a PDF goes first, so it is there when the PDF opens at its new place.
     const ink = this.inkOf(from);
     const target = inkPath(to);
@@ -660,6 +678,8 @@ export class VaultStore extends Events {
     try {
       const stat = await this.renameOne(from, to);
       if (stat.kind === "folder") await moveIcons(this, from, stat.path).catch(() => {});
+      // Before anything else happens, like writing links: a new task needs the folder as it is called now.
+      await this.inUse.follow?.(this, from, stat.path).catch((error) => console.warn("The settings could not follow the new name", error));
       return stat;
     } catch (error) {
       if (follows) await this.renameOne(target, ink).catch(() => {});
@@ -1010,18 +1030,3 @@ export function saveFromServer(address: string) {
 }
 
 export const safeType = (path: string) => TYPES[extension(path)] ?? "application/octet-stream";
-
-async function runLimited<T>(items: T[], limit: number, fn: (item: T) => Promise<void>) {
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const item = items[next++];
-      try {
-        await fn(item);
-      } catch (error) {
-        console.error("Failed to load", item, error);
-      }
-    }
-  });
-  await Promise.all(workers);
-}

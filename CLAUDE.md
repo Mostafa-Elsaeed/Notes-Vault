@@ -83,7 +83,7 @@ Needs the .NET 11 SDK and Node.js 26. `dotnet ef`: run `dotnet tool restore` in 
 - Do not commit keystores, passwords, `.env` or databases.
 - Do not add a library for something small, and do not load anything from a CDN: the app has to work without internet.
 - Do not let AI or connected apps change existing text on their own. They suggest; the user accepts. (Voice notes add the transcript the user asked for.)
-- Do not make `Workspace.tsx`, `WorkspaceContext.tsx` or `PeerSyncService.cs` larger if the code can stand on its own.
+- Do not make `Workspace.tsx` or `WorkspaceContext.tsx` larger if the code can stand on its own.
 
 ## Style
 

@@ -42,6 +42,8 @@ public partial class VoiceService(NotesDbContext db, VaultService vaults, Server
 	SpeechModels models, VoiceQueue queue, TimeProvider time, ILogger<VoiceService> log)
 {
 	public const long MaxConvertedBytes = 500L * 1024 * 1024; // 4.5 hours
+	/// <summary>All converted copies of one user together: two of the longest, or many usual ones.</summary>
+	public const long MaxUploadedBytes = 2 * MaxConvertedBytes;
 	public const int MaxOpenJobs = 30;
 
 	/// <summary>Shorter texts go into the note as they are.</summary>
@@ -98,6 +100,11 @@ public partial class VoiceService(NotesDbContext db, VaultService vaults, Server
 		var file = UploadFile(userId, id);
 		Directory.CreateDirectory(Path.GetDirectoryName(file)!);
 		RemoveOldUploads(Path.GetDirectoryName(file)!);
+		if (new DirectoryInfo(Path.GetDirectoryName(file)!).EnumerateFiles($"{userId:N}-*").Where(f => f.FullName != Path.GetFullPath(file)).Sum(f => f.Length) >= MaxUploadedBytes)
+		{
+			throw new VaultException(VaultError.BadRequest, "Too many recordings are waiting already. Try again when some are done.");
+		}
+
 		await using var output = new FileStream(file, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
 		if (from < 0 || from > output.Length || from >= MaxConvertedBytes)
 		{
@@ -124,6 +131,11 @@ public partial class VoiceService(NotesDbContext db, VaultService vaults, Server
 		await EnsureEnabledAsync(ct);
 		var (_, audio) = await vaults.FindFileAsync(userId, vaultId, request.AudioPath, ct);
 		var note = VaultPath.Normalize(request.NotePath);
+		if (request.Converted && await vaults.IsLockedAsync(vaultId, audio, ct) && !await db.VoiceJobs.AnyAsync(j => j.Id == request.Id, ct))
+		{
+			File.Delete(UploadFile(userId, request.Id)); // locked while the copy was on its way
+		}
+
 		await vaults.EnsureNotLockedAsync(vaultId, audio, ct);
 		await vaults.EnsureNotLockedAsync(vaultId, note, ct);
 		var language = request.Language ?? "";
@@ -166,6 +178,26 @@ public partial class VoiceService(NotesDbContext db, VaultService vaults, Server
 		}
 	}
 
+	/// <summary>
+	/// A folder that gets locked leaves no copy of its recordings behind that can be heard, also when none is transcribed at
+	/// the moment. A text that is ready is about to go into its note, or is deleted with its job: see <see cref="ApplyOverdueAsync"/>.
+	/// </summary>
+	public async Task ForgetLockedAsync(CancellationToken ct)
+	{
+		foreach (var job in await db.VoiceJobs.AsNoTracking().Where(j => j.Status != VoiceStatus.Ready).ToListAsync(ct))
+		{
+			var upload = UploadFile(job.UserId, job.Id);
+			if ((job.Status == VoiceStatus.Failed && !File.Exists(upload)) || !await vaults.IsLockedAsync(job.VaultId, job.AudioPath, ct))
+			{
+				continue;
+			}
+
+			queue.Cancel(job.Id);
+			await SetAsync(job.Id, VoiceStatus.Failed, 0, "The recording is in a locked folder now, so it was not transcribed.", ct);
+			File.Delete(upload);
+		}
+	}
+
 	/// <summary>Stops a job, or removes one that is finished.</summary>
 	public async Task RemoveAsync(Guid userId, Guid id, CancellationToken ct)
 	{
@@ -193,7 +225,7 @@ public partial class VoiceService(NotesDbContext db, VaultService vaults, Server
 	}
 
 	private static VoiceJobDto ToDto(VoiceJob j) => new(j.Id, j.VaultId, j.AudioPath, j.NotePath, j.Status, j.Progress, j.Message, j.Result,
-		j.TranscriptPath, new DateTimeOffset(DateTime.SpecifyKind(j.CreatedAt, DateTimeKind.Utc)).ToUnixTimeMilliseconds());
+		j.TranscriptPath, j.CreatedAt.ToUnixMs());
 
 	// ---------- the work ----------
 
@@ -333,8 +365,7 @@ public partial class VoiceService(NotesDbContext db, VaultService vaults, Server
 				answer.Append(part);
 			}
 
-			// Nothing in it may load an address by itself when the note is opened.
-			var notes = answer.ToString().Trim().Replace("![", "[");
+			var notes = WithoutLoading(answer.ToString().Trim());
 			return (notes is "NONE" or "" ? null : notes, null);
 		}
 		catch (Exception e) when (!ct.IsCancellationRequested)
@@ -348,6 +379,18 @@ public partial class VoiceService(NotesDbContext db, VaultService vaults, Server
 			return (null, $"The recording was transcribed, but not summarized: {reason ?? "the AI request failed."}");
 		}
 	}
+
+	/// <summary>
+	/// Takes out what would load an address when the note is opened: pictures, and HTML. Whoever speaks in a recording could
+	/// otherwise make the AI write one that sends the text away.
+	/// </summary>
+	public static string WithoutLoading(string text) => HtmlTag().Replace(PictureSign().Replace(text, ""), "&lt;");
+
+	[GeneratedRegex(@"!+(?=\[)")]
+	private static partial Regex PictureSign();
+
+	[GeneratedRegex("<(?=[a-zA-Z/!?])")]
+	private static partial Regex HtmlTag();
 
 	private async Task<string> WriteTranscriptAsync(VoiceJob job, List<SpokenText> said, CancellationToken ct)
 	{

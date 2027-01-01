@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isOn, subscribeFeatures } from "@/lib/features";
 import { api, ApiError, type AiRun, type AiStatus } from "@/lib/api";
 
 // AI actions on a note: running them, and working out what the note would look like with the result.
@@ -9,10 +10,20 @@ let status: AiStatus | null = null;
 const listeners = new Set<() => void>();
 export const subscribeAiStatus = (fn: () => void) => {
   listeners.add(fn);
-  return () => void listeners.delete(fn);
+  const stop = subscribeFeatures(fn);
+  return () => {
+    stop();
+    listeners.delete(fn);
+  };
 };
 
-export const getAiStatus = () => status;
+/** As if the admin had turned it off, when the user has. The same object as long as nothing changes. */
+let hidden: { of: AiStatus; as: AiStatus } | null = null;
+export function getAiStatus(): AiStatus | null {
+  if (!status || isOn("ai")) return status;
+  if (hidden?.of !== status) hidden = { of: status, as: { ...status, mode: "off", available: false } };
+  return hidden.as;
+}
 export const useAiStatus = () => useSyncExternalStore(subscribeAiStatus, getAiStatus, () => null);
 
 export async function refreshAiStatus() {

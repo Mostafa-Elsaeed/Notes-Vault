@@ -1,0 +1,62 @@
+.picker {
+  display: grid;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  width: 280px;
+  max-width: 100%;
+  padding: 8px;
+}
+:global(.is-sheet) .picker {
+  width: 100%;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  text-align: center;
+}
+.days button {
+  height: 34px;
+  padding: 0;
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-m);
+  box-shadow: none;
+}
+:global(.is-sheet) .days button {
+  height: 44px;
+}
+.days button:hover {
+  background: var(--background-modifier-hover);
+}
+.days .outside {
+  color: var(--text-faint);
+}
+.days .today {
+  color: var(--text-accent);
+  font-weight: 700;
+}
+.days button[aria-pressed="true"] {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+.picker h2 {
+  font-size: 14px;
+}
+.picker h2 {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+.picker :global(.month-bar) {
+  margin: 0;
+}
+.picker :global(.month-bar) button:last-child {
+  flex: none;
+  padding: 4px 10px;
+  font-size: var(--font-ui-smaller);
+}

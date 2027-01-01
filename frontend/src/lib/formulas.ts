@@ -410,11 +410,11 @@ function parse(formula: string, own: Spot, notes: Notes | undefined, columnCells
     const all = () => values.flatMap((v) => v());
     if (name === "count") return () => simple(all().filter((v) => v !== null && v !== "").length);
     // As in other spreadsheets, words in between do not count.
-    if (isTotal) return () => TOTALS[name as keyof typeof TOTALS](all().flatMap((v) => (typeof v === "string" ? (readNumber(v) ?? []) : v === null || typeof v === "boolean" ? [] : v)));
+    if (isTotal) return () => TOTALS[name as keyof typeof TOTALS](all().flatMap((v) => (typeof v === "string" ? (readNumber(v) ?? []) : v === null || typeof v === "boolean" ? [] : v))) ?? "";
     if (name === "if") {
       if (values.length < 2 || values.length > 3) throw new Mistake("if needs a question, and what to show for yes and for no");
       // Only the one that is needed: the other may divide by 0.
-      return () => (toYes(values[0]()[0]) ? values[1]()[0] : (values[2]?.()[0] ?? null));
+      return () => (toYes(values[0]()[0]) ? values[1]()[0] : values[2] ? values[2]()[0] : "");
     }
     if (name === "and") return () => values.every((v) => toYes(v()[0]));
     if (name === "or") return () => values.some((v) => toYes(v()[0]));
@@ -526,7 +526,8 @@ export function calculateAll(tables: Table[], { path = "", notes }: Around = {})
     });
 
   for (const spot of formulas) {
-    const shown = attempt(() => show(valueOf(spot)));
+    // An empty cell is 0, as in Excel: with nothing to see, the formula would seem to be gone.
+    const shown = attempt(() => show(valueOf(spot) ?? simple(0)));
     results[spot.table].set(keyOf(spot.row, spot.column), shown instanceof Mistake ? { text: shown.message, isError: true } : { text: shown, isError: false });
   }
   return results;
@@ -560,26 +561,50 @@ function rewriteParts(among: Among, change: (token: Token, all: Token[], at: num
 export type Move = (at: number) => number | null;
 const STAY: Move = (at) => at;
 
-/** "B2" goes along when rows or columns are added, moved or deleted, in all tables of the note. Do this before the change. */
-export function followCells({ tables, at: changed }: Among, { row = STAY, column = STAY }: { row?: Move; column?: Move }): Table[] {
-  const sizes = { row: tables[changed].rows.length, column: tables[changed].align.length };
+export interface Moves {
+  row?: Move;
+  column?: Move;
+}
+
+/** What a cell or a column in a formula is called after a change of its table; null when it stays as it is. */
+function movedToken(token: Token, all: Token[], at: number, table: Table, { row = STAY, column = STAY }: Moves): string | null {
+  const sizes = { row: table.rows.length, column: table.align.length };
   // The end of "B2:B4" that was deleted is the next cell that is still in between.
   const nearest = (move: Move, from: number, by: 1 | -1, size: number) => {
-    for (let at = from; at >= 0 && at < size; at += by) if (move(at) !== null) return move(at);
+    for (let n = from; n >= 0 && n < size; n += by) if (move(n) !== null) return move(n);
     return null;
   };
+  if (token.kind === "column" && token.isLetter) {
+    const to = column(token.column);
+    return to === null ? "#gone" : `${token.prefix ?? ""}${columnLetter(to)}`;
+  }
+  if (token.kind !== "cell" || token.row >= sizes.row || token.column >= sizes.column) return null;
+  const isColon = (t?: Token) => t?.kind === "sign" && t.sign === ":";
+  const by = isColon(all[at + 1]) ? 1 : isColon(all[at - 1]) ? -1 : 0;
+  const to = by ? { row: nearest(row, token.row, by, sizes.row), column: nearest(column, token.column, by, sizes.column) } : { row: row(token.row), column: column(token.column) };
+  return to.row === null || to.column === null ? "#gone" : `${token.prefix ?? ""}${cellName(to.row, to.column)}`;
+}
+
+/**
+ * The same for a formula in another note, "=[Note1].[Cards]!B2".
+ * @param around Finds the note as it was before the change.
+ */
+export function followInFormula(formula: string, around: Around, changed: { path: string; table: Table; at: number }, moves: Moves): string {
+  // Its own table does not matter: only what is after the name of the note changes.
+  const all = tokens(formula, { ...around, ...alone({ rows: [[]], align: [] }) });
+  return all.reduceRight((now, token, at) => {
+    if ((token.kind !== "cell" && token.kind !== "column") || token.note?.path !== changed.path || token.table !== changed.at) return now;
+    const next = movedToken(token, all, at, changed.table, moves);
+    return next === null ? now : now.slice(0, token.from) + next + now.slice(token.to);
+  }, formula);
+}
+
+/** "B2" goes along when rows or columns are added, moved or deleted, in all tables of the note. Do this before the change. */
+export function followCells({ tables, at: changed }: Among, moves: Moves): Table[] {
   return tables.map((_, own) =>
-    rewriteParts({ tables, at: own }, (token, all, at) => {
-      if (token.kind === "column" && token.isLetter && (token.table ?? own) === changed) {
-        const to = column(token.column);
-        return to === null ? "#gone" : `${token.prefix ?? ""}${columnLetter(to)}`;
-      }
-      if (token.kind !== "cell" || (token.table ?? own) !== changed || token.row >= sizes.row || token.column >= sizes.column) return null;
-      const isColon = (t?: Token) => t?.kind === "sign" && t.sign === ":";
-      const by = isColon(all[at + 1]) ? 1 : isColon(all[at - 1]) ? -1 : 0;
-      const to = by ? { row: nearest(row, token.row, by, sizes.row), column: nearest(column, token.column, by, sizes.column) } : { row: row(token.row), column: column(token.column) };
-      return to.row === null || to.column === null ? "#gone" : `${token.prefix ?? ""}${cellName(to.row, to.column)}`;
-    }),
+    rewriteParts({ tables, at: own }, (token, all, at) =>
+      (token.kind === "cell" || token.kind === "column") && (token.table ?? own) === changed ? movedToken(token, all, at, tables[changed], moves) : null,
+    ),
   );
 }
 

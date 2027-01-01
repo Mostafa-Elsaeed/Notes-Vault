@@ -8,11 +8,14 @@ import { useFeature } from "@/lib/features";
 import { askForFocus } from "@/lib/focus/store";
 import { PRIORITIES } from "@/lib/tasks/board";
 import { TaskDraft } from "@/lib/tasks/draft";
+import { isHabitList } from "@/lib/tasks/lists";
+import { sentenceOfTask } from "@/lib/tasks/sentence";
 import { isWhole, type TaskItem, placeOf } from "@/lib/tasks/vault";
-import { Chip } from "./TaskAdd";
+import { Chip } from "./TaskChips";
 import { deleteTask, openTask } from "./TaskDialogs";
 import { DoneButton, HERE, TaskFields } from "./TaskFields";
 import { ListMark, type LookOf } from "./TaskList";
+import { TaskSays } from "./TaskSays";
 import type { TaskActions } from "./useTaskActions";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -90,6 +93,7 @@ export function TaskDetail({ item, isGone, parts, lookOf, actions, extra, onMove
         }}
       />
       {extra}
+      <TaskSays>{sentenceOfTask({ ...task, title: task.body, status, list: item.list, isHabit: isHabitList(item.list) })}</TaskSays>
       {isWhole(item) ? (
         <label className="task-detail-notes">
           Description

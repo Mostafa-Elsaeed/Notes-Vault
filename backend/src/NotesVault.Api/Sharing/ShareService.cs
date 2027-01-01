@@ -48,7 +48,7 @@ public class ShareService(NotesDbContext db, VaultService vaults, ServerSettings
 			.OrderBy(s => s.Entry!.PathKey)
 			.Select(s => new { s.Entry!.Path, s.Token, HasPassword = s.PasswordHash != null, s.CreatedAt, s.Entry!.Kind })
 			.ToListAsync(ct);
-		return rows.Select(s => new ShareDto(s.Path, s.Token, s.HasPassword, Ms(s.CreatedAt), s.Kind == EntryKind.Folder)).ToList();
+		return rows.Select(s => new ShareDto(s.Path, s.Token, s.HasPassword, s.CreatedAt.ToUnixMs(), s.Kind == EntryKind.Folder)).ToList();
 	}
 
 	/// <summary>Shares a note or a folder, or changes the password of its existing link (the link itself stays the same).</summary>
@@ -114,7 +114,7 @@ public class ShareService(NotesDbContext db, VaultService vaults, ServerSettings
 			throw new VaultException(VaultError.Conflict, "This was just shared or deleted elsewhere. Try again.");
 		}
 
-		return new ShareDto(entry.Path, share.Token, share.PasswordHash is not null, Ms(share.CreatedAt), entry.Kind == EntryKind.Folder);
+		return new ShareDto(entry.Path, share.Token, share.PasswordHash is not null, share.CreatedAt.ToUnixMs(), entry.Kind == EntryKind.Folder);
 	}
 
 	public async Task RemoveAsync(Guid userId, Guid vaultId, string? rawPath, CancellationToken ct)
@@ -138,7 +138,7 @@ public class ShareService(NotesDbContext db, VaultService vaults, ServerSettings
 		if (entry.Kind == EntryKind.Folder)
 		{
 			var files = (await FilesInAsync(share, ct))
-				.Select(f => new PublicFileDto(f.Id, f.Path[(entry.Path.Length + 1)..], Ms(f.ModifiedAt))).ToList();
+				.Select(f => new PublicFileDto(f.Id, f.Path[(entry.Path.Length + 1)..], f.ModifiedAt.ToUnixMs())).ToList();
 			return new PublicNoteDto(false, entry.Path.Split('/')[^1], Files: files);
 		}
 
@@ -270,7 +270,7 @@ public class ShareService(NotesDbContext db, VaultService vaults, ServerSettings
 	{
 		var text = ShareContent.PublicText(note.Content ?? "");
 		var images = (await EmbeddedImagesAsync(note, text, ct)).ToDictionary(i => i.Key, i => $"{imagesUrl}/{i.Value}");
-		return new PublicNoteDto(false, Path.GetFileNameWithoutExtension(note.Path), text, Ms(note.ModifiedAt), images);
+		return new PublicNoteDto(false, Path.GetFileNameWithoutExtension(note.Path), text, note.ModifiedAt.ToUnixMs(), images);
 	}
 
 	private record FileInFolder(Guid Id, string Path, string PathKey, DateTime ModifiedAt);
@@ -384,7 +384,4 @@ public class ShareService(NotesDbContext db, VaultService vaults, ServerSettings
 	}
 
 	private static VaultException NotShared() => new(VaultError.NotFound, "This is not shared, or the link has been turned off.");
-
-	private static long Ms(DateTime value) =>
-		new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
 }

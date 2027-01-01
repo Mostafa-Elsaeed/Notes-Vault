@@ -15,7 +15,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230192305_CalendarFeeds";
+    public override string LastMigrationId => "20261231180326_ReminderFeature";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -274,11 +274,53 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUsers");
             });
 
+        modelBuilder.Entity("NotesVault.Data.CalendarAccount", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("EncryptedToken")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("NeedsSignIn")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Provider")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("calendar_accounts");
+            });
+
         modelBuilder.Entity("NotesVault.Data.CalendarFeed", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("TEXT");
+
+                b.Property<Guid?>("AccountId")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("CanChange")
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("Color")
                     .IsRequired()
@@ -289,7 +331,6 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<string>("EncryptedUrl")
-                    .IsRequired()
                     .HasColumnType("TEXT");
 
                 b.Property<string>("Host")
@@ -305,20 +346,59 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("TEXT");
 
+                b.Property<string>("RemoteId")
+                    .HasColumnType("TEXT");
+
                 b.Property<Guid>("UserId")
                     .HasColumnType("TEXT");
 
                 b.HasKey("Id");
+
+                b.HasIndex("AccountId");
 
                 b.HasIndex("UserId");
 
                 b.ToTable("calendar_feeds");
             });
 
+        modelBuilder.Entity("NotesVault.Data.DeletedFile", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Belongings")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("PathKey")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("VaultId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("DeletedAt");
+
+                b.HasIndex("VaultId", "PathKey")
+                    .IsUnique();
+
+                b.ToTable("deleted_files");
+            });
+
         modelBuilder.Entity("NotesVault.Data.EditSuggestion", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Action")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("App")
@@ -751,6 +831,10 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("At")
                     .HasColumnType("TEXT");
 
+                b.Property<string>("Feature")
+                    .HasMaxLength(40)
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Path")
                     .IsRequired()
                     .HasMaxLength(1024)
@@ -1061,11 +1145,34 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade);
             });
 
-        modelBuilder.Entity("NotesVault.Data.CalendarFeed", b =>
+        modelBuilder.Entity("NotesVault.Data.CalendarAccount", b =>
             {
                 b.HasOne("NotesVault.Data.AppUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("NotesVault.Data.CalendarFeed", b =>
+            {
+                b.HasOne("NotesVault.Data.CalendarAccount", null)
+                    .WithMany()
+                    .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                b.HasOne("NotesVault.Data.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("NotesVault.Data.DeletedFile", b =>
+            {
+                b.HasOne("NotesVault.Data.Vault", null)
+                    .WithMany()
+                    .HasForeignKey("VaultId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

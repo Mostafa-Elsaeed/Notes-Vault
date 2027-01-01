@@ -15,6 +15,7 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<VaultEntry> Entries => Set<VaultEntry>();
 	public DbSet<EntryRevision> Revisions => Set<EntryRevision>();
 	public DbSet<PublicShare> PublicShares => Set<PublicShare>();
+	public DbSet<DeletedFile> DeletedFiles => Set<DeletedFile>();
 	public DbSet<AiConnection> AiConnections => Set<AiConnection>();
 	public DbSet<HandwritingFile> HandwritingFiles => Set<HandwritingFile>();
 	public DbSet<HandwritingPart> HandwritingParts => Set<HandwritingPart>();
@@ -33,6 +34,7 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<Reminder> Reminders => Set<Reminder>();
 	public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
 	public DbSet<CalendarFeed> CalendarFeeds => Set<CalendarFeed>();
+	public DbSet<CalendarAccount> CalendarAccounts => Set<CalendarAccount>();
 
 	/// <summary>
 	/// Set while applying changes received from a linked server: rows written are marked as coming from that link,
@@ -143,6 +145,15 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.HasIndex(x => x.Token).IsUnique();
 			e.HasIndex(x => x.EntryId).IsUnique();
 			e.HasOne(x => x.Entry).WithOne().HasForeignKey<PublicShare>(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<DeletedFile>(e =>
+		{
+			e.ToTable("deleted_files");
+			e.Property(x => x.PathKey).HasMaxLength(1024);
+			e.HasIndex(x => new { x.VaultId, x.PathKey }).IsUnique();
+			e.HasIndex(x => x.DeletedAt);
+			e.HasOne<Vault>().WithMany().HasForeignKey(x => x.VaultId).OnDelete(DeleteBehavior.Cascade);
 		});
 
 		builder.Entity<HandwritingFile>(e =>
@@ -299,6 +310,16 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.Property(x => x.Host).HasMaxLength(255);
 			e.HasIndex(x => x.UserId);
 			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+			e.HasOne<CalendarAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<CalendarAccount>(e =>
+		{
+			e.ToTable("calendar_accounts");
+			e.Property(x => x.Provider).HasMaxLength(20);
+			e.Property(x => x.Name).HasMaxLength(255);
+			e.HasIndex(x => x.UserId);
+			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
 		});
 
 		builder.Entity<Reminder>(e =>
@@ -306,6 +327,7 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.ToTable("reminders");
 			e.Property(x => x.Title).HasMaxLength(300);
 			e.Property(x => x.Path).HasMaxLength(1024);
+			e.Property(x => x.Feature).HasMaxLength(40);
 			e.HasIndex(x => new { x.SentAt, x.At });
 			e.HasOne(x => x.Vault).WithMany().HasForeignKey(x => x.VaultId).OnDelete(DeleteBehavior.Cascade);
 		});

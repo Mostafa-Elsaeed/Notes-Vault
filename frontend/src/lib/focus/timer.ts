@@ -73,7 +73,8 @@ export function stop({ timer, worked }: Focus, now: number, isDone = false): Foc
 export function focusReminders(timer: Timer | null, vaultId: string): ReminderItem[] {
   if (!timer || timer.vaultId !== vaultId || timer.left !== null || timer.phase === "over") return [];
   const { task, endsAt, rest, phase } = timer;
-  const over = { title: `The break is over: ${task.title}`, path: task.path };
+  const feature = "focus" as const;
+  const over = { title: `The break is over: ${task.title}`, path: task.path, feature };
   if (phase === "break") return [{ at: endsAt, ...over }];
-  return [{ at: endsAt, title: `${rest ? "Time for a break" : "Time is up"}: ${task.title}`, path: task.path }, ...(rest ? [{ at: endsAt + rest * MINUTE, ...over }] : [])];
+  return [{ at: endsAt, title: `${rest ? "Time for a break" : "Time is up"}: ${task.title}`, path: task.path, feature }, ...(rest ? [{ at: endsAt + rest * MINUTE, ...over }] : [])];
 }

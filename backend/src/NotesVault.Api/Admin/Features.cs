@@ -23,6 +23,9 @@ public static class Features
 	public static readonly Feature Ai = new("ai", "ai.enabled", "Features:Ai", InDemo: false);
 
 	public static readonly Feature Chat = Named("chat") with { InDemo = false };
+
+	/// <summary>Lets the chat propose changes: see <see cref="Ai.AiAgent"/>.</summary>
+	public static readonly Feature Agent = Named("agent") with { InDemo = false };
 	public static readonly Feature HandwritingSearch = Named("handwritingSearch") with { InDemo = false };
 	public static readonly Feature BoardAi = Named("boardAi") with { InDemo = false };
 	public static readonly Feature Live = Named("live");
@@ -30,6 +33,12 @@ public static class Features
 
 	public static readonly Feature Export = Named("export");
 	public static readonly Feature Reminders = Named("reminders") with { InDemo = false };
+
+	// What reminders are from.
+	public static readonly Feature Tasks = Named("tasks");
+	public static readonly Feature Habits = Named("habits");
+	public static readonly Feature Prayers = Named("prayers");
+	public static readonly Feature Focus = Named("focus");
 
 	/// <summary>Calendars of Google, Outlook and others. The small calendar of the app itself is "calendar".</summary>
 	public static readonly Feature Calendars = Named("calendars") with { InDemo = false };
@@ -40,8 +49,8 @@ public static class Features
 	/// <summary>The rest is work of the app alone: the server only keeps the switch.</summary>
 	public static readonly IReadOnlyList<Feature> All =
 	[
-		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, HandwritingSearch, BoardAi, Live, History, Export, Reminders, Calendars, Demo,
-		Named("whiteboards"), Named("pdfInk"), Named("pdfExport"), Named("lockedFolders"), Named("calendar"), Named("tasks"), Named("habits"), Named("focus"), Named("templates"), Named("folderIcons"), Named("tables"), Named("formulas"), Named("citing"),
+		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, Agent, HandwritingSearch, BoardAi, Live, History, Export, Reminders, Calendars, Demo,
+		Named("whiteboards"), Named("pdfInk"), Named("pdfExport"), Named("lockedFolders"), Named("calendar"), Tasks, Habits, Prayers, Focus, Named("missed"), Named("templates"), Named("folderIcons"), Named("tables"), Named("formulas"), Named("citing"),
 		Named("split"), Named("pullDown"), Named("codeDetection"), Named("arrangeTools"), Named("ownIcons"), Named("tiling"), Named("shortcuts"), Named("promptOwn"),
 	];
 

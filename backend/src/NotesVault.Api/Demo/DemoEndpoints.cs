@@ -32,7 +32,7 @@ public static class DemoEndpoints
 
 			await signIn.SignInAsync(await demos.CreateAsync(ct), isPersistent: true);
 			return Results.NoContent();
-		}).AllowAnonymous().RequireRateLimiting(StartPolicy).RequireFeature(Features.Demo).WithTags("Demo");
+		}).AllowAnonymous().RequireRateLimiting(StartPolicy).RequireFeature(Features.Demo).WithTags("Demo").OnlySmallRequests();
 		return app;
 	}
 }

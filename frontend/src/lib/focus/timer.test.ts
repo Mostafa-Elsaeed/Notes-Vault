@@ -53,8 +53,8 @@ describe("the focus timer", () => {
 it("reminds of the break and of its end, but only while it runs in this vault", () => {
   const timer = run().timer!;
   expect(focusReminders(timer, "v")).toEqual([
-    { at: at(25), title: "Time for a break: Paint", path: task.path },
-    { at: at(30), title: "The break is over: Paint", path: task.path },
+    { at: at(25), title: "Time for a break: Paint", path: task.path, feature: "focus" },
+    { at: at(30), title: "The break is over: Paint", path: task.path, feature: "focus" },
   ]);
   expect(focusReminders(advance(run(), at(26)).timer, "v")).toMatchObject([{ at: at(30) }]);
   expect(focusReminders(run(0).timer, "v")).toMatchObject([{ title: "Time is up: Paint" }]);

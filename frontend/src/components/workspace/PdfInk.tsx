@@ -6,11 +6,12 @@ import { flushSync } from "react-dom";
 import type { EntryStat } from "@/lib/api";
 import { FingerGestures, type FingerMode, type View } from "@/lib/board/fingers";
 import { type Point, Stroke } from "@/lib/board/ink";
+import { hold, keepSharp, listenFirst, PenInput } from "@/lib/board/penInput";
 import { inkPath } from "@/lib/pdf/files";
 import { boxAround, INK_OPACITY, InkDocument, inLoop, type InkStroke, mergeInk, outline, parseInk, pathOf, toInk, touches, writeInk } from "@/lib/pdf/ink";
 import { type BoardSettings, getSettings, updateSettings, useSettings } from "@/lib/settings";
 import { key } from "@/lib/vault/paths";
-import { FINGER_NAMES, InkOptions } from "./InkTools";
+import { explainFingers, FINGER_NAMES, InkOptions } from "./InkTools";
 import { useWorkspace } from "./WorkspaceContext";
 
 export type InkTool = "pen" | "highlighter" | "eraser" | "lasso";
@@ -133,7 +134,7 @@ export function InkLayer({ doc, page, width, height, selection }: { doc: InkDocu
 
 // ---------- writing ----------
 
-type Drawing = { pointer: number; type: string; page: number; element: HTMLElement; left: number; top: number; scale: number } & (
+type Drawing = { page: number; element: HTMLElement; left: number; top: number; scale: number } & (
   | { kind: "line"; stroke: Stroke; tool: "pen" | "highlighter" }
   | { kind: "loop"; loop: Point[] }
   | { kind: "erase"; at: Point; step: { open: boolean } }
@@ -179,10 +180,7 @@ export function useInkSurface({
     const sheet = canvas.current;
     if (!doc || !area || !sheet) return;
     const context = sheet.getContext("2d")!;
-    const roles = new Map<number, "ink" | "finger">();
     let drawing: Drawing | null = null;
-    let penSeen = false;
-    let lastType = "";
 
     // ----- fingers
 
@@ -274,23 +272,6 @@ export function useInkSurface({
       (e.clientX - left) / scale,
       (e.clientY - top) / scale,
     ];
-    const touch = (e: PointerEvent) => {
-      const { left, top } = area.getBoundingClientRect();
-      return { id: e.pointerId, x: e.clientX - left, y: e.clientY - top, size: Math.max(e.width, e.height), time: e.timeStamp };
-    };
-    const hold = (e: Event) => {
-      e.stopPropagation();
-      if (e.cancelable) e.preventDefault();
-    };
-    const capture = (e: PointerEvent) => {
-      // Not the page: it may be taken away while it is scrolled off the screen.
-      try {
-        area.setPointerCapture(e.pointerId);
-      } catch {
-        /* lifted already */
-      }
-    };
-
     const start = (e: PointerEvent) => {
       const element = (e.target as Element).closest<HTMLElement>("[data-page]");
       const { tool: chosen, board: options, selection: selected } = live.current;
@@ -298,7 +279,7 @@ export function useInkSurface({
       // The other end of some pens is an eraser.
       const now = e.button === 5 ? "eraser" : chosen;
       const { left, top } = element.getBoundingClientRect();
-      const base = { pointer: e.pointerId, type: e.pointerType, page: Number(element.dataset.page), element, left, top, scale: getScale() };
+      const base = { page: Number(element.dataset.page), element, left, top, scale: getScale() };
       const at = place(e, base);
       if (now === "eraser") {
         drawing = { ...base, kind: "erase", at, step: { open: false } };
@@ -351,106 +332,60 @@ export function useInkSurface({
       paint();
     };
 
-    const down = (e: PointerEvent) => {
-      // The scroll bars
-      const box = area.getBoundingClientRect();
-      if (e.target === area && (e.clientX > box.left + area.clientWidth || e.clientY > box.top + area.clientHeight)) return;
-      lastType = e.pointerType;
-      stopGliding();
-      const { board: options } = live.current;
-      if (e.pointerType === "pen") {
-        penSeen = true;
-        gestures.penStarts(e.timeStamp);
-      }
-      if (e.pointerType === "touch") {
+    const input = new PenInput(area, gestures, {
+      fingers: () => live.current.board.fingers,
+      owns(e) {
+        const box = area.getBoundingClientRect();
+        const isScrollBar = e.target === area && (e.clientX > box.left + area.clientWidth || e.clientY > box.top + area.clientHeight);
+        if (!isScrollBar) stopGliding();
+        return !isScrollBar;
+      },
+      isInking: () => true,
+      canBegin: (e) => e.button === 0 || e.button === 5,
+      begin(e) {
         hold(e);
-        if (options.fingers !== "draw") {
-          roles.set(e.pointerId, "finger");
-          capture(e);
-          speed = { x: 0, y: 0, time: 0 };
-          if (options.fingers === "move") gestures.down(touch(e));
-          return;
+        start(e);
+        if (!drawing) return false;
+        // Away from the note beside it: Ctrl + Z is for this page now, and a keyboard on the screen closes.
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        paint();
+        return true;
+      },
+      extend(parts, e) {
+        if (!drawing) return;
+        for (const part of parts) {
+          const at = place(part, drawing);
+          if (drawing.kind === "line") drawing.stroke.add(at[0], at[1], drawing.tool === "highlighter" ? 0.5 : part.pressure, drawing.scale);
+          else if (drawing.kind === "loop") drawing.loop.push(at);
+          else if (drawing.kind === "erase") erase(drawing, at);
+          else drawing.by = [at[0] - drawing.from[0], at[1] - drawing.from[1]];
         }
-        if (drawing) {
-          // A second finger: this is a zoom, not a line. What the eraser took away already stays away.
-          roles.set(e.pointerId, "finger");
-          capture(e);
-          if (drawing.type !== "touch") return;
-          const { pointer, element } = drawing;
-          drawing = null;
-          shift(element, null);
-          paint();
-          roles.set(pointer, "finger");
-          speed = { x: 0, y: 0, time: 0 };
-          gestures.down({ id: pointer, x: lastTouch.x, y: lastTouch.y, size: 0, time: e.timeStamp });
-          gestures.down(touch(e));
-          return;
+        if (drawing.kind === "move") shift(drawing.element, drawing.by);
+        else paint(drawing.kind === "line" && drawing.tool === "pen" ? e.getPredictedEvents?.() : []);
+      },
+      finish,
+      // What the eraser took away already stays away.
+      drop() {
+        if (drawing) shift(drawing.element, null);
+        drawing = null;
+        paint();
+      },
+      capture(e) {
+        // Not the page: it may be taken away while it is scrolled off the screen.
+        try {
+          area.setPointerCapture(e.pointerId);
+        } catch {
+          /* lifted already */
         }
-        if ([...roles.values()].includes("finger")) {
-          roles.set(e.pointerId, "finger");
-          capture(e);
-          return gestures.down(touch(e));
-        }
-        lastTouch = touch(e);
-      }
-      if (e.button !== 0 && e.button !== 5) return;
-      hold(e);
-      if (drawing) return;
-      start(e);
-      if (!drawing) return;
-      roles.set(e.pointerId, "ink");
-      capture(e);
-      // Away from the note beside it: Ctrl + Z is for this page now, and a keyboard on the screen closes.
-      (document.activeElement as HTMLElement | null)?.blur?.();
-      paint();
-    };
-    let lastTouch = { x: 0, y: 0 };
-
-    const move = (e: PointerEvent) => {
-      const role = roles.get(e.pointerId);
-      if (!role) return;
-      hold(e);
-      if (role === "finger") return gestures.move(touch(e));
-      if (drawing?.pointer !== e.pointerId) return;
-      if (e.pointerType === "touch") lastTouch = touch(e);
-      const all = e.getCoalescedEvents?.() ?? [];
-      for (const part of all.length ? all : [e]) {
-        const at = place(part, drawing);
-        if (drawing.kind === "line") drawing.stroke.add(at[0], at[1], drawing.tool === "highlighter" ? 0.5 : part.pressure, drawing.scale);
-        else if (drawing.kind === "loop") drawing.loop.push(at);
-        else if (drawing.kind === "erase") erase(drawing, at);
-        else drawing.by = [at[0] - drawing.from[0], at[1] - drawing.from[1]];
-      }
-      if (drawing.kind === "move") shift(drawing.element, drawing.by);
-      else paint(drawing.kind === "line" && drawing.tool === "pen" ? e.getPredictedEvents?.() : []);
-    };
-
-    const up = (e: PointerEvent) => {
-      if (e.pointerType === "pen") gestures.penEnds(e.timeStamp);
-      const role = roles.get(e.pointerId);
-      if (!role) return;
-      hold(e);
-      roles.delete(e.pointerId);
-      if (role === "ink") {
-        // Also when the system takes the pen away: what is written stays.
-        if (drawing?.pointer === e.pointerId) finish();
-        return;
-      }
-      if (e.type === "pointercancel") gestures.cancel();
-      else {
-        gestures.up(e.pointerId, e.timeStamp);
-        if (![...roles.values()].includes("finger")) glide();
-      }
-      if (!penSeen && !fingerHintShown && live.current.board.fingers === "move") {
-        fingerHintShown = true;
-        notice("Fingers move the page. To write with a finger, change it with the hand button.");
-      }
-    };
+      },
+      fingerDown: () => (speed = { x: 0, y: 0, time: 0 }),
+      fingersLifted: glide,
+      onlyFingers: () => explainFingers("pdf", notice),
+    });
 
     /** The browser's own reactions to touches: long presses, double taps, handwriting input. */
-    const touchesStart = (e: TouchEvent) => hold(e);
     const clicks = (e: Event) => {
-      if (e.type !== "contextmenu" || lastType !== "mouse") hold(e);
+      if (e.type !== "contextmenu" || input.lastType !== "mouse") hold(e);
     };
     const keys = (e: KeyboardEvent) => {
       if (!area.closest(".workspace-leaf.mod-active") || (e.target as Element).closest?.("input, textarea, select, [contenteditable=true], .modal")) return;
@@ -467,43 +402,22 @@ export function useInkSurface({
       }
     };
 
-    const observer = new ResizeObserver(() => {
-      const ratio = window.devicePixelRatio || 1;
-      sheet.width = Math.round(sheet.clientWidth * ratio);
-      sheet.height = Math.round(sheet.clientHeight * ratio);
-      paint();
-    });
-    observer.observe(sheet);
-
-    const options = { capture: true, passive: false };
-    const listeners: [string, (e: never) => void][] = [
-      ["pointerdown", down],
-      ["pointermove", move],
-      ["pointerup", up],
-      ["pointercancel", up],
-      ["touchstart", touchesStart],
-      ["touchmove", touchesStart],
-      ["touchend", touchesStart],
-      ["mousedown", clicks],
-      ["click", clicks],
-      ["dblclick", clicks],
-      ["contextmenu", clicks],
+    const ends = [
+      keepSharp(sheet, paint),
+      input.start(),
+      listenFirst(area, { touchstart: hold, touchmove: hold, touchend: hold, mousedown: clicks, click: clicks, dblclick: clicks, contextmenu: clicks }),
     ];
-    for (const [name, fn] of listeners) area.addEventListener(name, fn as EventListener, options);
     window.addEventListener("keydown", keys, true);
     return () => {
       stopGliding();
       if (drawing?.kind === "line") doc.add(toInk(drawing.stroke, drawing.page, drawing.tool));
       drawing = null;
       paint();
-      observer.disconnect();
-      for (const [name, fn] of listeners) area.removeEventListener(name, fn as EventListener, options);
+      for (const end of ends) end();
       window.removeEventListener("keydown", keys, true);
     };
   }, [doc, scroller, canvas, setSelection, getScale, setScale, notice]);
 }
-
-let fingerHintShown = false;
 
 // ---------- the toolbar ----------
 

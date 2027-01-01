@@ -52,7 +52,12 @@ export class ListKeeper {
     for (const { name, notes } of lists.values()) await this.readTicks(listFile(vault, name).path, notes, status);
     for (const { path } of others) await this.readTicks(path, all, status, true);
     const listed = (notes: TaskItem[]) => notes.map((n) => ({ path: n.path, status: status.get(n)! }));
-    for (const { name, notes } of lists.values()) await this.write(listFile(vault, name), (source) => syncList(source, listed(notes), isGone));
+    for (const { name, notes } of lists.values()) {
+      const file = listFile(vault, name);
+      // The folder was moved since the notes were read: this comes again, with the new one.
+      if (!file.isThere && (vault.isMoving || !notes.some((n) => vault.exists(n.path)))) continue;
+      await this.write(file, (source) => syncList(source, listed(notes), isGone));
+    }
     for (const { path } of others) await this.write({ path, isThere: true }, (source) => syncList(source, listed(all), isGone, true));
     for (const path of gone) this.forget(path);
     // A list was renamed, or a note came to it. Later, another list in its text is a wish: see taskHead.

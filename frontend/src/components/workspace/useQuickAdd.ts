@@ -12,6 +12,7 @@ import { habitList, INBOX, listCalled, listName } from "@/lib/tasks/lists";
 import { parseQuick, type Quick } from "@/lib/tasks/quick";
 import { addAsNote, listNames, type NewTask } from "@/lib/tasks/vault";
 import { key, validateName } from "@/lib/vault/paths";
+import { type AddPill, HABIT_PILLS } from "./addPills";
 import { useTaskFolders, useVaultSnapshot } from "./hooks";
 import { useStatuses } from "./useStatuses";
 import { useWorkspace } from "./WorkspaceContext";
@@ -31,9 +32,10 @@ export const withTag = (title: string, tag?: string) => (!title || !tag || tagsO
 export interface AddKind {
   /** What it is called: "habit". */
   name: string;
-  example: string;
-  /** The buttons that make sense for it, by their names, with what they are called there. */
-  buttons: Record<string, string>;
+  /** What the empty field asks. */
+  question: string;
+  /** The buttons that make sense for it. */
+  pills: AddPill[];
   /** Written in a list of the habits, and not of the tasks. */
   ofHabits: boolean;
   read: (quick: Quick, lists: string[]) => { list: string; task: NewTask };
@@ -42,8 +44,8 @@ export interface AddKind {
 /** @param start What a habit gets when it is not written. */
 export const habitKind = (start: { list?: string; time?: string; area?: string } = {}): AddKind => ({
   name: "habit",
-  example: "Read every day 9pm #learning",
-  buttons: { Repeat: "Repeat", Time: "Time", Reminder: "Reminder", List: "Routine", Tag: "Area" },
+  question: "What do you want to do regularly?",
+  pills: HABIT_PILLS,
   ofHabits: true,
   read: (quick, lists) => {
     const task = habitOf(quick, "every day", start.time ?? null);
@@ -69,7 +71,7 @@ export function useQuickAdd(as?: AddKind, preset: Preset = {}) {
   const resolve = (q: Quick): { list: string; task: NewTask } =>
     as?.read(q, lists) ?? {
       list: q.list ? listCalled(q.list, lists) : (preset.list ?? INBOX),
-      task: { body: withTag(q.title, preset.tag), due: q.due ?? preset.day ?? null, time: q.time, remind: q.remind, repeat: q.repeat, priority: q.priority ?? preset.priority ?? null, finished: null, status: q.status ?? preset.status },
+      task: { body: withTag(q.title, preset.tag), due: q.due ?? preset.day ?? null, time: q.time ?? preset.time ?? null, remind: q.remind, repeat: q.repeat, priority: q.priority ?? preset.priority ?? null, finished: null, status: q.status ?? preset.status },
     };
   /** What is wrong with the names of the lists. */
   const problemOf = (tasks: ReturnType<typeof resolve>[]) => tasks.flatMap((t) => listName(t.list).split("/")).map(validateName).find(Boolean) ?? null;

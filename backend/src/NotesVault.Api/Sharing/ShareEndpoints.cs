@@ -25,19 +25,19 @@ public static class ShareEndpoints
 		var shares = app.MapGroup("/api/vaults/{vaultId:guid}/shares").RequireAuthorization().WithTags("Public sharing").NotInDemo();
 
 		shares.MapGet("/", (Guid vaultId, ClaimsPrincipal user, ShareService svc, CancellationToken ct) =>
-			svc.ListAsync(VaultEndpoints.UserId(user), vaultId, ct));
+			svc.ListAsync(user.UserId(), vaultId, ct));
 
 		shares.MapPut("/", (Guid vaultId, ShareRequest body, ClaimsPrincipal user, ShareService svc, CancellationToken ct) =>
-			svc.SaveAsync(VaultEndpoints.UserId(user), vaultId, body, ct));
+			svc.SaveAsync(user.UserId(), vaultId, body, ct));
 
 		shares.MapDelete("/", async (Guid vaultId, string? path, ClaimsPrincipal user, ShareService svc, CancellationToken ct) =>
 		{
-			await svc.RemoveAsync(VaultEndpoints.UserId(user), vaultId, path, ct);
+			await svc.RemoveAsync(user.UserId(), vaultId, path, ct);
 			return Results.NoContent();
 		});
 
 		// No sign-in: the token in the address is what gives access.
-		var visitors = app.MapGroup("/api/public/shares/{token}").AllowAnonymous().WithTags("Public sharing");
+		var visitors = app.MapGroup("/api/public/shares/{token}").AllowAnonymous().WithTags("Public sharing").OnlySmallRequests();
 		visitors.AddEndpointFilter(async (ctx, next) =>
 		{
 			// Turning a link off must work at once, so nothing on the way may keep a copy.

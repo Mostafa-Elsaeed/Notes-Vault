@@ -10,7 +10,7 @@ import { key } from "@/lib/vault/paths";
 import { type Status, tasksOf } from "./lines";
 import { isHabitList, listName } from "./lists";
 import { hasOnlyDoneDays } from "./doneDays";
-import { takeFields, writeFields } from "./fields";
+import { SIGNS, takeFields, writeFields } from "./fields";
 import { parseQuick } from "./quick";
 import { EVERY } from "./repeat";
 
@@ -42,7 +42,7 @@ const REMIND = /\bremind(?:er)?\b/i;
 /** Words that say nothing by themselves. */
 const SMALL_WORDS = /\b(?:remind(?:er)?|repeats?|me|with|of|about|it|this|at|on|by|for|due|date|day|time|status|task|is|and|the|a|to|please)\b/gi;
 /** "@Date:" while nothing is behind it yet. */
-const OPEN = /(?<![^\s,])[!%@^~](?:Priority|Status|Date|Day|Time|Reminder|Remind|Repeat|Done|Spent|List):(?=\s*(?:,|$|\s[!%@^~#]))/gi;
+const OPEN = new RegExp(String.raw`(?<![^\s,])[${SIGNS}](?:Priority|Status|Date|Day|Time|Reminder|Remind|Repeat|Done|Spent|List):(?=\s*(?:,|$|\s[${SIGNS}#]))`, "gi");
 const LONGEST = 400;
 
 interface Understood extends Head {

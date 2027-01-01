@@ -7,7 +7,8 @@ import { insertLink, setHeading, toggleList, toggleMark, toggleQuote, toggleTask
 import type { EditorView } from "@codemirror/view";
 import { isBoard } from "@/lib/board/file";
 import { isPdf } from "@/lib/cite/place";
-import { hasTasks, isOn } from "@/lib/features";
+import { toggleMissed } from "./Missed";
+import { hasTasks, isAllowed, isOn } from "@/lib/features";
 import { editorViews } from "@/lib/plugins/editors";
 import { insertTable } from "@/components/editor/tables";
 import { getSettings, updateSettings } from "@/lib/settings";
@@ -15,7 +16,9 @@ import { currentOrder, saveOrder, swapSides } from "@/lib/tools";
 import { isMarkdown, parentOf, stem } from "@/lib/vault/paths";
 import { moveTo } from "@/lib/arrange";
 import { toggleCalendar } from "@/lib/calendar/open";
+import { hasOwnCalendars } from "@/lib/calendar/feeds";
 import { openPeriodNote } from "./Calendar";
+import { askForEvent } from "./EventDialogs";
 import { toggleHidden } from "./FolderSettings";
 import { startOrPause } from "./FocusTimer";
 import { openHabits } from "./HabitsPage";
@@ -133,8 +136,9 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
       run: () => ws.setLayout((l) => ({ ...l, leaves: l.leaves.filter((x) => x.id === l.activeId), tiles: undefined })),
     },
     { id: "calendar:toggle", name: "Calendar: Open or close", keys: ["Alt+Shift+C"], run: toggleCalendar, available: () => isOn("calendar") },
-    { id: "calendar:today", name: "Calendar: Open today's daily note", run: () => void openPeriodNote(ws, "day", new Date()), available: () => isOn("calendar") },
-    { id: "calendar:month", name: "Calendar: Open this month's note", run: () => void openPeriodNote(ws, "month", new Date()), available: () => isOn("calendar") },
+    { id: "calendar:today", name: "Calendar: Open today's daily note", run: () => void openPeriodNote(ws, "day", new Date()), available: () => isAllowed("calendar") },
+    { id: "calendar:event", name: "Calendar: New event", run: () => askForEvent(), available: hasOwnCalendars },
+    { id: "calendar:month", name: "Calendar: Open this month's note", run: () => void openPeriodNote(ws, "month", new Date()), available: () => isAllowed("calendar") },
     { id: "tasks:open", name: "Tasks: Show all tasks", keys: ["Alt+Shift+T"], run: () => openTasks(ws), available: () => isOn("tasks") },
     { id: "tasks:board", name: "Tasks: Show as a board", run: () => openTasks(ws, "board"), available: () => isOn("tasks") },
     { id: "tasks:matrix", name: "Tasks: Show as a matrix", run: () => openTasks(ws, "matrix"), available: () => isOn("tasks") },
@@ -143,6 +147,7 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     { id: "tasks:habits", name: "Habits: Show all habits", keys: ["Alt+Shift+H"], run: () => openHabits(ws), available: () => isOn("habits") },
     { id: "tasks:add", name: "Tasks: New task", keys: ["Alt+A"], run: () => askForTask(), available: () => isOn("tasks") },
     { id: "tasks:focus", name: "Focus timer: Start or pause", keys: ["Alt+Shift+P"], run: () => startOrPause(ws), available: () => hasTasks() && isOn("focus") },
+    { id: "tasks:missed", name: "Tasks and habits: Show what was missed", keys: ["Alt+Shift+B"], run: toggleMissed, available: () => isOn("missed") && hasTasks() },
     { id: "templates:new", name: "Templates: New note from a template", keys: ["Alt+Shift+N"], run: () => newFromTemplate(), available: () => isOn("templates") },
     { id: "templates:insert", name: "Templates: Insert a template into this note", keys: ["Alt+Shift+I"], run: insertTemplate, available: () => isOn("templates") && canWrite() },
     { id: "templates:open", name: "Templates: Show all templates", keys: ["Alt+Shift+M"], run: () => openTemplates(ws), available: () => isOn("templates") },

@@ -7,7 +7,10 @@ namespace NotesVault.Api.Calendars;
 
 /// <param name="Start">A day for a whole day ("2026-12-30"); a time with "Z"; or a time without a zone, which is the same everywhere.</param>
 /// <param name="End">Not in it any more. For whole days the day after the last.</param>
-public record CalendarEventDto(Guid Calendar, string Title, string Start, string End, bool AllDay, string? Place, string? Link);
+/// <param name="Id">At the provider. Only for calendars of a connected account.</param>
+/// <param name="CanChange">Whether this person can change it from here.</param>
+public record CalendarEventDto(Guid Calendar, string Title, string Start, string End, bool AllDay, string? Place, string? Link,
+	string? Id = null, bool CanChange = false, bool IsRepeating = false, bool HasGuests = false);
 
 /// <summary>The events of a calendar file, with those that repeat.</summary>
 public class CalendarReader
@@ -103,10 +106,13 @@ public class CalendarReader
 		return new CalendarEventDto(id, Short(source.Summary) ?? "Busy", Write(start), Write(end), allDay, Short(source.Location), link);
 	}
 
-	private static string? Short(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim() is var t && t.Length > MaxText ? t[..MaxText] : text.Trim();
+	public static string? Short(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim() is var t && t.Length > MaxText ? t[..MaxText] : text.Trim();
+
+	/// <param name="at">In UTC.</param>
+	public static string Write(DateTime at) => at.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
 
 	private static string Write(CalDateTime time) =>
 		!time.HasTime ? time.Date.ToString("yyyy-MM-dd")
 		: time.IsFloating ? time.Value.ToString("yyyy-MM-dd'T'HH:mm:ss")
-		: time.AsUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
+		: Write(time.AsUtc);
 }

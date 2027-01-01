@@ -27,10 +27,10 @@ public static class HandwritingEndpoints
 			.RequireFeature(Features.HandwritingSearch).NotInDemo();
 
 		group.MapGet("/", (Guid vaultId, ClaimsPrincipal user, HandwritingService svc, CancellationToken ct) =>
-			svc.ListAsync(VaultEndpoints.UserId(user), vaultId, ct));
+			svc.ListAsync(user.UserId(), vaultId, ct));
 
 		group.MapPost("/sync", (Guid vaultId, HandwritingSyncRequest body, ClaimsPrincipal user, HandwritingService svc, CancellationToken ct) =>
-			svc.SyncAsync(VaultEndpoints.UserId(user), vaultId, body, ct));
+			svc.SyncAsync(user.UserId(), vaultId, body, ct));
 
 		// The body is the picture. The answer is a stream like that of the other AI requests, as reading takes a while.
 		group.MapPost("/read", ReadAsync).RequireRateLimiting(ReadPolicy);
@@ -41,7 +41,7 @@ public static class HandwritingEndpoints
 	private static async Task<IResult> ReadAsync(Guid vaultId, string? path, string? key, int page, HttpContext http, HandwritingService svc,
 		HandwritingReads reads, AiService ai, AiClient client, ILogger<AiClient> log, CancellationToken ct)
 	{
-		var (entryId, known) = await svc.CheckAsync(VaultEndpoints.UserId(http.User), vaultId, path, key, ct);
+		var (entryId, known) = await svc.CheckAsync(http.User.UserId(), vaultId, path, key, ct);
 		var picture = await PictureAsync(http.Request, ct);
 		if (picture is null)
 		{

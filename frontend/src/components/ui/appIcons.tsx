@@ -94,6 +94,7 @@ export const TOOL_ICONS = {
   calendar: tool("tool:calendar", Lucide.CalendarDays, "Calendar"),
   tasks: tool("tool:tasks", Lucide.ListTodo, "Tasks"),
   habits: tool("tool:habits", Lucide.Flame, "Habits"),
+  missed: tool("tool:missed", Lucide.Bell, "Missed"),
   templates: tool("tool:templates", Lucide.LayoutTemplate, "Templates"),
   voice: tool("tool:voice", Lucide.Mic, "Voice note"),
   commands: tool("tool:commands", Lucide.Terminal, "Commands"),
@@ -173,6 +174,7 @@ export const Moon = view("moon", Lucide.Moon, "Dark theme");
 export const Settings = view("settings", Lucide.Settings, "Settings");
 export const HelpCircle = view("help-circle", Lucide.HelpCircle, "Help");
 export const LayoutDashboard = view("layout-dashboard", Lucide.LayoutDashboard, "Overview");
+export const MapPin = view("map-pin", Lucide.MapPin, "My location");
 export const Calculator = view("calculator", Lucide.Calculator, "Result of a sum");
 export const Terminal = view("terminal", Lucide.Terminal, "Commands");
 
@@ -215,6 +217,7 @@ export const List = tasks("list", Lucide.List, "List of tasks");
 export const Inbox = tasks("inbox", Lucide.Inbox, "Inbox");
 export const CalendarDays = tasks("calendar-days", Lucide.CalendarDays, "Day");
 export const CalendarRange = tasks("calendar-range", Lucide.CalendarRange, "Week");
+export const EventPlus = tasks("event-plus", Lucide.CalendarPlus2, "New event");
 export const CalendarPlus = tasks("calendar-plus", Lucide.CalendarPlus, "New daily note");
 export const Clock = tasks("clock", Lucide.Clock, "Time");
 export const Bell = tasks("bell", Lucide.Bell, "Reminder");
@@ -277,14 +280,14 @@ export const SECTION_ICONS = {
   symbols: section("settings:symbols", Lucide.Asterisk, "Symbols"),
   tools: section("settings:tools", Lucide.SlidersHorizontal, "Tools and panels"),
   files: section("settings:files", Lucide.EyeOff, "Hidden folders"),
-  tasks: section("settings:tasks", Lucide.ListTodo, "Tasks and habits"),
+  tasks: section("settings:tasks", Lucide.ListTodo, "Tasks"),
+  habits: section("settings:habits", Lucide.Flame, "Habits"),
   calendars: section("settings:calendars", Lucide.CalendarSync, "Calendars"),
   reminders: section("settings:reminders", Lucide.Bell, "Reminders"),
   vaults: section("settings:vaults", Lucide.FolderOpen, "Vaults"),
   github: section("settings:github", Lucide.GitBranch, "GitHub sync"),
   shares: section("settings:shares", Lucide.Globe, "Shared notes"),
   ai: section("settings:ai", Lucide.Sparkles, "AI"),
-  apps: section("settings:apps", Lucide.Bot, "Connected AI apps"),
   plugins: section("settings:plugins", Lucide.Puzzle, "Community plugins"),
   account: section("settings:account", Lucide.UserRound, "Account"),
   "admin-overview": section("settings:admin-overview", Lucide.LayoutDashboard, "Overview"),
@@ -292,5 +295,6 @@ export const SECTION_ICONS = {
   "admin-settings": section("settings:admin-settings", Lucide.ServerCog, "Server settings"),
   "admin-ai": section("settings:admin-ai", Lucide.Sparkles, "AI for everyone"),
   "admin-voice": section("settings:admin-voice", Lucide.Mic, "Voice notes"),
+  "admin-calendars": section("settings:admin-calendars", Lucide.CalendarSync, "Google and Outlook"),
   "admin-servers": section("settings:admin-servers", Lucide.Network, "Linked servers"),
 } as const;

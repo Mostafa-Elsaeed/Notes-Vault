@@ -49,7 +49,10 @@ Configuration uses the normal ASP.NET Core sources (`appsettings.json`, environm
 | `ConnectionStrings:Notes` | `ConnectionStrings__Notes` | e.g. `Data Source=/data/notes.db` or `Host=db;Database=notes;Username=notes;Password=...` |
 | `Database:MigrateOnStartup` | `Database__MigrateOnStartup` | `true` (default): apply migrations at startup |
 | `Auth:AllowRegistration` | `Auth__AllowRegistration` | `false` to close sign-ups once your accounts exist |
-| `Auth:SecureCookie` | `Auth__SecureCookie` | `true` behind HTTPS: always mark the login cookie Secure |
+| `Auth:SecureCookie` | `Auth__SecureCookie` | `true`: always mark the login cookie Secure. Without it, only when the browser came with HTTPS (`BrowserSafety`) |
+| `Auth:RegistrationsPerMinute` | `Auth__RegistrationsPerMinute` | new accounts a minute for the whole server (default `20`): caps mass sign-up |
+| `Auth:SignInsPerMinutePerCaller` | `Auth__SignInsPerMinutePerCaller` | sign-in tries a minute per caller address (default `30`), or for the whole server when no proxy address is passed |
+| `Auth:CallsPerMinutePerUser` | `Auth__CallsPerMinutePerUser` | other sign-in-area calls a minute per signed-in user (default `120`) |
 | `Features:Demo` | `Features__Demo` | demo accounts (`false`); default for the admin's switch |
 | `DataProtection:KeysPath` | `DataProtection__KeysPath` | folder that keeps login cookies valid across restarts |
 
@@ -100,8 +103,9 @@ the smoke test of the image in CI.
 4. **API client:** types and calls in `frontend/src/lib/api.ts`.
 5. **Logic** in `frontend/src/lib/`, with a test next to it. **UI** in `components/workspace/`, hidden with `useFeature("myFeature")`.
    - A command: the `commands` array in `Workspace.tsx`, or `ws/commands.ts`, with `available` for the switch and `keys` for its first shortcut. The user can change the keys, so show them with `useKeyHint`.
-   - A settings page: `SettingsModal.tsx` (the `Section` type, the list, and the content).
+   - A settings page: `SettingsModal.tsx` (its content) and `settingsSections.ts` (the `Section` type, and its place in one of the groups). Add its settings to `settingsIndex.ts`, so that the search finds them. A feature that users can turn off for themselves is in `OWN_SWITCHES` (`lib/features.ts`), and its page starts with `OwnFeature`; what the server does by itself for it asks `WhoTurnedOffAsync`.
 6. **Check** locked folders, other users, phone size, both themes, two devices at once, and what happens when the switch is off.
+   What a stranger may call gets `OnlySmallRequests()`. Something large is read in the endpoint, after the key was checked, never as its parameter.
 7. **Tests:** API tests with `ApiFactory` (`UserClientAsync()`, `AdminClientAsync()`); external services are replaced by the `Fake…` classes.
 8. **Docs:** `finished-features.md`, `future-features.md`, the README for something visible, and the feature map in [architecture.md](architecture.md).
 
@@ -118,6 +122,7 @@ Migrations run when a server starts, so a released migration can only be followe
 ```
 AspNetUsers (Identity) 1─* vaults 1─* vault_entries 1─* entry_revisions
                                       vault_entries 1─0..1 public_shares
+                               vaults 1─* deleted_files (versions and public link of what was deleted, for a day)
                                       vault_entries 1─0..1 handwriting_files 1─* handwriting_parts
                            vaults 1─0..1 github_links 1─* github_synced_files
                            vaults 1─* mcp_keys · edit_suggestions (connected AI apps)
@@ -125,6 +130,7 @@ AspNetUsers 1─0..1 ai_connections (plus one row shared by all users)
 server_settings (key/value, set from the admin panel)
 peer_links 1─* peer_entry_bases · sync_tombstones · peer_user_aliases (server sync)
 AspNetUsers 1─* kept_files (removed by one-way sync, for 30 days) · vaults 1─* voice_jobs
+AspNetUsers 1─* calendar_accounts (Google, Outlook) 1─* calendar_feeds (those added by address have no account)
 AspNetUsers 1─* user_preferences · AspNetUsers 1─* push_devices · vaults 1─* reminders (sent when due; the list comes from the app)
 ```
 
@@ -150,6 +156,7 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | GET/PUT | `/api/vaults/{id}/raw?path=` | Read / upload an attachment (served with a sandbox CSP) |
 | POST | `/api/vaults/{id}/folders` · `/api/vaults/{id}/rename` | Create folder / rename or move |
 | DELETE | `/api/vaults/{id}/entries?path=` | Delete a file or folder |
+| POST | `/api/vaults/{id}/entries/bring-back` | For a deleted file or folder that was written again to undo that: its versions and public links, and those of what is in it. Body: `path` |
 | GET | `/api/vaults/{id}/revisions?path=` · `/revisions/{revId}` | Version history |
 | GET/PUT/DELETE | `/api/vaults/{id}/shares` | Public links: list / share a note or change its password / stop |
 | GET | `/api/public/shares/{token}` · `/images/{imageId}` | A shared note and its images, or the list of files of a shared folder, for visitors |
@@ -163,6 +170,12 @@ All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/
 | GET | `/api/ai` | Whether AI is available, and the user's own connection (without its key) |
 | PUT/DELETE | `/api/ai/connection` | The user's own provider, key and model |
 | POST | `/api/ai/models` · `/api/ai/run` | List a provider's models · run an action (streamed as JSON lines) |
+| GET/POST/PUT/DELETE | `/api/calendars` · `/{id}` | Calendars from elsewhere: list / add by address / change name, colour, shown / remove |
+| GET | `/api/calendars/events?from=&to=` | The events of all that are shown |
+| POST/PATCH/DELETE | `/api/calendars/{id}/events?event=` | Add / change / delete an event of a connected account |
+| GET/DELETE | `/api/calendars/accounts` · `/{accountId}` | Connected accounts, and where one can sign in · disconnect |
+| POST | `/api/calendars/accounts/connect` · `/finish` | The page of Google or Microsoft to sign in · what they sent back |
+| GET/PUT/DELETE | `/api/admin/calendars` · `/{provider}` | The registrations of the server (without the secret) |
 | POST | `/api/clip/page` | Download a web page for the clipper |
 | POST | `/api/vaults/{id}/clip/image` | Download an image into the vault |
 | POST | `/api/vaults/{id}/clip/saved-page` · `/update` | Save a whole page as one HTML file · replace it by the page as it is now |

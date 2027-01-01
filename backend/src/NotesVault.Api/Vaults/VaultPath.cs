@@ -82,6 +82,24 @@ public static class VaultPath
 		}
 	}
 
+	/// <summary>Names beside a file that is there already: "a/Note (2).md", "a/Note (3).md" and so on, without end.</summary>
+	public static IEnumerable<string> Numbered(string normalizedPath) => Beside(normalizedPath, n => $" ({n + 1})");
+
+	/// <summary>Names for the copy of a file that changed on both sides: "a/Note (conflict 2026-12-31 0930).md", then with a number.</summary>
+	public static IEnumerable<string> Conflicts(string normalizedPath, string stamp) =>
+		Beside(normalizedPath, n => $" (conflict {stamp}{(n > 1 ? $" {n}" : "")})");
+
+	private static IEnumerable<string> Beside(string normalizedPath, Func<int, string> ending)
+	{
+		var folder = Parent(normalizedPath) is { } parent ? $"{parent}/" : "";
+		var name = Path.GetFileNameWithoutExtension(normalizedPath);
+		var extension = Path.GetExtension(normalizedPath);
+		for (var n = 1; ; n++)
+		{
+			yield return $"{folder}{name}{ending(n)}{extension}";
+		}
+	}
+
 	public static bool IsSameOrDescendant(string candidateKey, string folderKey) =>
 		candidateKey == folderKey || candidateKey.StartsWith(folderKey + "/", StringComparison.Ordinal);
 }

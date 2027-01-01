@@ -73,17 +73,19 @@ To update: `docker compose pull && docker compose up -d`.
 
 ### Tasks and habits
 
-- **Tasks** as a list, a board, a matrix or a calendar. Write them as you would say them: `Call Omar tomorrow 5pm !high #work ~Clients`. They can repeat, have
-  subtasks, and get statuses of your own.
-- **Habits** with one tap for each day, streaks, and routines such as "Gym days".
+- **Tasks** as a list, a board, a matrix or a calendar by month, week or day. Write them as you would say them: `Call Omar tomorrow 5pm !high #work ~Clients`. It says in plain words
+  what it understood. They can repeat (`*monthly`), have subtasks, and get statuses of your own.
+- **Habits** with the same look: a list, a board, a week or a calendar, one tap for each day, streaks, and routines such as "Gym days".
+- **Prayer times**: choose your country and city, and the five daily prayers are habits with the times of each day, with a reminder some minutes before.
 - **Reminders** on your devices, also while Quanta is closed, and quiet for habits while you sleep.
+- **A bell for what you missed**: tasks whose time has passed and habits that were not done, to tick, move or put away in one place.
 - A **focus timer** for a task or habit, with breaks. The time is added to the task.
 - All of them are plain Markdown notes in your vault.
 
 ### Calendar
 
 A small calendar beside your notes opens the note of a day or a month, and shows the tasks of each day. The events of **Google, Outlook and other
-calendars** can be shown there, too. They are only read: you change them where they are from.
+calendars** can be shown there, too. With your Google or Outlook account connected, you also add, move, change and delete events from Quanta.
 
 ### Tables that calculate
 
@@ -129,9 +131,12 @@ everyone adds their own.
 ![A summary by the AI, shown as added lines with the buttons Accept and Reject](docs/screenshots/ai.webp)
 
 In the **AI chat** you ask questions about your notes. The answers link to the notes they come from, and you can see which notes were
-sent. The chat cannot change anything.
+sent. Tell it what to do, such as "Plan my trip to Rome in May", and it proposes **notes, tasks, habits and changes of them** as cards. Nothing happens
+until you accept, and one *Undo* takes everything back.
 
 ![The AI chat answers a question and links to two notes](docs/screenshots/chat.webp)
+
+![The AI proposes a note, a task, a habit and a tick as cards with the button Accept](docs/screenshots/agent.webp)
 
 ### Live updates
 
@@ -152,7 +157,7 @@ Click on a line to open it. Every detail is in the [full list of features](finis
 - The **reading view** shows embedded notes and images, callouts, tasks, tables, `==highlights==` and tags.
 - **Your own icons** for the app and for folders.
 - **Your own keyboard shortcuts** for every command, also those of plugins. Hold Alt to see them all.
-- **Tiles and workspaces** with the keyboard, as in Hyprland: Alt + Enter opens a note in a new tile, Alt + 1 to 9 switch workspaces.
+- **Tiles and workspaces** with the keyboard, as in Hyprland: Alt + Enter opens a note in a new tile, Alt + 1 to 9 switch workspaces. Drag a tile by its bar to move it; on a phone, hold it first.
 - Tabs, and an icon bar and a sidebar on each side: drag the tools to where you want them, or swap the sides. Dark and light theme, and an accent colour of your choice.
 
 ![A note in reading view, with fields, a picture, a callout and tasks, in the light theme](docs/screenshots/reading.webp)
@@ -239,13 +244,14 @@ If a note changed on both sides, both versions are kept.
 </details>
 
 <details>
-<summary><b>Connected AI apps</b>: Claude, Cursor and others can read a vault</summary>
+<summary><b>Connected AI apps</b>: use Claude Code, Codex or the Claude app as your agent</summary>
 
-Quanta is an [MCP](https://modelcontextprotocol.io) server: **Claude**, **Claude Code**, **Cursor** and others can search and read a
-vault with the subscription you have there. They can suggest edits, which wait until you accept them. Each key opens one vault.
+Quanta is an [MCP](https://modelcontextprotocol.io) server: **Claude Code** and **Codex** on your computer, the **Claude** app,
+**Cursor** and others can search and read a vault with the subscription you have there. They can propose notes, tasks, habits and edits, which wait until
+you accept them. Each key opens one vault.
 [How to connect an app](docs/integrations.md#connected-ai-apps)
 
-![Creating a key for a connected AI app](docs/screenshots/apps.webp)
+![Connecting Claude Code in the settings](docs/screenshots/apps.webp)
 
 </details>
 

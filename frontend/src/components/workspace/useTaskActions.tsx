@@ -10,7 +10,7 @@ import { askForFocus } from "@/lib/focus/store";
 import { PRIORITIES, priorityOf, statusesFor } from "@/lib/tasks/board";
 import { isHabit } from "@/lib/tasks/habits";
 import { backAgain } from "@/lib/tasks/finish";
-import { withDue } from "@/lib/tasks/format";
+import { withWhen } from "@/lib/tasks/format";
 import type { Status } from "@/lib/tasks/lines";
 import { changeTask, idOf, isWhole, makeNote, setStatus, type TaskItem } from "@/lib/tasks/vault";
 import { Dot } from "./Dot";
@@ -25,7 +25,8 @@ export interface TaskActions {
   isBusy: (item: TaskItem) => boolean;
   run: (item: TaskItem, work: () => Promise<unknown>) => Promise<void>;
   tick: (item: TaskItem) => void;
-  setDay: (item: TaskItem, day: string | null) => void;
+  /** @param time Undefined when it stays the same, null for none. */
+  setDay: (item: TaskItem, day: string | null, time?: string | null) => void;
   menu: (item: TaskItem, at: React.MouseEvent) => void;
 }
 
@@ -60,7 +61,7 @@ export function useTaskActions(open = editTask): TaskActions {
       const back = backAgain(item, status);
       if (back) ws.notice(back);
     });
-  const setDay: TaskActions["setDay"] = (item, day) => void run(item, () => changeTask(ws, item, (t) => withDue(t, day)));
+  const setDay: TaskActions["setDay"] = (item, day, time) => void run(item, () => changeTask(ws, item, (t) => withWhen(t, day, time)));
 
   const menu: TaskActions["menu"] = (item, at) => {
     at.preventDefault();

@@ -1,8 +1,9 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
+import { getSettings, subscribeSettings, updateSettings, useSettings } from "@/lib/settings";
 
 // Which parts of the app the admin has turned on, for everyone. The server refuses what it can refuse; the rest is only
-// hidden here. Nothing is ever deleted by turning a feature off.
+// hidden here. Some can also be turned off by each user, only for themselves. Nothing is ever deleted by turning a feature off.
 
 export const FEATURE_GROUPS = [
   {
@@ -10,9 +11,11 @@ export const FEATURE_GROUPS = [
     features: [
       { id: "calendar", name: "Calendar", description: "A small calendar with the daily notes, the dates in notes and the tasks of each day, opened with a button at the side." },
       { id: "tasks", name: "Tasks", description: "A page with the tasks in the folder for tasks, as a list, a board or a calendar, and a quick way to add one. When off, they are still notes." },
-      { id: "habits", name: "Habits", description: "A page for what is done every day or on some days, with one tap and streaks. It works without the page for tasks, too. When off, habits are tasks that repeat." },
+      { id: "habits", name: "Habits", description: "A page for what is done every day or on some days, with one tap and streaks. It works without the page for tasks, too. When off, they are still notes, and do not remind." },
+      { id: "prayers", name: "Prayer times", description: "Under Habits in the settings, everyone can add the five daily prayers as habits, with the times of their city. Needs habits. When off, prayers that were added stay as habits, and their times stay as they are." },
       { id: "focus", name: "Focus timer", description: "Work on a task or a habit for a chosen time, with a break after it. The time is added to the task in its note. Needs tasks or habits. When off, the times stay in the notes." },
       { id: "reminders", name: "Reminders", description: "Notifications at the time of a task or a habit, on the devices that want them. Browsers get them through the service of their maker (Google, Mozilla, Apple), encrypted; the Android app fetches them itself." },
+      { id: "missed", name: "Missed tasks and habits", description: "A bell at the side with a number: tasks whose time has passed, habits that were not done, and reminders that came. Needs tasks or habits." },
       { id: "folderIcons", name: "Icons of folders", description: "Every folder in the list of files can have an icon. When off, they are hidden there; the chosen ones are kept." },
       { id: "templates", name: "Templates", description: "Notes that new notes start with, also for daily notes and from the calendar. When off, they are notes like all others." },
       { id: "tables", name: "Tables while writing", description: "Tables in the editor are real tables: write in the cells, and add or move rows and columns. When off, they are text there; the reading view shows them always." },
@@ -46,6 +49,7 @@ export const FEATURE_GROUPS = [
     features: [
       { id: "ai", name: "AI", description: "Everything that uses an AI provider: summarize, rewrite, tags, chat, whiteboards and reading handwriting. Keys are kept when it is off." },
       { id: "chat", name: "AI chat", description: "The chat about notes in the sidebar. Needs AI." },
+      { id: "agent", name: "AI agent", description: "In the AI chat, the AI can propose notes, tasks, habits and changes of them. Nothing is done before the user accepts it. Needs AI and the chat. When off, the chat only answers." },
       { id: "boardAi", name: "AI on whiteboards", description: "Ask the AI about what is on a whiteboard, with the notes and PDFs its cards lead to: connections, gaps, or a document from it. Needs AI and whiteboards. When off, cards still open their notes." },
       { id: "mcp", name: "Connected AI apps", description: "Claude, Claude Code and other MCP apps can use a vault with a key. Turning it off blocks every key at once; the keys are kept." },
       { id: "voice", name: "Voice notes", description: "Record, and turn speech into text on this server. The speech model is chosen under Voice notes." },
@@ -57,7 +61,7 @@ export const FEATURE_GROUPS = [
       { id: "live", name: "Live updates between devices", description: "Changes show on other open devices within a second. When off, they show after reloading; notes changed on two devices are still merged." },
       { id: "github", name: "GitHub sync", description: "Link vaults to GitHub repositories. Turning it off stops all syncing; links are kept." },
       { id: "peers", name: "Linked servers", description: "Sync with other Quanta servers. Turning it off stops all syncing; links are kept." },
-      { id: "calendars", name: "Google, Outlook and other calendars", description: "Everyone can add their other calendars by their address, and sees the events in the calendars of Quanta. This server reads them, from the public internet only. Turning it off hides the events; the addresses are kept, encrypted." },
+      { id: "calendars", name: "Google, Outlook and other calendars", description: "Everyone can add their other calendars by their address, and sees the events in the calendars of Quanta. Once this server is registered with Google or Microsoft, they can connect an account there and change its events, too. Turning it off hides the events; addresses and accounts are kept, encrypted." },
       { id: "sharing", name: "Public sharing", description: "Share notes and folders as web pages. Turning it off stops every public link at once; they work again when it is turned back on." },
       { id: "plugins", name: "Community plugins", description: "Obsidian plugins. When off, none can be installed, and installed ones do not run from the next time the app is opened." },
     ],
@@ -73,6 +77,12 @@ export const FEATURE_GROUPS = [
 export type FeatureId = (typeof FEATURE_GROUPS)[number]["features"][number]["id"];
 export type FeatureStates = Partial<Record<string, boolean>>;
 
+/** What everyone can turn off for themselves, on the page of the settings that is about it. */
+const OWN_SWITCHES = ["tasks", "habits", "calendar", "missed", "reminders", "ai", "sharing", "github", "plugins"] as const satisfies FeatureId[];
+export type OwnSwitch = (typeof OWN_SWITCHES)[number];
+
+/** As the admin has chosen, and the same with what the user has turned off. */
+let server: FeatureStates = {};
 let states: FeatureStates = {};
 const listeners = new Set<() => void>();
 export const subscribeFeatures = (fn: () => void) => {
@@ -80,26 +90,47 @@ export const subscribeFeatures = (fn: () => void) => {
   return () => void listeners.delete(fn);
 };
 
-export function setFeatures(next: FeatureStates = {}) {
-  // The same object as long as nothing is different, so nothing is drawn again.
-  const names = new Set([...Object.keys(states), ...Object.keys(next)]);
-  if ([...names].every((id) => states[id] === next[id])) return;
-  states = next;
+const isSame = (a: FeatureStates, b: FeatureStates) => [...Object.keys(a), ...Object.keys(b)].every((id) => a[id] === b[id]);
+function update(next: FeatureStates) {
+  const turnedOff = getSettings().turnedOff ?? [];
+  const both = { ...next, ...Object.fromEntries(OWN_SWITCHES.filter((id) => turnedOff.includes(id)).map((id) => [id, false])) };
+  if (isSame(server, next) && isSame(states, both)) return;
+  // The same objects as long as nothing is different, so nothing is drawn again.
+  if (!isSame(server, next)) server = next;
+  if (!isSame(states, both)) states = both;
   for (const fn of listeners) fn();
 }
+export const setFeatures = (next: FeatureStates = {}) => update(next);
+// Also when it was changed on another device.
+subscribeSettings(() => update(server));
 
-const NEEDS_AI: FeatureId[] = ["chat", "handwritingSearch", "boardAi"];
+/** What a user can turn off that is a part of a feature. The admin has no switch for them. */
+export type OwnPart = "taskSymbols" | "habitSymbols";
 
-/** On unless the server says otherwise. What needs AI is off without it. */
+export function turnOwn(id: OwnSwitch | OwnPart, on: boolean) {
+  const others = (getSettings().turnedOff ?? []).filter((other) => other !== id);
+  const turnedOff = on ? others : [...others, id];
+  updateSettings({ turnedOff: turnedOff.length ? turnedOff : undefined });
+}
+
+const NEEDS: Partial<Record<FeatureId, FeatureId>> = { chat: "ai", agent: "ai", handwritingSearch: "ai", boardAi: "ai", prayers: "habits" };
+
+/** On unless the server says otherwise. What needs another one is off without it. */
 export const isOn = (id: FeatureId, all: FeatureStates = states) =>
-  all[id] !== false && (!NEEDS_AI.includes(id) || all.ai !== false);
+  all[id] !== false && (!NEEDS[id] || all[NEEDS[id]] !== false);
+
+/** Whether the admin lets people use it, also when this user has turned it off. */
+export const isAllowed = (id: FeatureId, all: FeatureStates = server) => isOn(id, all);
 
 /** Habits are written like tasks, so what both need is there for either. */
 export const hasTasks = (all?: FeatureStates) => isOn("tasks", all) || isOn("habits", all);
 
 export const useFeature = (id: FeatureId) => useSyncExternalStore(subscribeFeatures, () => isOn(id), () => true);
+export const useOwnPart = (id: OwnPart) => !useSettings().turnedOff?.includes(id);
 export const useHasTasks = () => useSyncExternalStore(subscribeFeatures, () => hasTasks(), () => true);
 export const useFeatures = () => useSyncExternalStore(subscribeFeatures, () => states, () => states);
+/** Without what the user has turned off for themselves. */
+export const useServerFeatures = () => useSyncExternalStore(subscribeFeatures, () => server, () => server);
 
 export const refreshFeatures = async () => setFeatures((await api.auth.me()).features);
 

@@ -2,14 +2,17 @@
 
 import { calculate } from "@/lib/formulas";
 import { tagsOf, type Task, withDue } from "@/lib/tasks/format";
-import type { Mark, Quick } from "@/lib/tasks/quick";
+import { habitOf, isHabit } from "@/lib/tasks/habits";
+import type { Quick } from "@/lib/tasks/quick";
+import type { Mark } from "@/lib/tasks/typedText";
 import { SYMBOLS, type Typed } from "@/lib/tasks/suggest";
+import type { TaskItem } from "@/lib/tasks/vault";
 import type { Direction, Side } from "@/lib/tiles";
 
 /** Something to make or to look for, or what to do with something that is there. */
-export type Doing = "task" | "habit" | "note" | "today" | "search" | "done" | "delete" | "move" | "rename";
+export type Doing = "task" | "habit" | "note" | "today" | "search" | "done" | "delete" | "move" | "rename" | "ask";
 
-const FIRST_WORDS: Record<string, Doing> = { task: "task", todo: "task", habit: "habit", note: "note", today: "today", search: "search", find: "search", done: "done", check: "done", tick: "done", delete: "delete", move: "move", rename: "rename" };
+const FIRST_WORDS: Record<string, Doing> = { task: "task", todo: "task", habit: "habit", note: "note", today: "today", search: "search", find: "search", done: "done", check: "done", tick: "done", delete: "delete", move: "move", rename: "rename", ask: "ask", ai: "ask" };
 /** They have something to choose from as soon as they are written. */
 const WITH_LIST = new Set<Doing>(["done", "delete", "move"]);
 
@@ -81,6 +84,12 @@ export function changedBy(task: Task, quick: Quick): Task {
   const said = Object.fromEntries(Object.entries(change).filter(([, value]) => value !== null));
   const next = { ...task, body, ...said };
   return quick.due ? withDue(next, quick.due) : next;
+}
+
+/** The same for one in its place: a habit with another rule begins on the first day of that. */
+export function changedItem(item: TaskItem, quick: Quick, now: Date): Task {
+  const task = changedBy(item.task, quick);
+  return isHabit(item) && quick.repeat ? { ...task, due: habitOf(quick, quick.repeat, task.time, now).due } : task;
 }
 
 // ---------- tiles ----------

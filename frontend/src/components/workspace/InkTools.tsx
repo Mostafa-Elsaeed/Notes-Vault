@@ -14,6 +14,14 @@ export const FINGER_NAMES: Record<FingerMode, string> = {
   draw: "Fingers write, too",
 };
 
+const explained = new Set<string>();
+/** Once for whiteboards and once for PDFs, until the page is closed. */
+export function explainFingers(where: "board" | "pdf", notice: (text: string) => void) {
+  if (explained.has(where)) return;
+  explained.add(where);
+  notice("Fingers move the page. To write with a finger, change it with the hand button.");
+}
+
 /** The widths and colors of the pen or highlighter, the same for whiteboards and PDFs. On narrow screens they open with a button. */
 export function InkOptions({ tool, open, setOpen }: { tool: "pen" | "highlighter"; open: boolean; setOpen: (open: boolean) => void }) {
   const { board } = useSettings();

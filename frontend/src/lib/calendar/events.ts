@@ -12,6 +12,13 @@ export interface CalendarEvent {
   allDay: boolean;
   place: string | null;
   link: string | null;
+  /** At Google or Microsoft. Only for events of a connected account. */
+  id?: string | null;
+  canChange?: boolean;
+  /** One of several. A change is only for this one. */
+  isRepeating?: boolean;
+  /** They get a message about a change. */
+  hasGuests?: boolean;
 }
 
 /** An event on one of its days. */
@@ -63,4 +70,7 @@ export function whenOf({ start: from, end: to, allDay }: CalendarEvent): string 
 }
 
 /** Where a press on an event leads: its page, or the video call that is written as its place. */
-export const linkOf = ({ link, place }: CalendarEvent) => [link, place].find((text) => text && /^https?:\/\/\S+$/.test(text)) ?? null;
+export const linkOf = ({ link, place }: Pick<CalendarEvent, "link" | "place">) => [link, place].find((text) => text && /^https?:\/\/\S+$/.test(text)) ?? null;
+
+/** One of the colours of the app, as CSS. */
+export const colorOf = (calendar?: { color: string }) => `var(--color-${calendar?.color ?? "blue"})`;

@@ -1,12 +1,13 @@
 # Integrations
 
-Setting up GitHub sync, linked servers, AI, voice notes, connected AI apps, plugins and the Android app. What they do is in the [README](../README.md#features).
+Setting up GitHub sync, linked servers, AI, voice notes, connected AI apps, calendars, plugins and the Android app. What they do is in the [README](../README.md#features).
 
 - [GitHub sync](#github-sync)
 - [Linked servers](#linked-servers)
 - [AI](#ai)
 - [Voice notes](#voice-notes)
 - [Connected AI apps](#connected-ai-apps)
+- [Google and Outlook calendars](#google-and-outlook-calendars)
 - [Community plugins](#community-plugins)
 - [Android app](#android-app)
 
@@ -130,14 +131,49 @@ proxy to record from a phone. The proxy must allow uploads of 50 MB, the limit f
 
 ## Connected AI apps
 
-Create a key in **Settings → Connected AI apps**. The page shows the address (`https://<your server>/api/mcp`) and the key.
+In **Settings → AI**, below "Connect Claude, Codex and other apps", choose the app and press *Connect*. The page then shows what to do, with the
+address (`https://<your server>/api/mcp`) and a new key filled in. You sign in to the app itself, on your own computer or phone; Quanta never sees that
+account.
 
 - **Claude app** (including the Pro plan): add a custom connector with the address, sign-in method *API key*, header
   `authorization`, and the key. Anthropic's servers make the connection, so the address must be public https:// on port 443.
-- **Claude Code**: `claude mcp add --transport http notes-vault <address> --header "Authorization: Bearer <key>"`
+- **Claude Code**: `claude mcp add --scope user --transport http quanta <address> --header "Authorization: Bearer <key>"`
+- **Codex**: in `~/.codex/config.toml`:
+
+  ```toml
+  [mcp_servers.quanta]
+  url = "<address>"
+  http_headers = { "Authorization" = "Bearer <key>" }
+  ```
 - **Other MCP apps**: Streamable HTTP, with the key as `Authorization: Bearer <key>` or `X-Api-Key: <key>`.
 
-Apps cannot change notes. What they suggest waits for a review, behind the robot icon in the left sidebar.
+Then ask in that app, for example "Plan my trip to Rome in Quanta: a note, and tasks with days". It can propose notes, tasks, habits, and changes of
+them. Apps cannot change anything themselves: what they suggest waits for a review, behind the robot icon in the left sidebar.
+
+## Google and Outlook calendars
+
+Showing events needs no setup: everyone can add a calendar by its address. To also add and change events, Google and Microsoft want to know the
+server. Whoever runs it registers it there once, for one or both, and enters the client ID and secret under *Settings → Google and Outlook*
+(or as [environment variables](deployment.md)). Then everyone connects their own account under *Settings → Calendars*.
+
+The server needs an address with `https://`. Enter `https://<your server>/calendar-account` there as the redirect URI, exactly like that.
+
+**Google**, in the [Google Cloud console](https://console.cloud.google.com/):
+
+1. Choose or create a project, and enable the *Google Calendar API*.
+2. In *Google Auth Platform*, give a name and an email address. The audience is *External*, or *Internal* for people of one organization.
+3. Under *Clients*, create one of the type *Web application* with the redirect URI. The secret is shown only once.
+4. Under *Audience*, publish the app. While it is in *Testing*, only the test users can sign in, and have to do it again every 7 days.
+
+Google warns people at the sign-in until it has verified the app.
+
+**Outlook**, in the [Microsoft Entra admin center](https://entra.microsoft.com/) under *App registrations*:
+
+1. Make a new registration for any Entra ID tenant and personal Microsoft accounts, with the redirect URI of the type *Web*.
+2. Under *Certificates & secrets*, create a client secret, and copy its value. It ends on the day that is shown there: enter a new one before.
+
+Quanta asks for the list of calendars and for seeing and changing events, nothing else. It keeps the permission of each account encrypted, and the
+events only in memory. Whoever added the same calendar by its address before sees its events twice, and can remove that one.
 
 ## Community plugins
 

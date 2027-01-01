@@ -1,3 +1,4 @@
+import type { EventChange } from "@/lib/calendar/editing";
 import type { CalendarEvent } from "./calendar/events";
 // Thin typed client for the ASP.NET Core API (proxied under /api by next.config.ts).
 
@@ -48,6 +49,8 @@ export interface ReminderItem {
   title: string;
   /** The note that the task is in. */
   path: string;
+  /** What it is from. The server holds it back while that is off, also when this vault is not open. */
+  feature?: "tasks" | "habits" | "prayers" | "focus";
 }
 
 export interface VoiceStatus {
@@ -87,6 +90,31 @@ export interface OtherCalendar {
   host: string;
   /** Whether its events are shown. */
   isOn: boolean;
+  /** The connected account it belongs to. Null for one that was added by its address. */
+  account: string | null;
+  canChange: boolean;
+}
+
+export type CalendarProvider = "google" | "microsoft";
+export const PROVIDER_NAMES: Record<CalendarProvider, string> = { google: "Google", microsoft: "Outlook" };
+
+/** An account at Google or Microsoft whose calendars are shown and changed here. */
+export interface CalendarAccount {
+  id: string;
+  provider: CalendarProvider;
+  /** Its email address. */
+  name: string;
+  needsSignIn: boolean;
+}
+
+/** The registration of this server with a provider. The secret stays there. */
+export interface CalendarApp {
+  provider: CalendarProvider;
+  name: string;
+  clientId: string | null;
+  hasSecret: boolean;
+  /** Given with the environment of the server. */
+  isFixed: boolean;
 }
 
 /** A public link to a note, or to a folder with everything in it. */
@@ -180,6 +208,17 @@ export interface AiChatRequest {
   notes: { path: string; text: string; modified: string }[];
   openNote: string | null;
   today: string;
+  /** What the AI may propose to do; null for answers only. */
+  agent: AgentKnows | null;
+}
+
+/** What is there already, for an AI that can do things. Without tasks or habits in this app, they are null. */
+export interface AgentKnows {
+  tasks: string[] | null;
+  habits: string[] | null;
+  lists: string[];
+  routines: string[];
+  folders: string[];
 }
 
 /** An AI app's access to one vault. */
@@ -201,6 +240,8 @@ export interface Suggestion {
   reason: string | null;
   app: string;
   createdAt: number;
+  /** Something for the browser to do, such as a new task: see lib/agent/actions.ts. Null for a change of a note. `path` is its title then. */
+  action: string | null;
 }
 
 export interface SuggestionReview {
@@ -479,6 +520,12 @@ export const api = {
       remove: () => request<void>("/api/admin/ai/connection", { method: "DELETE" }),
       models: (body: AiConnectionInput) => request<string[]>("/api/admin/ai/models", { method: "POST", body: json(body) }),
     },
+    calendars: {
+      get: () => request<CalendarApp[]>("/api/admin/calendars"),
+      /** Without a secret, the one that is there stays. */
+      save: (provider: CalendarProvider, app: { clientId: string; secret: string }) => request<CalendarApp[]>(`/api/admin/calendars/${provider}`, { method: "PUT", body: json(app) }),
+      remove: (provider: CalendarProvider) => request<CalendarApp[]>(`/api/admin/calendars/${provider}`, { method: "DELETE" }),
+    },
     voice: {
       get: () => request<VoiceAdmin>("/api/admin/voice"),
       save: (body: { enabled: boolean; model: string }) => request<VoiceAdmin>("/api/admin/voice", { method: "PUT", body: json(body) }),
@@ -546,6 +593,15 @@ export const api = {
     remove: (id: string) => request<void>(`/api/calendars/${id}`, { method: "DELETE" }),
     /** The last day is not included. */
     events: (from: string, to: string) => request<{ events: CalendarEvent[]; problems: Record<string, string> }>(`/api/calendars/events?from=${from}&to=${to}`),
+    addEvent: (calendar: string, event: EventChange) => request<void>(`/api/calendars/${calendar}/events`, { method: "POST", body: json(event) }),
+    changeEvent: (calendar: string, id: string, change: EventChange) => request<void>(`/api/calendars/${calendar}/events?${new URLSearchParams({ event: id })}`, { method: "PATCH", body: json(change) }),
+    deleteEvent: (calendar: string, id: string) => request<void>(`/api/calendars/${calendar}/events?${new URLSearchParams({ event: id })}`, { method: "DELETE" }),
+    /** With the providers where people of this server can sign in. */
+    accounts: () => request<{ providers: CalendarProvider[]; accounts: CalendarAccount[] }>("/api/calendars/accounts"),
+    /** Gives the page of the provider to go to. */
+    connect: (provider: CalendarProvider) => request<{ url: string }>("/api/calendars/accounts/connect", { method: "POST", body: json({ provider, address: location.origin }) }),
+    finishConnect: (state: string, code: string) => request<CalendarAccount>("/api/calendars/accounts/finish", { method: "POST", body: json({ state, code }) }),
+    disconnect: (account: string) => request<void>(`/api/calendars/accounts/${account}`, { method: "DELETE" }),
   },
   reminders: {
     /** Replaces those of a vault. */
@@ -648,6 +704,8 @@ export const api = {
       request<EntryStat>(`/api/vaults/${vaultId}/rename`, { method: "POST", body: json({ from, to }) }),
     remove: (vaultId: string, path: string) =>
       request<void>(`/api/vaults/${vaultId}/entries?path=${q(path)}`, { method: "DELETE" }),
+    /** For a deleted file that was written again: its versions and its public link. */
+    bringBack: (vaultId: string, path: string) => request<void>(`/api/vaults/${vaultId}/entries/bring-back`, { method: "POST", body: json({ path }) }),
     revisions: (vaultId: string, path: string) =>
       request<RevisionInfo[]>(`/api/vaults/${vaultId}/revisions?path=${q(path)}`),
     revision: (vaultId: string, id: string) =>

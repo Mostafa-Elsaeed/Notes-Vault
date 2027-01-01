@@ -38,9 +38,9 @@ const MD_LINK = /(!?)\[([^\]\n]*)\]\(([^)\s]+)\)/g;
 const TAG = /(?:^|[\s(])#([\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*)/gu;
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
 
-/** Splits "target#heading|alias" into its parts. */
+/** Splits "target#heading|alias" into its parts. In a table the line is written as "\|". */
 export function parseLinktext(text: string): { path: string; subpath: string; alias?: string } {
-  const [target, alias] = splitOnce(text, "|");
+  const [target, alias] = splitOnce(text.replace("\\|", "|"), "|");
   const [path, sub] = splitOnce(target, "#");
   return { path: path.trim(), subpath: sub !== undefined ? `#${sub.trim()}` : "", alias: alias?.trim() };
 }

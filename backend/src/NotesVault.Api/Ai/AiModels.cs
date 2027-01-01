@@ -55,8 +55,19 @@ public record AiMessage(string Role, string Content);
 /// <summary>A note, or the parts of it that fit the question, as picked by the browser.</summary>
 public record AiNote(string Path, string Text, string? Modified = null);
 
+/// <summary>What the AI may propose to do, with what is there already. The browser shows it to the user, and does it only after a yes.</summary>
+/// <param name="Tasks">The open tasks, one per line; null when there are no tasks in this app.</param>
+/// <param name="Habits">The same for habits.</param>
+/// <param name="Lists">The lists of the tasks.</param>
+/// <param name="Routines">The groups of the habits.</param>
+/// <param name="Folders">Where a note can be put.</param>
+public record AiAgent(List<string>? Tasks = null, List<string>? Habits = null, List<string>? Lists = null, List<string>? Routines = null,
+	List<string>? Folders = null);
+
 /// <param name="Today">The user's date, which may differ from the server's.</param>
-public record AiChatRequest(List<AiMessage>? Messages, List<AiNote>? Notes = null, string? OpenNote = null, string? Today = null);
+/// <param name="Agent">Null for a chat that only answers.</param>
+public record AiChatRequest(List<AiMessage>? Messages, List<AiNote>? Notes = null, string? OpenNote = null, string? Today = null,
+	AiAgent? Agent = null);
 
 /// <param name="Text">What is typed on the chosen part of a whiteboard.</param>
 /// <param name="Notes">The text of the notes and PDFs that its cards lead to.</param>

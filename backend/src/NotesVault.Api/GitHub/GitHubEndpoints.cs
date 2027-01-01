@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NotesVault.Api.Admin;
 using NotesVault.Api.Demo;
+using NotesVault.Api.Preferences;
 using NotesVault.Api.Vaults;
 using NotesVault.Data;
 
@@ -23,19 +24,19 @@ public static class GitHubEndpoints
 		var github = app.MapGroup("/api/vaults/{vaultId:guid}/github").RequireAuthorization().WithTags("GitHub sync").NotInDemo();
 
 		github.MapGet("/", (Guid vaultId, ClaimsPrincipal user, GitHubSyncService svc, CancellationToken ct) =>
-			svc.GetLinkAsync(VaultEndpoints.UserId(user), vaultId, ct));
+			svc.GetLinkAsync(user.UserId(), vaultId, ct));
 
 		github.MapPut("/", (Guid vaultId, GitHubLinkRequest body, ClaimsPrincipal user, GitHubSyncService svc,
-			CancellationToken ct) => svc.SaveLinkAsync(VaultEndpoints.UserId(user), vaultId, body, ct));
+			CancellationToken ct) => svc.SaveLinkAsync(user.UserId(), vaultId, body, ct));
 
 		github.MapDelete("/", async (Guid vaultId, ClaimsPrincipal user, GitHubSyncService svc, CancellationToken ct) =>
 		{
-			await svc.UnlinkAsync(VaultEndpoints.UserId(user), vaultId, ct);
+			await svc.UnlinkAsync(user.UserId(), vaultId, ct);
 			return Results.NoContent();
 		});
 
 		github.MapPost("/sync", (Guid vaultId, ClaimsPrincipal user, GitHubSyncService svc, CancellationToken ct) =>
-			svc.SyncAsync(VaultEndpoints.UserId(user), vaultId, ct));
+			svc.SyncAsync(user.UserId(), vaultId, ct));
 
 		return app;
 	}
@@ -63,9 +64,10 @@ public class GitHubSyncScheduler(IServiceScopeFactory scopes, IConfiguration con
 			var now = Time.GetUtcNow().UtcDateTime;
 			var links = await db.GitHubLinks.AsNoTracking()
 				.Where(l => l.IntervalMinutes > 0)
-				.Select(l => new { l.VaultId, l.IntervalMinutes, l.LastSyncAt })
+				.Select(l => new { l.VaultId, l.Vault!.OwnerId, l.IntervalMinutes, l.LastSyncAt })
 				.ToListAsync(ct);
-			due = links.Where(l => l.LastSyncAt is null || l.LastSyncAt.Value.AddMinutes(l.IntervalMinutes) <= now)
+			var isOff = await db.WhoTurnedOffAsync(Features.GitHub, ct);
+			due = links.Where(l => !isOff.Contains(l.OwnerId) && (l.LastSyncAt is null || l.LastSyncAt.Value.AddMinutes(l.IntervalMinutes) <= now))
 				.Select(l => l.VaultId)
 				.ToList();
 		}

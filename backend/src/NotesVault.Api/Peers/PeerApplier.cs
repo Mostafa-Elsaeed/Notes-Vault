@@ -181,18 +181,30 @@ public partial class PeerApplier(NotesDbContext db, VaultService vaults, TimePro
 	}
 
 	/// <summary>
-	/// Recent changes are read again in every sync. A vault that was renamed or moved here in the meantime, and not sent
-	/// yet, must not go back to what the other server had before.
+	/// Recent changes are read again in every sync. An account or a vault that was changed here in the meantime, and not sent
+	/// yet, must not go back to what the other server had before, such as the old password.
 	/// </summary>
-	public async Task<bool> IsOutdatedVaultAsync(PeerItem item, PeerCursors cursors, CancellationToken ct)
+	public async Task<bool> IsOutdatedAsync(PeerItem item, PeerCursors cursors, CancellationToken ct)
 	{
-		if (item.Type != "vault" || item.Stamp.Ticks > cursors.Pull.GetValueOrDefault(PeerTable.Vaults))
+		if (item.Type is not ("user" or "vault"))
+		{
+			return false; // of files, both servers know what they last agreed on
+		}
+
+		var table = item.Type == "user" ? PeerTable.Users : PeerTable.Vaults;
+		if (item.Stamp.Ticks > cursors.Pull.GetValueOrDefault(table))
 		{
 			return false;
 		}
 
-		var sent = new DateTime(cursors.Push.GetValueOrDefault(PeerTable.Vaults), DateTimeKind.Utc);
-		return await db.Vaults.AnyAsync(v => v.Id == item.Id && v.SyncSource == null && v.SyncStamp > sent, ct);
+		var sent = new DateTime(cursors.Push.GetValueOrDefault(table), DateTimeKind.Utc);
+		if (table == PeerTable.Vaults)
+		{
+			return await db.Vaults.AnyAsync(v => v.Id == item.Id && v.SyncSource == null && v.SyncStamp > sent, ct);
+		}
+
+		var id = await LocalUserIdAsync(item.Id, ct);
+		return await db.Users.AnyAsync(u => u.Id == id && u.SyncSource == null && u.SyncStamp > sent, ct);
 	}
 
 	private async Task<PeerItemResult> ApplyVaultAsync(PeerItem item, CancellationToken ct)
@@ -517,38 +529,13 @@ public partial class PeerApplier(NotesDbContext db, VaultService vaults, TimePro
 		SetPath(entry, path);
 	}
 
-	private async Task<string> FreePathAsync(Guid vaultId, string path, CancellationToken ct)
-	{
-		var folder = VaultPath.Parent(path);
-		var name = Path.GetFileNameWithoutExtension(path);
-		var ext = Path.GetExtension(path);
-		for (var n = 2; ; n++)
-		{
-			var file = $"{name} ({n}){ext}";
-			var candidate = folder is null ? file : $"{folder}/{file}";
-			if (await FindAsync(vaultId, candidate, ct) is null)
-			{
-				return candidate;
-			}
-		}
-	}
+	private Task<string> FreePathAsync(Guid vaultId, string path, CancellationToken ct) => FirstFreeAsync(vaultId, VaultPath.Numbered(path), ct);
 
-	private async Task<string> ConflictPathAsync(Guid vaultId, string path, CancellationToken ct)
-	{
-		var folder = VaultPath.Parent(path);
-		var name = Path.GetFileNameWithoutExtension(path);
-		var ext = Path.GetExtension(path);
-		var stamp = Now.ToString("yyyy-MM-dd HHmm");
-		for (var n = 1; ; n++)
-		{
-			var file = $"{name} (conflict {stamp}{(n > 1 ? $" {n}" : "")}){ext}";
-			var candidate = folder is null ? file : $"{folder}/{file}";
-			if (await FindAsync(vaultId, candidate, ct) is null)
-			{
-				return candidate;
-			}
-		}
-	}
+	private Task<string> ConflictPathAsync(Guid vaultId, string path, CancellationToken ct) =>
+		FirstFreeAsync(vaultId, VaultPath.Conflicts(path, Now.ToString("yyyy-MM-dd HHmm")), ct);
+
+	private async Task<string> FirstFreeAsync(Guid vaultId, IEnumerable<string> paths, CancellationToken ct) =>
+		await paths.ToAsyncEnumerable().FirstAsync(async (path, token) => await FindAsync(vaultId, path, token) is null, ct);
 
 	private async Task<VaultEntry?> FindAsync(Guid vaultId, string path, CancellationToken ct)
 	{

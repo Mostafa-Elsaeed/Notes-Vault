@@ -1,59 +1,101 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Moon, Puzzle, Sun, X, SECTION_ICONS } from "@/components/ui/appIcons";
-import { useState } from "react";
-import { Select } from "@/components/ui/Select";
+// The window with all settings: a menu, a search over all pages, and the page itself. On a phone, the menu and the page are two screens.
+
+import { ChevronLeft, ChevronRight, Puzzle, RotateCcw, Search, SECTION_ICONS, X } from "@/components/ui/appIcons";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { isAllowed, isOn, useFeatures, useServerFeatures } from "@/lib/features";
 import { useScreen } from "@/lib/screen";
-import { setFingerprint, useFingerprint } from "@/lib/androidApp";
-import { api } from "@/lib/api";
-import { useFeature, useFeatures } from "@/lib/features";
-import { signOut } from "@/lib/signOut";
-import { updateSettings, useSettings } from "@/lib/settings";
-import { KeptFiles } from "./KeptFiles";
-import { AdminAiSettings, AiSettings } from "./Ai";
+import { AccountSettings } from "./AccountSettings";
+import { AdminCalendarSettings } from "./AdminCalendars";
 import { AdminOverview, AdminServerSettings, AdminUsers } from "./AdminSettings";
-import { ConnectedAppsSettings } from "./ConnectedApps";
-import { IconSettings } from "./IconSettings";
-import { GitHubSettings, GitHubVaultPanel, VaultStatusRow } from "./GitHubSettings";
+import { AdminAiSettings, AiSettings } from "./Ai";
 import { CalendarSettings } from "./CalendarSettings";
-import { ReminderSettings } from "./Reminders";
-import { SymbolGuide } from "./SymbolGuide";
+import { ConnectedAppsSettings } from "./ConnectedApps";
+import { AppearanceSettings, EditorSettings, resetSettings, RESETS } from "./EditorSettings";
 import { FolderSettings } from "./FolderSettings";
-import { TaskSettings } from "./TaskSettings";
-import { SharedNotesSettings } from "./Sharing";
+import { GitHubSettings } from "./GitHubSettings";
+import { IconSettings } from "./IconSettings";
 import { PeerSettings } from "./PeerSettings";
-import { AdminVoiceSettings } from "./Voice";
-import { exportVaults, VaultBackup } from "./VaultBackup";
-import { Modal, Setting, Toggle } from "./ui";
 import { CommunityPluginSettings, PluginSettingTabView, usePluginHost } from "./plugins";
+import { ReminderSettings } from "./Reminders";
+import { type FoundSetting, findSettings } from "./settingsIndex";
+import { ADMIN_SECTIONS, type Section, type SectionGroup, type SectionInfo, sectionGroups, SWITCH_OF } from "./settingsSections";
+import { SharedNotesSettings } from "./Sharing";
 import { ShortcutSettings } from "./ShortcutSettings";
+import { SymbolGuide } from "./SymbolGuide";
+import { HabitSettings, TaskSettings } from "./TaskSettings";
 import { ToolSettings } from "./ToolSettings";
-import { ADMIN_SECTIONS, type Section, type SectionInfo, sectionsOf } from "./settingsSections";
+import { Modal } from "./ui";
+import { VaultSettings } from "./VaultSettings";
+import { AdminVoiceSettings } from "./Voice";
 import { useWorkspace } from "./WorkspaceContext";
 
-function SectionIcon({ of }: { of: Section }) {
+function SectionIcon({ of, size = 18 }: { of: Section; size?: number }) {
   // A plugin has none of its own.
   const Icon = Object.hasOwn(SECTION_ICONS, of) ? SECTION_ICONS[of as keyof typeof SECTION_ICONS] : Puzzle;
-  return <Icon size={18} />;
+  return <Icon size={size} />;
+}
+
+function useGroups(): SectionGroup[] {
+  const ws = useWorkspace();
+  const features = useFeatures();
+  const own = sectionGroups(useServerFeatures());
+  // Plugins with options get their own section, as in Obsidian.
+  const pluginHost = usePluginHost();
+  const pluginSections: SectionInfo[] =
+    pluginHost && isOn("plugins", features)
+      ? [...pluginHost.app.plugins.settingTabs.values()].map((tab) => ({ id: `plugin:${tab.id}` as Section, label: tab.name })).sort((a, b) => a.label.localeCompare(b.label))
+      : [];
+  return [...own, { title: "Community plugins", items: pluginSections }, { title: "Server (admin)", items: ws.isAdmin ? ADMIN_SECTIONS : [] }].filter((g) => g.items.length > 0);
+}
+
+/** Goes to a setting on the page that was just opened. Some pages load first. */
+function useWanted(section: Section) {
+  const page = useRef<HTMLDivElement>(null);
+  const [wanted, setWanted] = useState<{ name: string | null } | null>(null);
+  useEffect(() => {
+    page.current?.scrollTo({ top: 0 });
+    if (!wanted?.name) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      const name = [...(page.current?.querySelectorAll(".setting-item-name, h3") ?? [])].find((el) => el.textContent?.trim().startsWith(wanted.name!));
+      if (name || ++tries > 20) clearInterval(timer);
+      if (!name) return;
+      const row = name.closest(".setting-item") ?? name;
+      row.scrollIntoView({ block: "center" });
+      const accent = getComputedStyle(row).getPropertyValue("--interactive-accent");
+      row.animate([{ boxShadow: `inset 0 0 0 2px ${accent}` }, { boxShadow: `inset 0 0 0 2px ${accent}`, offset: 0.7 }, { boxShadow: "inset 0 0 0 2px transparent" }], 1800);
+    }, 50);
+    return () => clearInterval(timer);
+  }, [section, wanted]);
+  return { page, setWanted };
 }
 
 export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClose: () => void; initial?: Section; vaultId?: string }) {
-  const ws = useWorkspace();
   const [section, setSection] = useState<Section>(initial);
+  const [query, setQuery] = useState("");
   const phone = useScreen() === "phone";
   // On phones, plain "open settings" starts at the list of sections; a link to a section opens it directly.
   const [listOpen, setListOpen] = useState(initial === "editor");
   const features = useFeatures();
-  const sections = sectionsOf(features);
-  const adminSections = ws.isAdmin ? ADMIN_SECTIONS : [];
-  // Plugins with options get their own section, as in Obsidian.
-  const pluginHost = usePluginHost();
-  const pluginSections: SectionInfo[] = pluginHost
-    ? [...pluginHost.app.plugins.settingTabs.values()]
-        .map((tab) => ({ id: `plugin:${tab.id}` as Section, label: tab.name }))
-        .sort((a, b) => a.label.localeCompare(b.label))
-    : [];
+  const allowed = useServerFeatures();
+  const groups = useGroups();
+  const { page, setWanted } = useWanted(section);
+  const group = groups.find((g) => g.items.some((x) => x.id === section));
+  const current = group?.items.find((x) => x.id === section);
+
+  const go = (to: Section, name: string | null = null) => {
+    setSection(to);
+    setWanted({ name });
+    setListOpen(false);
+    setQuery("");
+  };
+  const found = findSettings(query, groups.flatMap((g) => g.items));
+  const isSearching = query.trim() !== "";
+  const isOff = (id: Section) => SWITCH_OF[id] !== undefined && !isOn(SWITCH_OF[id], features);
+  const search = <SearchField value={query} onChange={setQuery} onEnter={() => found[0] && go(found[0].section.id, found[0].name)} />;
+  const results = <Results found={found} onPick={go} />;
 
   const content = (
     <>
@@ -64,57 +106,39 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
       {section === "tools" && <ToolSettings />}
       {section === "files" && <FolderSettings />}
       {section === "tasks" && <TaskSettings />}
+      {section === "habits" && <HabitSettings />}
       {section === "symbols" && <SymbolGuide />}
       {section === "reminders" && <ReminderSettings />}
       {section === "calendars" && <CalendarSettings />}
       {section === "vaults" && <VaultSettings initialVaultId={vaultId} />}
       {section === "plugins" && (
         <CommunityPluginSettings
-          openTab={(id) => {
-            setSection(`plugin:${id}`);
-            setListOpen(false);
-          }}
+          openTab={(id) => go(`plugin:${id}`)}
         />
       )}
       {section.startsWith("plugin:") && <PluginSettingTabView id={section.slice("plugin:".length)} />}
       {section === "github" && <GitHubSettings />}
       {section === "shares" && <SharedNotesSettings />}
-      {section === "ai" && <AiSettings />}
-      {section === "apps" && <ConnectedAppsSettings />}
+      {section === "ai" && isAllowed("ai", allowed) && <AiSettings />}
+      {section === "ai" && isAllowed("mcp", allowed) && <ConnectedAppsSettings />}
       {section === "account" && <AccountSettings />}
       {section === "admin-overview" && <AdminOverview />}
       {section === "admin-users" && <AdminUsers />}
       {section === "admin-settings" && <AdminServerSettings />}
       {section === "admin-ai" && <AdminAiSettings />}
       {section === "admin-voice" && <AdminVoiceSettings />}
+      {section === "admin-calendars" && <AdminCalendarSettings />}
       {section === "admin-servers" && <PeerSettings />}
     </>
   );
 
+  const reset = RESETS[section] && !isSearching && (
+    <button className="mod-icon-text settings-reset" onClick={() => resetSettings(RESETS[section]!)}>
+      <RotateCcw size={16} /> Reset
+    </button>
+  );
+
   if (phone) {
-    const current = [...sections, ...pluginSections, ...adminSections].find((x) => x.id === section);
-    const group = (title: string, items: SectionInfo[]) =>
-      items.length > 0 && (
-        <div className="mobile-settings-group">
-          <div className="mobile-settings-group-title">{title}</div>
-          <div className="mobile-settings-list">
-            {items.map((x) => (
-              <button
-                key={x.id}
-                className="mobile-settings-row"
-                onClick={() => {
-                  setSection(x.id);
-                  setListOpen(false);
-                }}
-              >
-                <span className="mobile-settings-icon"><SectionIcon of={x.id} /></span>
-                <span className="mobile-settings-label">{x.label}</span>
-                <ChevronRight size={18} className="mobile-settings-chevron" />
-              </button>
-            ))}
-          </div>
-        </div>
-      );
     return (
       <Modal onClose={onClose} className="mod-settings mod-mobile-settings">
         <div className="mobile-settings">
@@ -131,16 +155,23 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
               <X size={22} />
             </button>
           </div>
-          <div className="mobile-settings-body" data-scroll="y">
-            {listOpen ? (
-              <>
-                {group("Options", sections)}
-                {group("Community plugins", pluginSections)}
-                {group("Server (admin)", adminSections)}
-              </>
-            ) : (
-              content
-            )}
+          <div className="mobile-settings-body" data-scroll="y" ref={page}>
+            {listOpen && search}
+            {listOpen && isSearching && results}
+            {listOpen &&
+              !isSearching &&
+              groups.map(({ title, items }) => (
+                <div key={title} className="mobile-settings-group">
+                  <div className="mobile-settings-group-title">{title}</div>
+                  <div className="mobile-settings-list">
+                    {items.map((x) => (
+                      <Row key={x.id} of={x.id} label={x.label} note={isOff(x.id) ? "Off" : undefined} onClick={() => go(x.id)} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            {!listOpen && content}
+            {!listOpen && reset}
           </div>
         </div>
       </Modal>
@@ -151,219 +182,90 @@ export function SettingsModal({ onClose, initial = "editor", vaultId }: { onClos
     <Modal onClose={onClose} className="mod-settings">
       <div className="vertical-tabs-container">
         <div className="vertical-tab-header">
-          <div className="vertical-tab-header-group-title">Options</div>
-          {sections.map((s) => (
-            <NavItem key={s.id} label={s.label} active={section === s.id} onClick={() => setSection(s.id)} />
-          ))}
-          {pluginSections.length > 0 && <div className="vertical-tab-header-group-title">Community plugins</div>}
-          {pluginSections.map((s) => (
-            <NavItem key={s.id} label={s.label} active={section === s.id} onClick={() => setSection(s.id)} />
-          ))}
-          {adminSections.length > 0 && <div className="vertical-tab-header-group-title">Server (admin)</div>}
-          {adminSections.map((s) => (
-            <NavItem key={s.id} label={s.label} active={section === s.id} onClick={() => setSection(s.id)} />
-          ))}
+          {search}
+          <nav aria-label="Settings">
+            {groups.map(({ title, items }) => (
+              <Fragment key={title}>
+                <div className="vertical-tab-header-group-title">{title}</div>
+                {items.map((x) => {
+                  const isHere = section === x.id && !isSearching;
+                  return (
+                    <button key={x.id} className={`task-place vertical-tab-nav-item${isHere ? " is-active" : ""}`} aria-current={isHere || undefined} onClick={() => go(x.id)}>
+                      <SectionIcon of={x.id} size={16} />
+                      <span className="task-place-name">{x.label}</span>
+                      {isOff(x.id) && <span className="settings-off">Off</span>}
+                    </button>
+                  );
+                })}
+              </Fragment>
+            ))}
+          </nav>
         </div>
-        <div className="vertical-tab-content" data-scroll="y">{content}</div>
+        <div className="settings-page">
+          <header>
+            <div>
+              <span>{isSearching ? "Search" : group?.title}</span>
+              <h2>{isSearching ? `Results for "${query.trim()}"` : current?.label}</h2>
+            </div>
+            {reset}
+            <button className="clickable-icon" aria-label="Close settings" onClick={onClose}>
+              <X size={20} />
+            </button>
+          </header>
+          <div className="vertical-tab-content" data-scroll="y" ref={page}>
+            {isSearching ? results : content}
+          </div>
+        </div>
       </div>
     </Modal>
   );
 }
 
-function NavItem({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+function SearchField({ value, onChange, onEnter }: { value: string; onChange: (value: string) => void; onEnter: () => void }) {
   return (
-    <div className={`vertical-tab-nav-item${active ? " is-active" : ""}`} onClick={onClick}>
-      {label}
+    <label className="settings-search">
+      <Search size={16} aria-hidden="true" />
+      <input
+        type="search"
+        aria-label="Search settings"
+        placeholder="Search settings…"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") onEnter();
+          if (e.key === "Escape" && value) onChange("");
+        }}
+      />
+    </label>
+  );
+}
+
+function Results({ found, onPick }: { found: FoundSetting[]; onPick: (section: Section, name: string | null) => void }) {
+  if (!found.length)
+    return (
+      <p className="tasks-empty">
+        <Search size={24} />
+        No setting has this name. Try &quot;theme&quot;, &quot;reminders&quot; or &quot;lock&quot;.
+      </p>
+    );
+  return (
+    <div className="mobile-settings-list">
+      {found.map(({ section, name }) => (
+        <Row key={`${section.id} ${name}`} of={section.id} label={name ?? section.label} note={name ? section.label : undefined} onClick={() => onPick(section.id, name)} />
+      ))}
     </div>
   );
 }
 
-function EditorSettings() {
-  const s = useSettings();
+function Row({ of, label, note, onClick }: { of: Section; label: string; note?: string; onClick: () => void }) {
   return (
-    <>
-      <h2>Editor</h2>
-      <Setting name="Live preview" description="Hide markdown syntax except around the cursor. Turn off for plain source mode.">
-        <Toggle value={s.livePreview} onChange={(livePreview) => updateSettings({ livePreview })} />
-      </Setting>
-      <Setting name="Readable line length" description="Limit maximum line length.">
-        <Toggle value={s.readableLineLength} onChange={(readableLineLength) => updateSettings({ readableLineLength })} />
-      </Setting>
-      <Setting name="Show inline title" description="Display the file name as an editable title at the top of the note.">
-        <Toggle value={s.showInlineTitle} onChange={(showInlineTitle) => updateSettings({ showInlineTitle })} />
-      </Setting>
-      <Setting name="Lock folders again after" description="For folders with a passphrase, when the app is not used. Closing or reloading the page always locks them.">
-        <Select
-          aria-label="Lock folders again after"
-          value={s.lockAfter}
-          options={[
-            { value: 5, label: "5 minutes" },
-            { value: 15, label: "15 minutes" },
-            { value: 60, label: "1 hour" },
-            { value: 0, label: "Never" },
-          ]}
-          onChange={(lockAfter) => updateSettings({ lockAfter })}
-        />
-      </Setting>
-    </>
-  );
-}
-
-function AppearanceSettings() {
-  const s = useSettings();
-  return (
-    <>
-      <h2>Appearance</h2>
-      <Setting name="Base color scheme">
-        <Select
-          aria-label="Base color scheme"
-          value={s.theme}
-          options={[
-            { value: "dark", label: "Dark", icon: <Moon size={16} /> },
-            { value: "light", label: "Light", icon: <Sun size={16} /> },
-          ]}
-          onChange={(theme) => updateSettings({ theme })}
-        />
-      </Setting>
-      <Setting name="Accent color">
-        <input type="color" value={s.accentColor} onChange={(e) => updateSettings({ accentColor: e.target.value })} />
-      </Setting>
-      <Setting name="Font size" description="Font size in pixels for the editor and reading view.">
-        <input
-          type="range"
-          className="slider"
-          min={12}
-          max={24}
-          value={s.fontSize}
-          onChange={(e) => updateSettings({ fontSize: Number(e.target.value) })}
-        />
-        <span className="setting-value">{s.fontSize}</span>
-      </Setting>
-    </>
-  );
-}
-
-function VaultSettings({ initialVaultId }: { initialVaultId?: string }) {
-  const ws = useWorkspace();
-  const [selected, setSelected] = useState(initialVaultId ?? ws.vault.id);
-  const vault = ws.vaults.find((v) => v.id === selected) ?? ws.vault;
-  const current = vault.id === ws.vault.id;
-
-  const rename = async () => {
-    const name = await ws.askText("Rename vault", vault.name);
-    if (!name || name === vault.name) return;
-    try {
-      await api.vaults.rename(vault.id, name);
-      location.reload();
-    } catch (e) {
-      ws.notice((e as Error).message);
-    }
-  };
-
-  const exportOn = useFeature("export");
-
-  const remove = async () => {
-    const ok = await ws.askConfirm(
-      `Delete vault "${vault.name}"?`,
-      "All notes in this vault will be deleted permanently. This cannot be undone.",
-      "Delete",
-    );
-    if (!ok) return;
-    await api.vaults.remove(vault.id);
-    if (current) localStorage.removeItem("notesvault.lastVault");
-    location.reload();
-  };
-
-  const create = async () => {
-    const name = await ws.askText("Vault name", "New vault");
-    if (!name) return;
-    try {
-      ws.switchVault((await api.vaults.create(name)).id);
-    } catch (e) {
-      ws.notice((e as Error).message);
-    }
-  };
-
-  return (
-    <>
-      <h2>Vaults</h2>
-      <p className="setting-item-description">Pick a vault to see its settings. Each vault has its own notes and its own GitHub sync.</p>
-      <div className="gh-vault-list" role="tablist" aria-label="Vaults">
-        {ws.vaults.map((v) => (
-          <VaultStatusRow
-            key={v.id}
-            id={v.id}
-            name={v.name}
-            current={v.id === ws.vault.id}
-            active={v.id === vault.id}
-            onSelect={() => setSelected(v.id)}
-          />
-        ))}
-      </div>
-      <div className="setting-actions vault-list-actions">
-        <button onClick={create}>New vault</button>
-      </div>
-      {exportOn && <p className="setting-item-description">To export or import vaults, go to Account.</p>}
-
-      <h3 className="vault-settings-title">{vault.name}</h3>
-      <Setting name="Vault" description={current ? "This is the open vault." : "Open it to see and edit its notes."}>
-        {!current && (
-          <button className="mod-cta" onClick={() => ws.switchVault(vault.id)}>
-            Open vault
-          </button>
-        )}
-      </Setting>
-      <Setting name="Name">
-        <button onClick={rename}>Rename</button>
-      </Setting>
-      {exportOn && (
-        <Setting name="Export" description="Only this vault, as a zip file.">
-          <button onClick={() => void exportVaults(ws, [vault.id])}>Export vault</button>
-        </Setting>
-      )}
-
-      <h3 className="vault-settings-title">GitHub sync</h3>
-      <GitHubVaultPanel key={vault.id} vaultId={vault.id} vaultName={vault.name} />
-
-      <KeptFiles />
-
-      <h3 className="vault-settings-title">Danger zone</h3>
-      <Setting name="Delete this vault" description="Deletes every note and attachment in it, on this server and on the linked servers that get its changes.">
-        <button className="mod-warning" onClick={remove}>
-          Delete vault
-        </button>
-      </Setting>
-    </>
-  );
-}
-
-function AccountSettings() {
-  const ws = useWorkspace();
-  const router = useRouter();
-  const fingerprint = useFingerprint();
-  return (
-    <>
-      <h2>Account</h2>
-      <Setting name="Signed in as" description={ws.email}>
-        <button
-          onClick={async () => {
-            try {
-              await signOut(ws.saves);
-              router.replace("/login");
-            } catch (e) {
-              ws.notice((e as Error).message);
-            }
-          }}
-        >
-          Log out
-        </button>
-      </Setting>
-      {fingerprint !== "none" && (
-        <Setting name="Fingerprint" description="Ask for your fingerprint when the app opens, and sign in with it. For this device only; your password is kept on it, encrypted.">
-          <Toggle label="Fingerprint" value={fingerprint === "on"} onChange={(on) => setFingerprint(on, ws.email)} />
-        </Setting>
-      )}
-      <VaultBackup />
-    </>
+    <button className="mobile-settings-row" onClick={onClick}>
+      <span className="mobile-settings-icon">
+        <SectionIcon of={of} />
+      </span>
+      <span className="mobile-settings-label">{label}</span>
+      {note && <span className="settings-off">{note}</span>}
+      <ChevronRight size={18} className="mobile-settings-chevron" />
+    </button>
   );
 }

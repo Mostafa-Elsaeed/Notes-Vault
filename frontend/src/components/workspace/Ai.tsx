@@ -26,6 +26,7 @@ import { useLoad } from "./AdminSettings";
 import { type ChatPlace, useSettings } from "@/lib/settings";
 import { setChatPlace } from "@/lib/tools";
 import { DiffView } from "./DiffView";
+import { OwnFeature } from "./OwnFeature";
 import { Modal, Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -294,8 +295,7 @@ export function AiSettings() {
   }, []);
 
   return (
-    <>
-      <h2>AI</h2>
+    <OwnFeature id="ai" title="AI" name="Enable AI" description="Everything that uses AI: the chat, the actions on notes, whiteboards and reading handwriting. When off, all of it is hidden and nothing is sent. Your key is kept.">
       {error && <p className="setting-error">{error}</p>}
       {!status && !error && <p className="setting-item-description">Loading…</p>}
       {status && (
@@ -325,7 +325,7 @@ export function AiSettings() {
           />
         </Setting>
       )}
-    </>
+    </OwnFeature>
   );
 }
 
