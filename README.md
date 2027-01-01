@@ -244,6 +244,14 @@ If a note changed on both sides, both versions are kept.
 </details>
 
 <details>
+<summary><b>API documentation</b>: every route, to browse and try</summary>
+
+The server describes its own API: an OpenAPI file at `/api/openapi/v1.json` and a **Swagger UI** at `/api/docs` to browse and try every
+route, grouped by feature. The UI ships its own files, so it works without internet. `ApiDocs__Enabled=false` hides both.
+
+</details>
+
+<details>
 <summary><b>Connected AI apps</b>: use Claude Code, Codex or the Claude app as your agent</summary>
 
 Quanta is an [MCP](https://modelcontextprotocol.io) server: **Claude Code** and **Codex** on your computer, the **Claude** app,
@@ -271,6 +279,8 @@ have been tried and do. [What plugins can use](docs/integrations.md#community-pl
 - **Export and import:** save your vaults as one zip file, and add vaults from one, also from Obsidian.
 - **Demo accounts**, if you want them: visitors try the app with a vault of examples, which is deleted after 24 hours.
 - The admin sees users, storage and versions, and can disable accounts or reset passwords.
+- **Storage limit per user:** set how much each account may store — a server-wide default or a limit for one person. Everyone sees how much
+  they have used in the side panel, with the size of each vault; with no limit it just shows the size.
 - **Every larger feature has a switch**, so you can start small and turn on what you trust. Turning one off deletes nothing.
 
 | Overview | Feature switches |
