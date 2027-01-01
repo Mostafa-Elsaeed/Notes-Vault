@@ -182,6 +182,7 @@ browser, so sign in first. Turn both off with `ApiDocs__Enabled=false`; the Swag
 | POST/PATCH/DELETE | `/api/calendars/{id}/events?event=` | Add / change / delete an event of a connected account |
 | GET/DELETE | `/api/calendars/accounts` · `/{accountId}` | Connected accounts, and where one can sign in · disconnect |
 | POST | `/api/calendars/accounts/connect` · `/finish` | The page of Google or Microsoft to sign in · what they sent back |
+| GET | `/api/calendars/accounts/{accountId}/tasks-check` | Whether the Google Tasks API can be used for this account (on, needs the tasks permission, or off for the project) |
 | GET/PUT/DELETE | `/api/admin/calendars` · `/{provider}` | The registrations of the server (without the secret) |
 | POST | `/api/clip/page` | Download a web page for the clipper |
 | POST | `/api/vaults/{id}/clip/image` | Download an image into the vault |

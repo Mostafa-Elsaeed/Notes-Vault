@@ -1,9 +1,11 @@
 using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
 using NotesVault.Api.Admin;
 using NotesVault.Api.Calendars.Accounts;
 using NotesVault.Api.Clipper;
 using NotesVault.Api.Demo;
 using NotesVault.Api.Vaults;
+using NotesVault.Data;
 
 namespace NotesVault.Api.Calendars;
 
@@ -43,6 +45,7 @@ public static class CalendarEndpoints
 		services.AddScoped<CalendarApps>();
 		services.AddScoped<CalendarAccounts>();
 		services.AddScoped<AccountEvents>();
+		services.AddSingleton<GoogleTasks>();
 		return services.AddPerMinuteLimit(AddPolicy, AddsPerMinute).AddPerMinuteLimit(ChangePolicy, ChangesPerMinute);
 	}
 
@@ -87,6 +90,20 @@ public static class CalendarEndpoints
 		{
 			await svc.RemoveAsync(user.UserId(), account, ct);
 			return Results.NoContent();
+		});
+
+		// Says whether Google Tasks (a service apart from the calendar) can be used for this account, so the admin learns if the API is still off.
+		api.MapGet("/{account:guid}/tasks-check", async (Guid account, ClaimsPrincipal user, NotesDbContext db, CalendarAccounts svc, GoogleTasks tasks, CancellationToken ct) =>
+		{
+			var userId = user.UserId();
+			var mine = await db.CalendarAccounts.AsNoTracking().AnyAsync(a => a.Id == account && a.UserId == userId && a.Provider == GoogleCalendars.Provider, ct);
+			if (!mine)
+			{
+				return Results.NotFound();
+			}
+
+			var (_, token) = await CalendarAccounts.AskAsync(() => svc.OpenAsync(account, ct));
+			return Results.Ok(await tasks.ProbeAsync(token, ct));
 		});
 	}
 
