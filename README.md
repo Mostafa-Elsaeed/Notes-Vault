@@ -291,7 +291,7 @@ Each of these is a good app. This is where they differ:
 | In the browser | Yes | No | Yes | [Yes](https://joplinapp.org/help/apps/web) |
 | Apps | Android | PC, Android, iPhone, iPad | PC, Android, iPhone, iPad | PC, Android, iPhone, iPad |
 | End-to-end encryption | For the folders you lock | [With its paid sync](https://obsidian.md/sync) | No | Can be turned on |
-| Source code | Public, licence not chosen yet | Closed | Closed | [Open, AGPL](https://github.com/laurent22/joplin/blob/dev/LICENSE) |
+| Source code | [Open, AGPLv3](LICENSE) | Closed | Closed | [Open, AGPL](https://github.com/laurent22/joplin/blob/dev/LICENSE) |
 
 **Choose another one if** you often work without a connection, need an iPhone app, or want an app that many people have used for years:
 Quanta is young. **Choose Quanta if** you want everything on your own server, in any browser, with a pen and an AI of your choice.
@@ -328,6 +328,12 @@ at the size of a phone.
 [ASP.NET Core](https://dotnet.microsoft.com/apps/aspnet) on .NET 11 with EF Core on the server; SQLite or PostgreSQL for the data.
 Whiteboards use [Excalidraw](https://github.com/excalidraw/excalidraw), and PDFs [PDF.js](https://mozilla.github.io/pdf.js/). The way notes
 are kept in a database takes ideas from [Trilium](https://github.com/TriliumNext/trilium).
+
+## Licence
+
+Quanta is free software under the [GNU Affero General Public License v3.0](LICENSE). You may use, study, change and share it.
+Because it is the *Affero* GPL, if you run a changed version as a service others reach over a network, you must also offer those
+users the source of your version. Copyright © 2027 [CloudCodes](https://cloudcodes.uk).
 
 ## Good to know
 
