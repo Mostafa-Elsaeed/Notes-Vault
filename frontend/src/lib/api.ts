@@ -308,6 +308,8 @@ export interface AdminUser {
   vaults: number;
   files: number;
   storageBytes: number;
+  /** This user's own storage limit in bytes; null uses the server default, 0 means no limit. */
+  storageQuotaBytes: number | null;
 }
 
 export interface PluginListing {
@@ -342,6 +344,8 @@ export interface ServerSettings {
   sharingEnabled: boolean;
   mcpEnabled: boolean;
   clipperEnabled: boolean;
+  /** Default storage a user may have, in bytes; 0 means no limit. A user's own limit overrides it. */
+  storageQuotaBytes: number;
 }
 
 /** Which way changes go between two servers, seen from this one. */
@@ -508,6 +512,8 @@ export const api = {
       request<void>(`/api/admin/users/${id}`, { method: "PATCH", body: json(update) }),
     resetPassword: (id: string, password: string) =>
       request<void>(`/api/admin/users/${id}/password`, { method: "POST", body: json({ password }) }),
+    setQuota: (id: string, bytes: number | null) =>
+      request<void>(`/api/admin/users/${id}/quota`, { method: "PUT", body: json({ bytes }) }),
     deleteUser: (id: string) => request<void>(`/api/admin/users/${id}`, { method: "DELETE" }),
     settings: () => request<ServerSettings>("/api/admin/settings"),
     saveSettings: (settings: ServerSettings) =>

@@ -27,6 +27,10 @@ What is still to come is in [future-features.md](future-features.md).
 - Attachments are served with a sandbox Content-Security-Policy.
 - Notes that the AI writes about a recording can not load anything by themselves: pictures and HTML in them become plain text.
 - Converted copies of recordings that wait on the server have a limit for each user, so nobody can fill its disk.
+- **Storage limit for each user:** an admin can set how much every account may store — a server-wide default under *Server settings*, or a limit
+  for one person from their row in the users list (the list shows each user's usage next to it). A user's own limit overrides the default; clearing it
+  goes back to the default. `Quota__DefaultBytes` sets the default at deploy time (0 = no limit, the default, so upgrading a server locks no one out).
+  A write or upload that would pass the limit is refused with a clear message. Demo accounts keep their own, stricter cap.
 - What works without an account, such as signing in, takes only small requests. Linked servers have to show their key before anything they send is read.
 - Behind an HTTPS proxy the sign-in cookie is marked for HTTPS only, without a setting. Other sites cannot show the app in a frame; only shared notes can be shown elsewhere.
 

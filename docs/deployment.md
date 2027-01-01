@@ -119,6 +119,7 @@ for whoever would rather set them at deploy time.
 | `ConnectionStrings__Notes` | `Data Source=/data/notes.db` | Connection string for the chosen provider |
 | `Database__MigrateOnStartup` | `true` | Create and upgrade the database schema at startup |
 | `DataProtection__KeysPath` | `/data/keys` (compose) | Folder for the encryption keys (login cookies, stored tokens). Keep it on the volume so restarts don't sign anyone out |
+| `Quota__DefaultBytes` | `0` | Default storage each user may have, in bytes (example `1073741824` = 1 GB); `0` means no limit. An admin can change this default, or set a limit for one user, in the admin panel. Demo accounts have their own, stricter cap |
 
 ### Sign-in and security
 

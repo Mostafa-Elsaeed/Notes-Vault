@@ -37,7 +37,8 @@ public static class DatabaseSetup
 
 		services.AddDbContext<NotesDbContext>((provided, options) =>
 		{
-			options.AddInterceptors(provided.GetRequiredService<VaultFeedInterceptor>(), provided.GetRequiredService<DemoLimitInterceptor>());
+			options.AddInterceptors(provided.GetRequiredService<VaultFeedInterceptor>(), provided.GetRequiredService<DemoLimitInterceptor>(),
+				provided.GetRequiredService<Quotas.StorageQuotaInterceptor>());
 			switch (provider)
 			{
 				case DatabaseProvider.Sqlite:

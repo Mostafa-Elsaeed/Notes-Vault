@@ -3,9 +3,10 @@
 // Admin sections of the settings modal: server overview, user management and server-wide settings.
 // The server checks the admin role on every call; these sections are only shown to admins.
 
-import { Ban, CircleCheck, KeyRound, MoreVertical, ShieldCheck, ShieldOff, Trash2, UserPlus } from "@/components/ui/appIcons";
+import { Ban, CircleCheck, KeyRound, MoreVertical, Server, ShieldCheck, ShieldOff, Trash2, UserPlus } from "@/components/ui/appIcons";
 import { useCallback, useEffect, useState } from "react";
 import { api, type AdminStats, type AdminUser, type ServerSettings } from "@/lib/api";
+import { bytesToGb, gbToBytes } from "@/lib/quota";
 import { FEATURE_GROUPS, type FeatureId, setFeatures, useServerFeatures } from "@/lib/features";
 import { type MenuItem, Setting, Toggle } from "./ui";
 import { useWorkspace } from "./WorkspaceContext";
@@ -20,6 +21,12 @@ export function formatBytes(bytes: number) {
     unit++;
   }
   return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
+}
+
+/** A user's storage limit for the table: their own, the server default, or none. */
+function quotaLabel(bytes: number | null) {
+  if (bytes === null) return "Default";
+  return bytes > 0 ? formatBytes(bytes) : "No limit";
 }
 
 export function formatAgo(ms: number | null, now: number) {
@@ -122,6 +129,25 @@ export function AdminUsers() {
     if (password) await run(() => api.admin.resetPassword(user.id, password), "Password changed.");
   };
 
+  const setQuota = async (user: AdminUser) => {
+    const input = await ws.askText(
+      `Storage limit for ${user.email}`,
+      user.storageQuotaBytes === null ? "" : bytesToGb(user.storageQuotaBytes),
+      "In GB. 0 means no limit. Leave empty to use the server default.",
+    );
+    if (input === null) return;
+    if (input === "") {
+      await run(() => api.admin.setQuota(user.id, null), "Now uses the server default.");
+      return;
+    }
+    const bytes = gbToBytes(input);
+    if (bytes === "invalid") {
+      ws.notice("Enter a number of GB, 0 for no limit, or nothing for the server default.");
+      return;
+    }
+    await run(() => api.admin.setQuota(user.id, bytes), "Storage limit changed.");
+  };
+
   const deleteUser = async (user: AdminUser) => {
     const ok = await ws.askConfirm(
       `Delete ${user.email}?`,
@@ -145,7 +171,10 @@ export function AdminUsers() {
           : { title: "Disable account", icon: <Ban size={16} />, onClick: () => void run(() => api.admin.updateUser(user.id, { isDisabled: true })) },
       );
     }
-    items.push({ title: "Reset password", icon: <KeyRound size={16} />, onClick: () => void resetPassword(user) });
+    items.push(
+      { title: "Reset password", icon: <KeyRound size={16} />, onClick: () => void resetPassword(user) },
+      { title: "Set storage limit", icon: <Server size={16} />, onClick: () => void setQuota(user) },
+    );
     if (!self) {
       items.push({ separator: true }, { title: "Delete user", icon: <Trash2 size={16} />, danger: true, onClick: () => void deleteUser(user) });
     }
@@ -184,6 +213,7 @@ export function AdminUsers() {
               <th className="hide-phone">Vaults</th>
               <th className="hide-phone">Files</th>
               <th className="hide-phone">Storage</th>
+              <th className="hide-phone">Limit</th>
               <th className="hide-phone">Last seen</th>
               <th />
             </tr>
@@ -199,6 +229,7 @@ export function AdminUsers() {
                 <td className="hide-phone">{u.vaults}</td>
                 <td className="hide-phone">{u.files}</td>
                 <td className="hide-phone">{formatBytes(u.storageBytes)}</td>
+                <td className="hide-phone">{quotaLabel(u.storageQuotaBytes)}</td>
                 <td className="hide-phone" title={u.createdAt ? `Joined ${new Date(u.createdAt).toLocaleString()}` : undefined}>
                   {formatAgo(u.lastSeenAt, now)}
                 </td>
@@ -301,6 +332,18 @@ export function AdminServerSettings() {
     reload();
   };
 
+  const changeDefaultQuota = async () => {
+    if (!data) return;
+    const input = await ws.askText("Storage per user", bytesToGb(data.storageQuotaBytes), "In GB. 0 means no limit.");
+    if (input === null) return;
+    const bytes = gbToBytes(input);
+    if (bytes === "invalid") {
+      ws.notice("Enter a number of GB, or 0 for no limit.");
+      return;
+    }
+    await save({ storageQuotaBytes: bytes });
+  };
+
   const { data: identity, reload: reloadIdentity } = useLoad(api.admin.peers);
   const renameServer = async () => {
     const name = await ws.askText("Server name", identity?.serverName, "Shown to linked servers and in this panel.");
@@ -326,6 +369,12 @@ export function AdminServerSettings() {
         <>
           <Setting name="Allow sign-ups" description="Let new people create an account on the sign-in page. Admins can always manage existing users.">
             <Toggle value={data.allowRegistration} onChange={(allowRegistration) => save({ allowRegistration })} />
+          </Setting>
+          <Setting
+            name="Storage per user"
+            description={`How much each account may store by default — ${data.storageQuotaBytes > 0 ? formatBytes(data.storageQuotaBytes) : "no limit"}. A user's own limit, set from their menu, overrides it.`}
+          >
+            <button onClick={changeDefaultQuota}>Change</button>
           </Setting>
           <h3>Features</h3>
           <p className="setting-item-description">

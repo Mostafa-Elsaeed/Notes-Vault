@@ -56,6 +56,7 @@ Configuration uses the normal ASP.NET Core sources (`appsettings.json`, environm
 | `Features:Demo` | `Features__Demo` | demo accounts (`false`); default for the admin's switch |
 | `DataProtection:KeysPath` | `DataProtection__KeysPath` | folder that keeps login cookies valid across restarts |
 | `ApiDocs:Enabled` | `ApiDocs__Enabled` | `true` (default): serve the API docs; `false` hides them (see [API](#api)) |
+| `Quota:DefaultBytes` | `Quota__DefaultBytes` | default storage per user in bytes (`0` = no limit); the admin panel overrides it per user or for all |
 
 Each provider has its own migrations project, because SQLite and PostgreSQL generate different SQL:
 `NotesVault.Migrations.Sqlite` and `NotesVault.Migrations.Postgres`. The model only uses features that behave
