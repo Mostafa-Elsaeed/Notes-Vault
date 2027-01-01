@@ -88,4 +88,38 @@ public class QuotaTests
 		var got = await admin.GetFromJsonAsync<ServerSettingsDto>("/api/admin/settings");
 		Assert.Equal(500, got!.StorageQuotaBytes);
 	}
+
+	[Fact]
+	public async Task Storage_reports_the_total_the_limit_and_the_size_of_each_vault()
+	{
+		using var factory = new ApiFactory { Settings = { ["Quota:DefaultBytes"] = "200" } };
+		var user = await factory.UserClientAsync();
+		var first = await VaultAsync(user);
+		var second = await (await user.PostAsJsonAsync("/api/vaults", new { name = "Other" })).Content.ReadFromJsonAsync<VaultDto>();
+		await WriteAsync(user, first, "a.md", 50);
+		await WriteAsync(user, second!.Id, "b.md", 70);
+
+		var storage = await user.GetFromJsonAsync<StorageDto>("/api/auth/storage");
+
+		Assert.Equal(200, storage!.LimitBytes);
+		Assert.Equal(2, storage.Vaults.Count);
+		Assert.Equal(storage.Vaults.Sum(v => v.Bytes), storage.UsedBytes);
+		Assert.True(storage.Vaults.Single(v => v.Id == first).Bytes >= 50);
+		Assert.True(storage.Vaults.Single(v => v.Id == second.Id).Bytes >= 70);
+	}
+
+	[Fact]
+	public async Task Storage_reports_no_limit_as_zero()
+	{
+		using var factory = new ApiFactory();
+		var user = await factory.UserClientAsync();
+
+		var storage = await user.GetFromJsonAsync<StorageDto>("/api/auth/storage");
+
+		Assert.Equal(0, storage!.LimitBytes);
+	}
+
+	private sealed record StorageDto(long UsedBytes, long LimitBytes, List<VaultSizeDto> Vaults);
+
+	private sealed record VaultSizeDto(Guid Id, long Bytes);
 }

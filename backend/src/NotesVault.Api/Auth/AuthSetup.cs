@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using NotesVault.Api.Admin;
 using NotesVault.Api.Demo;
+using NotesVault.Api.Quotas;
 using NotesVault.Data;
 
 namespace NotesVault.Api.Auth;
@@ -116,6 +118,20 @@ public static class AuthSetup
 				isAdmin = await users.IsInRoleAsync(user, Roles.Admin),
 				features = (await settings.GetFeaturesAsync(ct)).For(user),
 				demoUntil = user.DemoUntil,
+			});
+		}).RequireAuthorization();
+
+		// How much the signed-in user stores, their limit (0 = no limit) and the size of each of their vaults, for the side panel.
+		auth.MapGet("/storage", async (ClaimsPrincipal principal, NotesDbContext db, IConfiguration config, CancellationToken ct) =>
+		{
+			var userId = principal.UserId();
+			var vaults = await db.Vaults.AsNoTracking().Where(v => v.OwnerId == userId)
+				.Select(v => new { id = v.Id, bytes = v.Entries.Sum(e => (long?)e.Size) ?? 0 }).ToListAsync(ct);
+			return Results.Ok(new
+			{
+				usedBytes = vaults.Sum(v => v.bytes),
+				limitBytes = Math.Max(0, await StorageQuota.LimitAsync(db, config, userId, ct)),
+				vaults,
 			});
 		}).RequireAuthorization();
 

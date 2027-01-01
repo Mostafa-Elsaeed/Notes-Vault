@@ -31,6 +31,9 @@ What is still to come is in [future-features.md](future-features.md).
   for one person from their row in the users list (the list shows each user's usage next to it). A user's own limit overrides the default; clearing it
   goes back to the default. `Quota__DefaultBytes` sets the default at deploy time (0 = no limit, the default, so upgrading a server locks no one out).
   A write or upload that would pass the limit is refused with a clear message. Demo accounts keep their own, stricter cap.
+- **Storage used, in the side panel:** a bar under the vault name shows how much the signed-in user has stored. With a limit it fills up
+  and turns orange near full and red when full; with no limit it shows the size and *Unlimited*. The vault menu lists the size of each vault.
+  It is the feature *Storage used* and can be turned off; turning it off only hides the bar and changes nothing about the limit.
 - What works without an account, such as signing in, takes only small requests. Linked servers have to show their key before anything they send is read.
 - Behind an HTTPS proxy the sign-in cookie is marked for HTTPS only, without a setting. Other sites cannot show the app in a frame; only shared notes can be shown elsewhere.
 

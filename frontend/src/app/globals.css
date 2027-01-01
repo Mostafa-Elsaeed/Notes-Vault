@@ -4058,12 +4058,21 @@ button.checkbox-container {
   color: var(--interactive-accent);
 }
 .vault-switcher-name {
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .vault-switcher-row.is-active .vault-switcher-name {
   font-weight: 600;
+}
+.vault-switcher-size {
+  flex: none;
+  margin-left: 8px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller, 11px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .vault-switcher-gear {
   flex: none;
@@ -4588,6 +4597,47 @@ button.checkbox-container {
 }
 .mobile-settings-chevron {
   color: var(--text-faint);
+}
+
+/* ---------- Storage used, above the account row ---------- */
+.storage-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 14px 2px;
+}
+.storage-bar-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--font-ui-smaller, 11px);
+  color: var(--text-muted);
+}
+.storage-bar-used {
+  font-variant-numeric: tabular-nums;
+}
+.storage-bar-total {
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.storage-bar-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+.storage-bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--interactive-accent);
+  transition: width 0.3s ease;
+}
+.storage-bar-track[data-level="near"] .storage-bar-fill {
+  background: var(--color-orange);
+}
+.storage-bar-track[data-level="full"] .storage-bar-fill {
+  background: var(--color-red);
 }
 
 /* ---------- Account row under the vault name ---------- */
