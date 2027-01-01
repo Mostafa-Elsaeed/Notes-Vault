@@ -158,7 +158,9 @@ it("goes on after a file that is refused, but not without the server", async () 
   const { write } = server();
   const [vault] = await found({ "a.md": "a", "b.md": "b" });
   const steps = vault.files.map((item) => ({ item, path: item.path }));
-  write.mockRejectedValueOnce(new ApiError(409, "Somebody changed it."));
+  // Fail one named file, not "the first write": the two run at once, so which lands first is not fixed.
+  write.mockImplementation(async (_, path, content) =>
+    path === "a.md" ? Promise.reject(new ApiError(409, "Somebody changed it.")) : { ...stat(path, 0), content });
   expect(await run(steps)).toEqual({ written: 1, failed: [{ path: "a.md", why: "Somebody changed it." }] });
   write.mockRejectedValue(new ApiError(0, "Away"));
   await expect(run(steps)).rejects.toThrow("Away");
