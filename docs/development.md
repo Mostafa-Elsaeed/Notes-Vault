@@ -55,6 +55,7 @@ Configuration uses the normal ASP.NET Core sources (`appsettings.json`, environm
 | `Auth:CallsPerMinutePerUser` | `Auth__CallsPerMinutePerUser` | other sign-in-area calls a minute per signed-in user (default `120`) |
 | `Features:Demo` | `Features__Demo` | demo accounts (`false`); default for the admin's switch |
 | `DataProtection:KeysPath` | `DataProtection__KeysPath` | folder that keeps login cookies valid across restarts |
+| `ApiDocs:Enabled` | `ApiDocs__Enabled` | `true` (default): serve the API docs; `false` hides them (see [API](#api)) |
 
 Each provider has its own migrations project, because SQLite and PostgreSQL generate different SQL:
 `NotesVault.Migrations.Sqlite` and `NotesVault.Migrations.Postgres`. The model only uses features that behave
@@ -141,6 +142,10 @@ Community plugins, their settings and data live in the same table under `.obsidi
 ## API
 
 All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/health`.
+
+The whole API is described by an OpenAPI document at `/api/openapi/v1.json`, with a Swagger UI to browse and try it at
+`/api/docs`. Both are grouped by the feature tags the endpoints already carry. "Try it out" uses the session cookie of the
+browser, so sign in first. Turn both off with `ApiDocs__Enabled=false`; the Swagger UI ships its own files and needs no internet.
 
 | Method | Route | Purpose |
 | --- | --- | --- |

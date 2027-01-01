@@ -681,6 +681,8 @@ stylus.
 - Encryption keys (login cookies and stored tokens) are kept in `/data/keys`, so restarts don't sign anyone out.
 - Settings come from environment variables: database, sign-ups, secure cookie, migrations, GitHub sync default.
 - Compose examples for SQLite and PostgreSQL are in [docs/deployment.md](docs/deployment.md).
+- **API documentation:** an OpenAPI description at `/api/openapi/v1.json` and a Swagger UI at `/api/docs` to browse and try every route,
+  grouped by feature. The UI ships its own files, so it needs no internet. `ApiDocs__Enabled=false` hides both.
 
 ## Built with
 

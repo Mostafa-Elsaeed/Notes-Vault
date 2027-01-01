@@ -106,28 +106,66 @@ The database tables are created and upgraded automatically when the container st
 
 ## Configuration
 
+Every setting below is an environment variable. The `__` (double underscore) is how .NET writes a nested setting: `Auth__SecureCookie`
+is the `Auth:SecureCookie` setting. Names are case-insensitive. Booleans are the strings `"true"` / `"false"`. Secrets entered in the
+admin panel (AI keys, the calendar registrations, push keys) are kept encrypted in the database; the variables here are only the defaults
+for whoever would rather set them at deploy time.
+
+### Database and storage
+
 | Variable | Default | Description |
 | --- | --- | --- |
 | `Database__Provider` | `Sqlite` | `Sqlite` or `Postgres` |
 | `ConnectionStrings__Notes` | `Data Source=/data/notes.db` | Connection string for the chosen provider |
+| `Database__MigrateOnStartup` | `true` | Create and upgrade the database schema at startup |
+| `DataProtection__KeysPath` | `/data/keys` (compose) | Folder for the encryption keys (login cookies, stored tokens). Keep it on the volume so restarts don't sign anyone out |
+
+### Sign-in and security
+
+| Variable | Default | Description |
+| --- | --- | --- |
 | `Auth__AllowRegistration` | `true` | `false` stops new sign-ups |
 | `Auth__SecureCookie` | `false` | `true` always marks the login cookie HTTPS-only. Quanta also does it by itself when the browser came with HTTPS, so this is for making sure |
-| `Database__MigrateOnStartup` | `true` | Create and upgrade the database schema at startup |
+| `Auth__RegistrationsPerMinute` | `20` | New accounts a minute for the whole server: caps mass sign-up |
+| `Auth__SignInsPerMinutePerCaller` | `30` | Sign-in tries a minute per caller address (or whole-server when no proxy address is passed): caps password spraying and lockout abuse |
+| `Auth__CallsPerMinutePerUser` | `120` | Other sign-in-area calls a minute per signed-in user |
+| `ApiDocs__Enabled` | `true` | Serve the API docs at `/api/openapi/v1.json` and `/api/docs`. `false` hides both |
+
+### Integrations (defaults for the admin's switches and registrations)
+
+| Variable | Default | Description |
+| --- | --- | --- |
 | `GitHub__Enabled` | `true` | Default for the admin's "GitHub sync" switch |
+| `GitHub__BackgroundSync` | `true` | Run GitHub syncs on a timer in the background |
+| `GitHub__ApiUrl` | `https://api.github.com` | For GitHub Enterprise: the API base URL |
+| `Peers__Enabled` | `true` | Default for the admin's "Linked servers" (server-to-server sync) switch |
+| `Peers__BackgroundSync` | `true` | Pull from linked servers on a timer in the background |
 | `Plugins__Enabled` | `true` | Default for the admin's "Community plugins" switch (installing plugins) |
 | `Sharing__Enabled` | `true` | Default for the admin's "Public sharing" switch |
+| `Mcp__Enabled` | `true` | Default for the admin's "Connected AI apps" (MCP) switch |
 | `Clipper__Enabled` | `true` | Default for the admin's "Web clipper" switch |
 | `Clipper__AllowPrivateAddresses` | `false` | Let users clip pages from the server's own network, such as a local wiki. Every user can then read web pages on that network |
+| `Ai__Mode` | `personal` | Default for who provides the AI key: `shared` (one key for all), `personal` (each user's own) or `off` |
+| `Voice__Path` | `/data/voice` in the image | Where the speech models are kept |
+| `Voice__Threads` | CPU count (1–8) | Threads used to transcribe a recording |
+| `Reminders__Background` | `true` | Send due reminders on a timer in the background |
+| `Push__Contact` | the project's page | A `mailto:` or `https://` address that the services of the browser makers get with each reminder, to reach whoever runs the server |
 | `Calendars__AllowPrivateAddresses` | `false` | Let users add calendars from the server's own network, such as a Nextcloud there, also with `http://`. Every user can then reach calendars on that network |
 | `Calendars__Google__ClientId`, `Calendars__Google__ClientSecret` | | The registration with Google, for [changing its events](integrations.md#google-and-outlook-calendars). Instead of entering it in the admin panel |
 | `Calendars__Microsoft__ClientId`, `Calendars__Microsoft__ClientSecret` | | The same for Outlook |
 | `Calendars__Microsoft__Tenant` | `common` | Whose accounts may sign in, when the registration is only for one organization: its tenant ID |
-| `Mcp__Enabled` | `true` | Default for the admin's "Connected AI apps" switch |
-| `Features__Demo` | `false` | Default for the "Demo accounts" switch. `true` lets anyone who can open the server try it without an account |
-| `Features__<name>` | `true` | Defaults for the other feature switches under *Server settings*: `Ai`, `Chat`, `Voice`, `HandwritingSearch`, `Live`, `History`, `Whiteboards`, `PdfInk`, `PdfExport`, `LockedFolders`, `Calendar`, `Calendars`, `Tasks`, `Reminders`, `Templates`, `Tables`, `Citing`, `Split`, `PullDown` |
-| `Push__Contact` | the project's page | A `mailto:` or `https://` address that the services of the browser makers get with each reminder, to reach whoever runs the server |
-| `Voice__Path` | `/data/voice` in the image | Where the speech models are kept |
-| `Ai__Mode` | `personal` | Default for who provides the AI key: `shared` (one key for all), `personal` (each user's own) or `off` |
+
+### Feature switches
+
+Each feature under *Server settings* has a switch the admin can flip; the variable only sets its default for a fresh server. Most read
+`Features__<name>` (the six above keep their own names: `GitHub__Enabled`, `Peers__Enabled`, `Plugins__Enabled`, `Sharing__Enabled`,
+`Mcp__Enabled`, `Clipper__Enabled`). Turning a feature off hides it and never deletes data.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `Features__Demo` | `false` | "Demo accounts": `true` lets anyone who can open the server try it without an account |
+| `Features__Ai` | `true` | The AI features as a whole (also off when `Ai__Mode` is `off`) |
+| `Features__<name>` | `true` | Default for any other feature switch, by its name: `Chat`, `Agent`, `Voice`, `HandwritingSearch`, `BoardAi`, `Live`, `History`, `Export`, `Reminders`, `Calendars`, `Calendar`, `Tasks`, `Habits`, `Prayers`, `Focus`, `Missed`, `Whiteboards`, `PdfInk`, `PdfExport`, `LockedFolders`, `Templates`, `FolderIcons`, `Tables`, `Formulas`, `Citing`, `Split`, `PullDown`, `CodeDetection`, `ArrangeTools`, `OwnIcons`, `Tiling`, `Shortcuts`, `PromptOwn` |
 
 ### Demo accounts
 
