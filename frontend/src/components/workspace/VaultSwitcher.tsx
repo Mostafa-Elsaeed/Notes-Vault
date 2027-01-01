@@ -7,8 +7,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { moveTo } from "@/lib/arrange";
+import { humanBytes } from "@/lib/quota";
 import { signOut as signOutOf } from "@/lib/signOut";
 import { useFeature } from "@/lib/features";
+import { StorageBar, useStorageStatus } from "./StorageBar";
 import { useCardDrag } from "./useCardDrag";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -29,6 +31,9 @@ export function VaultSwitcher({ onSettings, onAccount }: { onSettings: (vaultId?
   };
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const showStorage = useFeature("storageBar");
+  const [storage, refreshStorage] = useStorageStatus(showStorage);
+  const vaultSize = (id: string) => storage?.vaults.find((v) => v.id === id)?.bytes ?? 0;
 
   useEffect(() => {
     if (!open) return;
@@ -116,6 +121,11 @@ export function VaultSwitcher({ onSettings, onAccount }: { onSettings: (vaultId?
                   <span className="vault-switcher-check">{current && <Check size={14} />}</span>
                   <span className="vault-switcher-name">{v.name}</span>
                 </button>
+                {showStorage && storage && (
+                  <span className="vault-switcher-size" title={`${v.name} uses ${humanBytes(vaultSize(v.id))}`}>
+                    {humanBytes(vaultSize(v.id))}
+                  </span>
+                )}
                 <button
                   className="clickable-icon vault-switcher-gear"
                   aria-label={`Settings for ${v.name}`}
@@ -143,11 +153,18 @@ export function VaultSwitcher({ onSettings, onAccount }: { onSettings: (vaultId?
         aria-haspopup="menu"
         aria-expanded={open}
         title="Switch vault"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() =>
+          setOpen((o) => {
+            // Fetch the sizes fresh each time the menu is opened.
+            if (!o) refreshStorage();
+            return !o;
+          })
+        }
       >
         <ChevronsUpDown size={14} />
         <span className="workspace-drawer-vault-name">{ws.vault.name}</span>
       </div>
+      {showStorage && <StorageBar status={storage} />}
       <div className="sidebar-account">
         <button className="sidebar-account-who" title="Account settings" onClick={onAccount}>
           <span className="sidebar-account-avatar" aria-hidden="true">

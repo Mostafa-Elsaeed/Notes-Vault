@@ -30,6 +30,24 @@ public static class StorageQuota
 		bytes >= 1024L * 1024 * 1024
 			? $"{(double)bytes / (1024 * 1024 * 1024):0.##} GB"
 			: $"{bytes / (1024 * 1024)} MB";
+
+	/// <summary>How many bytes this user stores now, across all their vaults.</summary>
+	public static async Task<long> UsedBytesAsync(NotesDbContext db, Guid userId, CancellationToken ct) =>
+		await db.Entries.AsNoTracking().Where(e => e.Vault!.OwnerId == userId).SumAsync(e => (long?)e.Size, ct) ?? 0;
+
+	/// <summary>This user's limit in bytes: their own if set, else the server default. 0 or less means no limit.</summary>
+	public static async Task<long> LimitAsync(NotesDbContext db, IConfiguration config, Guid userId, CancellationToken ct)
+	{
+		var own = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.StorageQuotaBytes).FirstOrDefaultAsync(ct);
+		return Effective(own, await ServerDefaultAsync(db, config, ct));
+	}
+
+	/// <summary>The server-wide default limit: the admin setting if present, else the environment default.</summary>
+	public static async Task<long> ServerDefaultAsync(NotesDbContext db, IConfiguration config, CancellationToken ct)
+	{
+		var stored = (await db.ServerSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Key == DefaultSetting, ct))?.Value;
+		return long.TryParse(stored, out var v) ? v : config.GetValue(DefaultConfig, 0L);
+	}
 }
 
 /// <summary>Refuses a save that would put a user over their storage limit. Every way to store a file goes through here.</summary>
@@ -62,24 +80,17 @@ public sealed class StorageQuotaInterceptor(IHttpContextAccessor http, IConfigur
 			return;
 		}
 
-		var own = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.StorageQuotaBytes).FirstOrDefaultAsync(ct);
-		var limit = StorageQuota.Effective(own, await ServerDefaultAsync(db, ct));
+		var limit = await StorageQuota.LimitAsync(db, config, userId, ct);
 		if (limit <= 0)
 		{
 			return;
 		}
 
-		var used = await db.Entries.AsNoTracking().Where(e => e.Vault!.OwnerId == userId).SumAsync(e => (long?)e.Size, ct) ?? 0;
+		var used = await StorageQuota.UsedBytesAsync(db, userId, ct);
 		if (used + bytes > limit)
 		{
 			throw new VaultException(VaultError.BadRequest,
 				$"Your storage is full: the limit is {StorageQuota.Human(limit)}. Delete something to make room.");
 		}
-	}
-
-	private async Task<long> ServerDefaultAsync(NotesDbContext db, CancellationToken ct)
-	{
-		var stored = (await db.ServerSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Key == StorageQuota.DefaultSetting, ct))?.Value;
-		return long.TryParse(stored, out var v) ? v : config.GetValue(StorageQuota.DefaultConfig, 0L);
 	}
 }

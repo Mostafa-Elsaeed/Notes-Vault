@@ -33,6 +33,7 @@ export const FEATURE_GROUPS = [
       { id: "arrangeTools", name: "Arrange tools", description: "Everyone can move and hide the icons and panels at the sides, and put their vaults in an order. When off, the tools are in their usual places and nothing can be moved; the order is kept." },
       { id: "ownIcons", name: "Own icons", description: "Everyone can choose other icons for the app, or their own pictures. When off, the usual icons are shown; the chosen ones are kept." },
       { id: "pullDown", name: "Pull down for commands", description: "Pulling a note down with a finger opens the command palette." },
+      { id: "storageBar", name: "Storage used", description: "A bar at the bottom of the side panel with how much you have stored and your limit when one is set, and the size of each vault in the vault menu. When off, it is hidden; nothing changes about the limit itself." },
     ],
   },
   {

@@ -152,6 +152,7 @@ browser, so sign in first. Turn both off with `ApiDocs__Enabled=false`; the Swag
 | --- | --- | --- |
 | POST | `/api/auth/register`, `/api/auth/login?useCookies=true` | Identity endpoints |
 | GET | `/api/auth/me` · POST `/api/auth/logout` | Current user, sign out |
+| GET | `/api/auth/storage` | Bytes stored, the limit (`0` = none) and the size of each vault |
 | GET/POST | `/api/vaults` | List / create vaults |
 | PUT | `/api/vaults/order` | Put the vaults in an order (`ids`) |
 | GET/PUT | `/api/preferences` · `/api/preferences/{name}` | Settings that a user has on all devices |
