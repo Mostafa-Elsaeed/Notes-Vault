@@ -50,6 +50,9 @@ Configuration uses the normal ASP.NET Core sources (`appsettings.json`, environm
 | `Database:MigrateOnStartup` | `Database__MigrateOnStartup` | `true` (default): apply migrations at startup |
 | `Auth:AllowRegistration` | `Auth__AllowRegistration` | `false` to close sign-ups once your accounts exist |
 | `Auth:SecureCookie` | `Auth__SecureCookie` | `true`: always mark the login cookie Secure. Without it, only when the browser came with HTTPS (`BrowserSafety`) |
+| `Auth:RegistrationsPerMinute` | `Auth__RegistrationsPerMinute` | new accounts a minute for the whole server (default `20`): caps mass sign-up |
+| `Auth:SignInsPerMinutePerCaller` | `Auth__SignInsPerMinutePerCaller` | sign-in tries a minute per caller address (default `30`), or for the whole server when no proxy address is passed |
+| `Auth:CallsPerMinutePerUser` | `Auth__CallsPerMinutePerUser` | other sign-in-area calls a minute per signed-in user (default `120`) |
 | `Features:Demo` | `Features__Demo` | demo accounts (`false`); default for the admin's switch |
 | `DataProtection:KeysPath` | `DataProtection__KeysPath` | folder that keeps login cookies valid across restarts |
 

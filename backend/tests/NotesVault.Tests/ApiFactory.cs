@@ -74,6 +74,11 @@ public class ApiFactory : WebApplicationFactory<Program>
 		builder.UseSetting("GitHub:BackgroundSync", "false");
 		builder.UseSetting("Peers:BackgroundSync", "false");
 		builder.UseSetting("Reminders:Background", "false");
+		// Tests create many accounts quickly; the sign-in rate limits would wrongly block that. A test that
+		// checks the limits themselves lowers these again through Settings.
+		builder.UseSetting("Auth:RegistrationsPerMinute", "100000");
+		builder.UseSetting("Auth:SignInsPerMinutePerCaller", "100000");
+		builder.UseSetting("Auth:CallsPerMinutePerUser", "100000");
 		foreach (var (key, value) in Settings)
 		{
 			builder.UseSetting(key, value);
