@@ -51,7 +51,7 @@ public static class Features
 	[
 		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, Agent, HandwritingSearch, BoardAi, Live, History, Export, Reminders, Calendars, Demo,
 		Named("whiteboards"), Named("pdfInk"), Named("pdfExport"), Named("lockedFolders"), Named("calendar"), Tasks, Habits, Prayers, Focus, Named("missed"), Named("templates"), Named("folderIcons"), Named("tables"), Named("formulas"), Named("citing"),
-		Named("split"), Named("pullDown"), Named("codeDetection"), Named("arrangeTools"), Named("ownIcons"), Named("tiling"), Named("shortcuts"), Named("promptOwn"),
+		Named("split"), Named("pullDown"), Named("codeDetection"), Named("arrangeTools"), Named("ownIcons"), Named("tiling"), Named("shortcuts"), Named("promptOwn"), Named("storageBar"),
 	];
 
 	private static Feature Named(string id) => new(id, $"features.{id}", $"Features:{id}");

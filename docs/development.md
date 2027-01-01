@@ -55,6 +55,8 @@ Configuration uses the normal ASP.NET Core sources (`appsettings.json`, environm
 | `Auth:CallsPerMinutePerUser` | `Auth__CallsPerMinutePerUser` | other sign-in-area calls a minute per signed-in user (default `120`) |
 | `Features:Demo` | `Features__Demo` | demo accounts (`false`); default for the admin's switch |
 | `DataProtection:KeysPath` | `DataProtection__KeysPath` | folder that keeps login cookies valid across restarts |
+| `ApiDocs:Enabled` | `ApiDocs__Enabled` | `true` (default): serve the API docs; `false` hides them (see [API](#api)) |
+| `Quota:DefaultBytes` | `Quota__DefaultBytes` | default storage per user in bytes (`0` = no limit); the admin panel overrides it per user or for all |
 
 Each provider has its own migrations project, because SQLite and PostgreSQL generate different SQL:
 `NotesVault.Migrations.Sqlite` and `NotesVault.Migrations.Postgres`. The model only uses features that behave
@@ -142,10 +144,15 @@ Community plugins, their settings and data live in the same table under `.obsidi
 
 All routes need the auth cookie except `/api/auth/*`, `/api/public/*` and `/api/health`.
 
+The whole API is described by an OpenAPI document at `/api/openapi/v1.json`, with a Swagger UI to browse and try it at
+`/api/docs`. Both are grouped by the feature tags the endpoints already carry. "Try it out" uses the session cookie of the
+browser, so sign in first. Turn both off with `ApiDocs__Enabled=false`; the Swagger UI ships its own files and needs no internet.
+
 | Method | Route | Purpose |
 | --- | --- | --- |
 | POST | `/api/auth/register`, `/api/auth/login?useCookies=true` | Identity endpoints |
 | GET | `/api/auth/me` · POST `/api/auth/logout` | Current user, sign out |
+| GET | `/api/auth/storage` | Bytes stored, the limit (`0` = none) and the size of each vault |
 | GET/POST | `/api/vaults` | List / create vaults |
 | PUT | `/api/vaults/order` | Put the vaults in an order (`ids`) |
 | GET/PUT | `/api/preferences` · `/api/preferences/{name}` | Settings that a user has on all devices |

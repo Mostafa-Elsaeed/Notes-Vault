@@ -16,6 +16,7 @@ using NotesVault.Api.Plugins;
 using NotesVault.Api.Preferences;
 using NotesVault.Api.Reminders;
 using NotesVault.Api.Sharing;
+using NotesVault.Api.Quotas;
 using NotesVault.Api.Vaults;
 using NotesVault.Api.Voice;
 
@@ -53,7 +54,9 @@ builder.Services.AddHandwriting();
 builder.Services.AddReminders();
 builder.Services.AddCalendars();
 builder.Services.AddDemo();
+builder.Services.AddStorageQuota();
 builder.Services.AddWebApp();
+builder.Services.AddApiDocs(builder.Configuration);
 builder.Services.AddRateLimiter(o => o.RejectionStatusCode = StatusCodes.Status429TooManyRequests);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<VaultExceptionHandler>();
@@ -70,6 +73,7 @@ app.UseBrowserSafety();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseWebApp();
+app.UseApiDocs();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -78,8 +82,9 @@ app.MapGet("/api/health", (IConfiguration config) => Results.Ok(new
 {
 	status = "ok",
 	database = DatabaseSetup.ParseProvider(config["Database:Provider"]).ToString(),
-}));
+})).WithTags("Health");
 
+app.MapApiDocs(app.Configuration);
 app.MapNotesAuth();
 app.MapSetup();
 app.MapAdminEndpoints();

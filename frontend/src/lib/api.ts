@@ -273,6 +273,16 @@ export interface Me {
   demoUntil?: string | null;
 }
 
+/** How much the signed-in user stores, their limit and the size of each vault. */
+export interface StorageStatus {
+  /** Bytes stored across all of the user's vaults. */
+  usedBytes: number;
+  /** The user's limit in bytes; 0 means no limit. */
+  limitBytes: number;
+  /** The size of each vault the user owns, by id. */
+  vaults: { id: string; bytes: number }[];
+}
+
 /** What the server tells everyone, also before signing in. */
 export interface AuthOptions {
   allowRegistration: boolean;
@@ -308,6 +318,8 @@ export interface AdminUser {
   vaults: number;
   files: number;
   storageBytes: number;
+  /** This user's own storage limit in bytes; null uses the server default, 0 means no limit. */
+  storageQuotaBytes: number | null;
 }
 
 export interface PluginListing {
@@ -342,6 +354,8 @@ export interface ServerSettings {
   sharingEnabled: boolean;
   mcpEnabled: boolean;
   clipperEnabled: boolean;
+  /** Default storage a user may have, in bytes; 0 means no limit. A user's own limit overrides it. */
+  storageQuotaBytes: number;
 }
 
 /** Which way changes go between two servers, seen from this one. */
@@ -496,6 +510,7 @@ export const api = {
       request<void>("/api/auth/register", { method: "POST", body: json({ email, password }) }),
     logout: () => request<void>("/api/auth/logout", { method: "POST" }),
     startDemo: () => request<void>("/api/demo", { method: "POST" }),
+    storage: () => request<StorageStatus>("/api/auth/storage"),
   },
   setup: (token: string, email: string, password: string) =>
     request<void>("/api/setup", { method: "POST", body: json({ token, email, password }) }),
@@ -508,6 +523,8 @@ export const api = {
       request<void>(`/api/admin/users/${id}`, { method: "PATCH", body: json(update) }),
     resetPassword: (id: string, password: string) =>
       request<void>(`/api/admin/users/${id}/password`, { method: "POST", body: json({ password }) }),
+    setQuota: (id: string, bytes: number | null) =>
+      request<void>(`/api/admin/users/${id}/quota`, { method: "PUT", body: json({ bytes }) }),
     deleteUser: (id: string) => request<void>(`/api/admin/users/${id}`, { method: "DELETE" }),
     settings: () => request<ServerSettings>("/api/admin/settings"),
     saveSettings: (settings: ServerSettings) =>

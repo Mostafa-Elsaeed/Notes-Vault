@@ -33,9 +33,13 @@ public record AdminUserDto(
 	long? LastSeenAt,
 	int Vaults,
 	int Files,
-	long StorageBytes);
+	long StorageBytes,
+	long? StorageQuotaBytes);
 
 public record AdminUserUpdate(bool? IsAdmin, bool? IsDisabled);
+
+/// <param name="Bytes">The user's own limit; null uses the server default, 0 means no limit.</param>
+public record StorageQuotaRequest(long? Bytes);
 
 public record PasswordResetRequest(string? Password);
 
@@ -93,7 +97,7 @@ public class AdminService(
 
 		// Demos come and go by themselves.
 		var rows = await db.Users.AsNoTracking().Where(u => u.DemoUntil == null)
-			.Select(u => new { u.Id, u.Email, u.IsDisabled, u.CreatedAt, u.LastSeenAt })
+			.Select(u => new { u.Id, u.Email, u.IsDisabled, u.CreatedAt, u.LastSeenAt, u.StorageQuotaBytes })
 			.ToListAsync(ct);
 
 		return rows
@@ -107,7 +111,8 @@ public class AdminService(
 				u.LastSeenAt?.ToUnixMs(),
 				vaultCounts.GetValueOrDefault(u.Id),
 				usage.TryGetValue(u.Id, out var used) ? used.Files : 0,
-				usage.TryGetValue(u.Id, out var bytes) ? bytes.Bytes : 0))
+				usage.TryGetValue(u.Id, out var bytes) ? bytes.Bytes : 0,
+				u.StorageQuotaBytes))
 			.ToList();
 	}
 
@@ -133,6 +138,14 @@ public class AdminService(
 			(await users.SetLockoutEndDateAsync(user, disabled ? DateTimeOffset.MaxValue : null)).ThrowIfFailed();
 			(await users.UpdateSecurityStampAsync(user)).ThrowIfFailed();
 		}
+	}
+
+	/// <summary>Sets one user's storage limit. Null uses the server default; 0 means no limit.</summary>
+	public async Task SetQuotaAsync(Guid userId, long? bytes, CancellationToken ct = default)
+	{
+		var user = await FindAsync(userId);
+		user.StorageQuotaBytes = bytes is { } b ? Math.Max(0, b) : null;
+		(await users.UpdateAsync(user)).ThrowIfFailed();
 	}
 
 	/// <summary>Creates an account for someone, also when sign-ups are closed.</summary>
