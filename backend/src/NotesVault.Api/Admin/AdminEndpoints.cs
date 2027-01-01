@@ -30,6 +30,13 @@ public static class AdminEndpoints
 			return Results.NoContent();
 		});
 
+		admin.MapPut("/users/{userId:guid}/quota", async (Guid userId, StorageQuotaRequest body, AdminService svc,
+			CancellationToken ct) =>
+		{
+			await svc.SetQuotaAsync(userId, body.Bytes, ct);
+			return Results.NoContent();
+		});
+
 		admin.MapDelete("/users/{userId:guid}", async (Guid userId, ClaimsPrincipal user, AdminService svc,
 			CancellationToken ct) =>
 		{

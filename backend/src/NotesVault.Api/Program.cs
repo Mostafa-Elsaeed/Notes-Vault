@@ -16,6 +16,7 @@ using NotesVault.Api.Plugins;
 using NotesVault.Api.Preferences;
 using NotesVault.Api.Reminders;
 using NotesVault.Api.Sharing;
+using NotesVault.Api.Quotas;
 using NotesVault.Api.Vaults;
 using NotesVault.Api.Voice;
 
@@ -53,6 +54,7 @@ builder.Services.AddHandwriting();
 builder.Services.AddReminders();
 builder.Services.AddCalendars();
 builder.Services.AddDemo();
+builder.Services.AddStorageQuota();
 builder.Services.AddWebApp();
 builder.Services.AddApiDocs(builder.Configuration);
 builder.Services.AddRateLimiter(o => o.RejectionStatusCode = StatusCodes.Status429TooManyRequests);

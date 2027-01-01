@@ -1,13 +1,16 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using NotesVault.Api.Ai;
+using NotesVault.Api.Quotas;
 using NotesVault.Api.Vaults;
 using NotesVault.Data;
 
 namespace NotesVault.Api.Admin;
 
 /// <summary>Server-wide settings. Environment variables give the defaults; the admin panel can override them.</summary>
+/// <param name="StorageQuotaBytes">Default storage a user may have; 0 means no limit. A user's own limit overrides it.</param>
 public record ServerSettingsDto(bool AllowRegistration, bool GitHubSyncEnabled = true, bool PeerSyncEnabled = true, bool PluginsEnabled = true,
-	bool SharingEnabled = true, bool McpEnabled = true, bool ClipperEnabled = true);
+	bool SharingEnabled = true, bool McpEnabled = true, bool ClipperEnabled = true, long StorageQuotaBytes = 0);
 
 public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 {
@@ -24,7 +27,8 @@ public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 			PluginsEnabled: IsOn(values, Features.Plugins),
 			SharingEnabled: IsOn(values, Features.Sharing),
 			McpEnabled: IsOn(values, Features.Mcp),
-			ClipperEnabled: IsOn(values, Features.Clipper));
+			ClipperEnabled: IsOn(values, Features.Clipper),
+			StorageQuotaBytes: Long(values, StorageQuota.DefaultSetting, config.GetValue(StorageQuota.DefaultConfig, 0L)));
 	}
 
 	public async Task<ServerSettingsDto> UpdateAsync(ServerSettingsDto settings, CancellationToken ct = default)
@@ -36,6 +40,7 @@ public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 		await SetAsync(Features.Sharing.Key, Text(settings.SharingEnabled), ct);
 		await SetAsync(Features.Mcp.Key, Text(settings.McpEnabled), ct);
 		await SetAsync(Features.Clipper.Key, Text(settings.ClipperEnabled), ct);
+		await SetAsync(StorageQuota.DefaultSetting, Math.Max(0, settings.StorageQuotaBytes).ToString(CultureInfo.InvariantCulture), ct);
 		await db.SaveChangesAsync(ct);
 		return await GetAsync(ct);
 	}
@@ -115,4 +120,7 @@ public class ServerSettingsService(NotesDbContext db, IConfiguration config)
 
 	private static bool Bool(Dictionary<string, string> values, string key, bool fallback) =>
 		values.TryGetValue(key, out var raw) && bool.TryParse(raw, out var parsed) ? parsed : fallback;
+
+	private static long Long(Dictionary<string, string> values, string key, long fallback) =>
+		values.TryGetValue(key, out var raw) && long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) ? parsed : fallback;
 }
