@@ -557,7 +557,22 @@ public class CalendarTaskLink
 	/// <summary>A hash of what was last sent, so an unchanged note is not sent again.</summary>
 	public required string Hash { get; set; }
 
+	/// <summary>Where the task was made: "quanta" or "google". It says which side may delete it from the other.</summary>
+	public required string Origin { get; set; }
+
 	public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>The Google task list a vault's tasks go into, so one vault's tasks do not mix with another's.</summary>
+public class CalendarTaskList
+{
+	public Guid Id { get; set; }
+	public Guid UserId { get; set; }
+	public Guid VaultId { get; set; }
+	public Guid AccountId { get; set; }
+
+	/// <summary>The id of the task list at the provider.</summary>
+	public required string RemoteListId { get; set; }
 }
 
 /// <summary>When to remind of a task. The app works it out from the notes, and sends the list again when they change.</summary>

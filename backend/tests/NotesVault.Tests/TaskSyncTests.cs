@@ -42,6 +42,18 @@ public sealed class TaskSyncTests : IDisposable
 	private static Task WriteAsync(HttpClient user, Guid vault, string path, string content) =>
 		user.PutAsJsonAsync($"/api/vaults/{vault}/files", new { path, content });
 
+	private static async Task<string[]> PathsAsync(HttpClient user, Guid vault) =>
+		[.. (await user.GetFromJsonAsync<List<EntryStatDto>>($"/api/vaults/{vault}/entries"))!.Select(e => e.Path)];
+
+	private static async Task<string?> ReadAsync(HttpClient user, Guid vault, string path)
+	{
+		var response = await user.GetAsync($"/api/vaults/{vault}/files?path={Uri.EscapeDataString(path)}");
+		return response.IsSuccessStatusCode ? (await response.Content.ReadFromJsonAsync<FileContentDto>())!.Content : null;
+	}
+
+	/// <summary>The list a vault's tasks go into at Google is named after the vault.</summary>
+	private string ListId(Guid vault) => Remote.TaskListId("Quanta — Main")!;
+
 	private static async Task<SyncResult> SyncAsync(HttpClient user, Guid vault) =>
 		(await (await user.PostAsJsonAsync("/api/calendars/tasks/sync", new { vaultId = vault })).Content.ReadFromJsonAsync<SyncResult>())!;
 
@@ -136,6 +148,67 @@ public sealed class TaskSyncTests : IDisposable
 		var result = await SyncAsync(user, vault);
 		Assert.Equal(1, result.Removed);
 		Assert.Contains(Remote.Asked, a => a.StartsWith("DELETE tasks.googleapis.com"));
+	}
+
+	[Fact]
+	public async Task A_task_made_in_google_becomes_a_note_in_quanta()
+	{
+		var user = await ConnectedAsync();
+		var vault = await VaultAsync(user);
+		await SyncAsync(user, vault); // Makes the vault's Google list.
+		Remote.GiveTask(ListId(vault), "Walk the dog", "2027-01-05");
+
+		var result = await SyncAsync(user, vault);
+		Assert.Equal(1, result.Added);
+		Assert.Contains(await PathsAsync(user, vault), p => p.EndsWith("Walk the dog.md"));
+	}
+
+	[Fact]
+	public async Task A_google_task_deleted_at_google_is_removed_from_quanta()
+	{
+		var user = await ConnectedAsync();
+		var vault = await VaultAsync(user);
+		await SyncAsync(user, vault);
+		var id = Remote.GiveTask(ListId(vault), "Call the plumber", "2027-01-05");
+		await SyncAsync(user, vault);
+
+		Remote.DropTask(ListId(vault), id);
+		var result = await SyncAsync(user, vault);
+		Assert.Equal(1, result.Removed);
+		Assert.DoesNotContain(await PathsAsync(user, vault), p => p.EndsWith("Call the plumber.md"));
+	}
+
+	[Fact]
+	public async Task A_quanta_task_deleted_at_google_comes_back_and_stays_in_quanta()
+	{
+		var user = await ConnectedAsync();
+		var vault = await VaultAsync(user);
+		await WriteAsync(user, vault, "Tasks/Inbox/Pay rent.md", "Pay rent @Date:2027-01-05");
+		await SyncAsync(user, vault);
+		var id = Remote.TasksIn(ListId(vault)).Single()["id"]!.GetValue<string>();
+
+		Remote.DropTask(ListId(vault), id);
+		var result = await SyncAsync(user, vault);
+		Assert.Equal(1, result.Changed);
+		// The note is still in Quanta, and the task is back at Google.
+		Assert.NotNull(await ReadAsync(user, vault, "Tasks/Inbox/Pay rent.md"));
+		Assert.Single(Remote.TasksIn(ListId(vault)));
+	}
+
+	[Fact]
+	public async Task Finishing_a_google_task_marks_the_note_done()
+	{
+		var user = await ConnectedAsync();
+		var vault = await VaultAsync(user);
+		await SyncAsync(user, vault);
+		Remote.GiveTask(ListId(vault), "Send the form", "2027-01-05");
+		await SyncAsync(user, vault);
+
+		Remote.TasksIn(ListId(vault)).Single()["status"] = "completed";
+		var result = await SyncAsync(user, vault);
+		Assert.Equal(1, result.Changed);
+		var note = await ReadAsync(user, vault, "Tasks/Inbox/Send the form.md");
+		Assert.Contains("%Status:Done", note);
 	}
 
 	[Fact]

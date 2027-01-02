@@ -9,4 +9,4 @@ Nothing now.
 
 ## Then: new features
 
-Nothing now.
+- **Remove the "Event" button from the calendar view.** The owner wants Quanta to be task-only here, not for making calendar events ("we only sync tasks"). Take the create-event button out of the calendar header. Check first whether anything else (incoming Google event sync, existing events) should stay or go, and confirm scope before removing more than the button.

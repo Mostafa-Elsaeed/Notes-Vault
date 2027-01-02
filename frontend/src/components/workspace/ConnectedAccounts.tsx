@@ -53,8 +53,8 @@ export function ConnectedAccounts({ calendars, problems }: { calendars: OtherCal
       const result = await api.calendars.syncTasks(ws.vault.id);
       if (result.needsSignIn) ws.notice("Connect Google again and allow Tasks, then sync.", { label: "Sign in again", run: () => void connect(provider) });
       else if (result.problem) ws.notice(result.problem);
-      else if (result.added + result.changed + result.removed === 0) ws.notice("Your tasks are already up to date in Google.");
-      else ws.notice(`Synced to Google: ${syncSummary(result)}.`);
+      else if (result.added + result.changed + result.removed === 0) ws.notice("Your tasks and Google are already up to date.");
+      else ws.notice(`Synced with Google: ${syncSummary(result)}.`);
     });
   const remove = async (account: CalendarAccount) => {
     const sure = await ws.askConfirm("Remove account", `Remove ${account.name} from Quanta? Its events are not shown here any more. In ${PROVIDER_NAMES[account.provider]} everything stays.`, "Remove");
@@ -77,7 +77,7 @@ export function ConnectedAccounts({ calendars, problems }: { calendars: OtherCal
               </button>
             )}
             {taskSyncOn && account.provider === "google" && !account.needsSignIn && (
-              <button disabled={isBusy} title="Send tasks that have a date to Google" onClick={() => void syncTasks(account.provider)}>
+              <button disabled={isBusy} title="Sync tasks that have a date with Google, both ways" onClick={() => void syncTasks(account.provider)}>
                 Sync tasks
               </button>
             )}

@@ -47,6 +47,7 @@ public static class CalendarEndpoints
 		services.AddScoped<CalendarAccounts>();
 		services.AddScoped<AccountEvents>();
 		services.AddSingleton<GoogleTasks>();
+		services.AddScoped<Sync.TaskNotes>();
 		services.AddScoped<Sync.TaskSyncService>();
 		return services.AddPerMinuteLimit(AddPolicy, AddsPerMinute).AddPerMinuteLimit(ChangePolicy, ChangesPerMinute);
 	}

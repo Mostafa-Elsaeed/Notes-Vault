@@ -36,6 +36,7 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 	public DbSet<CalendarFeed> CalendarFeeds => Set<CalendarFeed>();
 	public DbSet<CalendarAccount> CalendarAccounts => Set<CalendarAccount>();
 	public DbSet<CalendarTaskLink> CalendarTaskLinks => Set<CalendarTaskLink>();
+	public DbSet<CalendarTaskList> CalendarTaskLists => Set<CalendarTaskList>();
 
 	/// <summary>
 	/// Set while applying changes received from a linked server: rows written are marked as coming from that link,
@@ -331,8 +332,20 @@ public class NotesDbContext(DbContextOptions<NotesDbContext> options)
 			e.Property(x => x.RemoteParent).HasMaxLength(1024);
 			e.Property(x => x.RemoteId).HasMaxLength(1024);
 			e.Property(x => x.Hash).HasMaxLength(64);
+			e.Property(x => x.Origin).HasMaxLength(10);
 			// One link per note per account, and all of a vault's are read together.
 			e.HasIndex(x => new { x.AccountId, x.VaultId, x.PathKey }).IsUnique();
+			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+			e.HasOne<CalendarAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+			e.HasOne<Vault>().WithMany().HasForeignKey(x => x.VaultId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		builder.Entity<CalendarTaskList>(e =>
+		{
+			e.ToTable("calendar_task_lists");
+			e.Property(x => x.RemoteListId).HasMaxLength(1024);
+			// One list per vault per account.
+			e.HasIndex(x => new { x.AccountId, x.VaultId }).IsUnique();
 			e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
 			e.HasOne<CalendarAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
 			e.HasOne<Vault>().WithMany().HasForeignKey(x => x.VaultId).OnDelete(DeleteBehavior.Cascade);

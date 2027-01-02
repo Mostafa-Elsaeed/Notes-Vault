@@ -176,7 +176,8 @@ Quanta asks for the list of calendars, for seeing and changing events, and for t
 events only in memory. Whoever added the same calendar by its address before sees its events twice, and can remove that one.
 
 For **Google task sync** (*Settings → Calendars → Sync tasks*), enable the *Google Tasks API* in the same project. Accounts connected before this was added sign in
-again to allow Tasks; until then the calendar still works and only task sync is off.
+again to allow Tasks; until then the calendar still works and only task sync is off. Sync is two-way for dated tasks without a time: each vault gets its own Google list
+("Quanta — &lt;vault&gt;"), a task made in Quanta is deleted only from Quanta and one made in Google only from Google, and a note removed by sync is kept as a deleted file.
 
 ## Community plugins
 

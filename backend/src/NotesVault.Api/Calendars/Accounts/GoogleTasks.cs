@@ -32,12 +32,79 @@ public record TasksProbe(TasksReady State, string Detail, int Lists);
 /// <param name="Due">The day it is due on. Google keeps the date only.</param>
 public record GoogleTask(string Title, DateOnly Due, bool Done);
 
+/// <summary>A task as it stands at Google, for reading back what changed there.</summary>
+/// <param name="Due">Null when the task has no due day at Google.</param>
+public record GoogleTaskRow(string Id, string Title, DateOnly? Due, bool Done);
+
 public class GoogleTasks(IHttpClientFactory http)
 {
 	private const string Api = "https://tasks.googleapis.com/tasks/v1";
 
 	/// <summary>The account's first, main list. Google understands "@default" for it.</summary>
 	public const string DefaultList = "@default";
+
+	/// <summary>Finds the vault's own task list by title, or makes it, so one vault's tasks stay apart from another's.</summary>
+	/// <returns>The id of the list at Google.</returns>
+	public async Task<string> EnsureListAsync(string token, string title, CancellationToken ct)
+	{
+		var lists = await CallAsync(HttpMethod.Get, $"{Api}/users/@me/lists?maxResults=100", token, null, ct);
+		if (lists?.TryGetProperty("items", out var items) == true && items.ValueKind == JsonValueKind.Array)
+		{
+			foreach (var item in items.EnumerateArray())
+			{
+				if (item.TryGetProperty("title", out var t) && t.GetString() == title
+					&& item.TryGetProperty("id", out var id) && id.GetString() is { } existing)
+				{
+					return existing;
+				}
+			}
+		}
+
+		var made = await CallAsync(HttpMethod.Post, $"{Api}/users/@me/lists", token, new { title }, ct);
+		return (made?.TryGetProperty("id", out var newId) == true ? newId.GetString() : null)
+			?? throw new CalendarProviderException("Google did not give the new task list an id.");
+	}
+
+	/// <summary>All the tasks Google holds in a list, so changes made there can be read back.</summary>
+	public async Task<List<GoogleTaskRow>> ListAllAsync(string token, string list, CancellationToken ct)
+	{
+		var rows = new List<GoogleTaskRow>();
+		string? page = null;
+		do
+		{
+			var url = $"{Api}/lists/{Uri.EscapeDataString(list)}/tasks?showCompleted=true&showHidden=true&maxResults=100"
+				+ (page is null ? "" : $"&pageToken={Uri.EscapeDataString(page)}");
+			var answer = await CallAsync(HttpMethod.Get, url, token, null, ct);
+			if (answer?.TryGetProperty("items", out var items) == true && items.ValueKind == JsonValueKind.Array)
+			{
+				rows.AddRange(items.EnumerateArray().Select(RowOf).OfType<GoogleTaskRow>());
+			}
+
+			page = answer?.TryGetProperty("nextPageToken", out var next) == true ? next.GetString() : null;
+		}
+		while (page is not null);
+		return rows;
+	}
+
+	private static GoogleTaskRow? RowOf(JsonElement item)
+	{
+		if (item.TryGetProperty("id", out var id) != true || id.GetString() is not { } taskId)
+		{
+			return null;
+		}
+
+		// A task Google keeps only to remember a deletion is hidden and has no title; skip it.
+		if (item.TryGetProperty("deleted", out var deleted) && deleted.ValueKind == JsonValueKind.True)
+		{
+			return null;
+		}
+
+		var title = item.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "";
+		var done = item.TryGetProperty("status", out var s) && s.GetString() == "completed";
+		DateOnly? due = item.TryGetProperty("due", out var d) && d.GetString() is { Length: >= 10 } text
+			&& DateOnly.TryParse(text[..10], CultureInfo.InvariantCulture, out var day) ? day : null;
+		return new GoogleTaskRow(taskId, title.Trim(), due, done);
+	}
 
 	/// <returns>The id of the new task at Google.</returns>
 	public async Task<string> CreateAsync(string token, string list, GoogleTask task, CancellationToken ct)
