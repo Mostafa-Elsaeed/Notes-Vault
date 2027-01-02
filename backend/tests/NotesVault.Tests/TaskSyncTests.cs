@@ -212,6 +212,52 @@ public sealed class TaskSyncTests : IDisposable
 	}
 
 	[Fact]
+	public async Task A_task_added_to_the_default_list_in_google_is_imported()
+	{
+		var user = await ConnectedAsync();
+		var vault = await VaultAsync(user);
+		// People add tasks to their main Google Tasks list, not to the vault's own list.
+		Remote.GiveTask(GoogleTasks.DefaultList, "Test from Google", "2027-01-21");
+
+		var result = await SyncAsync(user, vault);
+		Assert.Equal(1, result.Added);
+		Assert.Contains(await PathsAsync(user, vault), p => p.EndsWith("Test from Google.md"));
+	}
+
+	[Fact]
+	public async Task A_google_task_changed_in_quanta_is_put_back_from_google()
+	{
+		var user = await ConnectedAsync();
+		var vault = await VaultAsync(user);
+		Remote.GiveTask(GoogleTasks.DefaultList, "From Google", "2027-01-21");
+		await SyncAsync(user, vault);
+		var path = (await PathsAsync(user, vault)).Single(p => p.EndsWith("From Google.md"));
+
+		// Mark it done in Quanta — but Google owns it, so the change is undone on the next sync.
+		await WriteAsync(user, vault, path, "%Status:Done, @Date:21/01/2027, ~List:Inbox");
+		var result = await SyncAsync(user, vault);
+		Assert.Equal(1, result.Changed);
+		Assert.Contains("%Status:Todo", await ReadAsync(user, vault, path));
+		Assert.Equal("needsAction", (string?)Remote.TasksIn(GoogleTasks.DefaultList).Single()["status"]);
+	}
+
+	[Fact]
+	public async Task A_google_task_deleted_in_quanta_comes_back()
+	{
+		var user = await ConnectedAsync();
+		var vault = await VaultAsync(user);
+		Remote.GiveTask(GoogleTasks.DefaultList, "Keep me", "2027-01-21");
+		await SyncAsync(user, vault);
+		var path = (await PathsAsync(user, vault)).Single(p => p.EndsWith("Keep me.md"));
+
+		// Delete the note in Quanta — Google owns it, so it returns on the next sync and stays at Google.
+		(await user.DeleteAsync($"/api/vaults/{vault}/entries?path={Uri.EscapeDataString(path)}")).EnsureSuccessStatusCode();
+		await SyncAsync(user, vault);
+		Assert.Contains(await PathsAsync(user, vault), p => p.EndsWith("Keep me.md"));
+		Assert.Single(Remote.TasksIn(GoogleTasks.DefaultList));
+	}
+
+	[Fact]
 	public async Task Without_a_google_account_the_sync_asks_to_connect_one()
 	{
 		var user = await _server.UserClientAsync();

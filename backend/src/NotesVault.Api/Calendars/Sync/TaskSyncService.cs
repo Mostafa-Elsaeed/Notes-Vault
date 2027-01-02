@@ -15,8 +15,10 @@ public record SyncTasksRequest(Guid VaultId);
 
 /// <summary>
 /// Keeps a vault's dated tasks (without a time) and a connected Google account in step, both ways.
-/// Who made a task decides who may delete it from the other side: a task made in Quanta is deleted only from Quanta,
-/// one made in Google only from Google. Each vault has its own Google list, so vaults do not mix.
+/// Who made a task owns it: a task made in Quanta is pushed to Google and changed or deleted only from Quanta;
+/// a task made in Google (in the vault's own list or the account's default list) is shown in Quanta but changed or
+/// deleted only from Google — a change or delete in Quanta is put back on the next sync. Quanta's own tasks go into
+/// the vault's own list ("Quanta — &lt;vault&gt;"), so vaults do not mix; a Google task in a shared list is taken into one vault only.
 /// </summary>
 public class TaskSyncService(NotesDbContext db, TaskReader tasks, TaskNotes notes, CalendarAccounts accounts, GoogleTasks google, TimeProvider time)
 {
@@ -66,7 +68,7 @@ public class TaskSyncService(NotesDbContext db, TaskReader tasks, TaskNotes note
 
 	private async Task ReconcileAsync(string token, Guid userId, Guid accountId, Vault vault, Counts result, CancellationToken ct)
 	{
-		var listId = await google.EnsureListAsync(token, ListTitle(vault.Name), ct);
+		var ownListId = await google.EnsureListAsync(token, ListTitle(vault.Name), ct);
 		var folder = await tasks.TaskFolderAsync(vault.Id, ct);
 
 		// The dated, timeless tasks of the vault now, by note, with the title taken from the file name and the list it is in.
@@ -80,88 +82,125 @@ public class TaskSyncService(NotesDbContext db, TaskReader tasks, TaskNotes note
 		var links = await db.CalendarTaskLinks
 			.Where(l => l.AccountId == accountId && l.VaultId == vault.Id && l.Kind == Kind).ToListAsync(ct);
 
-		// Tasks still in an old list (before each vault had its own): take them out there, then remake them in the vault's list.
-		foreach (var old in links.Where(l => l.RemoteParent != listId))
+		// Tasks Quanta made that still sit in an old shared list: take them out there, then remake them in this vault's own list.
+		// Tasks made in Google keep the list they are in (the account's default, say), so they are left where they are.
+		foreach (var old in links.Where(l => l.Origin != FromGoogle && l.RemoteId.Length > 0 && l.RemoteParent != ownListId))
 		{
 			await TryDeleteRemoteAsync(token, old.RemoteParent, old.RemoteId, ct);
 			old.RemoteId = "";
+			old.RemoteParent = ownListId;
 		}
 
-		var remoteTasks = await google.ListAllAsync(token, listId, ct);
-		var byId = remoteTasks.Where(g => g.Due is not null && g.Title.Length > 0).ToDictionary(g => g.Id);
-		var byPath = links.ToDictionary(l => l.PathKey);
-		var linked = links.Where(l => l.RemoteId.Length > 0).ToDictionary(l => l.RemoteId);
+		// Read the vault's own list (where Quanta's tasks round-trip) and the account's default list (where people add tasks by hand).
+		var remote = new Dictionary<(string List, string Id), GoogleTaskRow>();
+		foreach (var list in new[] { ownListId, GoogleTasks.DefaultList }.Distinct())
+		{
+			foreach (var row in await google.ListAllAsync(token, list, ct))
+			{
+				if (row.Due is not null && row.Title.Length > 0)
+				{
+					remote[(list, row.Id)] = row;
+				}
+			}
+		}
 
-		// Every tracked task: reconcile the two sides.
+		var mine = links.Where(l => l.RemoteId.Length > 0).Select(l => (l.RemoteParent, l.RemoteId)).ToHashSet();
+		// A task in a shared list (the default) is taken into one vault only, so it is not brought in twice.
+		var claimedElsewhere = (await db.CalendarTaskLinks
+			.Where(l => l.UserId == userId && l.Kind == Kind && l.VaultId != vault.Id && l.RemoteId.Length > 0)
+			.Select(l => new { l.RemoteParent, l.RemoteId }).ToListAsync(ct))
+			.Select(l => (l.RemoteParent, l.RemoteId)).ToHashSet();
+
+		var byPath = links.ToDictionary(l => l.PathKey);
+
+		// Every tracked task: reconcile the two sides, by who owns it.
 		foreach (var link in links)
 		{
 			var note = wanted.TryGetValue(link.PathKey, out var w) ? (GoogleTask?)w : null;
-			var remote = link.RemoteId.Length > 0 && byId.TryGetValue(link.RemoteId, out var g) ? g : null;
+			var row = link.RemoteId.Length > 0 && remote.TryGetValue((link.RemoteParent, link.RemoteId), out var g) ? g : null;
 			var list = listByPath.GetValueOrDefault(link.PathKey, "Inbox");
-			await ReconcileLinkAsync(token, userId, vault.Id, listId, folder, list, link, note, remote, result, ct);
+			await ReconcileLinkAsync(token, userId, vault.Id, ownListId, folder, list, link, note, row, result, ct);
 		}
 
-		// New in Quanta: a dated note that Google does not know yet.
+		// New in Quanta: a dated note that Google does not know yet → put it in this vault's own list.
 		foreach (var (pathKey, task) in wanted.Where(t => !byPath.ContainsKey(t.Key)))
 		{
-			var id = await google.CreateAsync(token, listId, task, ct);
-			db.CalendarTaskLinks.Add(Link(userId, vault.Id, accountId, pathKey, listId, id, Hash(task), FromQuanta));
+			var id = await google.CreateAsync(token, ownListId, task, ct);
+			db.CalendarTaskLinks.Add(Link(userId, vault.Id, accountId, pathKey, ownListId, id, Hash(task), FromQuanta));
 			result.Added++;
 		}
 
-		// New in Google: a dated task made there becomes a note in the vault, in a list the person already uses.
+		// New in Google: a dated task made there (in either list) becomes a note in the vault, unless another vault already took it.
 		var intoList = listByPath.Values.FirstOrDefault() ?? "Inbox";
-		foreach (var g in byId.Values.Where(g => !linked.ContainsKey(g.Id)))
+		foreach (var ((listId, id), row) in remote)
 		{
-			var pathKey = await notes.CreateAsync(userId, vault.Id, folder, intoList, g, ct);
-			db.CalendarTaskLinks.Add(Link(userId, vault.Id, accountId, pathKey, listId, g.Id, Hash(g), FromGoogle));
+			if (mine.Contains((listId, id)) || claimedElsewhere.Contains((listId, id)))
+			{
+				continue;
+			}
+
+			var pathKey = await notes.CreateAsync(userId, vault.Id, folder, intoList, row, ct);
+			db.CalendarTaskLinks.Add(Link(userId, vault.Id, accountId, pathKey, listId, id, Hash(row), FromGoogle));
 			result.Added++;
 		}
 	}
 
-	private async Task ReconcileLinkAsync(string token, Guid userId, Guid vaultId, string listId, string folder, string list,
+	private async Task ReconcileLinkAsync(string token, Guid userId, Guid vaultId, string ownListId, string folder, string list,
 		CalendarTaskLink link, GoogleTask? note, GoogleTaskRow? remote, Counts result, CancellationToken ct)
 	{
-		// The note was deleted (or un-dated) in Quanta: Quanta says what exists, so take it out of Google too.
-		if (note is null && link.RemoteId.Length > 0)
+		var fromGoogle = link.Origin == FromGoogle;
+
+		// Gone in Quanta.
+		if (note is null)
 		{
+			if (remote is null)
+			{
+				// Gone on both sides (or the remote was already cleared): drop the link.
+				db.CalendarTaskLinks.Remove(link);
+				return;
+			}
+
+			if (fromGoogle)
+			{
+				// Google owns it, so Quanta may not delete it: put the note back from Google.
+				var pathKey = await notes.CreateAsync(userId, vaultId, folder, list, remote, ct);
+				link.PathKey = pathKey;
+				link.Hash = Hash(remote);
+				link.UpdatedAt = Now;
+				result.Changed++;
+				return;
+			}
+
+			// Quanta owns it and deleted it: take it out of Google too.
 			await TryDeleteRemoteAsync(token, link.RemoteParent, link.RemoteId, ct);
 			db.CalendarTaskLinks.Remove(link);
 			result.Removed++;
 			return;
 		}
 
-		if (note is null)
-		{
-			// The note is gone and the remote was already cleared (an old-list task): drop the link.
-			db.CalendarTaskLinks.Remove(link);
-			return;
-		}
-
+		// Gone in Google.
 		if (remote is null)
 		{
-			// The task is gone at Google. Who made it decides what that means.
-			if (link.Origin == FromGoogle)
+			if (fromGoogle)
 			{
-				// Google made it and it was deleted there: remove it from Quanta too (kept as a deleted file).
+				// Google owns it and deleted it there: remove it from Quanta too (kept as a deleted file).
 				await notes.DeleteAsync(userId, vaultId, link.PathKey, folder, list, ct);
 				db.CalendarTaskLinks.Remove(link);
 				result.Removed++;
-			}
-			else
-			{
-				// Quanta made it: Quanta is the master, so put it back into Google.
-				var id = await google.CreateAsync(token, listId, note, ct);
-				link.RemoteId = id;
-				link.RemoteParent = listId;
-				link.Hash = Hash(note);
-				link.UpdatedAt = Now;
-				result.Changed++;
+				return;
 			}
 
+			// Quanta owns it, so put it back into Google.
+			var id = await google.CreateAsync(token, ownListId, note, ct);
+			link.RemoteId = id;
+			link.RemoteParent = ownListId;
+			link.Hash = Hash(note);
+			link.UpdatedAt = Now;
+			result.Changed++;
 			return;
 		}
 
+		// On both sides. The owner's side wins: a task made in Google is shown in Quanta but not changed from there.
 		var here = Hash(note);
 		var there = Hash(remote);
 		if (here == link.Hash && there == link.Hash)
@@ -170,17 +209,15 @@ public class TaskSyncService(NotesDbContext db, TaskReader tasks, TaskNotes note
 			return;
 		}
 
-		// Whoever changed wins; if both did, the side that made the task wins.
-		var quantaWins = there == link.Hash || (here != link.Hash && link.Origin == FromQuanta);
-		if (quantaWins)
-		{
-			await google.ChangeAsync(token, listId, link.RemoteId, note, ct);
-			link.Hash = here;
-		}
-		else
+		if (fromGoogle)
 		{
 			await notes.ChangeAsync(userId, vaultId, link.PathKey, remote, ct);
 			link.Hash = there;
+		}
+		else
+		{
+			await google.ChangeAsync(token, link.RemoteParent, link.RemoteId, note, ct);
+			link.Hash = here;
 		}
 
 		link.UpdatedAt = Now;
