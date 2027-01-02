@@ -1,4 +1,3 @@
-import type { EventChange } from "@/lib/calendar/editing";
 import type { CalendarEvent } from "./calendar/events";
 // Thin typed client for the ASP.NET Core API (proxied under /api by next.config.ts).
 
@@ -619,11 +618,8 @@ export const api = {
     add: (calendar: { url: string; name: string; color: string }) => request<OtherCalendar>("/api/calendars", { method: "POST", body: json(calendar) }),
     change: (id: string, patch: Partial<Pick<OtherCalendar, "name" | "color" | "isOn">>) => request<OtherCalendar>(`/api/calendars/${id}`, { method: "PUT", body: json(patch) }),
     remove: (id: string) => request<void>(`/api/calendars/${id}`, { method: "DELETE" }),
-    /** The last day is not included. */
+    /** The last day is not included. Events of other calendars are shown only; Quanta does not change them. */
     events: (from: string, to: string) => request<{ events: CalendarEvent[]; problems: Record<string, string> }>(`/api/calendars/events?from=${from}&to=${to}`),
-    addEvent: (calendar: string, event: EventChange) => request<void>(`/api/calendars/${calendar}/events`, { method: "POST", body: json(event) }),
-    changeEvent: (calendar: string, id: string, change: EventChange) => request<void>(`/api/calendars/${calendar}/events?${new URLSearchParams({ event: id })}`, { method: "PATCH", body: json(change) }),
-    deleteEvent: (calendar: string, id: string) => request<void>(`/api/calendars/${calendar}/events?${new URLSearchParams({ event: id })}`, { method: "DELETE" }),
     /** With the providers where people of this server can sign in. */
     accounts: () => request<{ providers: CalendarProvider[]; accounts: CalendarAccount[] }>("/api/calendars/accounts"),
     /** Gives the page of the provider to go to. */

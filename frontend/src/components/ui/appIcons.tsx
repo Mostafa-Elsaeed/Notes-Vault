@@ -217,7 +217,6 @@ export const List = tasks("list", Lucide.List, "List of tasks");
 export const Inbox = tasks("inbox", Lucide.Inbox, "Inbox");
 export const CalendarDays = tasks("calendar-days", Lucide.CalendarDays, "Day");
 export const CalendarRange = tasks("calendar-range", Lucide.CalendarRange, "Week");
-export const EventPlus = tasks("event-plus", Lucide.CalendarPlus2, "New event");
 export const CalendarPlus = tasks("calendar-plus", Lucide.CalendarPlus, "New daily note");
 export const Clock = tasks("clock", Lucide.Clock, "Time");
 export const Bell = tasks("bell", Lucide.Bell, "Reminder");

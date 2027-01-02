@@ -152,7 +152,8 @@ them. Apps cannot change anything themselves: what they suggest waits for a revi
 
 ## Google and Outlook calendars
 
-Showing events needs no setup: everyone can add a calendar by its address. To also add and change events, Google and Microsoft want to know the
+Showing events needs no setup: everyone can add a calendar by its address. Events are shown only — Quanta makes and changes tasks, not events. To connect a
+Google or Microsoft account (for Google task sync, and to show an account's own calendars), Google and Microsoft want to know the
 server. Whoever runs it registers it there once, for one or both, and enters the client ID and secret under *Settings → Google and Outlook*
 (or as [environment variables](deployment.md)). Then everyone connects their own account under *Settings → Calendars*.
 

@@ -1,17 +1,14 @@
 "use client";
 
-// The hours of one day or of a week, with the tasks and events at their time. What has none is above them.
+// The hours of one day or of a week, with the tasks at their time. What has none is above them.
 
 import { useEffect, useRef } from "react";
-import type { OtherCalendar } from "@/lib/api";
-import type { EventOnDay } from "@/lib/calendar/events";
-import { besideEachOther, DAY, type Part, partOfEvent, partOfTime } from "@/lib/calendar/hours";
+import { besideEachOther, DAY, type Part, partOfTime } from "@/lib/calendar/hours";
 import { showTime } from "@/lib/clock";
 import { isoDay, pad } from "@/lib/days";
 import { idOf, type TaskItem } from "@/lib/tasks/vault";
 import { type Moving, TaskEvent } from "./CalendarParts";
 import { useNow } from "./hooks";
-import { eventCards } from "./OtherEvents";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => `${pad(h)}:00`);
 /** Where something can be put: every half hour. */
@@ -22,8 +19,6 @@ const MORNING = 8;
 interface TaskHoursProps extends Moving {
   days: Date[];
   items: Map<string, TaskItem[]>;
-  events: Map<string, EventOnDay[]>;
-  calendars: OtherCalendar[] | null;
   /** Where a task is being written. */
   spot: { day: string; time?: string } | null;
   /** @param time Undefined for the whole day. */
@@ -40,7 +35,7 @@ interface Block extends Part {
 const hourName = (hour: number) => new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: "numeric" });
 const share = (minutes: number) => `${(minutes / DAY) * 100}%`;
 
-export function TaskHours({ days, items, events, calendars, spot, onAdd, onDay, ...moving }: TaskHoursProps) {
+export function TaskHours({ days, items, spot, onAdd, onDay, ...moving }: TaskHoursProps) {
   const now = useNow();
   const today = isoDay(now);
   const box = useRef<HTMLDivElement>(null);
@@ -60,8 +55,6 @@ export function TaskHours({ days, items, events, calendars, spot, onAdd, onDay, 
     const whole: React.ReactNode[] = [];
     const blocks: Block[] = [];
     const add = (part: Part | null, key: string, card: React.ReactNode) => (part ? blocks.push({ ...part, key, card }) : whole.push(card));
-    const others = events.get(day) ?? [];
-    eventCards(others, { calendars, day, drag: moving.drag }).forEach((card, i) => add(partOfEvent(others[i].event, day), `event ${card.key}`, card));
     for (const item of items.get(day) ?? []) {
       const id = idOf(item.path, item.index);
       add(item.task.time ? partOfTime(item.task.time) : null, id, <TaskEvent key={id} item={item} {...moving} />);

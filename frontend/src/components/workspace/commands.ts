@@ -16,9 +16,7 @@ import { currentOrder, saveOrder, swapSides } from "@/lib/tools";
 import { isMarkdown, parentOf, stem } from "@/lib/vault/paths";
 import { moveTo } from "@/lib/arrange";
 import { toggleCalendar } from "@/lib/calendar/open";
-import { hasOwnCalendars } from "@/lib/calendar/feeds";
 import { openPeriodNote } from "./Calendar";
-import { askForEvent } from "./EventDialogs";
 import { toggleHidden } from "./FolderSettings";
 import { startOrPause } from "./FocusTimer";
 import { openHabits } from "./HabitsPage";
@@ -137,7 +135,6 @@ function moreCommands(ws: Workspace, showPanel: (panel: Panel) => void): Command
     },
     { id: "calendar:toggle", name: "Calendar: Open or close", keys: ["Alt+Shift+C"], run: toggleCalendar, available: () => isOn("calendar") },
     { id: "calendar:today", name: "Calendar: Open today's daily note", run: () => void openPeriodNote(ws, "day", new Date()), available: () => isAllowed("calendar") },
-    { id: "calendar:event", name: "Calendar: New event", run: () => askForEvent(), available: hasOwnCalendars },
     { id: "calendar:month", name: "Calendar: Open this month's note", run: () => void openPeriodNote(ws, "month", new Date()), available: () => isAllowed("calendar") },
     { id: "tasks:open", name: "Tasks: Show all tasks", keys: ["Alt+Shift+T"], run: () => openTasks(ws), available: () => isOn("tasks") },
     { id: "tasks:board", name: "Tasks: Show as a board", run: () => openTasks(ws, "board"), available: () => isOn("tasks") },
