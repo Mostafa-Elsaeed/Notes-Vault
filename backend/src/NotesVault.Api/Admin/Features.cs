@@ -43,13 +43,16 @@ public static class Features
 	/// <summary>Calendars of Google, Outlook and others. The small calendar of the app itself is "calendar".</summary>
 	public static readonly Feature Calendars = Named("calendars") with { InDemo = false };
 
+	/// <summary>Syncing tasks to a connected Google account.</summary>
+	public static readonly Feature TaskSync = Named("taskSync") with { InDemo = false };
+
 	/// <summary>Lets everyone in who can reach the server, so the admin has to want it.</summary>
 	public static readonly Feature Demo = Named("demo") with { Default = false };
 
 	/// <summary>The rest is work of the app alone: the server only keeps the switch.</summary>
 	public static readonly IReadOnlyList<Feature> All =
 	[
-		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, Agent, HandwritingSearch, BoardAi, Live, History, Export, Reminders, Calendars, Demo,
+		GitHub, Peers, Plugins, Sharing, Mcp, Clipper, Voice, Ai, Chat, Agent, HandwritingSearch, BoardAi, Live, History, Export, Reminders, Calendars, TaskSync, Demo,
 		Named("whiteboards"), Named("pdfInk"), Named("pdfExport"), Named("lockedFolders"), Named("calendar"), Tasks, Habits, Prayers, Focus, Named("missed"), Named("templates"), Named("folderIcons"), Named("tables"), Named("formulas"), Named("citing"),
 		Named("split"), Named("pullDown"), Named("codeDetection"), Named("arrangeTools"), Named("ownIcons"), Named("tiling"), Named("shortcuts"), Named("promptOwn"), Named("storageBar"),
 	];

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using NotesVault.Api.Admin;
 using NotesVault.Api.Calendars.Accounts;
+using NotesVault.Api.Calendars.Sync;
 using NotesVault.Api.Clipper;
 using NotesVault.Api.Demo;
 using NotesVault.Api.Vaults;
@@ -46,6 +47,7 @@ public static class CalendarEndpoints
 		services.AddScoped<CalendarAccounts>();
 		services.AddScoped<AccountEvents>();
 		services.AddSingleton<GoogleTasks>();
+		services.AddScoped<Sync.TaskSyncService>();
 		return services.AddPerMinuteLimit(AddPolicy, AddsPerMinute).AddPerMinuteLimit(ChangePolicy, ChangesPerMinute);
 	}
 
@@ -72,6 +74,7 @@ public static class CalendarEndpoints
 
 		MapAccounts(api.MapGroup("/accounts"));
 		MapChanges(api.MapGroup("/{id:guid}/events").RequireRateLimiting(ChangePolicy));
+		MapTaskSync(api.MapGroup("/tasks").RequireFeature(Features.TaskSync).RequireRateLimiting(ChangePolicy));
 		MapAdmin(app.MapGroup("/api/admin/calendars").RequireAuthorization(Roles.AdminPolicy).WithTags("Calendars"));
 		return app;
 	}
@@ -105,6 +108,13 @@ public static class CalendarEndpoints
 			var (_, token) = await CalendarAccounts.AskAsync(() => svc.OpenAsync(account, ct));
 			return Results.Ok(await tasks.ProbeAsync(token, ct));
 		});
+	}
+
+	/// <summary>Puts the vault's task notes into the connected Google account.</summary>
+	private static void MapTaskSync(RouteGroupBuilder api)
+	{
+		api.MapPost("/sync", (SyncTasksRequest body, ClaimsPrincipal user, Sync.TaskSyncService svc, CancellationToken ct) =>
+			svc.SyncToGoogleAsync(user.UserId(), body.VaultId, ct));
 	}
 
 	/// <summary>The id of an event is no part of the path: providers may put any characters into it.</summary>

@@ -1,0 +1,124 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.WebUtilities;
+using NotesVault.Api.Calendars.Accounts;
+using NotesVault.Api.Vaults;
+
+namespace NotesVault.Tests;
+
+public sealed class TaskSyncTests : IDisposable
+{
+	private const string Address = "https://notes.example";
+	private readonly ApiFactory _server = new();
+	private FakeCalendars Remote => _server.Providers;
+
+	public TaskSyncTests()
+	{
+		Remote.Calendars = [new JsonObject { ["id"] = "me@example.test", ["summary"] = "Me", ["primary"] = true, ["accessRole"] = "owner" }];
+	}
+
+	public void Dispose() => _server.Dispose();
+
+	private record SyncResult(int Added, int Changed, int Removed, int Unchanged, bool NeedsSignIn, string? Problem);
+
+	private async Task<HttpClient> ConnectedAsync()
+	{
+		var admin = await _server.AdminClientAsync();
+		(await admin.PutAsJsonAsync("/api/admin/calendars/google", new { clientId = "app-id", secret = FakeCalendars.Secret })).EnsureSuccessStatusCode();
+		var user = await _server.UserClientAsync();
+		var page = (await (await user.PostAsJsonAsync("/api/calendars/accounts/connect", new { provider = "google", address = Address })).Content.ReadFromJsonAsync<SignInPageDto>())!;
+		var state = QueryHelpers.ParseQuery(new Uri(page.Url).Query)["state"].ToString();
+		(await user.PostAsJsonAsync("/api/calendars/accounts/finish", new { state, code = "the-code" })).EnsureSuccessStatusCode();
+		return user;
+	}
+
+	private static async Task<Guid> VaultAsync(HttpClient user)
+	{
+		var vault = await (await user.PostAsJsonAsync("/api/vaults", new { name = "Main" })).Content.ReadFromJsonAsync<VaultDto>();
+		return vault!.Id;
+	}
+
+	private static Task WriteAsync(HttpClient user, Guid vault, string path, string content) =>
+		user.PutAsJsonAsync($"/api/vaults/{vault}/files", new { path, content });
+
+	private static async Task<SyncResult> SyncAsync(HttpClient user, Guid vault) =>
+		(await (await user.PostAsJsonAsync("/api/calendars/tasks/sync", new { vaultId = vault })).Content.ReadFromJsonAsync<SyncResult>())!;
+
+	[Fact]
+	public async Task A_dated_task_is_put_into_google_and_a_second_sync_changes_nothing()
+	{
+		var user = await ConnectedAsync();
+		var vault = await VaultAsync(user);
+		await WriteAsync(user, vault, "Tasks/Inbox/Buy milk.md", "Buy milk @Date:2027-01-03");
+
+		var first = await SyncAsync(user, vault);
+		Assert.Equal(1, first.Added);
+		Assert.Equal("Buy milk", Remote.Sent!["title"]!.GetValue<string>());
+		Assert.StartsWith("2027-01-03", Remote.Sent!["due"]!.GetValue<string>());
+		Assert.Contains(Remote.Asked, a => a.StartsWith("POST tasks.googleapis.com"));
+
+		var again = await SyncAsync(user, vault);
+		Assert.Equal(0, again.Added);
+		Assert.Equal(1, again.Unchanged);
+	}
+
+	[Fact]
+	public async Task A_task_with_a_time_is_not_put_into_google_tasks_yet()
+	{
+		var user = await ConnectedAsync();
+		var vault = await VaultAsync(user);
+		await WriteAsync(user, vault, "Tasks/Inbox/Call.md", "Call the bank @Date:2027-01-03, @Time:9:00am");
+
+		var result = await SyncAsync(user, vault);
+		Assert.Equal(0, result.Added);
+	}
+
+	[Fact]
+	public async Task A_task_with_no_date_is_not_put_into_google()
+	{
+		var user = await ConnectedAsync();
+		var vault = await VaultAsync(user);
+		await WriteAsync(user, vault, "Tasks/Inbox/Someday.md", "Someday maybe !Priority:Low");
+
+		Assert.Equal(0, (await SyncAsync(user, vault)).Added);
+	}
+
+	[Fact]
+	public async Task Finishing_a_task_changes_it_at_google()
+	{
+		var user = await ConnectedAsync();
+		var vault = await VaultAsync(user);
+		await WriteAsync(user, vault, "Tasks/Inbox/Buy milk.md", "Buy milk @Date:2027-01-03");
+		await SyncAsync(user, vault);
+
+		await WriteAsync(user, vault, "Tasks/Inbox/Buy milk.md", "Buy milk %Status:Done @Date:2027-01-03");
+		var result = await SyncAsync(user, vault);
+		Assert.Equal(1, result.Changed);
+		Assert.Equal("completed", Remote.Sent!["status"]!.GetValue<string>());
+		Assert.Contains(Remote.Asked, a => a.StartsWith("PATCH tasks.googleapis.com"));
+	}
+
+	[Fact]
+	public async Task Taking_the_date_away_removes_the_task_from_google()
+	{
+		var user = await ConnectedAsync();
+		var vault = await VaultAsync(user);
+		await WriteAsync(user, vault, "Tasks/Inbox/Buy milk.md", "Buy milk @Date:2027-01-03");
+		await SyncAsync(user, vault);
+
+		await WriteAsync(user, vault, "Tasks/Inbox/Buy milk.md", "Buy milk");
+		var result = await SyncAsync(user, vault);
+		Assert.Equal(1, result.Removed);
+		Assert.Contains(Remote.Asked, a => a.StartsWith("DELETE tasks.googleapis.com"));
+	}
+
+	[Fact]
+	public async Task Without_a_google_account_the_sync_asks_to_connect_one()
+	{
+		var user = await _server.UserClientAsync();
+		var vault = await VaultAsync(user);
+		var response = await user.PostAsJsonAsync("/api/calendars/tasks/sync", new { vaultId = vault });
+		Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+	}
+}

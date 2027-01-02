@@ -534,6 +534,32 @@ public class CalendarAccount
 	public DateTime CreatedAt { get; set; }
 }
 
+/// <summary>A task note that has been put into a connected account, so it is not made twice and can be updated or removed when the note changes.</summary>
+public class CalendarTaskLink
+{
+	public Guid Id { get; set; }
+	public Guid UserId { get; set; }
+	public Guid VaultId { get; set; }
+	public Guid AccountId { get; set; }
+
+	/// <summary>The note, by its <c>VaultPath.Key</c>.</summary>
+	public required string PathKey { get; set; }
+
+	/// <summary>"task" for a Google task, "event" for a calendar event.</summary>
+	public required string Kind { get; set; }
+
+	/// <summary>The task list or calendar at the provider that holds it.</summary>
+	public required string RemoteParent { get; set; }
+
+	/// <summary>The id of the task or event at the provider.</summary>
+	public required string RemoteId { get; set; }
+
+	/// <summary>A hash of what was last sent, so an unchanged note is not sent again.</summary>
+	public required string Hash { get; set; }
+
+	public DateTime UpdatedAt { get; set; }
+}
+
 /// <summary>When to remind of a task. The app works it out from the notes, and sends the list again when they change.</summary>
 public class Reminder
 {

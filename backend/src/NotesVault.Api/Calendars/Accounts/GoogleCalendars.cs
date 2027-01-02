@@ -8,13 +8,16 @@ public class GoogleCalendars(IHttpClientFactory http) : CalendarProvider(http)
 	private const string Api = "https://www.googleapis.com/calendar/v3";
 	private const string ListScope = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
 	private const string EventScope = "https://www.googleapis.com/auth/calendar.events";
+
+	/// <summary>For syncing tasks. Asked for, but not required: the calendar works without it.</summary>
+	public const string TasksScope = "https://www.googleapis.com/auth/tasks";
 	private const int PerPage = 2500;
 
 	public const string Provider = "google";
 
 	public override string Id => Provider;
 	public override string Name => "Google";
-	protected override string Scope => $"{ListScope} {EventScope}";
+	protected override string Scope => $"{ListScope} {EventScope} {TasksScope}";
 	protected override string[] Needed => [ListScope, EventScope];
 
 	/// <summary>Google only gives a token for later when it asks the person, every time.</summary>

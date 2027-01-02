@@ -58,7 +58,9 @@ public interface ICalendarProvider
 public record CalendarRef(Guid Id, string RemoteId, bool CanChange);
 
 /// <param name="needsSignIn">The person has taken it back, or it has ended.</param>
-public class CalendarProviderException(string message, bool needsSignIn = false) : Exception(message)
+/// <param name="gone">What was asked for is not at the provider any more.</param>
+public class CalendarProviderException(string message, bool needsSignIn = false, bool gone = false) : Exception(message)
 {
 	public bool NeedsSignIn { get; } = needsSignIn;
+	public bool Gone { get; } = gone;
 }

@@ -14,6 +14,12 @@ public class TaskReader(NotesDbContext db, VaultService vaults)
 	private const string Settings = ".obsidian/quanta-lists.json";
 	private const string DoneMark = "%Status:Done";
 
+	/// <param name="List">The folders between the list folder and the note itself, such as "Inbox".</param>
+	public record FoundTask(string Path, string PathKey, string Content, string List);
+
+	/// <summary>A note in a list folder, kept apart from those beside the folders, which are the lists themselves.</summary>
+	private sealed record FoundNote(string Path, string PathKey, string Content, string[] Parts);
+
 	/// <returns>One line per task: its title, its list, and what is set for it.</returns>
 	public async Task<string> ListAsync(Guid vaultId, bool ofHabits, bool withDone, CancellationToken ct)
 	{
@@ -23,6 +29,30 @@ public class TaskReader(NotesDbContext db, VaultService vaults)
 			return $"The user keeps {(ofHabits ? "habits" : "tasks")} in a hidden folder, which is not available to apps. New ones can still be suggested.";
 		}
 
+		var found = (await NotesInAsync(vaultId, folder, ct))
+			.Select(n => (n.Parts, Line: FirstLine(n.Content)))
+			.Where(t => withDone || !t.Line.Contains(DoneMark, StringComparison.OrdinalIgnoreCase))
+			.ToList();
+		var lines = found.Take(MaxListed).Select(t => $"- {t.Parts[^1][..^3]} (in {string.Join('/', t.Parts[..^1])}): {t.Line}");
+		return found.Count == 0 ? $"There are no {(ofHabits ? "habits" : "tasks")}."
+			: string.Join("\n", lines) + (found.Count > MaxListed ? $"\n({found.Count - MaxListed} more.)" : "");
+	}
+
+	/// <summary>The task notes of a vault, for syncing them to a calendar account. Hidden or locked folders are left out.</summary>
+	public async Task<List<FoundTask>> TasksAsync(Guid vaultId, CancellationToken ct)
+	{
+		var folder = await FolderAsync(vaultId, ofHabits: false, ct);
+		if (SuggestionService.IsHidden(folder))
+		{
+			return [];
+		}
+
+		return (await NotesInAsync(vaultId, folder, ct)).Take(MaxListed)
+			.Select(n => new FoundTask(n.Path, n.PathKey, n.Content, string.Join('/', n.Parts[..^1]))).ToList();
+	}
+
+	private async Task<List<FoundNote>> NotesInAsync(Guid vaultId, string folder, CancellationToken ct)
+	{
 		var prefix = VaultPath.Key(folder) + "/";
 		var notes = db.Entries.AsNoTracking()
 			.Where(e => e.VaultId == vaultId && e.Kind == EntryKind.File && e.PathKey.StartsWith(prefix) && e.PathKey.EndsWith(".md"));
@@ -31,14 +61,11 @@ public class TaskReader(NotesDbContext db, VaultService vaults)
 			notes = notes.Where(e => !e.PathKey.StartsWith(locked));
 		}
 
-		var found = (await notes.OrderBy(e => e.PathKey).Select(e => new { e.Path, e.Content }).ToListAsync(ct))
-			.Select(e => (Parts: e.Path[prefix.Length..].Split('/'), Line: FirstLine(e.Content ?? "")))
-			// The notes beside the folders are the lists themselves.
-			.Where(t => t.Parts.Length > 1 && !t.Parts.Any(p => p.StartsWith('.')) && (withDone || !t.Line.Contains(DoneMark, StringComparison.OrdinalIgnoreCase)))
+		// Path and PathKey have the same length, so the prefix cuts both.
+		return (await notes.OrderBy(e => e.PathKey).Select(e => new { e.Path, e.PathKey, e.Content }).ToListAsync(ct))
+			.Select(e => new FoundNote(e.Path, e.PathKey, e.Content ?? "", e.Path[prefix.Length..].Split('/')))
+			.Where(n => n.Parts.Length > 1 && !n.Parts.Any(p => p.StartsWith('.')))
 			.ToList();
-		var lines = found.Take(MaxListed).Select(t => $"- {t.Parts[^1][..^3]} (in {string.Join('/', t.Parts[..^1])}): {t.Line}");
-		return found.Count == 0 ? $"There are no {(ofHabits ? "habits" : "tasks")}."
-			: string.Join("\n", lines) + (found.Count > MaxListed ? $"\n({found.Count - MaxListed} more.)" : "");
 	}
 
 	private async Task<string> FolderAsync(Guid vaultId, bool ofHabits, CancellationToken ct)

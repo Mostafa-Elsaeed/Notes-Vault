@@ -160,7 +160,7 @@ The server needs an address with `https://`. Enter `https://<your server>/calend
 
 **Google**, in the [Google Cloud console](https://console.cloud.google.com/):
 
-1. Choose or create a project, and enable the *Google Calendar API*.
+1. Choose or create a project, and enable the *Google Calendar API*. For task sync, also enable the *Google Tasks API*.
 2. In *Google Auth Platform*, give a name and an email address. The audience is *External*, or *Internal* for people of one organization.
 3. Under *Clients*, create one of the type *Web application* with the redirect URI. The secret is shown only once.
 4. Under *Audience*, publish the app. While it is in *Testing*, only the test users can sign in, and have to do it again every 7 days.
@@ -172,8 +172,11 @@ Google warns people at the sign-in until it has verified the app.
 1. Make a new registration for any Entra ID tenant and personal Microsoft accounts, with the redirect URI of the type *Web*.
 2. Under *Certificates & secrets*, create a client secret, and copy its value. It ends on the day that is shown there: enter a new one before.
 
-Quanta asks for the list of calendars and for seeing and changing events, nothing else. It keeps the permission of each account encrypted, and the
+Quanta asks for the list of calendars, for seeing and changing events, and for tasks, nothing else. It keeps the permission of each account encrypted, and the
 events only in memory. Whoever added the same calendar by its address before sees its events twice, and can remove that one.
+
+For **Google task sync** (*Settings → Calendars → Sync tasks*), enable the *Google Tasks API* in the same project. Accounts connected before this was added sign in
+again to allow Tasks; until then the calendar still works and only task sync is off.
 
 ## Community plugins
 
