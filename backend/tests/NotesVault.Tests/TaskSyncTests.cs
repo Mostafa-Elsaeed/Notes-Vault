@@ -75,6 +75,18 @@ public sealed class TaskSyncTests : IDisposable
 	}
 
 	[Fact]
+	public async Task Tasks_in_a_hidden_folder_are_synced()
+	{
+		var user = await ConnectedAsync();
+		var vault = await VaultAsync(user);
+		// Many vaults keep tasks in a hidden ".tasks" folder.
+		await WriteAsync(user, vault, ".obsidian/quanta-lists.json", """{"folder":".tasks"}""");
+		await WriteAsync(user, vault, ".tasks/Inbox/Buy milk.md", "Buy milk @Date:2027-01-03");
+
+		Assert.Equal(1, (await SyncAsync(user, vault)).Added);
+	}
+
+	[Fact]
 	public async Task A_task_with_no_date_is_not_put_into_google()
 	{
 		var user = await ConnectedAsync();
