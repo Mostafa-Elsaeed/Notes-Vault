@@ -5,13 +5,14 @@
 import { FilePlus, FileText, Flag, MoreHorizontal, Plus, Timer, Trash2, X } from "@/components/ui/appIcons";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFeature } from "@/lib/features";
+import { useImported } from "@/lib/calendar/imported";
 import { askForFocus } from "@/lib/focus/store";
 import { PRIORITIES } from "@/lib/tasks/board";
 import { TaskDraft } from "@/lib/tasks/draft";
 import { isHabitList } from "@/lib/tasks/lists";
 import { sentenceOfTask } from "@/lib/tasks/sentence";
 import { isWhole, type TaskItem, placeOf } from "@/lib/tasks/vault";
-import { Chip } from "./TaskChips";
+import { Chip, FromAccount } from "./TaskChips";
 import { deleteTask, openTask } from "./TaskDialogs";
 import { DoneButton, HERE, TaskFields } from "./TaskFields";
 import { ListMark, type LookOf } from "./TaskList";
@@ -39,6 +40,8 @@ interface TaskDetailProps {
 export function TaskDetail({ item, isGone, parts, lookOf, actions, extra, onMoved, onClose }: TaskDetailProps) {
   const ws = useWorkspace();
   const focusOn = useFeature("focus");
+  const from = useImported(ws.vault.id);
+  const account = isWhole(item) ? from(item.path) : null;
   const [draft] = useState(() => new TaskDraft(ws, item, (error) => ws.notice(error.message), onMoved));
   const edits = useSyncExternalStore(draft.subscribe, draft.getEdits, draft.getEdits);
   /** What is in the field with the details while it is written in. */
@@ -66,6 +69,7 @@ export function TaskDetail({ item, isGone, parts, lookOf, actions, extra, onMove
           {placeOf(item)}
         </button>
         <span />
+        {account && <FromAccount provider={account} />}
         {task.priority && (
           <Chip icon={<Flag size={14} />} className={`is-${task.priority}`}>
             {PRIORITIES.find((p) => p.value === task.priority)?.label}

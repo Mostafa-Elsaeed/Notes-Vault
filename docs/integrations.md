@@ -180,7 +180,7 @@ For **Google task sync** (*Settings → Calendars → Sync tasks*), enable the *
 again to allow Tasks; until then the calendar still works and only task sync is off. Sync is two-way for dated tasks without a time, and who made a task owns it. A task made in
 Quanta goes into the vault's own list ("Quanta — &lt;vault&gt;") and is changed or deleted only from Quanta; a task made in Google — in that list or the account's main (default) list —
 is shown in Quanta but changed or deleted only at Google (a change or delete in Quanta is put back on the next sync). A task in the shared default list is taken into one vault only,
-and a note removed by sync is kept as a deleted file.
+and a note removed by sync is kept as a deleted file. A task that came from the account shows a small *Google* (or *Outlook*) label in the task views, so it is clear it is shown only.
 
 ## Community plugins
 

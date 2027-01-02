@@ -13,6 +13,10 @@ public record TaskSyncResult(int Added, int Changed, int Removed, int Unchanged,
 
 public record SyncTasksRequest(Guid VaultId);
 
+/// <param name="PathKey">The note it is, by its <c>VaultPath.Key</c>, so the client can match it to a task.</param>
+/// <param name="Provider">Where it came from: "google" or "microsoft".</param>
+public record ImportedTask(string PathKey, string Provider);
+
 /// <summary>
 /// Keeps a vault's dated tasks (without a time) and a connected Google account in step, both ways.
 /// Who made a task owns it: a task made in Quanta is pushed to Google and changed or deleted only from Quanta;
@@ -64,6 +68,21 @@ public class TaskSyncService(NotesDbContext db, TaskReader tasks, TaskNotes note
 
 		await db.SaveChangesAsync(ct);
 		return new TaskSyncResult(result.Added, result.Changed, result.Removed, result.Unchanged, NeedsSignIn: false);
+	}
+
+	/// <summary>The tasks in a vault that were made in a connected account and are only shown here, by path, so the client can mark them as not its own to change.</summary>
+	public async Task<IReadOnlyList<ImportedTask>> ImportedAsync(Guid userId, Guid vaultId, CancellationToken ct)
+	{
+		var owns = await db.Vaults.AsNoTracking().AnyAsync(v => v.Id == vaultId && v.OwnerId == userId, ct);
+		if (!owns)
+		{
+			throw new VaultException(VaultError.NotFound, "This vault does not exist.");
+		}
+
+		return await db.CalendarTaskLinks.AsNoTracking()
+			.Where(l => l.UserId == userId && l.VaultId == vaultId && l.Kind == Kind && l.Origin == FromGoogle)
+			.Join(db.CalendarAccounts.AsNoTracking(), l => l.AccountId, a => a.Id, (l, a) => new ImportedTask(l.PathKey, a.Provider))
+			.ToListAsync(ct);
 	}
 
 	private async Task ReconcileAsync(string token, Guid userId, Guid accountId, Vault vault, Counts result, CancellationToken ct)

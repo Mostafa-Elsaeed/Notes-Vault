@@ -116,6 +116,10 @@ public static class CalendarEndpoints
 	{
 		api.MapPost("/sync", (SyncTasksRequest body, ClaimsPrincipal user, Sync.TaskSyncService svc, CancellationToken ct) =>
 			svc.SyncToGoogleAsync(user.UserId(), body.VaultId, ct));
+
+		// Which of a vault's tasks came from a connected account, so the app can show a label and keep them from being changed here.
+		api.MapGet("/imported", (Guid vault, ClaimsPrincipal user, Sync.TaskSyncService svc, CancellationToken ct) =>
+			svc.ImportedAsync(user.UserId(), vault, ct));
 	}
 
 	/// <summary>The id of an event is no part of the path: providers may put any characters into it.</summary>

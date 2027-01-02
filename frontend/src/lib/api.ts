@@ -117,6 +117,13 @@ export interface TaskSyncResult {
   problem?: string | null;
 }
 
+/** A task in a vault that was made in a connected account and is only shown here. */
+export interface ImportedTask {
+  /** The note it is, by its lower-case path (see key() in lib/vault/paths). */
+  pathKey: string;
+  provider: CalendarProvider;
+}
+
 /** The registration of this server with a provider. The secret stays there. */
 export interface CalendarApp {
   provider: CalendarProvider;
@@ -628,6 +635,8 @@ export const api = {
     disconnect: (account: string) => request<void>(`/api/calendars/accounts/${account}`, { method: "DELETE" }),
     /** Sends the vault's dated tasks to the connected Google account. */
     syncTasks: (vaultId: string) => request<TaskSyncResult>("/api/calendars/tasks/sync", { method: "POST", body: json({ vaultId }) }),
+    /** The vault's tasks that came from a connected account, so they can be marked as shown only. */
+    importedTasks: (vaultId: string) => request<ImportedTask[]>(`/api/calendars/tasks/imported?vault=${vaultId}`),
   },
   reminders: {
     /** Replaces those of a vault. */

@@ -7,6 +7,7 @@ import { Plus } from "@/components/ui/appIcons";
 import { isAndroidApp } from "@/lib/androidApp";
 import { api, type CalendarAccount, type CalendarProvider, type OtherCalendar, PROVIDER_NAMES, type TaskSyncResult } from "@/lib/api";
 import { changeCalendars } from "@/lib/calendar/feeds";
+import { loadImported } from "@/lib/calendar/imported";
 import { useFeature } from "@/lib/features";
 import { useLoad } from "./AdminSettings";
 import { OneCalendar } from "./OneCalendar";
@@ -51,6 +52,8 @@ export function ConnectedAccounts({ calendars, problems }: { calendars: OtherCal
       // The latest edits to the notes must be saved before they are read for the sync.
       await ws.saves.flush();
       const result = await api.calendars.syncTasks(ws.vault.id);
+      // A sync can bring in new tasks from Google or drop some, so the labels are read again.
+      await loadImported(ws.vault.id).catch(() => {});
       if (result.needsSignIn) ws.notice("Connect Google again and allow Tasks, then sync.", { label: "Sign in again", run: () => void connect(provider) });
       else if (result.problem) ws.notice(result.problem);
       else if (result.added + result.changed + result.removed === 0) ws.notice("Your tasks and Google are already up to date.");

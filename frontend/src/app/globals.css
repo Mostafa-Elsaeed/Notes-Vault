@@ -6141,6 +6141,11 @@ button.task-chip,
 .task-flag.is-low {
   color: var(--color-blue);
 }
+/* A task that came from a connected account: shown here, changed only there. */
+.task-chip.is-from-account {
+  color: var(--color-blue);
+  background: color-mix(in srgb, var(--color-blue) 14%, transparent);
+}
 .tasks-head {
   display: flex;
   align-items: center;

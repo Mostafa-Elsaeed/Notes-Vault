@@ -199,7 +199,8 @@ What is still to come is in [future-features.md](future-features.md).
     delete at Google is put back. A task made in Google — in that list or in the account's main (default) list, where people usually add tasks — becomes a note and is shown only:
     a change or delete in Quanta is undone on the next sync, and it is changed or deleted only at Google. Done and the due day follow from the owner's side. A task in the shared
     default list is taken into one vault only, so vaults do not mix. Notes that Google sync removes are kept as deleted files, to bring back.
-    It needs the Google account connected with *Tasks* allowed; until then the button asks to sign in again. (Not yet: tasks with a time as calendar events, and renaming a task.)
+    A task that came from the account carries a small **"Google"** (or **"Outlook"**) label in every task view (list, board, matrix, calendar and the task pane), so it is clear it is shown only and changed where it was made. The label follows the account's provider, so Outlook task sync would show "Outlook" once it exists.
+    It needs the Google account connected with *Tasks* allowed; until then the button asks to sign in again. (Not yet: tasks with a time as calendar events, renaming a task, and stopping the edit, tick or delete of a labelled task in the UI.)
 - Keyboard: arrows for days and weeks, Page Up and Page Down for months, Home and End for the week, Enter for the daily note, Escape to close.
 - Notes in locked folders are left out, as in the tag pane.
 

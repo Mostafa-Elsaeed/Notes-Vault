@@ -57,6 +57,11 @@ public sealed class TaskSyncTests : IDisposable
 	private static async Task<SyncResult> SyncAsync(HttpClient user, Guid vault) =>
 		(await (await user.PostAsJsonAsync("/api/calendars/tasks/sync", new { vaultId = vault })).Content.ReadFromJsonAsync<SyncResult>())!;
 
+	private record ImportedDto(string PathKey, string Provider);
+
+	private static async Task<List<ImportedDto>> ImportedAsync(HttpClient user, Guid vault) =>
+		(await user.GetFromJsonAsync<List<ImportedDto>>($"/api/calendars/tasks/imported?vault={vault}"))!;
+
 	[Fact]
 	public async Task A_dated_task_is_put_into_google_and_a_second_sync_changes_nothing()
 	{
@@ -222,6 +227,34 @@ public sealed class TaskSyncTests : IDisposable
 		var result = await SyncAsync(user, vault);
 		Assert.Equal(1, result.Added);
 		Assert.Contains(await PathsAsync(user, vault), p => p.EndsWith("Test from Google.md"));
+	}
+
+	[Fact]
+	public async Task A_task_made_in_google_is_marked_as_from_google_and_the_vaults_own_is_not()
+	{
+		var user = await ConnectedAsync();
+		var vault = await VaultAsync(user);
+		Remote.GiveTask(GoogleTasks.DefaultList, "From Google", "2027-01-21");
+		await WriteAsync(user, vault, "Tasks/Inbox/My own task.md", "%Status:Todo, @Date:05/01/2027");
+		await SyncAsync(user, vault);
+
+		var imported = await ImportedAsync(user, vault);
+		var one = Assert.Single(imported);
+		Assert.Equal("google", one.Provider);
+		Assert.EndsWith("from google.md", one.PathKey);
+	}
+
+	[Fact]
+	public async Task One_person_cannot_see_which_of_another_persons_tasks_came_from_google()
+	{
+		var owner = await ConnectedAsync();
+		var vault = await VaultAsync(owner);
+		Remote.GiveTask(GoogleTasks.DefaultList, "From Google", "2027-01-21");
+		await SyncAsync(owner, vault);
+
+		var other = await _server.UserClientAsync();
+		var response = await other.GetAsync($"/api/calendars/tasks/imported?vault={vault}");
+		Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 	}
 
 	[Fact]
