@@ -67,7 +67,7 @@ export function ConnectedAccounts({ calendars, problems }: { calendars: OtherCal
   return (
     <>
       <h3>Google and Outlook</h3>
-      <p className="setting-item-description">With an account connected, you can also add, move and delete its events from Quanta.</p>
+      <p className="setting-item-description">With an account connected, you can sync tasks with it, and the events in its calendars show in Quanta.</p>
       {accounts.map((account) => (
         <section key={account.id} className="calendar-account" aria-label={account.name}>
           <Setting name={account.name} description={account.needsSignIn ? `${PROVIDER_NAMES[account.provider]} wants you to sign in again.` : PROVIDER_NAMES[account.provider]}>

@@ -16,7 +16,7 @@ export function AdminCalendarSettings() {
   return (
     <>
       <h2>Google and Outlook</h2>
-      <p className="setting-item-description">For adding and changing events from Quanta. Google and Microsoft want to know this server first: you register it there once, and enter here what you get. Then everyone can connect their own account under Calendars.</p>
+      <p className="setting-item-description">For Google task sync, and to show the calendars on a connected account. Google and Microsoft want to know this server first: you register it there once, and enter here what you get. Then everyone can connect their own account under Calendars.</p>
       {error && <p className="setting-error">{error}</p>}
       {data?.map((app) => (
         <App key={`${app.provider} ${app.clientId}`} app={app} onChanged={reload} />

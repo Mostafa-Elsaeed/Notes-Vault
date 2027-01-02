@@ -29,7 +29,7 @@ export function OneCalendar({ calendar, problem }: { calendar: OtherCalendar; pr
       <Select aria-label={`Colour of ${calendar.name}`} value={calendar.color} options={COLORS} onChange={(color) => change({ color })} />
       <div className="other-calendar-name">
         <input aria-label="Name of the calendar" dir="auto" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
-        <small className={problem ? "is-problem" : undefined}>{problem ?? (!calendar.account ? calendar.host : calendar.canChange ? "Events can be changed here" : "Only to look at")}</small>
+        <small className={problem ? "is-problem" : undefined}>{problem ?? (!calendar.account ? calendar.host : calendar.canChange ? "Your calendar" : "Only to look at")}</small>
       </div>
       <Toggle label={`Show ${calendar.name}`} value={calendar.isOn} onChange={(isOn) => change({ isOn })} />
       {!calendar.account && (isSure ? (
