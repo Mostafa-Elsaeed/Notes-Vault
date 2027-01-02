@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace NotesVault.Api.Calendars.Accounts;
@@ -27,9 +29,75 @@ public record TasksProbe(TasksReady State, string Detail, int Lists);
 /// The Google Tasks API (https://tasks.googleapis.com), a service apart from Google Calendar with its own permission.
 /// For now this only probes whether it can be used, so the admin learns if the API still has to be turned on.
 /// </summary>
+/// <param name="Due">The day it is due on. Google keeps the date only.</param>
+public record GoogleTask(string Title, DateOnly Due, bool Done);
+
 public class GoogleTasks(IHttpClientFactory http)
 {
 	private const string Api = "https://tasks.googleapis.com/tasks/v1";
+
+	/// <summary>The account's first, main list. Google understands "@default" for it.</summary>
+	public const string DefaultList = "@default";
+
+	/// <returns>The id of the new task at Google.</returns>
+	public async Task<string> CreateAsync(string token, string list, GoogleTask task, CancellationToken ct)
+	{
+		var answer = await CallAsync(HttpMethod.Post, $"{Api}/lists/{Uri.EscapeDataString(list)}/tasks", token, Body(task), ct);
+		return (answer?.TryGetProperty("id", out var id) == true ? id.GetString() : null) ?? throw new CalendarProviderException("Google did not give the new task an id.");
+	}
+
+	public Task ChangeAsync(string token, string list, string id, GoogleTask task, CancellationToken ct) =>
+		CallAsync(HttpMethod.Patch, TaskUrl(list, id), token, Body(task), ct);
+
+	public Task DeleteAsync(string token, string list, string id, CancellationToken ct) =>
+		CallAsync(HttpMethod.Delete, TaskUrl(list, id), token, null, ct);
+
+	private static string TaskUrl(string list, string id) => $"{Api}/lists/{Uri.EscapeDataString(list)}/tasks/{Uri.EscapeDataString(id)}";
+
+	/// <summary>Reopening a task needs the completed time cleared, so it is always sent.</summary>
+	private static object Body(GoogleTask task) => new
+	{
+		title = task.Title,
+		due = task.Due.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T00:00:00.000Z",
+		status = task.Done ? "completed" : "needsAction",
+		completed = task.Done ? DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'.000Z'", CultureInfo.InvariantCulture) : null,
+	};
+
+	/// <returns>Null when the answer has no body, such as after a delete.</returns>
+	private async Task<JsonElement?> CallAsync(HttpMethod method, string url, string token, object? body, CancellationToken ct)
+	{
+		using var client = http.CreateClient(CalendarProvider.HttpClientName);
+		using var request = new HttpRequestMessage(method, url) { Content = body is null ? null : JsonContent.Create(body) };
+		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+		HttpResponseMessage response;
+		try
+		{
+			response = await client.SendAsync(request, ct);
+		}
+		catch (HttpRequestException)
+		{
+			throw new CalendarProviderException("Google Tasks cannot be reached now.");
+		}
+
+		using (response)
+		{
+			var text = await response.Content.ReadAsStringAsync(ct);
+			if (response.IsSuccessStatusCode)
+			{
+				return text.Length == 0 ? null : JsonDocument.Parse(text).RootElement.Clone();
+			}
+
+			var (reason, message) = Error(text);
+			throw response.StatusCode switch
+			{
+				// The token is not (or no longer) allowed to change tasks: the person signs in again and allows it.
+				HttpStatusCode.Unauthorized => new CalendarProviderException("Sign in to Google again and allow Tasks.", needsSignIn: true),
+				HttpStatusCode.Forbidden when reason is "ACCESS_TOKEN_SCOPE_INSUFFICIENT" => new CalendarProviderException("Connect Google again and allow Tasks.", needsSignIn: true),
+				HttpStatusCode.NotFound or HttpStatusCode.Gone => new CalendarProviderException("This task is not in Google any more.", gone: true),
+				_ => new CalendarProviderException(message ?? $"Google Tasks answered with {(int)response.StatusCode}."),
+			};
+		}
+	}
 
 	public async Task<TasksProbe> ProbeAsync(string token, CancellationToken ct)
 	{

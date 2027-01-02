@@ -107,6 +107,17 @@ export interface CalendarAccount {
   needsSignIn: boolean;
 }
 
+/** What a sync of tasks to a connected account did. */
+export interface TaskSyncResult {
+  added: number;
+  changed: number;
+  removed: number;
+  unchanged: number;
+  /** The Google account has to allow Tasks before anything syncs. */
+  needsSignIn: boolean;
+  problem?: string | null;
+}
+
 /** The registration of this server with a provider. The secret stays there. */
 export interface CalendarApp {
   provider: CalendarProvider;
@@ -619,6 +630,8 @@ export const api = {
     connect: (provider: CalendarProvider) => request<{ url: string }>("/api/calendars/accounts/connect", { method: "POST", body: json({ provider, address: location.origin }) }),
     finishConnect: (state: string, code: string) => request<CalendarAccount>("/api/calendars/accounts/finish", { method: "POST", body: json({ state, code }) }),
     disconnect: (account: string) => request<void>(`/api/calendars/accounts/${account}`, { method: "DELETE" }),
+    /** Sends the vault's dated tasks to the connected Google account. */
+    syncTasks: (vaultId: string) => request<TaskSyncResult>("/api/calendars/tasks/sync", { method: "POST", body: json({ vaultId }) }),
   },
   reminders: {
     /** Replaces those of a vault. */

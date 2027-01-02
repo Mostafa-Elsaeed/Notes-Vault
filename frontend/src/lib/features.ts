@@ -10,6 +10,7 @@ export const FEATURE_GROUPS = [
     title: "Notes",
     features: [
       { id: "calendar", name: "Calendar", description: "A small calendar with the daily notes, the dates in notes and the tasks of each day, opened with a button at the side." },
+      { id: "taskSync", name: "Google task sync", description: "Sends tasks that have a date to a connected Google account and keeps them up to date. Needs a Google account connected with Tasks allowed. When off, tasks stay only in Quanta." },
       { id: "tasks", name: "Tasks", description: "A page with the tasks in the folder for tasks, as a list, a board or a calendar, and a quick way to add one. When off, they are still notes." },
       { id: "habits", name: "Habits", description: "A page for what is done every day or on some days, with one tap and streaks. It works without the page for tasks, too. When off, they are still notes, and do not remind." },
       { id: "prayers", name: "Prayer times", description: "Under Habits in the settings, everyone can add the five daily prayers as habits, with the times of their city. Needs habits. When off, prayers that were added stay as habits, and their times stay as they are." },
