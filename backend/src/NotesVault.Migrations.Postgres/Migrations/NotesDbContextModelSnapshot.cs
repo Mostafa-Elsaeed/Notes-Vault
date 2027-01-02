@@ -16,7 +16,7 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270102001718_TaskSyncLinks";
+    public override string LastMigrationId => "20270102021302_TaskSyncOwnership";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -392,6 +392,11 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
 
+                b.Property<string>("Origin")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
                 b.Property<string>("PathKey")
                     .IsRequired()
                     .HasMaxLength(1024)
@@ -426,6 +431,38 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("calendar_task_links");
+            });
+
+        modelBuilder.Entity("NotesVault.Data.CalendarTaskList", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("RemoteListId")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("VaultId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("VaultId");
+
+                b.HasIndex("AccountId", "VaultId")
+                    .IsUnique();
+
+                b.ToTable("calendar_task_lists");
             });
 
         modelBuilder.Entity("NotesVault.Data.DeletedFile", b =>
@@ -1236,6 +1273,27 @@ partial class NotesDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("NotesVault.Data.CalendarTaskLink", b =>
+            {
+                b.HasOne("NotesVault.Data.CalendarAccount", null)
+                    .WithMany()
+                    .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("NotesVault.Data.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("NotesVault.Data.Vault", null)
+                    .WithMany()
+                    .HasForeignKey("VaultId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("NotesVault.Data.CalendarTaskList", b =>
             {
                 b.HasOne("NotesVault.Data.CalendarAccount", null)
                     .WithMany()

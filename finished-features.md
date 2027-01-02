@@ -196,9 +196,10 @@ What is still to come is in [future-features.md](future-features.md).
     Google and Outlook can take longer to do.
   - Whoever has such an address can read the calendar, so the server keeps it encrypted, shows it to nobody and does not log it. The events
     themselves are not stored.
-  - **Google task sync** (*Settings → Calendars → Sync tasks*, feature `taskSync`): sends the tasks in the vault that have a date to the connected Google account and keeps
-    them up to date — a task without a time becomes a Google task, and done in Quanta shows as done in Google. It needs the Google account connected with *Tasks* allowed;
-    until then the button asks to sign in again. A task is only sent once and changed in place, not made twice. (First step: one way, Quanta → Google, for dated tasks without a time.)
+  - **Google task sync** (*Settings → Calendars → Sync tasks*, feature `taskSync`): keeps the vault's dated tasks (without a time) and a connected Google account in step, both ways.
+    A task made in Quanta becomes a Google task and is deleted only from Quanta; a task made in Google becomes a note and is deleted only from Google. Done and the due day
+    follow either way. Each vault has its own Google list (named after the vault), so vaults do not mix. Notes that Google sync removes are kept as deleted files, to bring back.
+    It needs the Google account connected with *Tasks* allowed; until then the button asks to sign in again. (Not yet: tasks with a time as calendar events, and renaming a task.)
 - Keyboard: arrows for days and weeks, Page Up and Page Down for months, Home and End for the week, Enter for the daily note, Escape to close.
 - Notes in locked folders are left out, as in the tag pane.
 

@@ -47,6 +47,9 @@ public class TaskReader(NotesDbContext db, VaultService vaults)
 			.Select(n => new FoundTask(n.Path, n.PathKey, n.Content, string.Join('/', n.Parts[..^1]))).ToList();
 	}
 
+	/// <summary>The folder a vault keeps its tasks in, such as "Tasks" or a hidden ".tasks".</summary>
+	public Task<string> TaskFolderAsync(Guid vaultId, CancellationToken ct) => FolderAsync(vaultId, ofHabits: false, ct);
+
 	private async Task<List<FoundNote>> NotesInAsync(Guid vaultId, string folder, CancellationToken ct)
 	{
 		var prefix = VaultPath.Key(folder) + "/";
