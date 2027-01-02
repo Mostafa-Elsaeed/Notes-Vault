@@ -41,12 +41,8 @@ public class TaskReader(NotesDbContext db, VaultService vaults)
 	/// <summary>The task notes of a vault, for syncing them to a calendar account. Hidden or locked folders are left out.</summary>
 	public async Task<List<FoundTask>> TasksAsync(Guid vaultId, CancellationToken ct)
 	{
+		// A hidden folder (".tasks") is kept from AI apps, not from the person's own sync: it is read here.
 		var folder = await FolderAsync(vaultId, ofHabits: false, ct);
-		if (SuggestionService.IsHidden(folder))
-		{
-			return [];
-		}
-
 		return (await NotesInAsync(vaultId, folder, ct)).Take(MaxListed)
 			.Select(n => new FoundTask(n.Path, n.PathKey, n.Content, string.Join('/', n.Parts[..^1]))).ToList();
 	}

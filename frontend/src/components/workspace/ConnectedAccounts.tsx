@@ -52,6 +52,7 @@ export function ConnectedAccounts({ calendars, problems }: { calendars: OtherCal
       await ws.saves.flush();
       const result = await api.calendars.syncTasks(ws.vault.id);
       if (result.needsSignIn) ws.notice("Connect Google again and allow Tasks, then sync.", { label: "Sign in again", run: () => void connect(provider) });
+      else if (result.problem) ws.notice(result.problem);
       else if (result.added + result.changed + result.removed === 0) ws.notice("Your tasks are already up to date in Google.");
       else ws.notice(`Synced to Google: ${syncSummary(result)}.`);
     });

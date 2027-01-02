@@ -93,6 +93,7 @@ public class GoogleTasks(IHttpClientFactory http)
 				// The token is not (or no longer) allowed to change tasks: the person signs in again and allows it.
 				HttpStatusCode.Unauthorized => new CalendarProviderException("Sign in to Google again and allow Tasks.", needsSignIn: true),
 				HttpStatusCode.Forbidden when reason is "ACCESS_TOKEN_SCOPE_INSUFFICIENT" => new CalendarProviderException("Connect Google again and allow Tasks.", needsSignIn: true),
+				HttpStatusCode.Forbidden when reason is "SERVICE_DISABLED" or "SERVICE_NOT_ACTIVATED" => new CalendarProviderException("Turn on the \"Google Tasks API\" in the Google Cloud project of this server."),
 				HttpStatusCode.NotFound or HttpStatusCode.Gone => new CalendarProviderException("This task is not in Google any more.", gone: true),
 				_ => new CalendarProviderException(message ?? $"Google Tasks answered with {(int)response.StatusCode}."),
 			};
