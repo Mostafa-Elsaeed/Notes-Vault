@@ -1,7 +1,8 @@
 // What a task has, each with its icon. In the small fields for a new one, in the command prompt, and for what the AI suggests.
 
-import { Bell, CalendarDays, CircleDot, Clock, Flag, List, Repeat, Tag, X } from "@/components/ui/appIcons";
+import { Bell, CalendarDays, CalendarSync, CircleDot, Clock, Flag, List, Repeat, Tag, X } from "@/components/ui/appIcons";
 import type { ReactNode } from "react";
+import { type CalendarProvider, PROVIDER_NAMES } from "@/lib/api";
 import { showTime } from "@/lib/clock";
 import { dayLabel } from "@/lib/days";
 import { PRIORITIES } from "@/lib/tasks/board";
@@ -27,6 +28,17 @@ export function Chip({ icon, className = "", children }: { icon?: ReactNode; cla
     <span className={`task-chip ${className}`}>
       {icon}
       {children}
+    </span>
+  );
+}
+
+/** A task that was made in a connected account: it is shown here, and changed only there. */
+export function FromAccount({ provider }: { provider: CalendarProvider }) {
+  const name = PROVIDER_NAMES[provider];
+  return (
+    <span className="task-chip is-from-account" title={`Made in ${name} — change it there`}>
+      <CalendarSync size={12} aria-hidden="true" />
+      {name}
     </span>
   );
 }

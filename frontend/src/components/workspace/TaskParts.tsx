@@ -12,8 +12,9 @@ import { repeatLabel } from "@/lib/tasks/repeat";
 import { lookOfStatus } from "@/lib/tasks/statuses";
 import { remindLabel } from "@/lib/tasks/suggest";
 import { idOf, isWhole, type TaskItem, placeOf } from "@/lib/tasks/vault";
+import { useImported } from "@/lib/calendar/imported";
 import { Dot } from "./Dot";
-import { Chip } from "./TaskChips";
+import { Chip, FromAccount } from "./TaskChips";
 import { openTask } from "./TaskDialogs";
 import { ListMark, type LookOf } from "./TaskList";
 import type { TaskActions } from "./useTaskActions";
@@ -63,9 +64,12 @@ function MoreButton({ item, actions }: { item: TaskItem; actions: TaskActions })
 function TaskMarks({ item, onTag, inOneNote, hasStatusPlace, lookOf }: Pick<TaskShown, "onTag" | "inOneNote" | "hasStatusPlace" | "lookOf"> & { item: TaskItem }) {
   const ws = useWorkspace();
   const focusOn = useFeature("focus");
+  const from = useImported(ws.vault.id);
+  const account = isWhole(item) ? from(item.path) : null;
   const { due, time, priority, remind, repeat, spent } = item.task;
   return (
     <span className="task-marks">
+      {account && <FromAccount provider={account} />}
       {!hasStatusPlace && isOwnStatus(item.status) && <StatusChip status={item.status} />}
       {priority && !item.done && <Flag size={14} className={`task-flag is-${priority}`} role="img" aria-label={`${priority} priority`} />}
       {due && (
