@@ -38,10 +38,11 @@ public class TaskSyncService(NotesDbContext db, TaskReader tasks, CalendarAccoun
 		}
 
 		// What the notes say now, by note, and what Google holds from before.
+		// A task note's title is its file name (as the app shows it); its first line holds only the fields.
 		var wanted = (await tasks.TasksAsync(vaultId, ct))
-			.Select(t => (t.PathKey, Task: TaskNote.Parse(t.Content)))
-			.Where(t => t.Task is { Day: not null, Time: null } && t.Task.Title.Length > 0)
-			.ToDictionary(t => t.PathKey, t => new GoogleTask(t.Task.Title, t.Task.Day!.Value, t.Task.Done));
+			.Select(t => (t.PathKey, Name: NoteName(t.Path), Task: TaskNote.Parse(t.Content)))
+			.Where(t => t.Task is { Day: not null, Time: null } && t.Name.Length > 0)
+			.ToDictionary(t => t.PathKey, t => new GoogleTask(t.Name, t.Task.Day!.Value, t.Task.Done));
 		var links = await db.CalendarTaskLinks
 			.Where(l => l.AccountId == account.Id && l.VaultId == vaultId && l.Kind == Kind).ToListAsync(ct);
 
@@ -144,6 +145,13 @@ public class TaskSyncService(NotesDbContext db, TaskReader tasks, CalendarAccoun
 		{
 			return false;
 		}
+	}
+
+	/// <summary>The title of a task note is its file name without the ".md", like the app shows it.</summary>
+	private static string NoteName(string path)
+	{
+		var name = path[(path.LastIndexOf('/') + 1)..];
+		return name.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ? name[..^3] : name;
 	}
 
 	/// <summary>Only what is sent to Google, so an unrelated edit to the note does not send it again.</summary>

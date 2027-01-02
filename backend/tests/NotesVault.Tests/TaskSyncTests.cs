@@ -64,6 +64,19 @@ public sealed class TaskSyncTests : IDisposable
 	}
 
 	[Fact]
+	public async Task The_title_is_the_note_name_when_the_first_line_is_only_fields()
+	{
+		var user = await ConnectedAsync();
+		var vault = await VaultAsync(user);
+		// A real task note keeps its title in the file name; the first line holds only the fields.
+		await WriteAsync(user, vault, "Tasks/Inbox/test Quanta To Google.md", "%Status:Todo, @Date:2027-01-04, ~List:Inbox");
+
+		var result = await SyncAsync(user, vault);
+		Assert.Equal(1, result.Added);
+		Assert.Equal("test Quanta To Google", Remote.Sent!["title"]!.GetValue<string>());
+	}
+
+	[Fact]
 	public async Task A_task_with_a_time_is_not_put_into_google_tasks_yet()
 	{
 		var user = await ConnectedAsync();
