@@ -184,12 +184,10 @@ What is still to come is in [future-features.md](future-features.md).
 - While its button is moved to another place or to the other side, the open calendar goes along.
 - *Settings → Calendars → Enable calendar* hides the small calendar, its button and its shortcut, for one user on all their devices. Daily and monthly notes still open from the command prompt; the admin's
   switch turns these off as well.
-- **Google, Outlook and other calendars:** their events are on the days of the small calendar and of the tasks' calendar, each calendar in its
-  own colour. Connect an account in *Settings → Calendars*, or add any calendar with its address in iCal format; the settings say where Google and Outlook show it. Events that
+- **Google, Outlook and other calendars:** their events are on the days of the small calendar, each calendar in its
+  own colour, shown only — Quanta makes and changes tasks, not events. Connect an account in *Settings → Calendars*, or add any calendar with its address in iCal format; the settings say where Google and Outlook show it. Events that
   repeat, last several days or come from another time zone are on the right days. A press on one with a page or a video call opens that.
-  - **With a Google or Outlook account connected**, a press on an event opens it, to change its title, time, place or day, or to delete it. *Add event* in the small calendar, *Event* above the
-    tasks' calendar and the command *Calendar: New event* write a new one. In the month of the tasks, a card can be moved to another day, with *Undo*. Of events that repeat, only that one
-    changes. Guests get a message from Google or Outlook, and before a card with guests is moved, Quanta asks. Meetings of other people and calendars that are only shared for reading stay as they are.
+  - The tasks' calendar shows tasks only, no events.
   - The admin first registers the server with Google or Microsoft, under *Settings → Google and Outlook*: see [integrations](docs/integrations.md#google-and-outlook-calendars). The server keeps the permission
     of each account encrypted. *Remove* deletes it, and nothing at Google or Outlook. An account is connected in a browser; it works in the Android app then, too.
   - Calendars added by their address are only shown: they are changed where they are from. Changes come within 10 minutes of the other calendar giving them out, which
@@ -216,8 +214,8 @@ What is still to come is in [future-features.md](future-features.md).
     *Do first* or *Do quickly* gives it today, to *Plan* or *Later* a day a week from now, and its priority follows. What fits the field already is not changed.
   - **Calendar**: a month with the tasks on their days, and those without a day beside it. Moving a task changes its day; a press on a day adds one. On a phone,
     dots show the days with tasks, and the tasks of the chosen day are below.
-    *Week* and *Day* have the hours: a task is at its time, and one without a time is above them, with the events of other calendars. Dragged to an hour, a task gets that time (every half
-    hour is a place); dragged to the top, it loses it. The same moves an event of a connected calendar, which stays as long as it was. A press on an empty hour adds a task there. Things at the same time
+    *Week* and *Day* have the hours: a task is at its time, and one without a time is above them. Dragged to an hour, a task gets that time (every half
+    hour is a place); dragged to the top, it loses it. A press on an empty hour adds a task there. Things at the same time
     are beside each other, a line shows what time it is, and the name of a day in the week opens it. On a phone the week goes sideways. Each tile remembers what it shows.
 - Cards move with a mouse, a finger or a pen; the menu of a task does the same without moving. Ticking, changing or deleting a task changes the note it is in.
 - **Quick entry** on that page, from anywhere with Alt+A, or right in a column, a field of the matrix or a day: `Call Omar tomorrow 5pm !high #work ~Clients` gets a date, a time, a priority,

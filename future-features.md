@@ -5,8 +5,8 @@ it moves to [finished-features.md](finished-features.md).
 
 ## First: fixes
 
-Nothing now.
+- **Google tasks added in Google do not come into Quanta.** The owner added a task in Google Tasks (21/01/2027) and it never appeared in Quanta, even after *Sync now*. Reverse import reads only the per-vault `Quanta — <vault>` list, so a task added to the default Google Tasks list is missed. Make import pick up the owner's Google tasks wherever they are, into the vault being synced, without mixing vaults.
 
 ## Then: new features
 
-- **Remove the "Event" button from the calendar view.** The owner wants Quanta to be task-only here, not for making calendar events ("we only sync tasks"). Take the create-event button out of the calendar header. Check first whether anything else (incoming Google event sync, existing events) should stay or go, and confirm scope before removing more than the button.
+- **Task ownership: Google-made tasks are read-only in Quanta.** The owner wants a clear rule: a task created in Google only shows in Quanta (no editing or deleting it from Quanta); only tasks created in Quanta can be edited or deleted here. The note already records the origin (`CalendarTaskLink.Origin` = "quanta" / "google"); use it to lock editing/ticking/deleting of Google-origin task notes in the task views, and to keep the existing deletion rule (delete a Google task in Google; delete a Quanta task in Quanta).
